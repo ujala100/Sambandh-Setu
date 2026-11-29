@@ -56,6 +56,40 @@ const detectTopic = (t) => {
     return null;
 };
 
+/**
+ * App help: questions about using the app itself (not about a match).
+ * Edit the text so it matches your real screens.
+ */
+const APP_HELP = [
+    {
+        re: /(create|open|register|set ?up|make).*account|\bsign ?up\b|\bsignup\b|\bregister\b|how.*\bjoin\b/,
+        text: "To create an account, tap Sign up, enter your details and a password, then type the 6-digit code we email you on the Verify Email page. After that you can set up your profile."
+    },
+    {
+        re: /(verify|otp|code).*(email|not|receive|resend|come|arrive)|didn['’]?t (get|receive)|not (getting|received|receiving)/,
+        text: "Check your spam folder first. You can tap Resend after 30 seconds. The code expires in 10 minutes. If it still doesn't arrive, check that your email address is spelled correctly."
+    },
+    {
+        re: /(forgot|reset|change).*(password)/,
+        text: "On the sign-in page, tap Forgot password and follow the steps. We will email you a code so you can set a new password."
+    },
+    {
+        re: /(log ?in|sign ?in).*(how|can't|cannot|unable|problem|issue)|how.*(log ?in|sign ?in)/,
+        text: "To sign in, enter your email and password. If you forgot your password, tap Forgot password. You can also sign in with a code sent to your email."
+    }
+];
+
+const findAppHelp = (t) => APP_HELP.find((h) => h.re.test(t)) || null;
+
+const normalise = (s) => String(s || "").toLowerCase().trim().replace(/[?.!\s]+$/g, "");
+
+/** If the message is exactly one of the suggested questions, return that topic bank. */
+const findBankByQuestion = (t) => {
+    const needle = normalise(t);
+    if (!needle) return null;
+    return Object.values(TOPIC_QUESTIONS).find((bank) => bank.questions.some((q) => normalise(q) === needle)) || null;
+};
+
 const detectIntent = (t, explicit) => {
     if (explicit) return explicit;
     if (/(privacy|safe|block|report|share|data|see my)/.test(t)) return "privacy_safety";
@@ -81,8 +115,30 @@ const respond = ({ message = "", intent: explicitIntent, stage = "understand", p
         const top = PRIORITY.find((f) => flags.includes(f));
         return { intent: "privacy_safety", reply: SAFE_REPLIES[top], questions: [], chips: CHIPS, sources: [], safety: { status: "modified", flags }, fallback_used: true };
     }
-    const intent = detectIntent(t, explicitIntent);
+
     const who = partnerName || "them";
+
+    // 1. Questions about using the app (create account, OTP, password, sign in).
+    if (!explicitIntent) {
+        const help = findAppHelp(t);
+        if (help) {
+            return { intent: "app_help", reply: help.text, questions: [], chips: CHIPS, sources: [], safety: { status: "pass", flags: [] }, fallback_used: true };
+        }
+
+        // 2. The member tapped one of the suggested questions: show it with related ideas.
+        const bank = findBankByQuestion(t);
+        if (bank) {
+            const others = bank.questions.filter((q) => normalise(q) !== normalise(t));
+            return {
+                intent: "conversation_ideas", title: bank.title,
+                reply: `That is a thoughtful question to ask ${who}. Here are more in the same area you can explore.`,
+                questions: others, chips: CHIPS, sources: [],
+                safety: { status: "pass", flags: [] }, fallback_used: true
+            };
+        }
+    }
+
+    const intent = detectIntent(t, explicitIntent);
     const stageName = STAGE_NAMES[stage] || "current";
 
     if (intent === "conversation_ideas") {
