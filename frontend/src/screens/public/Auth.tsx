@@ -123,7 +123,7 @@ export function Login({ navigation }: any) {
         ) : null}
         {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.lg }} /> : null}
         <Button title={mode === 'password' ? 'Log in' : mode === 'code' ? 'Send code' : 'Verify & Log in'} arrow onPress={submit} loading={busy} disabled={mode === 'code-sent' && code.length !== 6} style={appTheme && styles.authButtonApp} />
-        {config.emailCodes ? (
+        {config?.emailCodes ? (
           <TextLink title={mode === 'password' ? 'Log in with an email code instead' : 'Use my password instead'} size={13} color={appTheme ? '#4B7857' : undefined} style={{ alignSelf: 'center', marginTop: 10 }}
             onPress={() => { setError(null); setCode(''); setMode(mode === 'password' ? 'code' : 'password'); }} />
         ) : null}

@@ -13,7 +13,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://sambandh-setu.vercel.app/api"
+        "EXPO_PUBLIC_API_URL": "https://sambandh-setu-xi.vercel.app/api"
       }
     },
     "production": {
@@ -21,7 +21,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://sambandh-setu.vercel.app/api"
+        "EXPO_PUBLIC_API_URL": "https://sambandh-setu-xi.vercel.app/api"
       }
     }
   },

@@ -9,7 +9,7 @@ import { useLayout } from '../../hooks/useLayout';
 import { Button, LogoMark, Logo, TextLink } from '../../ui';
 import { MarketingHeader } from '../../layout/AuthLayout';
 
-const NATIVE_DRIVER = Platform.OS !== 'web';
+const NATIVE_DRIVER = false;
 
 const FEATURES = [
   { icon: 'heart-outline', title: 'Self-Reflection First', text: 'Understand your readiness, values and preferences.' },

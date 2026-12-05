@@ -69,7 +69,7 @@ function MainTabs() {
 }
 
 const linking: LinkingOptions<any> = {
-  prefixes: [Linking.createURL('/'), 'https://sambandh-setu.vercel.app'],
+  prefixes: [Linking.createURL('/'), 'https://sambandh-setu-xi.vercel.app'],
   config: {
     screens: {
       Landing: '',
