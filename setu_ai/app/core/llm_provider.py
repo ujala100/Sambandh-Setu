@@ -87,7 +87,7 @@ class MockLLMProvider(LLMProvider):
 
 
 class GeminiLLMProvider(LLMProvider):
-    MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     def __init__(self, api_key=None):
         api_key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("LLM_API_KEY")

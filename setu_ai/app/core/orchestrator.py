@@ -221,6 +221,53 @@ def generate(intent: Intent, ctx: dict, chunks: List[dict]) -> Tuple[str, List[s
     return reply, questions, _chips(intent), True, default_sources
 
 
+# ----------------------------------------------------------------- open-ended chat
+# Messages the keyword router does not recognise used to get UNKNOWN_REPLY. They now go to
+# Gemini with a fixed system prompt. Input safety (distress, abuse, prompt injection, ...) runs
+# BEFORE this, and the answer is checked by the output guard afterwards. Only the message text
+# and the journey stage are sent: no profile data, names or contact details.
+FREE_CHAT_SYSTEM = (
+    "You are Setu Guide, a warm, respectful guide inside a relationship platform for people "
+    "looking for a life partner, mostly in India. Reply in 2 to 4 short, simple sentences. "
+    "Rules: never predict whether a relationship will work; never tell the person what to decide "
+    "(help them reflect instead); never ask for or reveal private details such as phone numbers, "
+    "addresses, income or passwords; stay on getting to know someone, family, communication, "
+    "next steps, privacy and safety, and how to use the app. If the question is off-topic, say "
+    "briefly what you can help with. Do not give medical, legal or financial advice."
+    " How the app works: members sign up with their name, email and a password, then enter a "
+    "6-digit code emailed to them. A forgotten password is reset on the login page with "
+    "'Forgot password': a 6-digit code is emailed, then they choose a new password. Never "
+    "describe other app features, buttons or steps; if unsure, say you are not certain and "
+    "suggest contacting the Sambandh Setu team."
+)
+
+
+def _free_chat(req: GuideRequest) -> Optional[str]:
+    """Open-ended Gemini reply for messages the keyword router does not recognise.
+    Returns None when Gemini is unavailable, so the caller can use UNKNOWN_REPLY."""
+    use_gemini, key = _gemini_settings()
+    if not use_gemini or not key:
+        return None
+    try:
+        from google import genai
+        from google.genai import types
+        from app.config import get_settings
+        model = getattr(get_settings(), "gemini_model", "gemini-3.5-flash-lite")
+        client = genai.Client(api_key=key)
+        message = _clean(req.message or "", 500)
+        stage = req.stage.value.replace("_", " ")
+        resp = client.models.generate_content(
+            model=model,
+            contents=f"Journey stage: {stage}\nMember's message: {message}",
+            config=types.GenerateContentConfig(
+                system_instruction=FREE_CHAT_SYSTEM, max_output_tokens=300, temperature=0.6),
+        )
+        return (resp.text or "").strip() or None
+    except Exception as exc:
+        logger.warning("free_chat_failed type=%s", type(exc).__name__)   # never the message text
+        return None
+
+
 # ----------------------------------------------------------------- entry point
 def handle(req: GuideRequest) -> GuideResponse:
     detected = _detect(req)
@@ -232,6 +279,10 @@ def handle(req: GuideRequest) -> GuideResponse:
                              safety=Safety(status=SafetyStatus.blocked, flags=in_flags),
                              fallback_used=True)
     if detected is None:
+        text = _free_chat(req)
+        if text and not guard.check_output(text):
+            return GuideResponse(intent=intent, reply=text,
+                                 chips=list(QUICK_ACTION_LABELS.values()))
         return GuideResponse(intent=intent, reply=UNKNOWN_REPLY,
                              chips=list(QUICK_ACTION_LABELS.values()))
     out_flags = []
@@ -250,8 +301,9 @@ def handle(req: GuideRequest) -> GuideResponse:
         status = SafetyStatus.modified if out_flags else SafetyStatus.passed
         return GuideResponse(intent=intent, reply=text, questions=qs,
                              safety=Safety(status=status, flags=out_flags), fallback_used=True)
-    
-    # app/api/main.py looks up `handle_chat` when USE_MOCK=false.
+
+
+# app/api/main.py looks up `handle_chat` when USE_MOCK=false.
 handle_chat = handle
 if __name__ == "__main__":
     pass
