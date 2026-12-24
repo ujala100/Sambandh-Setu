@@ -14,7 +14,7 @@
 | Local development | `backend/backend/data/sambandh_setu.db` (SQLite file, git-ignored) or a local embedded Postgres | persistent on the developer machine |
 | Preview (Vercel) | SQLite in /tmp (`ALLOW_EPHEMERAL_DB=true`); never given a DATABASE_URL | none; per function instance, so a preview can never read or change member data |
 | Staging | separate Supabase project or branch | needs X-2 |
-| Production | Supabase project `sambandh` (Mumbai), Production env only | created at release (X-2); members from Render move at first sign-in |
+| Production | Supabase project `sambandh` (Mumbai, Postgres 17.12), Production env only | live since 24 Dec; 92 tables created at first start (schema version stored in app_config); members from Render move at first sign-in |
 
 ## Log
 

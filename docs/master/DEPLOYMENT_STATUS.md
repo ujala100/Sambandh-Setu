@@ -1,12 +1,16 @@
 # Deployment status
 
-## Production (unchanged by this work)
+## Production (live since 24 Dec 2026)
 
 | Piece | Where | State |
 |---|---|---|
-| Website | Vercel project setu-app (team edurankai-s-projects, Hobby, region iad1), www.sambandh.online, from connectedurankai-dev/setu-app commit 2015fba (= ad29293 + env examples) | live, untouched |
-| API | Render, https://setu-app-3396.onrender.com/api | live, untouched; its database is unknown (X-3) |
-| AI guide | Render setu-app-1 (Python), ujala100/setu-app | live, untouched |
+| Website and API | Vercel project setu-app (team edurankai-s-projects, Hobby), deployment **setu-866ei3mdz** (dpl_E1AJhRkiyJ5CDX6AUYsYM7CBMewQ), commit 7e03e32, functions in **bom1**, promoted to www.sambandh.online (sambandh.online redirects 308; setu-app-xi.vercel.app also serves it) | **live**, checked 24 Dec: release check 33/33 on the deployment before promotion (two temporary members created, used and deleted; afterwards 0 users, 0 publications, 0 chats in the database); after promotion www.sambandh.online /, /login, /signup, /careers, /pen, /pen/sitemap.xml, /robots.txt, /api/health, /api/auth/config, /api/pen/config, /api/careers/roles all 200 from bom1; the live bundle is the checked one and calls same-origin /api (no onrender address); an unknown address is refused after the Render check |
+| Database | Supabase project `sambandh` (Vercel Marketplace, free plan, Mumbai, pooler aws-1-ap-south-1, Postgres 17.12), connected to Production only | 92 tables created by the API at first start; TLS verified against the Supabase Root 2021 CA (PGSSL_CA) |
+| Previous production deployment | the ad29293 build calling Render | kept; `vercel rollback` returns the domain to it |
+| Old API | Render, https://setu-app-3396.onrender.com/api | still running, untouched; members who joined there move at their first sign-in (LEGACY_API_URL) |
+| AI guide | Render setu-app-1 (Python), ujala100/setu-app | untouched; the API uses its built-in responder (GUIDE_SERVICE_URL/KEY not set) |
+
+How it was deployed: `git archive HEAD` copy with the project link, `vercel deploy --prod --skip-domain -b EXPO_PUBLIC_API_URL=/api` (the project's EXPO_PUBLIC_API_URL still holds the Render address; replacing it was not done, so this override must be repeated on every CLI production deploy, and a Git-triggered build from connectedurankai-dev/setu-app would point the web app at Render again), `node scripts/release-check.js <deployment>`, `vercel promote`.
 
 Production env on Vercel (names only): EXPO_PUBLIC_API_URL (points at Render), expo_url, BACKEND_URL. Added 24 Dec for the release: JWT_SECRET, OTP_HMAC_SECRET, MFA_ENCRYPTION_KEY, CRON_SECRET (Secret type, unreadable); ADMIN_API_KEY (Config type, so the owner can read it in Vercel to claim the team console), APP_URL, TERMS_VERSION, LEGACY_API_URL, CORS_ALLOWED_ORIGINS (Config). They take effect only with the next production deployment.
 

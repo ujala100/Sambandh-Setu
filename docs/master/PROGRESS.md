@@ -93,7 +93,8 @@ Status words: **todo**, **doing**, **built** (code exists and its own checks pas
 ### Phase 2: Infrastructure migration and database consolidation — doing (24 Dec)
 - [x] Members on the Render API keep their accounts without access to its database: they move at first sign-in (`services/legacyImport.js`, 5cd6366, legacy-import.test.js 7/7, full suite 170/170 on SQLite and Postgres). Full copy (X-3) still wanted for members who never sign in again.
 - [x] Production env set in Vercel (secrets and settings; DEPLOYMENT_STATUS lists names); functions moved to bom1 next to the database; release check script `scripts/release-check.js` (33/33 on preview setu-cozlb4z97 as a dry run).
-- [ ] Supabase project `sambandh` (Mumbai, Production only): waiting for the owner to accept the Supabase marketplace terms in Vercel.
+- [x] Supabase project `sambandh` (Mumbai, Production only), created 24 Dec after the owner accepted the terms; 92 tables; TLS verified with the Supabase CA.
+- [x] **Live 24 Dec**: production deployment setu-866ei3mdz promoted to www.sambandh.online after the release check (33/33); Render kept running.
 - [ ] Postgres readiness of the whole schema on real Postgres. On 24 Dec the whole backend suite (133 tests) passed on embedded Postgres, which covers the schema as it stands with careers. Repeat on the target Supabase project once the schema is final.
 - [ ] Vercel Function deployment of the API, plus Vercel Cron routes.
 - [ ] Supabase project, pooler URL, RLS, private buckets.

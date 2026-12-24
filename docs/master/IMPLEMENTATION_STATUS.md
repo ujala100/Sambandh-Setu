@@ -36,7 +36,7 @@ Product rule (Part B): Sambandh stays a dating platform; Pen is one added sectio
 | W14 | Admin modules for new areas | todo |
 | W15 | Capacity model, k6 scripts, local measured runs, cost model | todo |
 | W16 | PWA | todo |
-| W17 | Release: preview, staging, production when X-3 lands | doing 24 Dec: X-3 no longer blocks (members move at first sign-in, 5cd6366); production env set; preview setu-5w473ozht checked; waiting only for the owner to accept the Supabase terms, then database, deploy, check and promote (DEPLOYMENT_STATUS release runbook) |
+| W17 | Release: preview, staging, production when X-3 lands | production verified 24 Dec: setu-866ei3mdz on www.sambandh.online, Supabase `sambandh` (Mumbai), release check 33/33; staging still to set up |
 
 ## Phase summaries
 
