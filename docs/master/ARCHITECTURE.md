@@ -17,6 +17,8 @@ Side services: Setu Guide (Python, setu_ai) over HTTP; email (Brevo adapter toda
 - Realtime: Server-Sent Events with a polling fallback (`services/realtime.js`, `/realtime/stream`, `/realtime/poll`).
 - Access control: dating routes need `requireAuth` + `requireMember` (confirmed email when codes are on, onboarding done, 18+). Team console uses permission-based roles (`services/rbac.js`); every staff action is written to `admin_audit`. Careers uses its own accounts and token audience.
 - Feature flags (`services/features.js`) switch areas on and off live, with per-role and percentage rollout.
+- Functions run in Mumbai (`regions: ["bom1"]` in vercel.json), next to the production database (Supabase, Mumbai).
+- Accounts from the Render API (`services/legacyImport.js`): with LEGACY_API_URL set, a sign-in or sign-up for an email unknown here asks the old API to check the password; if it agrees, the account moves under the same id, and what two members share is added once both have moved (`legacy_imports`). See SECURITY_REVIEW S-10.
 
 ## Domains (module boundaries)
 

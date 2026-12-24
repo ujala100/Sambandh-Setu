@@ -90,7 +90,10 @@ Status words: **todo**, **doing**, **built** (code exists and its own checks pas
     - `docs/LEGAL_REVIEW.md` lists 12 items.
     - Checks: `tsc` exit 0, api 17/17, admin 9/9.
 
-### Phase 2: Infrastructure migration and database consolidation — todo
+### Phase 2: Infrastructure migration and database consolidation — doing (24 Dec)
+- [x] Members on the Render API keep their accounts without access to its database: they move at first sign-in (`services/legacyImport.js`, 5cd6366, legacy-import.test.js 7/7, full suite 170/170 on SQLite and Postgres). Full copy (X-3) still wanted for members who never sign in again.
+- [x] Production env set in Vercel (secrets and settings; DEPLOYMENT_STATUS lists names); functions moved to bom1 next to the database; release check script `scripts/release-check.js` (33/33 on preview setu-cozlb4z97 as a dry run).
+- [ ] Supabase project `sambandh` (Mumbai, Production only): waiting for the owner to accept the Supabase marketplace terms in Vercel.
 - [ ] Postgres readiness of the whole schema on real Postgres. On 24 Dec the whole backend suite (133 tests) passed on embedded Postgres, which covers the schema as it stands with careers. Repeat on the target Supabase project once the schema is final.
 - [ ] Vercel Function deployment of the API, plus Vercel Cron routes.
 - [ ] Supabase project, pooler URL, RLS, private buckets.

@@ -14,7 +14,7 @@
 | Local development | `backend/backend/data/sambandh_setu.db` (SQLite file, git-ignored) or a local embedded Postgres | persistent on the developer machine |
 | Preview (Vercel) | SQLite in /tmp (`ALLOW_EPHEMERAL_DB=true`); never given a DATABASE_URL | none; per function instance, so a preview can never read or change member data |
 | Staging | separate Supabase project or branch | needs X-2 |
-| Production | dedicated Sambandh Postgres | needs X-3 / X-2 |
+| Production | Supabase project `sambandh` (Mumbai), Production env only | created at release (X-2); members from Render move at first sign-in |
 
 ## Log
 
@@ -23,4 +23,5 @@
 | 21–23 Dec | Careers and hiring schema; dating additions (consents, appeals, moderation, safety signals, login failures, report triage columns) | careers_* , hiring_*, job_*, consents, appeals, moderation_actions, report_notes, safety_signals, login_failures | Upgrade from ad29293 schema with sample rows: 27 → 66 tables, idempotent on rerun (24 Dec, embedded Postgres) |
 | 24 Dec | Ownership guard, schema-version fast path, RLS (D-05) | app_config row `schema.version` | guard-check 14/14 |
 | 24 Dec | Pen (W1), all new tables, additive (`db/penSchema.js`); two column migrations: `moderation_actions.content_ref`, `blocks.source` (both nullable / defaulted) | pen_profiles, pen_publications, pen_revisions, pen_publication_topics, pen_contributors, pen_audience_members, pen_close_circle, pen_connections, pen_follows, pen_topic_follows, pen_appreciations, pen_responses, pen_reposts, pen_mutes, pen_hidden, pen_saves, pen_collections, pen_collection_items, pen_featured | Full suite 163/163 on SQLite and on Postgres |
+| 24 Dec | Accounts moved from the Render API (5cd6366): new table, additive; deleted with the account (ON DELETE CASCADE), RLS like every table | legacy_imports | legacy-import.test.js 7/7; full suite 170/170 on SQLite and on Postgres |
 | 24 Dec | Membership and second factor (W0.2, W0.3), all new tables, additive (`db/membershipSchema.js`) | membership_orders, memberships, payment_events, membership_grants, mfa_factors, mfa_recovery_codes; app_config row `membership.policy` (written on the first policy save) | Full suite 150/150 on SQLite and on Postgres; schema hash changes, so the next start-up applies the batch once |
