@@ -1286,7 +1286,7 @@ function NoticeSummary({ notice }: { notice: PrivacyNotice }) {
 const styles = StyleSheet.create({
   narrow: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingVertical: space.lg },
   eyebrow: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.primaryText },
-  h1: { fontFamily: fonts.display, fontSize: 32, lineHeight: 40, color: colors.navy },
+  h1: { fontFamily: fonts.bold, fontSize: 32, lineHeight: 40, color: colors.text },
   h1Small: { fontSize: 26, lineHeight: 33 },
   back: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
   backText: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.primaryText },

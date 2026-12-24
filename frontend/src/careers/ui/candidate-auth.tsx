@@ -463,7 +463,7 @@ export function SignInGate({ title, text, next, initial = 'signin' }: { title: s
 }
 
 export const authStyles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.xl },
+  card: { backgroundColor: '#FFFFFF', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.xl },
 });
 
 const styles = StyleSheet.create({

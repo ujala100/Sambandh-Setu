@@ -207,5 +207,5 @@ const styles = StyleSheet.create({
   narrow: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingVertical: space.lg },
   split: { flexDirection: 'row', alignItems: 'flex-start', gap: space.xl, paddingVertical: space.md },
   eyebrow: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.primaryText, marginBottom: space.xs },
-  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: colors.navy },
+  title: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 36, color: colors.text },
 });

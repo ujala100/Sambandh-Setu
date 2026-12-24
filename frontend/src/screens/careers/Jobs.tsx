@@ -235,7 +235,6 @@ function ListLinks() {
       <View style={styles.listLinks} role="navigation" accessibilityLabel="Careers links">
         <NavLink screen="CareersHome" params={{ section: 'how' }}><Text style={styles.smallLink}>How we hire</Text></NavLink>
         <NavLink screen="CareersPrivacy"><Text style={styles.smallLink}>Candidate privacy notice</Text></NavLink>
-        <NavLink screen="CareersHome" params={{ section: 'report' }}><Text style={styles.smallLink}>Report a suspicious listing</Text></NavLink>
       </View>
       <Text style={careersStyles.caption}>Your careers account is separate from any Sambandh dating account.</Text>
     </View>
@@ -472,8 +471,8 @@ export function CareersJobs({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  titleWide: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: colors.navy },
-  titlePhone: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: colors.navy, marginBottom: 2 },
+  titleWide: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 36, color: colors.text },
+  titlePhone: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 36, color: colors.text, marginBottom: 2 },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: space.sm },
   flexPicker: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 130, maxWidth: 230 },
   payBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, flexGrow: 1, flexShrink: 1, flexBasis: 150, minWidth: 140, maxWidth: 230, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, backgroundColor: colors.surface, paddingHorizontal: 14, marginBottom: space.lg },
@@ -481,10 +480,10 @@ const styles = StyleSheet.create({
   clearLink: { minHeight: 48, marginBottom: space.lg, paddingHorizontal: space.sm },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
   count: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.textSoft },
-  pane: { flex: 1, minWidth: 0, minHeight: 0, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, overflow: 'hidden' },
+  pane: { flex: 1, minWidth: 0, minHeight: 0, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, overflow: 'hidden' },
   paneMsg: { flex: 1, justifyContent: 'center', padding: space.xl },
   openLink: { paddingVertical: 6, paddingHorizontal: 4 },
-  skelCard: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg, gap: 8 },
+  skelCard: { backgroundColor: '#FFFFFF', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg, gap: 8 },
   listLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs },
   smallLink: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSoft },
   filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, backgroundColor: colors.surface, paddingHorizontal: 14 },

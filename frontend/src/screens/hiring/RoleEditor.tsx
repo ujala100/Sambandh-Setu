@@ -1689,7 +1689,7 @@ const styles = StyleSheet.create({
   checkItem: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingVertical: 6 },
   goLink: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 28 },
   dupRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, paddingHorizontal: 4, borderRadius: radius.sm, minHeight: 48 },
-  previewTitle: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: colors.navy },
+  previewTitle: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 36, color: colors.text },
   previewHeading: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.text },
   langChip: { minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
   langChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },

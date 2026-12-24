@@ -44,26 +44,45 @@ export const FOOTER_LINKS: { label: string; slug: string }[] = [
   { label: 'Terms of Service', slug: 'terms' },
 ];
 
-export function MarketingHeader({ active = 'Home' }: { active?: string }) {
+/**
+ * Public site header. `active` underlines one link ('Careers' on the careers pages). `actions`
+ * replaces the Login and Get started buttons (the careers pages show their own sign-in there).
+ */
+export function MarketingHeader({ active = 'Home', actions }: { active?: string; actions?: React.ReactNode }) {
   const nav = useNavigation<any>();
   const { width } = useLayout();
+  // Signed-in members have no home page route (the careers pages are open to them): their header
+  // leads back to the app instead of to sections of the home page.
+  const names: string[] = (nav.getState?.()?.routeNames as string[] | undefined) || [];
+  const publicSite = names.length === 0 || names.includes('Landing');
+  const items: { label: string; go: () => void }[] = publicSite ? [
+    ...HEADER_LINKS.map(({ label, section }) => ({ label, go: () => nav.navigate('Landing', { section }) })),
+    { label: 'Careers', go: () => nav.navigate('CareersHome') },
+  ] : [
+    ...(names.includes('Main') ? [{ label: 'Back to Sambandh', go: () => nav.navigate('Main') }] : []),
+    { label: 'Careers', go: () => nav.navigate('CareersHome') },
+  ];
+  const home = () => nav.navigate(publicSite ? 'Landing' : names.includes('Main') ? 'Main' : 'CareersHome');
   return (
     <View style={styles.header} role="banner">
-      <Pressable onPress={() => nav.navigate('Landing')} accessibilityRole="link" accessibilityLabel="Sambandh Setu home"><Logo /></Pressable>
+      <Pressable onPress={home} accessibilityRole="link" accessibilityLabel="Sambandh Setu home"><Logo /></Pressable>
       {width >= 1100 ? (
-        <View style={styles.links} role="navigation" accessibilityLabel="Home page sections">
-          {HEADER_LINKS.map(({ label, section }) => (
-            <Pressable key={label} onPress={() => nav.navigate('Landing', { section })} accessibilityRole="link" accessibilityState={{ selected: active === label }}
+        <View style={styles.links} role="navigation" accessibilityLabel="Site">
+          {items.map(({ label, go }) => (
+            <Pressable key={label} onPress={go} accessibilityRole="link" accessibilityState={{ selected: active === label }}
               style={({ hovered }: any) => [styles.link, active === label && styles.linkOn, hovered && active !== label && styles.linkHover]}>
               <Text style={[styles.linkText, active === label && { color: colors.primaryText, fontFamily: fonts.semibold }]}>{label}</Text>
             </Pressable>
           ))}
-          <Link href="/careers" action={StackActions.push('CareersHome')} style={[styles.link, styles.linkText] as any}>Careers</Link>
         </View>
       ) : <View style={{ flex: 1 }} />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
-        <Button title="Login" variant="outline" full={false} size="sm" onPress={() => nav.navigate('Login')} style={{ minWidth: 110 }} />
-        <Button title="Get started" full={false} size="sm" arrow onPress={() => nav.navigate('SignUp')} style={{ minWidth: 130 }} />
+        {actions ?? (
+          <>
+            <Button title="Login" variant="outline" full={false} size="sm" onPress={() => nav.navigate('Login')} style={{ minWidth: 110 }} />
+            <Button title="Get started" full={false} size="sm" arrow onPress={() => nav.navigate('SignUp')} style={{ minWidth: 130 }} />
+          </>
+        )}
       </View>
     </View>
   );
@@ -73,7 +92,10 @@ export function MarketingHeader({ active = 'Home' }: { active?: string }) {
  * Public site footer. Links are real links on the web (href = the article's stable address, e.g.
  * /terms) and open the page in the app.
  */
-export function MarketingFooter() {
+export function MarketingFooter({ links }: {
+  /** Extra links shown first, e.g. the careers pages' own links: { label, href, screen, params }. */
+  links?: { label: string; href: string; screen: string; params?: Record<string, unknown> }[];
+} = {}) {
   return (
     <View style={styles.footer} role="contentinfo">
       <View style={styles.footerWrap}>
@@ -85,10 +107,13 @@ export function MarketingFooter() {
           </View>
         </View>
         <View style={styles.footerLinks} role="navigation" accessibilityLabel="Help and policies">
+          {(links || []).map(({ label, href, screen, params }) => (
+            <Link key={label} href={href} action={StackActions.push(screen, params)} style={styles.footLink}>{label}</Link>
+          ))}
           {FOOTER_LINKS.map(({ label, slug }) => (
             <Link key={slug} href={articlePathForSlug(slug) || `/info/${slug}`} action={StackActions.push('Info', { slug })} style={styles.footLink}>{label}</Link>
           ))}
-          <Link href="/careers" action={StackActions.push('CareersHome')} style={styles.footLink}>Careers</Link>
+          {links ? null : <Link href="/careers" action={StackActions.push('CareersHome')} style={styles.footLink}>Careers</Link>}
         </View>
       </View>
     </View>

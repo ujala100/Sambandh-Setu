@@ -178,14 +178,17 @@ export function useAnchors(prefix: string) {
  * CareersLayout for a page that scrolls to anchors. The web keeps the layout's own scrolling; the apps
  * get a scroll view this page controls (same padding and footer as CareersLayout).
  */
-export function CareersPage({ children, active, scrollRef, footer = true }: {
+export function CareersPage({ children, active, scrollRef, footer = true, hero }: {
   children: React.ReactNode; active?: 'home' | 'jobs' | 'how' | 'me' | 'auth'; scrollRef: React.RefObject<ScrollViewInstance | null>; footer?: boolean;
+  /** Full-width band above the content (see CareersLayout). */
+  hero?: React.ReactNode;
 }) {
   const { gutter } = useLayout();
-  if (Platform.OS === 'web') return <CareersLayout active={active} footer={footer}>{children}</CareersLayout>;
+  if (Platform.OS === 'web') return <CareersLayout active={active} footer={footer} hero={hero}>{children}</CareersLayout>;
   return (
     <CareersLayout active={active} scroll={false} padded={false}>
       <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+        {hero}
         <View style={{ width: '100%', paddingHorizontal: gutter, paddingTop: space.lg }}>{children}</View>
         {footer ? <CareersFooter /> : null}
       </ScrollView>

@@ -6,11 +6,16 @@ import { useNavigation } from '@react-navigation/native';
 import { colors, fonts, radius, space } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
 import { useAuth } from '../../context/AuthContext';
-import { FOOTER_LINKS } from '../../layout/AuthLayout';
+import { MarketingFooter, MarketingHeader } from '../../layout/AuthLayout';
 import { Button, EmptyState, IconName, Loading, LogoMark, Sheet } from '../../ui';
 import { useCareers, useStaff } from '../CareersContext';
 import type { HiringPermission, StaffMe } from '../types';
 import { NavLink } from './Bits';
+
+/** Page background of the public careers pages: white, as on the home page. */
+export const PAGE_BG = '#FFFFFF';
+/** The home page's light blue band, used behind careers page heroes. */
+export const BAND_BG = '#F1F6FE';
 
 /** Width of careers page content on desktop. */
 export const CONTENT_MAX = 1180;
@@ -20,7 +25,7 @@ type NavItem = { label: string; screen: string; params?: Record<string, unknown>
 function Brand({ compact }: { compact?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <LogoMark size={compact ? 30 : 34} />
+      <LogoMark size={compact ? 32 : 36} />
       <View>
         <Text style={styles.brand}>Sambandh Setu</Text>
         <Text style={styles.brandSub}>Careers</Text>
@@ -29,13 +34,23 @@ function Brand({ compact }: { compact?: boolean }) {
   );
 }
 
+/** Links the careers pages add to the site footer. */
+const CAREERS_FOOTER_LINKS = [
+  { label: 'Careers', href: '/careers', screen: 'CareersHome' },
+  { label: 'Open roles', href: '/careers/jobs', screen: 'CareersJobs' },
+  { label: 'How we hire', href: '/careers?section=how', screen: 'CareersHome', params: { section: 'how' } },
+  { label: 'Candidate privacy notice', href: '/careers/privacy', screen: 'CareersPrivacy' },
+];
+
 /**
- * Frame for public and candidate careers pages: careers header (Jobs, How we hire, Your applications or
- * Sign in, Hiring console for staff, a link back to Sambandh) and footer. `scroll={false}` hands
- * scrolling to the page (the jobs split view scrolls each column on its own).
+ * Frame for public and candidate careers pages. On desktop it is the site's own header (Careers
+ * underlined; Sign in or Your applications, the hiring console for staff, and Open roles on the right)
+ * and the site footer, so careers reads as part of sambandh.online. Phones get a compact header with
+ * a menu. `hero` is a full-width band above the page content. `scroll={false}` hands scrolling to the
+ * page (the jobs split view scrolls each column on its own).
  */
-export function CareersLayout({ children, scroll = true, active, maxWidth = CONTENT_MAX, footer = true, padded = true }: {
-  children: React.ReactNode; scroll?: boolean; active?: 'home' | 'jobs' | 'how' | 'me' | 'auth'; maxWidth?: number; footer?: boolean; padded?: boolean;
+export function CareersLayout({ children, scroll = true, active, maxWidth = CONTENT_MAX, footer = true, padded = true, hero }: {
+  children: React.ReactNode; scroll?: boolean; active?: 'home' | 'jobs' | 'how' | 'me' | 'auth'; maxWidth?: number; footer?: boolean; padded?: boolean; hero?: React.ReactNode;
 }) {
   const nav = useNavigation<any>();
   const { wide, gutter } = useLayout();
@@ -45,48 +60,45 @@ export function CareersLayout({ children, scroll = true, active, maxWidth = CONT
   const [menu, setMenu] = useState(false);
 
   const links: NavItem[] = [
-    { label: 'Jobs', screen: 'CareersJobs', icon: 'briefcase-outline', match: ['jobs'] },
+    { label: 'Open roles', screen: 'CareersJobs', icon: 'briefcase-outline', match: ['jobs'] },
     { label: 'How we hire', screen: 'CareersHome', params: { section: 'how' }, icon: 'people-outline', match: ['how'] },
     account
       ? { label: 'Your applications', screen: 'CareersDashboard', icon: 'document-text-outline', match: ['me'] }
       : { label: 'Sign in', screen: 'CareersSignIn', icon: 'log-in-outline', match: ['auth'] },
     ...(staff ? [{ label: 'Hiring console', screen: 'ConsoleHome', icon: 'shield-half-outline' as IconName, match: [] }] : []),
   ];
-  const sambandh = user ? { label: 'Back to Sambandh', screen: 'Main' } : { label: 'Sambandh Setu', screen: 'Landing' };
+  const sambandh = user ? { label: 'Back to Sambandh', screen: 'Main' } : { label: 'Sambandh Setu home', screen: 'Landing' };
 
-  const header = (
+  const actions = (
+    <>
+      {staff ? <Button title="Hiring console" variant="outline" full={false} size="sm" onPress={() => nav.navigate('ConsoleHome')} style={{ minWidth: 140 }} /> : null}
+      {account
+        ? <Button title="Your applications" variant="outline" full={false} size="sm" onPress={() => nav.navigate('CareersDashboard')} style={{ minWidth: 150 }} />
+        : <Button title="Sign in" variant="outline" full={false} size="sm" onPress={() => nav.navigate('CareersSignIn')} style={{ minWidth: 110 }} />}
+      <Button title="Open roles" full={false} size="sm" arrow onPress={() => nav.navigate('CareersJobs')} style={{ minWidth: 130 }} />
+    </>
+  );
+
+  const header = wide ? <MarketingHeader active="Careers" actions={actions} /> : (
     <View style={[styles.header, { paddingHorizontal: gutter }]} role="banner">
       <View style={[styles.headerInner, { maxWidth }]}>
-        <Pressable onPress={() => nav.navigate('CareersHome')} accessibilityRole="link" accessibilityLabel="Sambandh Setu Careers home"><Brand compact={!wide} /></Pressable>
-        {wide ? (
-          <View style={styles.links} role="navigation" accessibilityLabel="Careers">
-            {links.map((l) => {
-              const on = !!active && l.match.includes(active);
-              return (
-                <NavLink key={l.label} screen={l.screen} params={l.params} accessibilityLabel={l.label}
-                  style={[styles.link, on && styles.linkOn]}>
-                  <Text style={[styles.linkText, on && { color: colors.primaryText, fontFamily: fonts.semibold }]}>{l.label}</Text>
-                </NavLink>
-              );
-            })}
-            <View style={styles.sep} />
-            <NavLink screen={sambandh.screen} style={styles.link}><Text style={[styles.linkText, { color: colors.muted }]}>{sambandh.label}</Text></NavLink>
-          </View>
-        ) : (
-          <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Open the careers menu" style={styles.menuBtn}>
-            <Ionicons name="menu" size={24} color={colors.text} />
-          </Pressable>
-        )}
+        <Pressable onPress={() => nav.navigate('CareersHome')} accessibilityRole="link" accessibilityLabel="Sambandh Setu Careers home"><Brand compact /></Pressable>
+        <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Open the careers menu" style={styles.menuBtn}>
+          <Ionicons name="menu" size={24} color={colors.text} />
+        </Pressable>
       </View>
       <Sheet visible={menu} onClose={() => setMenu(false)} title="Careers">
         <View style={{ gap: 4, paddingBottom: space.lg }}>
-          {[...links, { ...sambandh, icon: 'heart-outline' as IconName, match: [] }].map((l) => (
-            <Pressable key={l.label} onPress={() => { setMenu(false); nav.navigate(l.screen, (l as NavItem).params); }} accessibilityRole="link"
-              style={({ pressed }: any) => [styles.menuItem, pressed && { backgroundColor: colors.primarySoft }]}>
-              <Ionicons name={(l as NavItem).icon} size={20} color={colors.primary} />
-              <Text style={styles.menuText}>{l.label}</Text>
-            </Pressable>
-          ))}
+          {[...links, { ...sambandh, icon: 'heart-outline' as IconName, match: [] }].map((l) => {
+            const on = !!active && (l as NavItem).match.includes(active);
+            return (
+              <Pressable key={l.label} onPress={() => { setMenu(false); nav.navigate(l.screen, (l as NavItem).params); }} accessibilityRole="link" accessibilityState={{ selected: on }}
+                style={({ pressed }: any) => [styles.menuItem, (pressed || on) && { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name={(l as NavItem).icon} size={20} color={colors.primary} />
+                <Text style={styles.menuText}>{l.label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
       </Sheet>
     </View>
@@ -100,48 +112,26 @@ export function CareersLayout({ children, scroll = true, active, maxWidth = CONT
 
   const content = scroll ? (
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      {hero}
       {body}
       {footer ? <CareersFooter /> : null}
     </ScrollView>
-  ) : body;
+  ) : <>{hero}{body}</>;
 
   const Wrap: any = Platform.OS === 'web' ? View : SafeAreaView;
   return (
-    <Wrap style={{ flex: 1, backgroundColor: colors.bg }} {...(Platform.OS === 'web' ? {} : { edges: ['top', 'left', 'right'] })}>
+    <Wrap style={{ flex: 1, backgroundColor: PAGE_BG }} {...(Platform.OS === 'web' ? {} : { edges: ['top', 'left', 'right'] })}>
       {header}
       {content}
     </Wrap>
   );
 }
 
+/** The site footer with the careers links first. */
 export function CareersFooter() {
-  const { gutter, wide } = useLayout();
   return (
-    <View style={[styles.footer, { paddingHorizontal: gutter }]} role="contentinfo">
-      <View style={{ width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center', gap: space.lg }}>
-        <View style={{ flexDirection: wide ? 'row' : 'column', gap: space.xl }}>
-          <View style={{ flex: 1, gap: 8 }}>
-            <Brand compact />
-            <Text style={styles.footNote}>Your careers account is separate from any Sambandh dating account. Applying for a job never creates or changes a dating profile.</Text>
-          </View>
-          <View style={{ flex: 1, gap: 10 }} role="navigation" accessibilityLabel="Careers links">
-            <Text style={styles.footHead}>Careers</Text>
-            <NavLink screen="CareersJobs" style={styles.footLink}><Text style={styles.footLinkText}>Open roles</Text></NavLink>
-            <NavLink screen="CareersHome" params={{ section: 'how' }} style={styles.footLink}><Text style={styles.footLinkText}>How we hire</Text></NavLink>
-            <NavLink screen="CareersPrivacy" style={styles.footLink}><Text style={styles.footLinkText}>Candidate privacy notice</Text></NavLink>
-            <NavLink screen="CareersHome" params={{ section: 'report' }} style={styles.footLink}><Text style={styles.footLinkText}>Report a suspicious listing</Text></NavLink>
-          </View>
-          <View style={{ flex: 1, gap: 10 }} role="navigation" accessibilityLabel="Policies">
-            <Text style={styles.footHead}>Sambandh Setu</Text>
-            {FOOTER_LINKS.filter((l) => ['about', 'privacy-policy', 'terms', 'support'].includes(l.slug)).map((l) => (
-              <NavLink key={l.slug} screen="Info" params={{ slug: l.slug }} style={styles.footLink} accessibilityLabel={l.label}>
-                <Text style={styles.footLinkText}>{l.label}</Text>
-              </NavLink>
-            ))}
-          </View>
-        </View>
-        <Text style={styles.footNote}>© {new Date().getFullYear()} Sambandh Setu. We never ask applicants to pay for anything, and we never ask for ID documents or bank details in an application.</Text>
-      </View>
+    <View style={{ marginTop: space.x4 }}>
+      <MarketingFooter links={CAREERS_FOOTER_LINKS} />
     </View>
   );
 }
@@ -298,23 +288,13 @@ export function NotStaff() {
 }
 
 const styles = StyleSheet.create({
-  brand: { fontFamily: fonts.display, fontSize: 18, lineHeight: 21, color: colors.navy },
-  brandSub: { fontFamily: fonts.semibold, fontSize: 11.5, letterSpacing: 1.4, textTransform: 'uppercase', color: colors.primaryText },
+  brand: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 22, color: colors.primary },
+  brandSub: { fontFamily: fonts.regular, fontSize: 11, color: colors.muted, marginTop: 1 },
   header: { backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: colors.border, zIndex: 10 },
   headerInner: { width: '100%', alignSelf: 'center', minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  links: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  link: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.input },
-  linkOn: { backgroundColor: colors.primarySoft },
-  linkText: { fontFamily: fonts.medium, fontSize: 14.5, color: colors.text },
-  sep: { width: 1, height: 24, backgroundColor: colors.border, marginHorizontal: 8 },
   menuBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 12, borderRadius: radius.input },
   menuText: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
-  footer: { marginTop: space.x4, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: space.xxl },
-  footHead: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
-  footLink: { alignSelf: 'flex-start', minHeight: 28, justifyContent: 'center' },
-  footLinkText: { fontFamily: fonts.regular, fontSize: 14, color: colors.textSoft },
-  footNote: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.muted },
   title: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 32, color: colors.text },
   subtitle: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.muted },
   back: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32 },

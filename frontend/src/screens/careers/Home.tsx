@@ -6,7 +6,7 @@ import { useLayout } from '../../hooks/useLayout';
 import { Chip, IconName, SelectField, TextLink } from '../../ui';
 import { Careers, errorMessage } from '../../careers/api';
 import { SITE, useDocumentMeta } from '../../careers/meta';
-import { Button, CareersLayout, ErrorState, NavLink, Panel, Paused, RoleCard, SearchBar, Section, Skeleton, careersStyles, isPaused } from '../../careers/ui';
+import { BAND_BG, CONTENT_MAX, CareersLayout, ErrorState, NavLink, Panel, Paused, RoleCard, SearchBar, Section, Skeleton, careersStyles, isPaused } from '../../careers/ui';
 import { CareersPage, careersOverview, useAnchors, useRemote } from '../../careers/ui/public-kit';
 
 /** What the product does, in the app's own terms (no claims beyond what it does). */
@@ -49,8 +49,8 @@ function MailLink({ email }: { email: string }) {
 }
 
 export function CareersHome({ route, navigation }: any) {
-  const section: 'how' | 'report' | undefined = route.params?.section === 'how' || route.params?.section === 'report' ? route.params.section : undefined;
-  const { wide, tablet } = useLayout();
+  const section: 'how' | undefined = route.params?.section === 'how' ? 'how' : undefined;
+  const { wide, tablet, gutter } = useLayout();
   const cols = wide ? 3 : tablet ? 2 : 1;
   const overview = useRemote(() => careersOverview.get(), 'overview');
   const latest = useRemote(() => Careers.searchRoles({ sort: 'newest', pageSize: 6 }), 'latest');
@@ -65,7 +65,7 @@ export function CareersHome({ route, navigation }: any) {
     canonical: `${SITE}/careers`,
   });
 
-  // /careers?section=how or =report: once the counts above have loaded (they change the layout), scroll there.
+  // /careers?section=how: once the counts above have loaded (they change the layout), scroll there.
   // The parameter is then cleared, so the same link scrolls again next time.
   const settled = !overview.loading && !latest.loading;
   useEffect(() => {
@@ -86,19 +86,18 @@ export function CareersHome({ route, navigation }: any) {
 
   if (isPaused(overview.error) || isPaused(latest.error)) return <CareersLayout active="home"><Paused /></CareersLayout>;
 
-  return (
-    <CareersPage active="home" scrollRef={scrollRef}>
-      {/* Mission and search */}
-      <View {...anchor('top')} style={[styles.hero, wide && { paddingVertical: space.x3 }]}>
-        <View style={{ maxWidth: 760, gap: space.md }}>
+  const hero = (
+    <View {...anchor('top')} style={styles.band}>
+      <View style={[styles.bandInner, { paddingHorizontal: gutter, paddingTop: wide ? 56 : space.xl, paddingBottom: wide ? 48 : space.xl }]}>
+        <View style={{ maxWidth: 900, gap: space.md }}>
           <Text style={styles.eyebrow}>Careers at Sambandh Setu</Text>
-          <Text style={[careersStyles.h1, !wide && { fontSize: 30, lineHeight: 38 }]} accessibilityRole="header">Join the team behind Sambandh Setu</Text>
-          <Text style={[careersStyles.body, { fontSize: 16, lineHeight: 25 }]}>
+          <Text style={[styles.h1, !wide && { fontSize: 32, lineHeight: 40 }]} accessibilityRole="header">Join the team behind Sambandh Setu</Text>
+          <Text style={styles.lead}>
             Sambandh Setu is a relationship and dating platform for adults looking for meaningful, compatible connections. This is where people join the team that builds and runs it.
           </Text>
         </View>
         <View style={[styles.searchPanel, wide && { maxWidth: 860 }]} accessibilityLabel="Search open roles">
-          <SearchBar value={q} onChangeText={setQ} onSubmit={search} placeholder="Job title, skill or team" label="Keywords" buttonLabel="Search roles" />
+          <SearchBar value={q} onChangeText={setQ} onSubmit={search} placeholder="Job title, skill or team" label="Keywords" buttonLabel={tablet ? 'Search roles' : 'Search'} />
           <View style={{ flexDirection: tablet ? 'row' : 'column', alignItems: tablet ? 'center' : 'stretch', gap: space.md, marginTop: space.md }}>
             <View style={{ width: tablet ? 280 : '100%', marginBottom: -space.lg }}>
               <SelectField title="Location" value={country} options={places} onChange={setCountry} placeholder="Location" icon="location-outline" />
@@ -113,14 +112,18 @@ export function CareersHome({ route, navigation }: any) {
             ov.openRoles > 0 ? (
               <TextLink title={`See all ${ov.openRoles} open ${ov.openRoles === 1 ? 'role' : 'roles'}`} arrow onPress={() => navigation.navigate('CareersJobs')} />
             ) : (
-              <Text style={careersStyles.meta}>There are no open roles right now.</Text>
+              <Text style={careersStyles.body}>There are no open roles right now. When we are hiring, the roles are listed here.</Text>
             )
           ) : null}
         </View>
       </View>
+    </View>
+  );
 
-      {/* Open roles by area */}
-      <View {...anchor('areas')}>
+  return (
+    <CareersPage active="home" scrollRef={scrollRef} hero={hero}>
+      {/* Open roles by area (left out while nothing is open: the hero already says so) */}
+      {overview.loading || overview.error || families.length ? <View {...anchor('areas')}>
         <Section title="Open roles by area">
           {overview.loading ? (
             <View style={styles.grid}>
@@ -140,14 +143,9 @@ export function CareersHome({ route, navigation }: any) {
                 </Pressable>
               ))}
             </View>
-          ) : (
-            <Panel>
-              <Text style={careersStyles.h3}>There are no open roles right now</Text>
-              <Text style={[careersStyles.body, { marginTop: 4 }]}>When we are hiring, the roles are listed on this page.</Text>
-            </Panel>
-          )}
+          ) : null}
         </Section>
-      </View>
+      </View> : null}
 
       {/* Latest open roles */}
       {roles.length || (latest.loading && (overview.loading || (ov?.openRoles || 0) > 0)) || (latest.error && !overview.error) ? (
@@ -257,43 +255,26 @@ export function CareersHome({ route, navigation }: any) {
         </Section>
       </View>
 
-      {/* Reporting a suspicious listing */}
-      <View {...anchor('report')}>
-        <Section title="Report a suspicious listing">
-          <Panel style={{ gap: space.sm }}>
-            <Text style={careersStyles.body}>
-              We never ask applicants for money, and our applications never ask for ID documents or bank details. If a listing asks for any of these, or looks fake or wrong, please report it.
-            </Text>
-            <Text style={careersStyles.body}>
-              Open the role and choose “Report this listing”. You don't need a careers account to do this.
-            </Text>
-            <Text style={careersStyles.body}>
-              If someone contacts you about a job at Sambandh Setu, check that the role is listed on this site before you share anything.
-              {contact ? ' You can also email ' : ''}
-              {contact ? <MailLink email={contact} /> : null}
-              {contact ? '.' : ''}
-            </Text>
-            <Button title="Browse open roles" variant="outline" full={false} icon="briefcase-outline" onPress={() => navigation.navigate('CareersJobs')} style={{ marginTop: space.sm }} />
-          </Panel>
-        </Section>
-      </View>
     </CareersPage>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { paddingVertical: space.xl, marginBottom: space.lg },
-  eyebrow: { fontFamily: fonts.semibold, fontSize: 12.5, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.primaryText },
+  band: { backgroundColor: BAND_BG, borderBottomWidth: 1, borderBottomColor: '#E3EAF5' },
+  bandInner: { width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center' },
+  eyebrow: { fontFamily: fonts.semibold, fontSize: 12.5, letterSpacing: 1, textTransform: 'uppercase', color: colors.primaryText },
+  h1: { fontFamily: fonts.bold, fontSize: 46, lineHeight: 54, color: colors.text, letterSpacing: -0.5 },
+  lead: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 28, color: colors.textSoft, maxWidth: 640 },
   searchPanel: { marginTop: space.xl, padding: space.lg, backgroundColor: '#FFFFFF', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg, gap: 6 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg, gap: 6 },
   cardHover: { borderColor: colors.primaryLine, backgroundColor: '#FFFFFF' },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.text },
   cardCount: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.primaryText },
-  area: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg },
+  area: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg },
   principle: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', paddingVertical: space.sm },
   iconDot: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  step: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg },
+  step: { backgroundColor: '#FFFFFF', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg },
   stepNum: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   stepNumText: { fontFamily: fonts.bold, fontSize: 14, color: '#fff' },
 });

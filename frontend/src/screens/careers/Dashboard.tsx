@@ -559,12 +559,12 @@ function SignOutSection() {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.lg },
-  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 36, color: colors.navy },
+  title: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 36, color: colors.text },
   appTitle: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22, color: colors.text },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
   badgeText: { fontFamily: fonts.semibold, fontSize: 12, color: '#fff' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.md },
-  list: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  list: { backgroundColor: '#FFFFFF', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, padding: space.lg },
   noteBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
   noteTitle: { fontFamily: fonts.semibold, fontSize: 14.5, lineHeight: 21, color: colors.text },

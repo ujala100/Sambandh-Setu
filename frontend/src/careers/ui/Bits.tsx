@@ -309,7 +309,7 @@ export function NavLink({ screen, params, children, style, accessibilityLabel }:
 }
 
 export const careersStyles = StyleSheet.create({
-  h1: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42, color: colors.navy },
+  h1: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 42, color: colors.text },
   h2: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 30, color: colors.text },
   h3: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 24, color: colors.text },
   body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: colors.textSoft },
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   meta: careersStyles.meta,
   caption: careersStyles.caption,
   body: careersStyles.body,
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg },
+  card: { backgroundColor: '#FFFFFF', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg },
   cardOn: { borderColor: colors.primary, backgroundColor: '#FFFFFF', ...shadow.card },
   cardHover: { borderColor: colors.primaryLine, backgroundColor: '#FFFFFF' },
   cardTitle: { fontFamily: fonts.semibold, fontSize: 16.5, lineHeight: 22, color: colors.text },
@@ -337,11 +337,11 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontFamily: fonts.medium, fontSize: 13.5, color: colors.text },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, paddingLeft: 14, paddingRight: 5, minHeight: 50 },
-  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.text, minHeight: 44 },
+  searchInput: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 15, color: colors.text, minHeight: 44 },
   searchBtn: { backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
   searchBtnText: { fontFamily: fonts.semibold, fontSize: 14, color: '#fff' },
   sectionTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 19, lineHeight: 26, color: colors.text },
-  panel: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg },
+  panel: { backgroundColor: '#FFFFFF', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: space.lg },
   kvLabel: { fontFamily: fonts.semibold, fontSize: 13.5, lineHeight: 21, color: colors.muted },
   tlDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.mint, backgroundColor: colors.mint, marginTop: 4 },
   tlLine: { flex: 1, width: 2, backgroundColor: colors.border, marginTop: 2 },

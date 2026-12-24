@@ -284,12 +284,9 @@ function RoleBody({ role, onOpenRole, onLanguage, onReport, cta }: {
 
       {cta}
 
-      <Section title="Report this listing">
-        <Text style={careersStyles.body}>
-          If this listing asks you for money, ID documents or bank details, or something about it looks wrong, please tell us. Sambandh Setu never asks applicants for payment.
-        </Text>
-        <Button title="Report this listing" icon="flag-outline" variant="ghost" size="sm" full={false} onPress={onReport} style={{ marginTop: space.md }} />
-      </Section>
+      <Pressable onPress={onReport} accessibilityRole="button" style={{ alignSelf: 'flex-start', marginBottom: space.xl, minHeight: 32, justifyContent: 'center' }}>
+        <Text style={careersStyles.meta}>Report a problem with this listing</Text>
+      </Pressable>
 
       {role.similar?.length ? (
         <Section title="Similar roles">
