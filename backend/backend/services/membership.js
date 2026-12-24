@@ -111,7 +111,9 @@ const stepStates = async (userId, policy) => {
     const docUntil = doc ? addDays(doc.updated_at, policy.validityDays.identity) : null;
     const docValid = Boolean(doc && docUntil > now);
     const strong = await Mfa.hasConfirmedFactor(userId);
-    const smsAvailable = Boolean(process.env.SMS_PROVIDER);
+    // No text-message sender exists yet (auth config smsCodes: false), so the mobile step is not
+    // offered and never counts against anyone. Turn it on only together with phone codes.
+    const smsAvailable = false;
 
     const state = {
         email: { available: isEmailConfigured(), done: Boolean(user.email_verified), method: user.email_verified ? "email_code" : null, validUntil: null, unavailableReason: "Email codes are not available yet." },
