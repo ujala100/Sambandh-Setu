@@ -1,29 +1,38 @@
 import React, { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { PersonProfile, assetUrl } from '../api';
+import { useNavigation } from '@react-navigation/native';
+import { PersonPen, PersonProfile, assetUrl } from '../api';
+import { useLive } from '../context/LiveContext';
+import { FeatherIcon } from '../pen/FeatherIcon';
+import { serif } from '../pen/Markdown';
 import { colors, fonts, radius, space } from '../theme';
 import { useLayout } from '../hooks/useLayout';
-import { Card, EmptyState, InfoNote, KeyValue, Tag, UnderlineTabs } from '../ui';
+import { Button, Card, EmptyState, InfoNote, KeyValue, Tag, UnderlineTabs } from '../ui';
 import { LIFESTYLE, LIFESTYLE_ORDER } from '../content/forms';
 import { INTENTS } from '../content/forms';
 import { summarise } from './SchemaForm';
 import { cmToFeet, formatDate, nameAge } from '../utils/format';
 import { Reasons, VerifiedTick } from './People';
 
-export type ProfileTab = 'overview' | 'about' | 'lifestyle' | 'family';
+export type ProfileTab = 'overview' | 'about' | 'lifestyle' | 'family' | 'pen';
 
 /** Body of another member's profile (tabs from "view profile overview/about/lifestyle/family"). */
 export function ProfileDetail({ p, tab: initial = 'overview', compact, headerRight }: { p: PersonProfile; tab?: ProfileTab; compact?: boolean; headerRight?: React.ReactNode }) {
-  const [tab, setTab] = useState<ProfileTab>(initial);
+  // The Pen tab exists only when this member connected Pen with dating (and Pen is on).
+  const pen = useLive().on('pen') ? p.pen || null : null;
+  const [tab, setTab] = useState<ProfileTab>(initial === 'pen' && !pen ? 'overview' : initial);
   const pronoun = p.relation === 'connected' ? p.name : p.name;
+  const options: { key: ProfileTab; label: string }[] = [{ key: 'overview', label: 'Overview' }, { key: 'about', label: 'About' }, { key: 'lifestyle', label: 'Lifestyle' }, { key: 'family', label: 'Family' }];
+  if (pen) options.push({ key: 'pen', label: 'Pen' });
   return (
     <View>
-      <UnderlineTabs value={tab} onChange={setTab} options={[{ key: 'overview', label: 'Overview' }, { key: 'about', label: 'About' }, { key: 'lifestyle', label: 'Lifestyle' }, { key: 'family', label: 'Family' }]} style={{ marginBottom: space.lg }} />
-      {tab === 'overview' ? <Overview p={p} compact={compact} headerRight={headerRight} /> : null}
+      <UnderlineTabs value={tab} onChange={setTab} options={options} style={{ marginBottom: space.lg }} />
+      {tab === 'overview' ? <Overview p={p} compact={compact} headerRight={headerRight} pen={pen} /> : null}
       {tab === 'about' ? <About p={p} who={pronoun} /> : null}
       {tab === 'lifestyle' ? <Lifestyle p={p} /> : null}
       {tab === 'family' ? <FamilyTab p={p} /> : null}
+      {tab === 'pen' && pen ? <PenTab pen={pen} name={p.name} /> : null}
     </View>
   );
 }
@@ -40,7 +49,48 @@ function Fact({ icon, label, value }: { icon: any; label: string; value?: string
   );
 }
 
-function Overview({ p, compact, headerRight }: { p: PersonProfile; compact?: boolean; headerRight?: React.ReactNode }) {
+/** Up to three pieces the member chose to feature, each shown only if this reader may read it. */
+function FeaturedPen({ pen, title = 'Featured from Pen' }: { pen: PersonPen; title?: string }) {
+  const nav = useNavigation<any>();
+  if (!pen.featured.length) return null;
+  return (
+    <View style={styles.pen}>
+      <View style={styles.penHead}>
+        <FeatherIcon size={17} color={colors.navy} />
+        <Text style={styles.penHeadText}>{title}</Text>
+      </View>
+      {pen.featured.map((f, i) => (
+        <Pressable key={f.id} onPress={() => nav.navigate('PenPublication', { slug: f.path.split('/').pop() })} accessibilityRole="link"
+          style={({ hovered }: any) => [styles.penItem, i < pen.featured.length - 1 && styles.penRule, hovered && { backgroundColor: colors.bgTint }]}>
+          <Text style={styles.penKind}>{f.kindLabel}{f.readingMinutes > 1 ? `  ·  ${f.readingMinutes} min read` : ''}</Text>
+          {f.title ? <Text style={styles.penTitle} numberOfLines={2}>{f.title}</Text> : null}
+          <Text style={styles.penSummary} numberOfLines={3}>{f.summary}</Text>
+        </Pressable>
+      ))}
+      <Text style={styles.penLink} onPress={() => nav.navigate('PenAuthor', { handle: pen.handle })} accessibilityRole="link">View {pen.displayName}'s Pen</Text>
+    </View>
+  );
+}
+
+function PenTab({ pen, name }: { pen: PersonPen; name: string }) {
+  const nav = useNavigation<any>();
+  return (
+    <View>
+      <View style={styles.penHead}>
+        <FeatherIcon size={20} color={colors.navy} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.penName}>{pen.displayName}</Text>
+          <Text style={styles.muted}>@{pen.handle}{pen.publications ? `  ·  ${pen.publications} ${pen.publications === 1 ? 'publication you can read' : 'publications you can read'}` : ''}</Text>
+        </View>
+      </View>
+      <Text style={[styles.body, { marginTop: space.md }]}>{name} writes on Pen as {pen.displayName}. Pen is separate from dating: following or appreciating someone's writing never makes a match or opens a chat.</Text>
+      <FeaturedPen pen={pen} title="Featured" />
+      <Button title="View Pen" variant="outline" full={false} onPress={() => nav.navigate('PenAuthor', { handle: pen.handle })} style={{ marginTop: space.lg, alignSelf: 'flex-start' }} />
+    </View>
+  );
+}
+
+function Overview({ p, compact, headerRight, pen }: { p: PersonProfile; compact?: boolean; headerRight?: React.ReactNode; pen?: PersonPen | null }) {
   const { wide } = useLayout();
   const intent = INTENTS.find((i) => i.value === p.intent);
   return (
@@ -67,6 +117,7 @@ function Overview({ p, compact, headerRight }: { p: PersonProfile; compact?: boo
       {p.values.length || p.interests.length ? <View style={styles.tags}>{[...p.values, ...p.interests].slice(0, 6).map((t) => <Tag key={t} label={t} />)}</View> : null}
       {p.bio ? <View style={styles.quote}><Text style={styles.quoteMark}>“</Text><Text style={styles.quoteText}>{p.bio}</Text></View> : null}
       <Reasons reasons={p.reasons} title={p.relation === 'none' || p.relation === 'closed' ? 'Why this profile appears' : 'What you have in common'} />
+      {pen ? <FeaturedPen pen={pen} /> : null}
       <Card style={{ marginTop: space.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}><Ionicons name="information-circle-outline" size={18} color={colors.primary} /><Text style={styles.h}>At a glance</Text></View>
         <View style={styles.glance}>
@@ -200,4 +251,14 @@ const styles = StyleSheet.create({
   glanceValue: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.text },
   lsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   lsTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+  pen: { marginTop: space.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: 18, paddingVertical: 14 },
+  penHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  penHeadText: { fontFamily: fonts.semibold, fontSize: 11.5, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.navy },
+  penName: { fontFamily: serif, fontSize: 20, fontWeight: '700', color: colors.navy },
+  penItem: { paddingVertical: 12 },
+  penRule: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  penKind: { fontFamily: fonts.semibold, fontSize: 10.5, letterSpacing: 1, textTransform: 'uppercase', color: colors.muted },
+  penTitle: { fontFamily: serif, fontSize: 17, lineHeight: 23, fontWeight: '700', color: colors.navy, marginTop: 4 },
+  penSummary: { fontFamily: serif, fontSize: 14.5, lineHeight: 22, color: colors.textSoft, marginTop: 3 },
+  penLink: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.primaryText, marginTop: 6 },
 });

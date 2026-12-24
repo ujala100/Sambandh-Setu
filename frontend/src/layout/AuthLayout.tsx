@@ -6,6 +6,7 @@ import { Link, StackActions, useNavigation } from '@react-navigation/native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts, radius, shadow, space } from '../theme';
 import { useLayout } from '../hooks/useLayout';
+import { useLive } from '../context/LiveContext';
 import { articlePathForSlug } from '../content/articles';
 import { Button, IconName, Logo, LogoMark } from '../ui';
 
@@ -51,15 +52,19 @@ export const FOOTER_LINKS: { label: string; slug: string }[] = [
 export function MarketingHeader({ active = 'Home', actions }: { active?: string; actions?: React.ReactNode }) {
   const nav = useNavigation<any>();
   const { width } = useLayout();
+  // Pen is listed while the team has it switched on.
+  const pen = useLive().on('pen') ? [{ label: 'Pen', go: () => nav.navigate('PenHome') }] : [];
   // Signed-in members have no home page route (the careers pages are open to them): their header
   // leads back to the app instead of to sections of the home page.
   const names: string[] = (nav.getState?.()?.routeNames as string[] | undefined) || [];
   const publicSite = names.length === 0 || names.includes('Landing');
   const items: { label: string; go: () => void }[] = publicSite ? [
     ...HEADER_LINKS.map(({ label, section }) => ({ label, go: () => nav.navigate('Landing', { section }) })),
+    ...pen,
     { label: 'Careers', go: () => nav.navigate('CareersHome') },
   ] : [
     ...(names.includes('Main') ? [{ label: 'Back to Sambandh', go: () => nav.navigate('Main') }] : []),
+    ...pen,
     { label: 'Careers', go: () => nav.navigate('CareersHome') },
   ];
   const home = () => nav.navigate(publicSite ? 'Landing' : names.includes('Main') ? 'Main' : 'CareersHome');

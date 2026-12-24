@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useLive } from '../../context/LiveContext';
 import { space } from '../../theme';
 import { Button, Card, Group, InfoNote, ListRow, SelectField, ToggleRow, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
@@ -15,6 +16,7 @@ function useSet() {
 export function NotificationSettings({ navigation }: any) {
   const { settings } = useAuth();
   const set = useSet();
+  const penOn = useLive().on('pen');
   if (!settings) return null;
   const n = settings.notifications;
   return (
@@ -31,7 +33,8 @@ export function NotificationSettings({ navigation }: any) {
           <ToggleRow title="Messages" description="New chat messages" value={n.messages} onChange={(v) => set({ notifications: { messages: v } })} />
           <ToggleRow title="Journey updates" description="Stage completions and shared reflections" value={n.journey} onChange={(v) => set({ notifications: { journey: v } })} />
           <ToggleRow title="Family access" description="When a family member responds to your invitation" value={n.family} onChange={(v) => set({ notifications: { family: v } })} />
-          <ToggleRow title="Safety & verification" description="Verification results and safety notices" value={n.safety} onChange={(v) => set({ notifications: { safety: v } })} last />
+          <ToggleRow title="Safety & verification" description="Verification results and safety notices" value={n.safety} onChange={(v) => set({ notifications: { safety: v } })} last={!penOn} />
+          {penOn ? <ToggleRow title="Pen" description="Follows, responses, Pen connection requests, co-author invitations and a count of appreciations" value={n.pen !== false} onChange={(v) => set({ notifications: { pen: v } })} last /> : null}
         </View>
       </Group>
       <InfoNote text="Notifications appear in the app only. We do not send push notifications, emails or digests about activity. Decisions about your own account, such as a warning, are always shown." />

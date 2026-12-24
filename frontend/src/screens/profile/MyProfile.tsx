@@ -4,7 +4,12 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle } from 'react-native-svg';
 import { MeApi, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useLive } from '../../context/LiveContext';
 import { useLayout } from '../../hooks/useLayout';
+import { useLoad } from '../../hooks/useAsync';
+import { PenApi } from '../../pen/api';
+import { FeatherIcon } from '../../pen/FeatherIcon';
+import { serif } from '../../pen/Markdown';
 import { colors, fonts, radius, space } from '../../theme';
 import { Avatar, Button, Card, IconButton, InfoNote, KeyValue, ListRow, ProgressBar, Screen, StatePill, Tag, UnderlineTabs, useToast } from '../../ui';
 import { LIFESTYLE, LIFESTYLE_ORDER, PREFERENCES, PREFERENCE_ORDER, INTENTS } from '../../content/forms';
@@ -159,13 +164,70 @@ function openMissing(navigation: any, key: string) {
   navigation.navigate(screen, params);
 }
 
-type Tab = 'about' | 'lifestyle' | 'family' | 'preferences';
+type Tab = 'about' | 'lifestyle' | 'family' | 'preferences' | 'pen';
+
+/** Your Pen as it relates to your dating profile: whether they are connected, and what is featured. */
+function MyPenTab({ navigation }: any) {
+  const { data, error, loading, reload } = useLoad(() => PenApi.me());
+  const linked = !!data?.profile?.linkDating;
+  const { data: featured } = useLoad(() => (linked ? PenApi.featured() : Promise.resolve({ items: [] })), [linked]);
+  if (loading && !data) return <Card><Text style={styles.small}>Loading your Pen…</Text></Card>;
+  if (error && !data) return <Card><Text style={styles.body}>{error}</Text><Button title="Try again" variant="ghost" size="sm" full={false} onPress={reload} /></Card>;
+  const prof = data?.profile;
+  if (!prof) {
+    return (
+      <View style={{ gap: space.lg }}>
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}><FeatherIcon size={20} color={colors.navy} /><Text style={styles.h}>Pen</Text></View>
+          <Text style={styles.body}>Pen is where members share writing, ideas and work under a pen name. It is optional and separate from your dating profile: not using it never changes who sees you in dating.</Text>
+          <Button title="Open Pen" variant="outline" full={false} onPress={() => navigation.navigate('PenHome')} style={{ marginTop: space.md, alignSelf: 'flex-start' }} />
+        </Card>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: space.lg }}>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <FeatherIcon size={22} color={colors.navy} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.penName}>{prof.displayName}</Text>
+            <Text style={styles.small}>@{prof.handle}{data?.counts ? `  ·  ${data.counts.published} published  ·  ${data.counts.drafts} ${data.counts.drafts === 1 ? 'draft' : 'drafts'}` : ''}</Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: space.md }}>
+          <Button title="Open your Pen" variant="outline" size="sm" full={false} onPress={() => navigation.navigate('PenAuthor', { handle: prof.handle })} />
+          <Button title="Write" size="sm" full={false} onPress={() => navigation.navigate('PenCompose')} />
+          <Button title="Pen settings" variant="ghost" size="sm" full={false} onPress={() => navigation.navigate('PenSettings')} />
+        </View>
+      </Card>
+      <Card>
+        <Text style={styles.h}>{linked ? 'Connected with your dating profile' : 'Not connected with your dating profile'}</Text>
+        <Text style={[styles.body, { marginTop: 4 }]}>{linked
+          ? 'People who can already see your dating profile see a Pen tab on it and can open your dating profile from your Pen. Nobody else learns that you use dating.'
+          : 'Your Pen and your dating profile are not linked: Pen readers cannot reach your dating profile, and your dating profile shows nothing from Pen. You can change this in Pen settings.'}</Text>
+        {linked ? (
+          <View style={{ marginTop: space.md }}>
+            <Text style={styles.label}>Featured on your dating profile</Text>
+            {featured?.items.length ? featured.items.map((f) => (
+              <Pressable key={f.id} onPress={() => navigation.navigate('PenPublication', { slug: f.path.split('/').pop() })} accessibilityRole="link" style={{ paddingVertical: 8 }}>
+                <Text style={styles.penTitle}>{f.title || f.summary.slice(0, 80) || 'Untitled'}</Text>
+                <Text style={styles.small}>{f.kindLabel}  ·  {f.audienceLabel}</Text>
+              </Pressable>
+            )) : <Text style={styles.small}>Nothing featured. Choose up to three pieces in Pen settings.</Text>}
+          </View>
+        ) : null}
+      </Card>
+    </View>
+  );
+}
 
 /** Own profile tabs (About / Lifestyle / Family / Preferences). */
 export function MyProfileTabs({ route, navigation }: any) {
   const { user } = useAuth();
   const { wide } = useLayout();
-  const [tab, setTabState] = useState<Tab>(route.params?.tab || 'about');
+  const penOn = useLive().on('pen');
+  const [tab, setTabState] = useState<Tab>(route.params?.tab === 'pen' && !penOn ? 'about' : route.params?.tab || 'about');
   const setTab = (t: Tab) => { setTabState(t); navigation.setParams({ tab: t }); };
   if (!user) return null;
   const p = user.profile;
@@ -174,7 +236,8 @@ export function MyProfileTabs({ route, navigation }: any) {
 
   return (
     <Screen title={`${user.firstName}${p.age ? `, ${p.age}` : ''}`} variant="center" back="Main" maxWidth={900}>
-      <UnderlineTabs value={tab} onChange={setTab} options={[{ key: 'about', label: 'About' }, { key: 'lifestyle', label: 'Lifestyle' }, { key: 'family', label: 'Family' }, { key: 'preferences', label: 'Preferences' }]} style={{ marginBottom: space.lg }} />
+      <UnderlineTabs value={tab} onChange={setTab} options={[{ key: 'about', label: 'About' }, { key: 'lifestyle', label: 'Lifestyle' }, { key: 'family', label: 'Family' }, { key: 'preferences', label: 'Preferences' }, ...(penOn ? [{ key: 'pen' as Tab, label: 'Pen' }] : [])]} style={{ marginBottom: space.lg }} />
+      {tab === 'pen' ? <MyPenTab navigation={navigation} /> : null}
       {tab === 'about' ? (
         <View style={{ gap: space.lg }}>
           <Card>{head('About Me', 'person-outline', () => navigation.navigate('EditAbout'))}<Text style={styles.body}>{p.bio || 'Add a short introduction.'}</Text></Card>
@@ -277,5 +340,8 @@ const styles = StyleSheet.create({
   todo: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
   quick: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: 12, minHeight: 40, flexBasis: '31%' as any, flexGrow: 1 },
   quickText: { fontFamily: fonts.medium, fontSize: 13, color: colors.text, flex: 1 },
+  penName: { fontFamily: serif, fontSize: 19, fontWeight: '700', color: colors.navy },
+  penTitle: { fontFamily: serif, fontSize: 15.5, fontWeight: '700', color: colors.navy },
+  label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: colors.muted, marginBottom: 4 },
   prefIcon: { width: 46, height: 46, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 });

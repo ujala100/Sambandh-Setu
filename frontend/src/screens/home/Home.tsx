@@ -10,6 +10,7 @@ import { useLive, useLiveRefresh } from '../../context/LiveContext';
 import { fonts, radius, shadow, space } from '../../theme';
 import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, JourneyStepper, Screen, Skeleton } from '../../ui';
 import { greeting, nameAge } from '../../utils/format';
+import { FeatherIcon } from '../../pen/FeatherIcon';
 
 const HOME_COLORS = {
   background: '#F8F5E9',
@@ -52,7 +53,7 @@ export default function Home({ navigation }: any) {
   const { user } = useAuth();
   const { wide } = useLayout();
   const { data, error, loading, refreshing, refresh, reload } = useLoad(() => HomeApi.get());
-  const { snapshot } = useLive();
+  const { snapshot, on } = useLive();
   useLiveRefresh((s) => [s.requests.pending, s.messages.unread, s.notifications.latest], reload);
   const first = data?.firstName || user?.firstName || '';
 
@@ -78,6 +79,13 @@ export default function Home({ navigation }: any) {
         <Text style={styles.greet} accessibilityRole="header">{greeting()}, <Text style={styles.greetName}>{first}</Text></Text>
         <Text style={styles.greetSub}>Wishing you meaningful conversations and new possibilities today.</Text>
       </View>
+      {on('pen') ? (
+        <Pressable onPress={() => navigation.navigate('PenHome')} accessibilityRole="link" accessibilityLabel="Pen" hitSlop={4}
+          style={({ pressed }: any) => [styles.penEntry, pressed && { opacity: 0.7 }]}>
+          <FeatherIcon size={21} color={HOME_COLORS.heading} />
+          <Text style={styles.penEntryText}>Pen</Text>
+        </Pressable>
+      ) : null}
       <IconButton icon="notifications-outline" label={snapshot?.notifications.unread ? `Notifications, ${snapshot.notifications.unread} unread` : 'Notifications'} color={HOME_COLORS.heading} bg={HOME_COLORS.surface} badge={!!snapshot?.notifications.unread} onPress={() => navigation.navigate('Notifications')} />
       <Pressable onPress={() => navigation.navigate('Profile')} accessibilityRole="button" accessibilityLabel="My profile"><Avatar uri={user?.photoUrl} name={user?.name} size={40} tone="pink" /></Pressable>
     </View>
@@ -377,6 +385,8 @@ function HomeBackdrop() {
 }
 
 const styles = StyleSheet.create({
+  penEntry: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  penEntryText: { fontFamily: fonts.semibold, fontSize: 10.5, color: HOME_COLORS.heading, marginTop: 1 },
   mobileHead: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: space.xl, backgroundColor: HOME_COLORS.roseSoft, marginHorizontal: -16, marginTop: -16, padding: 16, paddingTop: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderBottomWidth: 1, borderColor: HOME_COLORS.roseLine },
   greet: { fontFamily: fonts.display, fontSize: 24, color: HOME_COLORS.heading },
   greetName: { color: HOME_COLORS.greenText },

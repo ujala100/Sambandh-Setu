@@ -17,7 +17,15 @@ const CATEGORY = {
     report_reviewed: "safety",
     support_reply: "safety",
     moderation_action: "safety",
-    appeal_decided: "safety"
+    appeal_decided: "safety",
+    // Pen: one switch for all of it (Settings > Notifications > Pen).
+    pen_follow: "pen",
+    pen_appreciation: "pen",
+    pen_response: "pen",
+    pen_reply: "pen",
+    pen_connection_request: "pen",
+    pen_connection_accepted: "pen",
+    pen_invite: "pen"
 };
 
 /**

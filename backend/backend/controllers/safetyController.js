@@ -6,7 +6,9 @@
  * the most serious reports first. An under-18 report also hides the reported profile from people
  * who are not connected with them until a moderator decides (reversible, not a suspension).
  */
+const crypto = require("crypto");
 const { getDb, generateId, nowIso } = require("../db");
+const { jwtSecret } = require("../middleware/requireAuth");
 const Users = require("../models/users");
 const Photos = require("../services/photos");
 const Safety = require("../services/safety");
@@ -15,36 +17,74 @@ const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 
 const REPORT_REASONS = Safety.REASON_LABELS;
-const CONTENT_TYPES = ["user", "message", "photo", "profile", "other"];
+const CONTENT_TYPES = ["user", "message", "photo", "profile", "pen_publication", "pen_response", "other"];
+const PEN_TYPES = ["pen_publication", "pen_response"];
 const SUPPORT_CATEGORIES = ["Account & Login", "Profile & Verification", "Connections & Chat", "Setu Guide", "Privacy & Safety", "Payments & Billing", "Other"];
 const PROBLEM_TYPES = ["Something isn't working", "App is slow or crashing", "Problem with my profile", "Problem with chat or connections", "Problem with verification", "Other"];
 
+/**
+ * People the member blocked. Someone blocked from Pen is listed by their pen name and handle, never
+ * by account name or id: a block must not reveal who is behind a pen name.
+ */
 const listBlocks = async (req, res) => {
-    const rows = await getDb().prepare("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ? ORDER BY created_at DESC").all(req.user.id);
+    const rows = await getDb().prepare("SELECT blocked_id, source, created_at FROM blocks WHERE blocker_id = ? ORDER BY created_at DESC").all(req.user.id);
     const items = [];
     for (const r of rows) {
         const u = await Users.findById(r.blocked_id);
-        if (u) items.push({ userId: u.id, name: u.display_name || Users.firstName(u), blockedAt: r.created_at });
+        if (!u) continue;
+        if (r.source === "pen") {
+            // `ref` lifts the block (DELETE /blocks/pen/:ref) even after the person leaves Pen.
+            const pen = await getDb().prepare("SELECT handle, display_name FROM pen_profiles WHERE user_id = ?").get(r.blocked_id);
+            items.push({ userId: null, ref: penBlockRef(req.user.id, r.blocked_id), handle: pen?.handle || null, name: pen?.display_name || "A former Pen member", source: "pen", blockedAt: r.created_at });
+        } else {
+            items.push({ userId: u.id, name: u.display_name || Users.firstName(u), source: "dating", blockedAt: r.created_at });
+        }
     }
     H.ok(res, { items });
+};
+
+/**
+ * One block, wherever it was made: hides both people from each other everywhere (dating and Pen).
+ * Pending interest requests are withdrawn and an active connection is paused (not deleted), so it
+ * can resume if the block is lifted. Pen follows, Pen connections and close-circle places end.
+ */
+const applyBlock = async (blockerId, targetId, source = "") => {
+    const db = getDb();
+    const now = nowIso();
+    await db.prepare("INSERT INTO blocks (blocker_id, blocked_id, source, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (blocker_id, blocked_id) DO NOTHING").run(blockerId, targetId, source, now);
+    await db.prepare("UPDATE connection_requests SET status = 'withdrawn', updated_at = ? WHERE pair_key = ? AND status = 'pending'").run(now, H.pairKey(blockerId, targetId));
+    await db.prepare("UPDATE connections SET status = 'paused', paused_by = ?, paused_at = ?, updated_at = ? WHERE pair_key = ? AND status = 'active'").run(blockerId, now, now, H.pairKey(blockerId, targetId));
+    await require("../services/access").forgetSavedBetween(blockerId, targetId); // saved-for-later entries end both ways
+    await db.prepare("DELETE FROM pen_follows WHERE (follower_id = ? AND followee_id = ?) OR (follower_id = ? AND followee_id = ?)").run(blockerId, targetId, targetId, blockerId);
+    await db.prepare("DELETE FROM pen_close_circle WHERE (owner_id = ? AND member_id = ?) OR (owner_id = ? AND member_id = ?)").run(blockerId, targetId, targetId, blockerId);
+    await db.prepare("UPDATE pen_connections SET status = 'withdrawn', responded_at = ? WHERE pair_key = ? AND status IN ('pending', 'accepted', 'declined')").run(now, H.pairKey(blockerId, targetId));
 };
 
 const block = async (req, res) => {
     const targetId = H.id(req.body?.userId, "userId");
     if (targetId === req.user.id) throw ApiError.badRequest("You cannot block yourself");
     if (!(await Users.findById(targetId))) throw ApiError.notFound("Member not found");
-    const db = getDb();
-    await db.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT (blocker_id, blocked_id) DO NOTHING").run(req.user.id, targetId, nowIso());
-    // Pending requests between the two are withdrawn; an active connection is paused (not deleted),
-    // so it can resume if the block is lifted.
-    await db.prepare("UPDATE connection_requests SET status = 'withdrawn', updated_at = ? WHERE pair_key = ? AND status = 'pending'").run(nowIso(), H.pairKey(req.user.id, targetId));
-    await db.prepare("UPDATE connections SET status = 'paused', paused_by = ?, paused_at = ?, updated_at = ? WHERE pair_key = ? AND status = 'active'").run(req.user.id, nowIso(), nowIso(), H.pairKey(req.user.id, targetId));
-    await require("../services/access").forgetSavedBetween(req.user.id, targetId); // saved-for-later entries end both ways
+    await applyBlock(req.user.id, targetId, "");
     H.ok(res, { blocked: true }, 201);
 };
 
 const unblock = async (req, res) => {
     await getDb().prepare("DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?").run(req.user.id, H.id(req.params.userId, "userId"));
+    H.ok(res, { blocked: false });
+};
+
+/** An opaque name for a block made from Pen, unique to the member who made it. */
+const penBlockRef = (blockerId, blockedId) => crypto.createHmac("sha256", jwtSecret())
+    .update(`pen-block:${blockerId}:${blockedId}`).digest("hex").slice(0, 32);
+
+/** DELETE /blocks/pen/:ref: lifts a block made from Pen without the app knowing the account behind it. */
+const unblockPen = async (req, res) => {
+    const ref = String(req.params.ref || "");
+    if (!/^[0-9a-f]{32}$/.test(ref)) throw ApiError.notFound("Block not found");
+    const rows = await getDb().prepare("SELECT blocked_id FROM blocks WHERE blocker_id = ? AND source = 'pen'").all(req.user.id);
+    const hit = rows.find((r) => crypto.timingSafeEqual(Buffer.from(penBlockRef(req.user.id, r.blocked_id)), Buffer.from(ref)));
+    if (!hit) throw ApiError.notFound("Block not found");
+    await getDb().prepare("DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?").run(req.user.id, hit.blocked_id);
     H.ok(res, { blocked: false });
 };
 
@@ -56,6 +96,13 @@ const report = async (req, res) => {
     let reportedUserId = b.userId ? H.id(b.userId, "userId") : null;
     if (reportedUserId === req.user.id) throw ApiError.badRequest("You cannot report yourself");
     let contentRef = H.str(b.contentRef, "contentRef", { max: 64, optional: true }) || null;
+    // Pen content: the author is found on the server (the app never knows account ids behind pen names).
+    if (PEN_TYPES.includes(contentType)) {
+        const author = contentRef ? await penAuthorFor(req.user, contentType, contentRef) : null;
+        if (!author) throw ApiError.notFound("This content is not available");
+        if (author === req.user.id) throw ApiError.badRequest("You cannot report your own work");
+        reportedUserId = author;
+    }
     // A reported message must be one the reporter received; its sender is the member reported.
     if (contentType === "message" && contentRef) {
         const sender = await messageSenderFor(req.user.id, contentRef);
@@ -73,11 +120,19 @@ const report = async (req, res) => {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`)
         .run(id, req.user.id, reportedUserId, contentType, contentRef, reason, details, JSON.stringify(photoIds), category, Safety.severityOf(category), now, now);
     await Safety.afterReport({ reportId: id, reportedUserId, category });
-    if (b.alsoBlock === true && reportedUserId) {
-        await getDb().prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT (blocker_id, blocked_id) DO NOTHING").run(req.user.id, reportedUserId, nowIso());
-        await require("../services/access").forgetSavedBetween(req.user.id, reportedUserId); // saved-for-later entries end both ways
-    }
+    if (b.alsoBlock === true && reportedUserId) await applyBlock(req.user.id, reportedUserId, PEN_TYPES.includes(contentType) ? "pen" : "");
     H.ok(res, { id, status: "open" }, 201);
+};
+
+/** Author of a Pen publication or response the reporter can read, or null. */
+const penAuthorFor = async (user, contentType, ref) => {
+    if (!/^[0-9a-f]{24}$/.test(ref)) return null;
+    const Audience = require("../services/pen/audience");
+    const viewer = await Audience.viewerOf(user);
+    if (contentType === "pen_publication") return (await Audience.readable(viewer, ref))?.author_id || null;
+    const r = await getDb().prepare("SELECT author_id, publication_id FROM pen_responses WHERE id = ? AND status = 'visible'").get(ref);
+    if (!r || !(await Audience.readable(viewer, r.publication_id))) return null;
+    return r.author_id;
 };
 
 /** Sender of a message in one of the member's chats (not their own message), or null. */
@@ -163,6 +218,6 @@ const createTicket = async (req, res) => {
 };
 
 module.exports = {
-    listBlocks, block, unblock, report, createTicket, submitAccountAppeal, listAppeals, submitAppeal,
+    listBlocks, block, unblock, unblockPen, penBlockRef, applyBlock, report, createTicket, submitAccountAppeal, listAppeals, submitAppeal,
     REPORT_REASONS, SUPPORT_CATEGORIES, PROBLEM_TYPES
 };

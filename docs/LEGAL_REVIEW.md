@@ -19,6 +19,7 @@ The public help and policy pages were rewritten on 2026-12-22 to describe only w
 | 9 | frontend/src/content/articles.ts | `community-guidelines`, `safety`, `safety-scams` | Enforcement wording (warnings, removals, appeals, the hold on a profile reported as under 18) follows the safety work in progress. The appeal screens are still being built by that work. Re-check the wording once it lands. |
 | 10 | frontend/src/content/articles.ts | `safety-helplines`; SAFETY_RESOURCES | Helpline numbers should be re-checked against official sources on a regular schedule. |
 | 11 | backend/backend/services/notify.js (owned by the safety work) | support_reply, report_reviewed | Support replies and report outcomes are not "essential" notifications, so a member who turns off In-app or Safety & verification notifications never sees them. The support page now tells members to keep both on. Suggest marking them essential: that is a product decision for the safety owner. |
+| 13 | backend/backend/services/safety.js | Guideline `original` ("Share your own work") and the report reason "Copyright or plagiarism" (Pen) | Wording about ownership, permission and credit, and how removals for copyright are handled, needs qualified review before it is relied on; a formal notice-and-takedown process is not built yet (W13). |
 | 12 | frontend/src/screens/settings/Help.tsx | Support categories | "Payments & Billing" was removed from the in-app list because the product takes no payments. The API still accepts the category; no backend change was made. |
 
 ## Wording rules used

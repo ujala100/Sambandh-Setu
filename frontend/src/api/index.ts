@@ -118,6 +118,20 @@ export type PersonProfile = Person & {
   /** Whether "Interested" can be sent now; `interestNote` says why not. */
   canSendInterest?: boolean;
   interestNote?: string | null;
+  /**
+   * Their Pen, only when they chose to connect Pen with their dating profile: handle, pen name and up
+   * to three featured publications this viewer may read. Followers and appreciation never change
+   * who sees whom in dating.
+   */
+  pen?: PersonPen | null;
+};
+
+export type PersonPen = {
+  handle: string;
+  displayName: string;
+  path: string;
+  publications: number;
+  featured: { id: string; slug: string; path: string; kind: string; kindLabel: string; title: string; summary: string; readingMinutes: number; publishedAt: string | null }[];
 };
 
 /** One page of the member's own Saved or Not interested list. Only they can see it. */
@@ -320,9 +334,11 @@ export const Notifications = {
 };
 
 export const Safety = {
-  blocks: () => api.get<{ items: { userId: string; name: string; blockedAt: string }[] }>('/blocks'),
+  /** People you blocked. Someone blocked from Pen is listed by pen name with an opaque `ref`, never by account. */
+  blocks: () => api.get<{ items: BlockedItem[] }>('/blocks'),
   block: (userId: string) => api.post('/blocks', { userId }),
   unblock: (userId: string) => api.del(`/blocks/${userId}`),
+  unblockPen: (ref: string) => api.del(`/blocks/pen/${encodeURIComponent(ref)}`),
   report: (b: { userId?: string; contentType?: string; contentRef?: string; reason: string; details?: string; images?: string[]; alsoBlock?: boolean }) => api.post<{ id: string }>('/reports', b),
   ticket: (b: { kind: 'support' | 'problem'; category: string; subject?: string; message: string }) => api.post<{ id: string; reference: string }>('/support/tickets', b),
   /** Your requests for review, and the decisions about your account you can still ask us to review. */
@@ -331,6 +347,8 @@ export const Safety = {
   /** For a suspended account (no session): the password proves the account is yours. */
   appealSuspension: (email: string, password: string, message: string) => api.post<AppealItem>('/appeals/account', { email, password, message }),
 };
+
+export type BlockedItem = { userId: string | null; ref?: string; handle?: string | null; name: string; source?: string; blockedAt: string };
 
 export type Guideline = { code: string; title: string; text: string };
 export type ModerationDecision = { id: string; action: 'warning' | 'content_removed' | 'suspended' | 'banned'; guideline: Guideline | null; status: string; createdAt: string };
@@ -371,7 +389,7 @@ export const Guide = {
 
 // ---------- Live features & realtime ----------
 
-export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'realtime_stream' | 'maintenance' | 'announcement';
+export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement';
 export type FeatureState = {
   features: Record<FeatureKey, boolean>;
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null;
@@ -435,7 +453,9 @@ export const AdminApi = {
   assignReport: (id: string, userId?: string | null) => api.post<{ id: string; status: string }>(`/admin/reports/${id}/assign`, userId === undefined ? {} : { userId }),
   addReportNote: (id: string, note: string) => api.post(`/admin/reports/${id}/notes`, { note }),
   escalateReport: (id: string, role: string | undefined, note: string) => api.post(`/admin/reports/${id}/escalate`, { role, note }),
-  closeReport: (id: string, b: { outcome: string; reason: string; guideline?: string; removePhoto?: boolean; removeBio?: boolean }) => api.post(`/admin/reports/${id}/close`, b),
+  /** The reported Pen publication or response (each look is written to the audit log). */
+  reportPen: (id: string) => api.get<AdminReportPen>(`/admin/reports/${id}/pen`),
+  closeReport: (id: string, b: { outcome: string; reason: string; guideline?: string; removePhoto?: boolean; removeBio?: boolean; removePen?: boolean }) => api.post(`/admin/reports/${id}/close`, b),
   warnMember: (id: string, guideline: string, reason: string) => api.post(`/admin/members/${id}/warn`, { guideline, reason }),
   setHold: (id: string, hold: boolean, note: string) => api.post(`/admin/members/${id}/hold`, { hold, note }),
   appeals: (status = 'pending') => api.get<{ items: AdminAppeal[] }>(`/admin/appeals${qs({ status })}`),
@@ -471,7 +491,7 @@ export type Severity = 'urgent' | 'high' | 'normal' | 'low';
 export type MemberSignals = { reports: number; reporters7d: number; reporters30d: number; reporters90d: number; upheld: number; repeat: boolean; onHold: boolean };
 export type AdminReport = {
   id: string; reason: string; details: string; contentType: string; status: 'open' | 'in_review' | 'escalated' | 'closed'; createdAt: string; updatedAt: string;
-  screenshots: number; category: string; categoryLabel: string; severity: Severity; repeat: boolean; hasMessage: boolean;
+  screenshots: number; category: string; categoryLabel: string; severity: Severity; repeat: boolean; hasMessage: boolean; hasPen?: boolean;
   assignedTo: { id: string; name: string } | null; escalatedTo: { key: string; name: string } | null; escalatedAt: string | null;
   outcome: string | null; outcomeLabel: string | null; outcomeReason: string; guideline: Guideline | null; closedAt: string | null;
   reporter: { id: string; name: string; email: string };
@@ -489,6 +509,12 @@ export type AdminReportDetail = AdminReport & {
   outcomes: { key: string; label: string; action: boolean }[];
   guidelines: { key: string; title: string; text: string }[];
   suggestedGuideline: string;
+};
+export type AdminReportPen = {
+  type: 'pen_publication' | 'pen_response';
+  response: { id: string; body: string; status: string; at: string } | null;
+  publication: { id: string; kind: string; title: string; body: string; audience: string; status: string; ownership: string; sourceCredit: string; aiAssistance: string; publishedAt: string | null; removedReason: string | null };
+  author: { handle: string; displayName: string } | null;
 };
 export type AdminAppeal = {
   id: string; type: 'suspension' | 'warning' | 'content_removed'; status: string; message: string; reply: string; decisionNote: string;

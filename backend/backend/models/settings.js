@@ -50,7 +50,8 @@ const DEFAULTS = Object.freeze({
         journey: true,
         guide: true,
         family: true,
-        safety: true
+        safety: true,
+        pen: true
     },
     chat: {
         allowMessagesFrom: "connections",

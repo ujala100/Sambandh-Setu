@@ -46,6 +46,7 @@ const CATEGORIES = {
     spam: { label: "Spam", severity: "normal", guideline: "spam" },
     inappropriate: { label: "Inappropriate", severity: "normal", guideline: "content" },
     abusive: { label: "Offensive or abusive", severity: "normal", guideline: "respect" },
+    copyright: { label: "Copyright or someone else's work", severity: "normal", guideline: "original" },
     other: { label: "Other", severity: "low", guideline: "" }
 };
 
@@ -66,6 +67,7 @@ const REASONS = [
     ["Inappropriate behaviour", "inappropriate"],
     ["Inappropriate content", "inappropriate"],
     ["Offensive or abusive content", "abusive"],
+    ["Copyright or plagiarism", "copyright"],
     ["Other", "other"]
 ];
 const REASON_LABELS = REASONS.map(([label]) => label);
@@ -187,7 +189,8 @@ const GUIDELINES = {
     adults_only: { title: "Adults only", text: "Sambandh Setu is only for people aged 18 or older." },
     content: { title: "Appropriate photos and content", text: "Sexual, violent or hateful photos and content are not allowed." },
     spam: { title: "No spam or advertising", text: "Do not use Sambandh Setu to advertise, sell or send repeated unwanted messages." },
-    child_safety: { title: "Protecting children", text: "Sexual content involving anyone under 18 is never allowed." }
+    child_safety: { title: "Protecting children", text: "Sexual content involving anyone under 18 is never allowed." },
+    original: { title: "Share your own work", text: "On Pen, publish only work you created or have permission to share, and credit your sources." }
 };
 const guidelineView = (code) => (GUIDELINES[code] ? { code, ...GUIDELINES[code] } : null);
 /** Guideline wording copied into a notification, so the member sees the rule as it was when we decided. */
@@ -203,12 +206,12 @@ const PHOTO_REASONS = {
     advertising: { label: "Advertising or promotion", guideline: "spam" }
 };
 
-const recordAction = async ({ userId, action, guideline = "", reportId = null, photoId = null, actorId = null, note = "" }) => {
+const recordAction = async ({ userId, action, guideline = "", reportId = null, photoId = null, contentRef = null, actorId = null, note = "" }) => {
     const id = generateId();
     const now = nowIso();
-    await getDb().prepare(`INSERT INTO moderation_actions (id, user_id, action, guideline, report_id, photo_id, actor_id, note, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`)
-        .run(id, String(userId), action, guideline, reportId, photoId, actorId, String(note).slice(0, 300), now, now);
+    await getDb().prepare(`INSERT INTO moderation_actions (id, user_id, action, guideline, report_id, photo_id, content_ref, actor_id, note, status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`)
+        .run(id, String(userId), action, guideline, reportId, photoId, contentRef, actorId, String(note).slice(0, 300), now, now);
     return id;
 };
 

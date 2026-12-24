@@ -59,6 +59,14 @@ app.use(["/api", "/api/v1"], globalLimiter);
 app.use("/api/v1", apiRoutes);
 app.use("/api", apiRoutes);
 
+// Public Pen pages (HTML for search engines and link previews), robots.txt and app-link files.
+// On Vercel these paths reach this function through the rewrites in vercel.json.
+const penPages = require("./services/pen/pages");
+app.use("/pen", globalLimiter, require("./routes/penPages"));
+app.get("/robots.txt", penPages.robots);
+app.get("/.well-known/assetlinks.json", penPages.assetLinks);
+app.get("/.well-known/apple-app-site-association", penPages.appleAssociation);
+
 app.get("/", (req, res) => res.json({ data: { name: "Sambandh Setu API", docs: "/api/health" } }));
 
 app.use(notFoundHandler);

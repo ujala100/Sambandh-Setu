@@ -64,6 +64,7 @@ const reportView = (r, signals, roles) => {
         updatedAt: r.updated_at || r.created_at, screenshots: H.parseJson(r.photo_ids, []).length,
         category, categoryLabel: Safety.CATEGORIES[category].label, severity: r.severity || Safety.severityOf(category), repeat: Boolean(r.repeat_flag),
         hasMessage: r.content_type === "message" && Boolean(r.content_ref),
+        hasPen: (r.content_type === "pen_publication" || r.content_type === "pen_response") && Boolean(r.content_ref),
         assignedTo: r.assigned_to ? { id: r.assigned_to, name: r.assignee_name || "Former team member" } : null,
         escalatedTo: r.escalated_to ? { key: r.escalated_to, name: roles[r.escalated_to] || r.escalated_to } : null,
         escalatedAt: r.escalated_at || null,
@@ -152,6 +153,34 @@ const reportMessage = async (req, res) => {
     H.ok(res, { id: m.id, text: m.text, at: m.created_at });
 };
 
+/** GET /admin/reports/:id/pen: the reported Pen publication or response, with its publication for context. */
+const reportPen = async (req, res) => {
+    const r = await loadReport(req.params.id);
+    if ((r.content_type !== "pen_publication" && r.content_type !== "pen_response") || !r.content_ref) throw ApiError.notFound("This report is not about Pen");
+    const db = getDb();
+    let response = null;
+    let pubId = r.content_ref;
+    if (r.content_type === "pen_response") {
+        const x = await db.prepare("SELECT id, publication_id, author_id, body, status, created_at FROM pen_responses WHERE id = ?").get(r.content_ref);
+        if (!x) throw ApiError.notFound("The response is no longer available");
+        response = { id: x.id, body: x.body, status: x.status, at: x.created_at };
+        pubId = x.publication_id;
+    }
+    const p = await db.prepare("SELECT * FROM pen_publications WHERE id = ?").get(pubId);
+    if (!p || p.deleted_at) throw ApiError.notFound("The author deleted this publication");
+    const author = await db.prepare("SELECT handle, display_name FROM pen_profiles WHERE user_id = ?").get(p.author_id);
+    await audit(req, "view_reported_pen", r.id);
+    H.ok(res, {
+        type: r.content_type,
+        response,
+        publication: {
+            id: p.id, kind: p.kind, title: p.title, body: p.body, audience: p.audience, status: p.status, ownership: p.ownership,
+            sourceCredit: p.source_credit, aiAssistance: p.ai_assistance, publishedAt: p.published_at, removedReason: p.removed_reason || null
+        },
+        author: author ? { handle: author.handle, displayName: author.display_name } : null
+    });
+};
+
 /** POST /admin/reports/:id/assign { userId? }: no userId = you; userId null = unassign. */
 const assignReport = async (req, res) => {
     const r = await loadReport(req.params.id);
@@ -235,10 +264,21 @@ const closeReport = async (req, res) => {
     if (takesAction && !guideline) throw ApiError.badRequest("Choose which Community Guideline was broken", [{ field: "guideline" }]);
     if ((outcome === "suspended" || outcome === "banned") && !has(req, "members.suspend")) throw ApiError.forbidden("Your role cannot suspend members");
     const removed = [];
+    const penReport = (r.content_type === "pen_publication" || r.content_type === "pen_response") && r.content_ref;
+    let penRow = null;
     if (outcome === "content_removed") {
         if (b.removePhoto === true) removed.push("photo");
         if (b.removeBio === true) removed.push("bio");
-        if (!removed.length) throw ApiError.badRequest("Choose what to remove: the profile photo, the introduction or both");
+        if (b.removePen === true) {
+            if (!penReport) throw ApiError.badRequest("This report is not about Pen content");
+            penRow = r.content_type === "pen_publication"
+                ? await getDb().prepare("SELECT id, author_id, title, status FROM pen_publications WHERE id = ? AND deleted_at IS NULL").get(r.content_ref)
+                : await getDb().prepare("SELECT id, author_id, publication_id, status FROM pen_responses WHERE id = ?").get(r.content_ref);
+            if (!penRow || penRow.author_id !== target.id) throw ApiError.badRequest("The author already deleted this content");
+            if (penRow.status === "removed") throw ApiError.badRequest("This content was already removed");
+            removed.push(r.content_type);
+        }
+        if (!removed.length) throw ApiError.badRequest(penReport ? "Choose what to remove" : "Choose what to remove: the profile photo, the introduction or both");
         const prof = await getDb().prepare("SELECT avatar_photo_id, pending_photo_id, bio FROM profiles WHERE user_id = ?").get(target.id);
         if (removed.includes("photo") && !prof?.avatar_photo_id && !prof?.pending_photo_id) throw ApiError.badRequest("This member has no profile photo to remove");
         if (removed.includes("bio") && !prof?.bio) throw ApiError.badRequest("This member has no introduction to remove");
@@ -255,8 +295,10 @@ const closeReport = async (req, res) => {
     } else if (outcome === "content_removed") {
         const photoId = removed.includes("photo") ? await removeProfilePhotos(target.id, reason, req.staff.id) : null;
         if (removed.includes("bio")) await getDb().prepare("UPDATE profiles SET bio = '', updated_at = ? WHERE user_id = ?").run(nowIso(), target.id);
-        actionId = await Safety.recordAction({ userId: target.id, action: "content_removed", guideline, reportId: r.id, photoId, actorId: req.staff.id, note: `${removed.join(" and ")}: ${reason}` });
-        await notify(target.id, { type: "moderation_action", refId: actionId, payload: { action: "content_removed", removed, ...Safety.guidelinePayload(guideline), appealable: true }, essential: true });
+        let contentRef = null;
+        if (penRow) contentRef = await removePenContent(r.content_type, penRow, reason);
+        actionId = await Safety.recordAction({ userId: target.id, action: "content_removed", guideline, reportId: r.id, photoId, contentRef, actorId: req.staff.id, note: `${removed.join(" and ")}: ${reason}` });
+        await notify(target.id, { type: "moderation_action", refId: actionId, payload: { action: "content_removed", removed, title: penRow?.title || "", ...Safety.guidelinePayload(guideline), appealable: true }, essential: true });
         await audit(req, "remove_content", target.id, `${removed.join(" and ")}: ${reason}`);
     }
 
@@ -270,6 +312,44 @@ const closeReport = async (req, res) => {
     // The reporter learns whether we acted, never what we did.
     await notify(r.reporter_id, { type: "report_reviewed", refId: r.id, payload: { result: takesAction ? "action_taken" : "no_violation" } });
     H.ok(res, { id: r.id, status: "closed", outcome, actionId, action: outcome === "suspended" ? "suspend" : "none" });
+};
+
+/**
+ * Takes Pen content down after a report: off every page, feed, sitemap and profile. Kept (not
+ * deleted) so a request for review can restore it. Returns the moderation_actions.content_ref.
+ */
+const removePenContent = async (type, row, reason) => {
+    const db = getDb();
+    const now = nowIso();
+    if (type === "pen_publication") {
+        await db.prepare("UPDATE pen_publications SET status = 'removed', removed_reason = ?, removed_at = ?, updated_at = ? WHERE id = ?").run(String(reason).slice(0, 300), now, now, row.id);
+        await db.prepare("DELETE FROM pen_featured WHERE publication_id = ?").run(row.id);
+        return `pen_publication:${row.id}`;
+    }
+    await db.prepare("UPDATE pen_responses SET status = 'removed', updated_at = ? WHERE id = ?").run(now, row.id);
+    await db.prepare("UPDATE pen_publications SET responses_count = CASE WHEN responses_count > 0 THEN responses_count - 1 ELSE 0 END WHERE id = ?").run(row.publication_id);
+    return `pen_response:${row.id}`;
+};
+
+/** Puts Pen content back when a review overturns its removal. */
+const restorePenContent = async (contentRef) => {
+    const [type, id] = String(contentRef || "").split(":");
+    const db = getDb();
+    const now = nowIso();
+    if (type === "pen_publication") {
+        const p = await db.prepare("SELECT id, status, published_at, deleted_at FROM pen_publications WHERE id = ?").get(id);
+        if (!p || p.deleted_at || p.status !== "removed") return false;
+        await db.prepare("UPDATE pen_publications SET status = ?, removed_reason = NULL, removed_at = NULL, updated_at = ? WHERE id = ?").run(p.published_at ? "published" : "draft", now, id);
+        return true;
+    }
+    if (type === "pen_response") {
+        const x = await db.prepare("SELECT id, status, publication_id FROM pen_responses WHERE id = ?").get(id);
+        if (!x || x.status !== "removed") return false;
+        await db.prepare("UPDATE pen_responses SET status = 'visible', updated_at = ? WHERE id = ?").run(now, id);
+        await db.prepare("UPDATE pen_publications SET responses_count = responses_count + 1 WHERE id = ?").run(x.publication_id);
+        return true;
+    }
+    return false;
 };
 
 // ---------------- Members: warnings and the visibility hold ----------------
@@ -356,6 +436,7 @@ const decideAppeal = async (req, res) => {
     if (!user) throw ApiError.notFound("Member not found");
     const now = nowIso();
     let restored = false;
+    let restoredWhat = null;
     if (decision === "overturn") {
         if (a.type === "suspension") {
             if (user.status === "suspended") await Users.updateUser(user.id, { status: "active" });
@@ -364,14 +445,15 @@ const decideAppeal = async (req, res) => {
         } else if (a.action_id) {
             const action = await db.prepare("SELECT * FROM moderation_actions WHERE id = ?").get(a.action_id);
             await db.prepare("UPDATE moderation_actions SET status = 'overturned', updated_at = ? WHERE id = ?").run(now, a.action_id);
-            if (action?.photo_id) restored = await restorePhoto(action.photo_id, user.id, req.staff.id);
+            if (action?.photo_id && await restorePhoto(action.photo_id, user.id, req.staff.id)) { restored = true; restoredWhat = "photo"; }
+            if (action?.content_ref && await restorePenContent(action.content_ref)) { restored = true; restoredWhat = String(action.content_ref).split(":")[0]; }
         }
     }
     const status = decision === "overturn" ? "overturned" : "upheld";
     await db.prepare("UPDATE appeals SET status = ?, decision_note = ?, reply = ?, decided_by = ?, decided_at = ?, updated_at = ? WHERE id = ?")
         .run(status, note, reply, req.staff.id || null, now, now, a.id);
     await audit(req, `appeal_${status}`, a.id, note);
-    await notify(user.id, { type: "appeal_decided", refId: a.id, payload: { decision: status, type: a.type, restored, reply }, essential: true });
+    await notify(user.id, { type: "appeal_decided", refId: a.id, payload: { decision: status, type: a.type, restored, restoredWhat, reply }, essential: true });
     H.ok(res, { id: a.id, status, restored });
 };
 
@@ -506,7 +588,7 @@ const reviewSignal = async (req, res) => {
 };
 
 module.exports = {
-    listReports, getReport, reportMessage, assignReport, addReportNote, escalateReport, closeReport,
+    listReports, getReport, reportMessage, reportPen, assignReport, addReportNote, escalateReport, closeReport,
     warnMember, setVisibilityHold, listAppeals, decideAppeal,
     listPhotos, approvePhoto, removePhoto, photoImage, listSignals, reviewSignal,
     escalationTargets

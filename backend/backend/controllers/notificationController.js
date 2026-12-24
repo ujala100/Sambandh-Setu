@@ -20,8 +20,19 @@ const TEXT = {
     // Only identity verification shows a badge to other members.
     verification_update: (n, p) => ({ title: p.status === "verified" ? "Your verification is complete" : "Your verification needs attention", body: p.status !== "verified" ? "Open Verification to see what to do next." : p.type === "identity" || !p.type ? "A person from our team checked your document. A verified badge now shows on your profile." : "A person from our team checked the document you sent.", target: "verification" }),
     moderation_action: (n, p) => moderationText(p),
-    appeal_decided: (n, p) => appealText(p)
+    appeal_decided: (n, p) => appealText(p),
+    // Pen names come from the payload: Pen never shows the account name behind a pen name.
+    pen_follow: (n, p) => ({ title: `${penName(p)} followed you on Pen`, body: "They will see your publications in their Pen feed. Following never opens chat.", target: "pen_author" }),
+    pen_appreciation: (n, p) => ({ title: Number(p.count) > 1 ? `${p.count} people appreciated ${quoted(p.title, "your publication")}` : `Someone appreciated ${quoted(p.title, "your publication")}`, body: "Pen shows you a count, never names.", target: "pen_publication" }),
+    pen_response: (n, p) => ({ title: `${penName(p)} responded to ${quoted(p.title, "your publication")}`, body: "Open it on Pen to read and reply.", target: "pen_publication" }),
+    pen_reply: (n, p) => ({ title: `${penName(p)} replied to your response`, body: p.title ? `On ${quoted(p.title, "")}.` : "Open it on Pen to read it.", target: "pen_publication" }),
+    pen_connection_request: (n, p) => ({ title: `${penName(p)} would like to connect on Pen`, body: "Connected members can share work with each other. A Pen connection does not open chat.", target: "pen_connections" }),
+    pen_connection_accepted: (n, p) => ({ title: `${penName(p)} accepted your Pen connection`, body: "You can now share work with each other on Pen.", target: "pen_author" }),
+    pen_invite: (n, p) => ({ title: `${penName(p)} invited you to co-author ${quoted(p.title, "a publication")}`, body: "Accept or decline in Pen > Invitations.", target: "pen_invitations" })
 };
+
+const penName = (p) => (p.penName ? String(p.penName) : "A member");
+const quoted = (title, fallback) => (title ? `“${String(title).slice(0, 80)}”` : fallback);
 
 /** The reporter learns whether action was taken, never what it was. */
 const reportReviewed = (p) => {
@@ -36,7 +47,8 @@ const moderationText = (p) => {
     if (p.action === "warning") return { title: `Warning: ${p.guidelineTitle || "Community Guidelines"}`, body: `${p.guidelineText || "Please follow our Community Guidelines."} Breaking the guidelines again can lead to suspension. ${REVIEW_HINT}`, target: "appeal" };
     const removed = Array.isArray(p.removed) ? p.removed : [];
     if (p.pending) return { title: "Your new photo wasn't approved", body: `It doesn't follow our Community Guidelines. ${rule}Your profile is otherwise unchanged, and you can upload a different photo. ${REVIEW_HINT}`, target: "appeal" };
-    const what = removed.includes("photo") && removed.includes("bio") ? "your profile photo and introduction" : removed.includes("bio") ? "your profile introduction" : "your profile photo";
+    const what = removed.includes("pen_publication") ? `your Pen publication${p.title ? ` ${quoted(p.title, "")}` : ""}` : removed.includes("pen_response") ? "your response on Pen"
+        : removed.includes("photo") && removed.includes("bio") ? "your profile photo and introduction" : removed.includes("bio") ? "your profile introduction" : "your profile photo";
     return { title: `We removed ${what}`, body: `It broke our Community Guidelines. ${rule}${REVIEW_HINT}`, target: "appeal" };
 };
 
@@ -45,7 +57,8 @@ const appealText = (p) => {
     if (p.decision === "overturned") {
         if (p.type === "suspension") return { title: "Your account has been restored", body: `We reviewed your request and lifted the suspension.${reply}`, target: "appeal" };
         if (p.type === "warning") return { title: "We removed the warning", body: `We reviewed your request and removed the warning from your account.${reply}`, target: "appeal" };
-        return { title: "We reversed our decision", body: `We reviewed your request and reversed the removal.${p.restored ? " Your photo is back on your profile." : ""}${reply}`, target: "appeal" };
+        const back = !p.restored ? "" : p.restoredWhat === "pen_publication" ? " Your publication is back on Pen." : p.restoredWhat === "pen_response" ? " Your response is back on Pen." : " Your photo is back on your profile.";
+        return { title: "We reversed our decision", body: `We reviewed your request and reversed the removal.${back}${reply}`, target: "appeal" };
     }
     return { title: "We reviewed your request", body: `We reviewed your request and the decision stays in place.${reply}`, target: "appeal" };
 };
@@ -58,11 +71,13 @@ const listNotifications = async (req, res) => {
     const items = [];
     for (const r of rows) {
         if (r.actor_id && blocked.has(r.actor_id)) continue;
-        if (r.actor_id && !(r.actor_id in names)) names[r.actor_id] = Users.firstName(await Users.findById(r.actor_id));
+        if (r.actor_id && !r.type.startsWith("pen_") && !(r.actor_id in names)) names[r.actor_id] = Users.firstName(await Users.findById(r.actor_id));
         const fn = TEXT[r.type];
         if (!fn) continue;
         const payload = H.parseJson(r.payload, {});
-        items.push({ id: r.id, type: r.type, refId: r.ref_id, actorId: r.actor_id, ...fn(names[r.actor_id] || "Someone", payload), payload, createdAt: r.created_at, read: Boolean(r.read_at) });
+        // Pen notifications never carry the account id behind a pen name.
+        const pen = r.type.startsWith("pen_");
+        items.push({ id: r.id, type: r.type, refId: r.ref_id, actorId: pen ? null : r.actor_id, ...fn(names[r.actor_id] || "Someone", payload), payload, createdAt: r.created_at, read: Boolean(r.read_at) });
     }
     H.ok(res, { items, unread: items.filter((i) => !i.read).length });
 };

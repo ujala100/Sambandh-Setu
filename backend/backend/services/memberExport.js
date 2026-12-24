@@ -41,7 +41,8 @@ const SECTIONS = {
     dataRequests: "Earlier downloads of your data.",
     activity: "Actions you took in Discover (viewed, saved, skipped, sent interest), used to order your suggestions.",
     membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh Setu does not store card or bank details.",
-    signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included."
+    signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included.",
+    pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications. Other members appear by their Pen handle only."
 };
 
 const firstNameShown = (user, settings) => {
@@ -214,7 +215,42 @@ const buildExport = async (userId) => {
             equivalentVerification: (await all("SELECT id, action_group, expires_at, revoked_at, created_at FROM membership_grants WHERE user_id = ? ORDER BY created_at", uid))
                 .map((g) => ({ id: g.id, step: g.action_group, recordedAt: g.created_at, expiresAt: g.expires_at || null, revokedAt: g.revoked_at || null }))
         },
-        signInSecurity: await Mfa.status(uid)
+        signInSecurity: await Mfa.status(uid),
+        pen: await penExport(uid)
+    };
+};
+
+/** Everything the member has on Pen. People appear by Pen handle, never by account id. */
+const penExport = async (uid) => {
+    const db = getDb();
+    const profile = await db.prepare("SELECT handle, display_name, bio, hide_counts, default_audience, default_responses, link_dating, public_consent_at, created_at, updated_at FROM pen_profiles WHERE user_id = ?").get(uid);
+    if (!profile) return { profile: null };
+    const handles = async (sql, ...params) => (await db.prepare(sql).all(...params)).map((r) => ({ handle: r.handle, since: r.created_at }));
+    const publications = await db.prepare(`SELECT id, kind, title, body, summary, language, topics, template, audience, index_consent_at, responses, ownership, source_credit,
+        ai_assistance, status, published_at, first_published_at, edited_at, removed_reason, appreciations_count, responses_count, created_at, updated_at
+        FROM pen_publications WHERE author_id = ? AND deleted_at IS NULL ORDER BY created_at`).all(uid);
+    const ids = publications.map((p) => p.id);
+    const revisions = ids.length ? await db.prepare(`SELECT publication_id, title, body, note, created_at FROM pen_revisions WHERE publication_id IN (${ids.map(() => "?").join(", ")}) ORDER BY created_at`).all(...ids) : [];
+    return {
+        profile,
+        publications: publications.map((p) => ({ ...p, topics: JSON.parse(p.topics || "[]"), revisions: revisions.filter((r) => r.publication_id === p.id).map(({ publication_id: _, ...r }) => r) })),
+        responses: await db.prepare("SELECT id, publication_id, parent_id, body, status, created_at FROM pen_responses WHERE author_id = ? AND status <> 'deleted' ORDER BY created_at").all(uid),
+        following: await handles("SELECT pp.handle, f.created_at FROM pen_follows f JOIN pen_profiles pp ON pp.user_id = f.followee_id WHERE f.follower_id = ? ORDER BY f.created_at", uid),
+        followers: await handles("SELECT pp.handle, f.created_at FROM pen_follows f JOIN pen_profiles pp ON pp.user_id = f.follower_id WHERE f.followee_id = ? ORDER BY f.created_at", uid),
+        connections: (await db.prepare(`SELECT pc.status, pc.created_at, pc.responded_at, pc.requester_id = ? AS sent, pp.handle FROM pen_connections pc
+            JOIN pen_profiles pp ON pp.user_id = CASE WHEN pc.requester_id = ? THEN pc.addressee_id ELSE pc.requester_id END
+            WHERE (pc.requester_id = ? OR pc.addressee_id = ?) AND pc.status IN ('pending', 'accepted')`).all(uid, uid, uid, uid))
+            .map((c) => ({ handle: c.handle, status: c.status, sentByYou: Boolean(c.sent), since: c.responded_at || c.created_at })),
+        closeCircle: await handles("SELECT pp.handle, c.created_at FROM pen_close_circle c JOIN pen_profiles pp ON pp.user_id = c.member_id WHERE c.owner_id = ? ORDER BY c.created_at", uid),
+        muted: await handles("SELECT pp.handle, m.created_at FROM pen_mutes m JOIN pen_profiles pp ON pp.user_id = m.muted_id WHERE m.user_id = ? ORDER BY m.created_at", uid),
+        appreciated: await db.prepare("SELECT publication_id, created_at FROM pen_appreciations WHERE user_id = ? ORDER BY created_at").all(uid),
+        saved: await db.prepare("SELECT publication_id, created_at FROM pen_saves WHERE user_id = ? ORDER BY created_at").all(uid),
+        hidden: await db.prepare("SELECT publication_id, created_at FROM pen_hidden WHERE user_id = ? ORDER BY created_at").all(uid),
+        reposts: await db.prepare("SELECT publication_id, note, created_at FROM pen_reposts WHERE user_id = ? ORDER BY created_at").all(uid),
+        collections: await Promise.all((await db.prepare("SELECT id, title, description, created_at FROM pen_collections WHERE owner_id = ? ORDER BY created_at").all(uid))
+            .map(async (c) => ({ ...c, items: (await db.prepare("SELECT publication_id, added_at FROM pen_collection_items WHERE collection_id = ? ORDER BY added_at").all(c.id)) }))),
+        topics: (await db.prepare("SELECT topic FROM pen_topic_follows WHERE user_id = ? ORDER BY topic").all(uid)).map((r) => r.topic),
+        featured: (await db.prepare("SELECT publication_id FROM pen_featured WHERE user_id = ? ORDER BY position").all(uid)).map((r) => r.publication_id)
     };
 };
 

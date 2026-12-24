@@ -122,6 +122,8 @@ const deleteUserCompletely = async (userId) => {
     const ph = keys.map(() => "?").join(", ");
     await getDb().transaction(async (tx) => {
         await tx.prepare(`DELETE FROM otps WHERE subject IN (${ph}) OR target IN (${ph})`).run(...keys, ...keys);
+        // Pen first, so counts on other members' publications stay right (the rest cascades from users).
+        await require("../services/pen/forget").forgetMember(tx, String(user.id));
         await tx.prepare("DELETE FROM users WHERE id = ?").run(String(user.id));
     });
 };

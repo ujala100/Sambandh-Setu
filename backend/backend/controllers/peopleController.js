@@ -167,7 +167,9 @@ const getPerson = async (req, res) => {
     let interest = { ok: false, reason: null };
     if (t.relation === "none" || t.relation === "closed") interest = await Access.canSendRequest(me, myProfile, t, { verifiedSender: await Access.isVerified(me.id) });
     if (t.relation === "none") Rec.logEvent(me.id, targetId, "view");
-    H.ok(res, personProfile(t, {
+    // Pen section, only when this member connected Pen with their dating profile (services/pen/link.js).
+    const pen = await require("../services/pen/link").sectionForDatingProfile(me, targetId);
+    H.ok(res, { ...personProfile(t, {
         verified, bookmarked,
         links: {
             connectionId: open ? conn.id : null, requestId: reqRow?.id || null, chatId: chat?.id || null, stage: conn?.stage || null,
@@ -177,7 +179,7 @@ const getPerson = async (req, res) => {
             interestNote: interest.ok ? null : interest.reason || null,
             reasons: Rec.explain(myProfile, t)
         }
-    }));
+    }), pen });
 };
 
 const bookmark = async (req, res) => {

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Connections, Family, Person, Requests, Safety, errorMessage } from '../../api';
+import { BlockedItem, Connections, Family, Person, Requests, Safety, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
@@ -73,13 +73,18 @@ export function ProfileSharing({ navigation }: any) {
 
 export function BlockedUsers({ navigation }: any) {
   const { data, error, loading, reload } = useLoad(() => Safety.blocks());
-  const [target, setTarget] = useState<{ userId: string; name: string } | null>(null);
+  const [target, setTarget] = useState<BlockedItem | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const unblock = async () => {
     if (!target) return;
     setBusy(true);
-    try { await Safety.unblock(target.userId); setTarget(null); navigation.navigate('Result', { kind: 'unblocked' }); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
+    try {
+      if (target.source === 'pen' && target.ref) await Safety.unblockPen(target.ref);
+      else if (target.userId) await Safety.unblock(target.userId);
+      setTarget(null);
+      navigation.navigate('Result', { kind: 'unblocked' });
+    } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
   };
   return (
     <SettingsPage active="blocked" title="Blocked Users" subtitle="Manage people you've blocked.">
@@ -88,15 +93,20 @@ export function BlockedUsers({ navigation }: any) {
       ) : (
         <View style={{ gap: 10 }}>
           {data.items.map((b) => (
-            <Card key={b.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Card key={b.userId || b.ref} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Avatar name={b.name} size={44} />
-              <View style={{ flex: 1 }}><Text style={styles.name}>{b.name}</Text><Text style={styles.small}>Blocked on {formatDate(b.blockedAt)}</Text></View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.name}>{b.name}</Text>
+                <Text style={styles.small}>{b.source === 'pen' ? `Blocked on Pen${b.handle ? ` as @${b.handle}` : ''}, ${formatDate(b.blockedAt)}` : `Blocked on ${formatDate(b.blockedAt)}`}</Text>
+              </View>
               <Button title="Unblock" variant="secondary" size="sm" full={false} onPress={() => setTarget(b)} />
             </Card>
           ))}
         </View>
       )}
-      <ConfirmDialog visible={!!target} icon="person-outline" tint="blue" title="Unblock User?" message={`Are you sure you want to unblock ${target?.name}? They will be able to view your profile and send connection requests again.`}
+      <ConfirmDialog visible={!!target} icon="person-outline" tint="blue" title="Unblock User?" message={target?.source === 'pen'
+          ? `Unblock ${target?.name}? You will see each other's Pen work again where its audience allows. Follows and Pen connections that ended stay ended.`
+          : `Are you sure you want to unblock ${target?.name}? They will be able to view your profile and send connection requests again.`}
         confirmLabel="Unblock User" busy={busy} onCancel={() => setTarget(null)} onConfirm={unblock} />
     </SettingsPage>
   );
@@ -125,14 +135,19 @@ export function ReportSafety({ navigation }: any) {
 // content involving a minor are handled first, then money requests, scams and harassment.
 const USER_REASONS = ['Someone under 18', 'Threats or violence', 'Asking for money', 'Scam or suspicious activity', 'Harassment or unwanted contact', 'Fake or misleading profile', 'Inappropriate behaviour', 'Offensive or abusive content', 'Safety concern', 'Other'];
 const CONTENT_REASONS = ['Sexual content involving a minor', 'Threats or violence', 'Asking for money', 'Harassment or abuse', 'Inappropriate content', 'Spam', 'Scam or fraud', 'Misleading information', 'Safety concern', 'Other'];
+const PEN_REASONS = ['Sexual content involving a minor', 'Someone under 18', 'Threats or violence', 'Harassment or abuse', 'Offensive or abusive content', 'Copyright or plagiarism', 'Asking for money', 'Scam or fraud', 'Spam', 'Misleading information', 'Inappropriate content', 'Safety concern', 'Other'];
+const PEN_TYPES = ['pen_publication', 'pen_response'];
 
 /** Report a User / Report Content → Additional Details → Report Submitted. Also used for "Block someone". */
 export function ReportFlow({ route, navigation }: any) {
   const toast = useToast();
   const contentType: string = route.params?.contentType || 'user';
   const blockOnly = !!route.params?.blockOnly;
-  const [who, setWho] = useState<{ id: string; name: string } | null>(route.params?.userId ? { id: route.params.userId, name: route.params.name || 'this member' } : null);
-  const [step, setStep] = useState(who ? 1 : 0);
+  // Pen content carries a pen name only: the app never knows the account behind it.
+  const pen = PEN_TYPES.includes(contentType);
+  const penName: string = route.params?.penName || 'this writer';
+  const [who, setWho] = useState<{ id: string; name: string } | null>(!pen && route.params?.userId ? { id: route.params.userId, name: route.params.name || 'this member' } : null);
+  const [step, setStep] = useState(who || pen ? 1 : 0);
   const [reason, setReason] = useState('');
   const [details, setDetails] = useState('');
   const [images, setImages] = useState<string[]>([]);
@@ -140,13 +155,14 @@ export function ReportFlow({ route, navigation }: any) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { data: people } = useLoad(async () => {
+    if (pen) return [] as Person[];
     const [c, r] = await Promise.all([Connections.list(), Requests.list()]);
     const map = new Map<string, Person>();
     [...c.active, ...c.paused, ...c.closed].forEach((x) => map.set(x.person.id, x.person));
     [...r.received, ...r.sent].forEach((x) => map.set(x.person.id, x.person));
     return [...map.values()];
-  }, [], { onFocus: false });
-  const reasons = contentType === 'user' ? USER_REASONS : CONTENT_REASONS;
+  }, [pen], { onFocus: false });
+  const reasons = pen ? PEN_REASONS : contentType === 'user' ? USER_REASONS : CONTENT_REASONS;
 
   const addImage = async () => {
     try { const d = await pickImage({ square: false, maxSize: 1280 }); if (d) setImages((s) => [...s, d].slice(0, 5)); } catch (e) { toast.show(errorMessage(e), 'error'); }
@@ -156,19 +172,19 @@ export function ReportFlow({ route, navigation }: any) {
     try {
       if (blockOnly && who) { await Safety.block(who.id); toast.show(`${who.name} has been blocked`); navigation.navigate('BlockedUsers'); return; }
       // contentRef: the message reported from a chat (the team can read that one message, never the chat).
-      await Safety.report({ userId: who?.id, contentType, contentRef: route.params?.contentRef, reason, details, images, alsoBlock });
+      await Safety.report({ userId: pen ? undefined : who?.id, contentType, contentRef: route.params?.contentRef, reason, details, images, alsoBlock });
       navigation.navigate('Result', { kind: 'report' });
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
 
   const title = step === 0 ? (blockOnly ? 'Block someone' : contentType === 'user' ? 'Report a User' : 'Report Content') : step === 1 ? (contentType === 'user' ? 'Report a User' : 'Report Content') : 'Additional Details';
-  const sub = step === 0 ? 'Choose the person.' : step === 1 ? (contentType === 'user' ? "Tell us what's happening. Your report is confidential." : 'Tell us what content you want to report.') : 'Provide more information to help us review your report.';
+  const sub = step === 0 ? 'Choose the person.' : step === 1 ? (contentType === 'user' ? "Tell us what's happening. Your report is confidential." : pen ? 'Tell us what is wrong with it. The writer is not told who reported it.' : 'Tell us what content you want to report.') : 'Provide more information to help us review your report.';
   const footer = step === 0 ? null : step === 1 ? (blockOnly ? <Button title="Block" variant="danger" onPress={submit} loading={busy} /> : <Button title="Continue" onPress={() => (reason ? setStep(2) : setError('Choose a reason'))} />) : <Button title="Submit report" onPress={submit} loading={busy} />;
 
   return (
-    <SettingsPage active="privacy" title={title} subtitle={sub} onBack={step > (route.params?.userId ? 1 : 0) ? () => setStep(step - 1) : undefined} footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}{footer}</View>}>
+    <SettingsPage active="privacy" title={title} subtitle={sub} onBack={step > (route.params?.userId || pen ? 1 : 0) ? () => setStep(step - 1) : undefined} footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}{footer}</View>}>
       {!blockOnly ? <View style={{ marginBottom: space.lg }}><StepBar step={step + 1} total={3} /></View> : null}
-      {step === 0 ? (
+      {step === 0 && !pen ? (
         !people ? <Loading /> : !people.length ? <EmptyState icon="people-outline" title="No one to choose yet" text="You can report anyone from their profile or chat using the ⋮ menu." /> : (
           <Card padded={false}>
             {people.map((p, i) => <ListRow key={p.id} title={p.name} subtitle={p.location} right={<Avatar uri={p.photoUrl} name={p.name} size={38} />} onPress={() => { setWho({ id: p.id, name: p.name }); setStep(1); }} last={i === people.length - 1} />)}
@@ -180,10 +196,16 @@ export function ReportFlow({ route, navigation }: any) {
           <ListRow title={who.name} subtitle="View profile" right={<Avatar name={who.name} size={38} />} onPress={() => navigation.navigate('PersonProfile', { userId: who.id })} last />
         </Card>
       ) : null}
+      {step >= 1 && pen ? (
+        <Card style={{ marginBottom: space.lg }}>
+          <Text style={styles.name}>{contentType === 'pen_response' ? `A response by ${penName}` : `A publication by ${penName}`}</Text>
+          <Text style={styles.small}>On Pen. Our team sees the reported text and the reason you give.</Text>
+        </Card>
+      ) : null}
       {step === 1 && blockOnly ? <InfoNote tone="amber" icon="ban-outline" text={`${who?.name} won't be able to see your profile or contact you. Pending requests are withdrawn and an active connection is paused.`} /> : null}
       {step === 1 && !blockOnly ? (
         <View>
-          <Text style={styles.h}>{contentType === 'user' ? 'Why are you reporting this user?' : 'Why are you reporting this content?'}</Text>
+          <Text style={styles.h}>{contentType === 'user' ? 'Why are you reporting this user?' : contentType === 'pen_response' ? 'Why are you reporting this response?' : pen ? 'Why are you reporting this publication?' : 'Why are you reporting this content?'}</Text>
           {reasons.map((r) => <RadioRow key={r} label={r} selected={reason === r} onPress={() => { setReason(r); setError(null); }} />)}
         </View>
       ) : null}
@@ -201,7 +223,7 @@ export function ReportFlow({ route, navigation }: any) {
               <Pressable key={i} onPress={() => setImages((s) => s.filter((_, j) => j !== i))} accessibilityLabel={`Remove image ${i + 1}`}><Image source={{ uri: src }} style={{ width: 64, height: 64, borderRadius: 8 }} /></Pressable>
             ))}</View> : null}
           </Card>
-          {who ? <CheckRow label={`Also block ${who.name}`} checked={alsoBlock} onPress={() => setAlsoBlock((b) => !b)} style={{ marginTop: space.lg }} /> : null}
+          {who || pen ? <CheckRow label={`Also block ${pen ? penName : who!.name}`} description={pen ? 'Neither of you will see the other anywhere on Sambandh Setu, on Pen or in dating.' : undefined} checked={alsoBlock} onPress={() => setAlsoBlock((b) => !b)} style={{ marginTop: space.lg }} /> : null}
         </View>
       ) : null}
     </SettingsPage>

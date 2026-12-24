@@ -37,10 +37,11 @@ Each domain owns its tables, service module and routes, so a heavy domain can la
 ## Pen design (W1)
 
 - Publications have a 24-hex id (same generator as the rest of the schema), a URL slug derived from the title, and the canonical URL `/pen/p/<id>-<slug>`; the id alone resolves, so renamed titles never break links.
-- Audience per publication: only me, selected people, close circle, mutual connections, verified members, registered members, public, public + indexable. Checked on the server for every read path (feed, publication, author page, sitemap, RSS, featured-on-profile).
+- Audience per publication: only me, selected people, close circle, mutual connections, mutual matches, verified members, registered members, public, public + indexable. Checked on the server for every read path (feed, publication, author page, sitemap, RSS, featured-on-profile).
 - Creator identity is separate from the dating profile: a Pen profile has its own handle, display name (pen name allowed) and bio. Nothing from the dating profile (age, location, preferences, photos, intent) appears on public Pen pages.
 - Feed: fan-out-on-read with cursor pagination (`published_at`, `id`) over indexed queries; personalisation ranks a bounded candidate window. The hybrid path (fan-out-on-write for ordinary creators, read-time merge for highly followed ones) is the documented next step when measurements justify it.
-- Public pages are server-rendered HTML by the API for crawlers and link previews, with the app taking over for people. Only `public_indexed` publications that pass quality thresholds go into sitemaps and RSS.
+- Public pages (/pen, /pen/p/…, /pen/@handle, /pen/topics/…) are server-rendered HTML by the API (vercel.json sends those paths to the function), readable without JavaScript and by link previews. For a signed-in member, `/pen-boot.js` (frontend/public) loads the app over the same address; visitors keep the light page unless they add `?app=1`. Only `public_indexed` publications with 80+ characters go into sitemaps and RSS.
+- In the app, the reading screens (Pen home, publication, writer, topic) are registered for everyone; writing and your own lists only for finished member accounts. Navigation: desktop side nav entry, phone Home header entry, public header link; `pen` feature flag hides all of them.
 
 ## Scale path (summary; detail grows in W15)
 

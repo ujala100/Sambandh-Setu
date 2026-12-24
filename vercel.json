@@ -15,6 +15,18 @@
       "destination": "/api/index"
     },
     {
+      "source": "/pen",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/pen/(p/.*|@.*|topics/.*|sitemap\\.xml|rss\\.xml|atom\\.xml)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(robots\\.txt|\\.well-known/.*)",
+      "destination": "/api/index"
+    },
+    {
       "source": "/((?!api/|_expo/|assets/|favicon.ico).*)",
       "destination": "/index.html"
     }

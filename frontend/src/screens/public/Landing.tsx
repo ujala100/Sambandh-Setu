@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 import { colors, fonts, radius, shadow } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
+import { useLive } from '../../context/LiveContext';
 import { Button, Logo, TextLink } from '../../ui';
 import { MarketingFooter, MarketingHeader } from '../../layout/AuthLayout';
 
@@ -40,6 +41,7 @@ export default function Landing({ navigation, route }: any) {
 /** Phone welcome: four swipeable pages, each ending in sign-up. */
 function Welcome({ navigation }: any) {
   const { width, height } = useLayout();
+  const penOn = useLive().on('pen');
   const collageWidth = Math.min(350, width - 40);
   const collageHeight = Math.min(320, Math.max(220, collageWidth * 0.91));
   const titleFontSize = Math.min(36, Math.max(28, width * 0.0624));
@@ -145,6 +147,7 @@ function Welcome({ navigation }: any) {
                 {[['Privacy', 'privacy-policy'], ['Terms', 'terms'], ['Guidelines', 'community-guidelines'], ['Safety', 'safety']].map(([label, slug]) => (
                   <TextLink key={slug} title={label} color="#3E6B4D" size={12.5} onPress={() => navigation.navigate('Info', { slug })} />
                 ))}
+                {penOn ? <TextLink title="Pen" color="#3E6B4D" size={12.5} onPress={() => navigation.navigate('PenHome')} /> : null}
                 <TextLink title="Careers" color="#3E6B4D" size={12.5} onPress={() => navigation.navigate('CareersHome')} />
               </View>
             </View>

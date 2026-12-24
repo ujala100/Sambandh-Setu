@@ -14,5 +14,5 @@ Everything the code needs from outside, in one list. Never paste secrets into ch
 | X-8 | OAuth app registrations for connectors (GitHub, GitLab, ORCID, Google, LinkedIn, Hugging Face, YouTube, …): client id + secret per provider, callback `https://www.sambandh.online/api/connectors/oauth/callback` | Official API connectors | open; link and ownership verification work without these |
 | X-9 | Google Search Console and Bing Webmaster verification for sambandh.online (DNS or HTML file), approval for IndexNow key file | Search submission and monitoring | open |
 | X-10 | Identity/liveness verification provider (if wanted), with data-processing terms | Automated identity and liveness checks | open; manual review works today |
-| X-11 | Apple and Google developer accounts, signing keys | Store builds, universal links, push to native apps | open |
+| X-11 | Apple and Google developer accounts, signing keys; then env `ANDROID_SHA256_CERT_FINGERPRINTS` (and `ANDROID_PACKAGE` if not com.sambandhsetu.app) and `APPLE_APP_IDS` (TEAMID.bundle.id) | Store builds, universal links (Pen links open in the app), push to native apps | open; until set, /.well-known files answer 404 and links open the website |
 | X-12 | Budget approval for any paid infrastructure (load-test machines, larger database, CDN) | Load tests beyond one machine, scale-up | open |

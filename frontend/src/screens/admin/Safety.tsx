@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import {
-  AdminApi, AdminAppeal, AdminPhoto, AdminReport, AdminReportDetail, AdminSignal, MemberSignals, Severity, assetUrl, errorMessage,
+  AdminApi, AdminAppeal, AdminPhoto, AdminReport, AdminReportDetail, AdminReportPen, AdminSignal, MemberSignals, Severity, assetUrl, errorMessage,
 } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
@@ -21,7 +21,7 @@ const SEVERITY: Record<Severity, { label: string; state: string }> = {
   low: { label: 'Low', state: 'locked' },
 };
 const REPORT_STATUS: Record<string, string> = { open: 'Open', in_review: 'In review', escalated: 'Escalated', closed: 'Closed' };
-const CONTENT_LABEL: Record<string, string> = { user: 'About a member', message: 'A message', photo: 'A photo', profile: 'A profile', other: 'Other' };
+const CONTENT_LABEL: Record<string, string> = { user: 'About a member', message: 'A message', photo: 'A photo', profile: 'A profile', pen_publication: 'A Pen publication', pen_response: 'A Pen response', other: 'Other' };
 const ACTION_LABEL: Record<string, string> = { warning: 'Warning', content_removed: 'Content removed', suspended: 'Suspension', banned: 'Account closed' };
 const APPEAL_TYPE: Record<string, string> = { suspension: 'Suspension', warning: 'Warning', content_removed: 'Removed content' };
 const APPEAL_STATUS: Record<string, string> = { pending: 'Waiting', upheld: 'Decision kept', overturned: 'Decision reversed', closed: 'Closed' };
@@ -109,6 +109,7 @@ function ReportDetail({ id, canSuspend, onChanged }: { id: string; canSuspend: b
   const { data: d, error, loading, reload } = useLoad(() => AdminApi.report(id), [id], { onFocus: false });
   const [images, setImages] = useState<string[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [pen, setPen] = useState<AdminReportPen | null>(null);
   const [note, setNote] = useState('');
   const [sheet, setSheet] = useState<'close' | 'escalate' | 'assign' | null>(null);
   const done = (text: string) => { toast.show(text); setSheet(null); reload(); onChanged(); };
@@ -131,9 +132,14 @@ function ReportDetail({ id, canSuspend, onChanged }: { id: string; canSuspend: b
           if (message !== null) return setMessage(null);
           try { setMessage((await AdminApi.reportMessage(id)).text); } catch (e) { toast.show(errorMessage(e), 'error'); }
         }} /> : null}
+        {d.hasPen ? <Button title={pen ? 'Hide Pen content' : 'Reported Pen content'} variant="ghost" size="sm" full={false} onPress={async () => {
+          if (pen) return setPen(null);
+          try { setPen(await AdminApi.reportPen(id)); } catch (e) { toast.show(errorMessage(e), 'error'); }
+        }} /> : null}
       </View>
       {images ? <View style={styles.imgs}>{images.map((src, i) => <Image key={i} source={{ uri: src }} style={styles.doc} resizeMode="contain" accessibilityLabel={`Screenshot ${i + 1}`} />)}</View> : null}
       {message !== null ? <Card tone="tint" style={{ marginTop: space.md }}><Text style={styles.body}>“{message}”</Text><Text style={styles.small}>Only this message is shown, never the whole chat.</Text></Card> : null}
+      {pen ? <PenContent pen={pen} /> : null}
 
       {d.related.length ? (
         <View style={{ marginTop: space.md }}>
@@ -172,6 +178,23 @@ function ReportDetail({ id, canSuspend, onChanged }: { id: string; canSuspend: b
   );
 }
 
+/** The reported publication or response, as the team needs it: text, audience and the writer's own notes. */
+function PenContent({ pen }: { pen: AdminReportPen }) {
+  const p = pen.publication;
+  return (
+    <Card tone="tint" style={{ marginTop: space.md }}>
+      <Text style={styles.label}>{pen.type === 'pen_response' ? 'Reported response' : 'Reported publication'}</Text>
+      {pen.response ? <Text style={[styles.body, { marginBottom: space.sm }]}>“{pen.response.body}”{pen.response.status !== 'visible' ? ` (${pen.response.status})` : ''}</Text> : null}
+      <Text style={styles.name}>{p.title || 'Untitled'} · {p.kind.replace(/_/g, ' ')}</Text>
+      <Text style={styles.small}>By {pen.author ? `${pen.author.displayName} (@${pen.author.handle})` : 'a former Pen member'} · audience: {p.audience.replace(/_/g, ' ')} · {p.status}{p.publishedAt ? ` · published ${formatDate(p.publishedAt)}` : ''}</Text>
+      <Text style={[styles.body, { marginTop: space.sm }]} numberOfLines={pen.type === 'pen_response' ? 6 : 40}>{p.body}</Text>
+      <Text style={[styles.small, { marginTop: space.sm }]}>Writer's notes: {p.ownership.replace(/_/g, ' ')}{p.sourceCredit ? ` · credit: ${p.sourceCredit}` : ''} · AI assistance: {p.aiAssistance.replace(/_/g, ' ')}</Text>
+      {p.removedReason ? <Text style={[styles.small, { color: colors.danger }]}>Removed: {p.removedReason}</Text> : null}
+      <Text style={[styles.small, { marginTop: 4 }]}>Opening it here is recorded in the audit log.</Text>
+    </Card>
+  );
+}
+
 function AssignSheet({ visible, d, onClose, onAssign }: { visible: boolean; d: AdminReportDetail; onClose: () => void; onAssign: (userId: string | null) => void }) {
   return (
     <Sheet visible={visible} onClose={onClose} title="Assign this report">
@@ -195,17 +218,18 @@ function EscalateSheet({ visible, d, onClose, onEscalate }: { visible: boolean; 
 
 function CloseSheet({ visible, d, canSuspend, onClose, onSubmit }: {
   visible: boolean; d: AdminReportDetail; canSuspend: boolean; onClose: () => void;
-  onSubmit: (b: { outcome: string; reason: string; guideline?: string; removePhoto?: boolean; removeBio?: boolean }) => void;
+  onSubmit: (b: { outcome: string; reason: string; guideline?: string; removePhoto?: boolean; removeBio?: boolean; removePen?: boolean }) => void;
 }) {
   const [outcome, setOutcome] = useState('');
   const [guideline, setGuideline] = useState(d.suggestedGuideline);
   const [reason, setReason] = useState('');
   const [removePhoto, setRemovePhoto] = useState(false);
   const [removeBio, setRemoveBio] = useState(false);
+  const [removePen, setRemovePen] = useState(false);
   const chosen = d.outcomes.find((o) => o.key === outcome);
   const needsSuspend = outcome === 'suspended' || outcome === 'banned';
   const options = d.outcomes.filter((o) => (o.action ? !!d.reported : true) && (!['suspended', 'banned'].includes(o.key) || canSuspend));
-  const ready = !!chosen && reason.trim().length >= 3 && (!chosen.action || !!guideline) && (outcome !== 'content_removed' || removePhoto || removeBio);
+  const ready = !!chosen && reason.trim().length >= 3 && (!chosen.action || !!guideline) && (outcome !== 'content_removed' || removePhoto || removeBio || removePen);
   return (
     <Sheet visible={visible} onClose={onClose} title="Decide and close" maxWidth={560}>
       <Text style={styles.label}>Outcome</Text>
@@ -219,6 +243,7 @@ function CloseSheet({ visible, d, canSuspend, onClose, onSubmit }: {
       {outcome === 'content_removed' ? (
         <>
           <Text style={styles.label}>What to remove</Text>
+          {d.hasPen ? <CheckRow label={d.contentType === 'pen_response' ? 'The reported Pen response' : 'The reported Pen publication'} description="It leaves Pen at once. The writer is told which guideline and can ask for a review." checked={removePen} onPress={() => setRemovePen((v) => !v)} /> : null}
           <CheckRow label="Profile photo" checked={removePhoto} onPress={() => setRemovePhoto((v) => !v)} />
           <CheckRow label="Profile introduction" checked={removeBio} onPress={() => setRemoveBio((v) => !v)} />
         </>
@@ -228,7 +253,7 @@ function CloseSheet({ visible, d, canSuspend, onClose, onSubmit }: {
         ? `The reporter is told we took action under our Community Guidelines (not which action). ${outcome === 'warning' || outcome === 'content_removed' ? 'The member is told which guideline and how to ask for a review.' : 'The member is signed out and told at sign-in, with a way to ask for a review.'}`
         : "The reporter is told we didn't find a violation. The reported member is not told anything."} style={{ marginBottom: space.md }} />
       <Button title={needsSuspend ? (outcome === 'banned' ? 'Close the account' : 'Suspend and close the report') : 'Close the report'} variant={needsSuspend ? 'danger' : 'primary'} disabled={!ready}
-        onPress={() => onSubmit({ outcome, reason: reason.trim(), guideline: chosen?.action ? guideline : undefined, removePhoto: outcome === 'content_removed' ? removePhoto : undefined, removeBio: outcome === 'content_removed' ? removeBio : undefined })} />
+        onPress={() => onSubmit({ outcome, reason: reason.trim(), guideline: chosen?.action ? guideline : undefined, removePhoto: outcome === 'content_removed' ? removePhoto : undefined, removeBio: outcome === 'content_removed' ? removeBio : undefined, removePen: outcome === 'content_removed' && removePen ? true : undefined })} />
     </Sheet>
   );
 }

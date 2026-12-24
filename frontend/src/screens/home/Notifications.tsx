@@ -7,6 +7,7 @@ import { useLiveRefresh } from '../../context/LiveContext';
 import { colors, fonts, radius, space } from '../../theme';
 import { EmptyState, ErrorState, Screen, SkeletonList, TextLink } from '../../ui';
 import { timeAgo } from '../../utils/format';
+import { FeatherIcon } from '../../pen/FeatherIcon';
 
 const ICON: Record<string, [any, keyof typeof colors.tint]> = {
   request_received: ['heart-outline', 'pink'], request_accepted: ['people-outline', 'green'], message: ['chatbubble-ellipses-outline', 'blue'],
@@ -30,6 +31,11 @@ export default function Notifications({ navigation }: any) {
     // A warning, a removal or a decision on a request for review: where the member can ask for a review.
     else if (n.target === 'appeal') navigation.navigate('Appeals', n.type === 'moderation_action' && n.refId ? { actionId: n.refId } : undefined);
     else if (n.target === 'safety') navigation.navigate('ReportSafety');
+    // Pen: by handle and publication, never by account.
+    else if (n.target === 'pen_author' && (n.payload?.handle || n.refId)) navigation.navigate('PenAuthor', { handle: n.payload?.handle || n.refId });
+    else if (n.target === 'pen_publication' && n.refId) navigation.navigate('PenPublication', { slug: n.refId });
+    else if (n.target === 'pen_connections') navigation.navigate('PenPeople', { tab: 'connections' });
+    else if (n.target === 'pen_invitations') navigation.navigate('PenInvitations');
   };
 
   const readAll = async () => {
@@ -49,7 +55,9 @@ export default function Notifications({ navigation }: any) {
             return (
               <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}. ${n.body}`}
                 style={({ hovered }: any) => [styles.row, i > 0 && styles.border, !n.read && { backgroundColor: '#F5F9FF' }, hovered && { backgroundColor: colors.bg }]}>
-                <View style={[styles.icon, { backgroundColor: colors.tint[tint].bg }]}><Ionicons name={icon} size={19} color={colors.tint[tint].fg} /></View>
+                {n.type.startsWith('pen_') ? (
+                  <View style={[styles.icon, { backgroundColor: colors.tint.green.bg }]}><FeatherIcon size={19} color={colors.tint.green.fg} /></View>
+                ) : <View style={[styles.icon, { backgroundColor: colors.tint[tint].bg }]}><Ionicons name={icon} size={19} color={colors.tint[tint].fg} /></View>}
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.title, !n.read && { fontFamily: fonts.bold }]}>{n.title}</Text>
                   <Text style={styles.body}>{n.body}</Text>

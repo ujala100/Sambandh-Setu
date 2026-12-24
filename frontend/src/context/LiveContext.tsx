@@ -22,7 +22,7 @@ type Live = {
 
 const ALL_ON = {
   signups: true, discover: true, chat: true, reflect: true, setu_guide: true, family_access: true, verification: true,
-  photo_uploads: true, realtime_stream: true, maintenance: false, announcement: false,
+  photo_uploads: true, pen: true, realtime_stream: true, maintenance: false, announcement: false,
 } as Record<FeatureKey, boolean>;
 
 const isFeatureKey = (key: string): key is FeatureKey => Object.prototype.hasOwnProperty.call(ALL_ON, key);

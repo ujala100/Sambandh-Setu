@@ -68,6 +68,11 @@ import { ConsoleReports } from '../screens/hiring/Reports';
 import { ConsolePrivacy } from '../screens/hiring/Privacy';
 import { ConsoleAudit } from '../screens/hiring/Audit';
 import { ConsoleSettings } from '../screens/hiring/Settings';
+import { PenHome } from '../screens/pen/PenHome';
+import { PenPublication } from '../screens/pen/PenPublication';
+import { PenAuthor, PenTopic } from '../screens/pen/PenAuthor';
+import { PenCompose } from '../screens/pen/PenCompose';
+import { PenCollection, PenInvitations, PenMine, PenPeople, PenSaved, PenSettings } from '../screens/pen/PenYours';
 
 const Stack = createNativeStackNavigator();
 
@@ -116,6 +121,45 @@ const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path
   { name: 'ConsoleAudit', component: ConsoleAudit, path: 'careers/console/audit', title: 'Audit log · Hiring console' },
   { name: 'ConsoleSettings', component: ConsoleSettings, path: 'careers/console/settings', title: 'Settings · Hiring console' },
 ];
+
+/**
+ * Pen: one feature of Sambandh Setu, opened from the feather "Pen" entry. Reading pages are public
+ * (the same addresses the server renders for search engines and visitors); writing and your own
+ * lists need a finished member account. PenFrame shows the pause notice when Pen is switched off.
+ */
+const PEN_PUBLIC_SCREENS: { name: string; component: React.ComponentType<any>; title: string }[] = [
+  { name: 'PenHome', component: PenHome, title: 'Pen · Sambandh Setu' },
+  { name: 'PenPublication', component: PenPublication, title: 'Pen · Sambandh Setu' },
+  { name: 'PenTopic', component: PenTopic, title: 'Topic · Pen · Sambandh Setu' },
+  { name: 'PenAuthor', component: PenAuthor, title: 'Pen · Sambandh Setu' },
+];
+const PEN_MEMBER_SCREENS: { name: string; component: React.ComponentType<any>; title: string }[] = [
+  { name: 'PenCompose', component: PenCompose, title: 'Write · Pen' },
+  { name: 'PenMine', component: PenMine, title: 'Your publications · Pen' },
+  { name: 'PenSaved', component: PenSaved, title: 'Saved · Pen' },
+  { name: 'PenCollection', component: PenCollection, title: 'Collection · Pen' },
+  { name: 'PenPeople', component: PenPeople, title: 'People · Pen' },
+  { name: 'PenInvitations', component: PenInvitations, title: 'Invitations · Pen' },
+  { name: 'PenSettings', component: PenSettings, title: 'Pen settings' },
+];
+/** Addresses: /pen, /pen/p/<id>-<slug>, /pen/@handle, /pen/topics/<topic>, and the member pages. */
+const PEN_PATHS = {
+  PenHome: 'pen',
+  PenPublication: 'pen/p/:slug',
+  PenTopic: 'pen/topics/:topic',
+  PenCompose: 'pen/write/:id?',
+  PenMine: 'pen/me/:tab?',
+  PenSaved: 'pen/saved',
+  PenCollection: 'pen/collections/:id',
+  PenPeople: 'pen/people/:tab?',
+  PenInvitations: 'pen/invitations',
+  PenSettings: 'pen/settings',
+  PenAuthor: {
+    path: 'pen/:handle',
+    parse: { handle: (h: string) => decodeURIComponent(h).replace(/^@+/, '').toLowerCase() },
+    stringify: { handle: (h: string) => `@${String(h).replace(/^@+/, '')}` },
+  },
+};
 
 function MainTabs() {
   return (
@@ -226,6 +270,7 @@ const linking: LinkingOptions<any> = {
       Logout: 'logout',
       Admin: 'admin/:section?',
       ...Object.fromEntries(CAREERS_SCREENS.map((s) => [s.name, s.path])),
+      ...PEN_PATHS,
     },
   },
 };
@@ -339,8 +384,10 @@ export default function RootNavigator() {
           <Stack.Screen name="About" component={About} options={{ title: 'About Sambandh Setu' }} />
           <Stack.Screen name="Logout" component={Logout} options={{ title: 'Log Out' }} />
           <Stack.Screen name="Admin" component={Admin} options={{ title: 'Team console · Sambandh Setu' }} />
+          {PEN_MEMBER_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}
         </>
       )}
+      {PEN_PUBLIC_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}
       <Stack.Screen name="FamilyInvite" component={FamilyInviteG} options={{ title: 'Family Access Invitation · Sambandh Setu' }} />
       <Stack.Screen name="Info" component={Info} options={{ title: 'Sambandh Setu' }} />
       {CAREERS_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}

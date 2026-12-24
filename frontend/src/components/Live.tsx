@@ -30,7 +30,7 @@ export function LiveBanner() {
 
 const NAMES: Partial<Record<FeatureKey, string>> = {
   chat: 'Chat', setu_guide: 'Setu Guide', reflect: 'Reflect', family_access: 'Family Access', verification: 'Verification',
-  discover: 'Discover', signups: 'New sign-ups',
+  discover: 'Discover', signups: 'New sign-ups', pen: 'Pen',
 };
 
 /** Shown in place of a screen whose feature is switched off. */

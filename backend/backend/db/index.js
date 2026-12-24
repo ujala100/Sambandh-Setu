@@ -15,6 +15,7 @@ const fs = require("fs");
 const crypto = require("crypto");
 const careers = require("./careersSchema");
 const membership = require("./membershipSchema");
+const pen = require("./penSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -125,6 +126,7 @@ function createSqliteAdapter(sqliteDb) {
 
 // Schema. Portable SQL: TEXT ids, ISO-8601 TEXT timestamps, INTEGER booleans, JSON stored as TEXT.
 const TABLES = [
+    ...pen.PEN_TABLES,
     ...membership.MEMBERSHIP_TABLES,
     ...careers.CAREERS_TABLES,
     "safety_signals", "appeals", "moderation_actions", "report_notes",
@@ -520,7 +522,8 @@ CREATE TABLE IF NOT EXISTS safety_signals (
 CREATE INDEX IF NOT EXISTS idx_safety_signals_status ON safety_signals(status, updated_at);
 CREATE INDEX IF NOT EXISTS idx_safety_signals_chat ON safety_signals(chat_id, subject_id, created_at);
 ${careers.CAREERS_DDL}
-${membership.MEMBERSHIP_DDL}`;
+${membership.MEMBERSHIP_DDL}
+${pen.PEN_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [
@@ -550,7 +553,11 @@ const MIGRATIONS = [
     { table: "profiles", column: "pending_photo_id", ddl: "TEXT" },
     { table: "profiles", column: "visibility_hold", ddl: "TEXT" },
     { table: "profiles", column: "visibility_hold_at", ddl: "TEXT" },
-    { table: "messages", column: "safety_flags", ddl: "TEXT NOT NULL DEFAULT ''" }
+    { table: "messages", column: "safety_flags", ddl: "TEXT NOT NULL DEFAULT ''" },
+    // Pen content a removal was about ("pen_publication:<id>" or "pen_response:<id>"), so a review can restore it.
+    { table: "moderation_actions", column: "content_ref", ddl: "TEXT" },
+    // Where a block was made: "pen" blocks are listed by pen name only (controllers/safetyController.js).
+    { table: "blocks", column: "source", ddl: "TEXT NOT NULL DEFAULT ''" }
 ];
 
 /**

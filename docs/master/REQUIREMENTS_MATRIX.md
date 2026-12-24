@@ -50,10 +50,10 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 |---|---|---|---|
 | 1.1 | Discovery through personality, creativity, writing, art, accomplishments, research, values, interests (inside Pen and profiles) | PI | W1–W2 |
 | 1.2 | Original identity; no copied designs or assets; existing brand kept | PI | Applies to all Pen UI |
-| 1.3 | Social connection without romantic intent possible | PI | Follow is separate from dating interest (W1) |
-| 2.1 | One feather-pen "Pen" entry in existing navigation (web side nav, phone tab bar, public header) | PI | W1 |
-| 2.2 | Profile sections About / Pen / Showcase / Honours (B: Pen tab inside existing profile) | PI | W1 Pen tab; Showcase W2; Honours W7 |
-| 2.3 | Secondary functions in menus and progressive disclosure | PI | W1 |
+| 1.3 | Social connection without romantic intent possible | LT | Follow and Pen connections are separate from dating interest: pen.test.js "following is one way and never opens chat, a request or a match" |
+| 2.1 | One feather-pen "Pen" entry in existing navigation (web side nav, phone tab bar, public header) | LT | Web side nav (between Chat and Profile, filled when active), phone Home header (feather + "Pen", next to the bell; the five-tab bar is unchanged), public site header and phone welcome links; hidden when the `pen` flag is off. browser walk-through 24 Dec (local web build + API, 1440 and 390 px) |
+| 2.2 | Profile sections About / Pen / Showcase / Honours (B: Pen tab inside existing profile) | LT | Pen tab on a member's dating profile and on your own profile tabs, only when the writer connected Pen with dating; pen.test.js "Pen and dating meet only when the writer chooses"; browser walk-through 24 Dec (local web build + API, 1440 and 390 px). Showcase W2, Honours W7 |
+| 2.3 | Secondary functions in menus and progressive disclosure | LT | Everything beyond Appreciate / Respond / Save / Share sits in the More menu, the author header and Pen settings; Write, drafts, saved, people, invitations and settings open from the Pen page |
 | 2.4 | Editorial look, white and warm neutrals, existing colours, no excess cards/badges/gradients/popups | PI | All UI work |
 | 2.5 | Keyboard access, reduced motion, high contrast, low bandwidth | PI | W1 onward |
 | 2.6 | Dark mode | PI | Theme currently light only |
@@ -63,35 +63,35 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 
 | Id | Requirement | Status | Evidence / note |
 |---|---|---|---|
-| 3.1 | Kinds: post, quote, poetry, shayari, ghazal, story, essay, open letter, journal, article, research summary, innovation, product demo, invention, engineering project, artwork, drawing, photography, music, audio, video, professional experience, entrepreneurship, sport, milestone, philosophy, advice, opinion, question, poll, challenge, collaborative, dedication, tribute, charitable initiative, collection, series, aspiration, failure and lessons, progress report | PI | W1 text kinds; media kinds need object storage (BI) |
-| 3.2 | Editor: rich text and Markdown, code blocks, tables, footnotes, citations and references, maths | PI | W1 Markdown subset; maths as TeX source shown verbatim until a renderer is added |
+| 3.1 | Kinds: post, quote, poetry, shayari, ghazal, story, essay, open letter, journal, article, research summary, innovation, product demo, invention, engineering project, artwork, drawing, photography, music, audio, video, professional experience, entrepreneurship, sport, milestone, philosophy, advice, opinion, question, poll, challenge, collaborative, dedication, tribute, charitable initiative, collection, series, aspiration, failure and lessons, progress report | LT (text) / BI (media) / PI (rest) | 29 text kinds in three groups (writing; ideas and work; life and perspective) LT; artwork, drawing, photography, music, audio, video need object storage (BI); poll, challenge, collaborative, collection-as-kind and series PI |
+| 3.2 | Editor: rich text and Markdown, code blocks, tables, footnotes, citations and references, maths | LT (part) / PI | Markdown with headings, emphasis, quotations, lists, links (http, https, mailto only), code, footnotes; no raw HTML or images; same rules on server and app. Tables, citations and maths PI |
 | 3.3 | Image galleries with captions, cover images | BI | Needs object storage (Supabase Storage, X-2); base64-in-row is not acceptable at scale |
 | 3.4 | Audio and video uploads, authorised embeds | BI | Object storage + transcoding; embeds from allow-listed providers PI |
-| 3.5 | Creative typography, quote design templates | PI | W1 quote templates |
-| 3.6 | Drafts, autosave, scheduling, revision history, preview | PI | W1 |
-| 3.7 | Co-authorship, attribution, contributor permissions | PI | W1 data model; invitations W1b |
-| 3.8 | Language selection, translation controls, i18n framework | PI | W1 language field; UI i18n framework PI |
-| 3.9 | Audience selection per publication | PI | W1 (see 15.1) |
-| 3.10 | Ownership declaration, AI-assisted disclosure | PI | W1 |
-| 3.11 | Reporting and copyright workflow | PI | W1 report reasons incl. copyright; notice-and-takedown W13 |
-| 3.12 | Stable unique id and canonical URL per publication | PI | W1 |
+| 3.5 | Creative typography, quote design templates | LT | Quote designs (serif, framed, ink) for quote, poetry, shayari and ghazal; type and rules only |
+| 3.6 | Drafts, autosave, scheduling, revision history, preview | LT | pen.test.js "writing: drafts, publishing, editing with revisions, scheduling, unpublishing and deleting"; editor autosaves drafts after 1.5 s and on leaving; Write/Preview; revisions sheet with restore; browser walk-through 24 Dec (local web build + API, 1440 and 390 px) |
+| 3.7 | Co-authorship, attribution, contributor permissions | LT | pen.test.js "co-authors: invited by handle, edit the text only, and appear in the byline once they accept"; Invitations screen |
+| 3.8 | Language selection, translation controls, i18n framework | LT (part) / PI | Language per publication (right-to-left scripts set right to left); translation controls and the UI i18n framework PI |
+| 3.9 | Audience selection per publication | LT | Nine audiences chosen per publication; pen.test.js "every audience is checked on the server, for single reads and for feeds" |
+| 3.10 | Ownership declaration, AI-assisted disclosure | LT | Ownership (my original work, shared with the creator's permission, public domain, quoted with credit) and AI assistance are chosen in the editor and shown under the work; credit required when sharing someone else's work |
+| 3.11 | Reporting and copyright workflow | LT (part) / PI | Report reasons include "Copyright or plagiarism"; the team can remove the work and the writer can ask for a review. The guideline text "original" needs qualified review (LEGAL_REVIEW). Formal notice-and-takedown W13 |
+| 3.12 | Stable unique id and canonical URL per publication | LT | Canonical `/pen/p/<id>-<slug>`; the id alone resolves, so a renamed title never breaks a link |
 
 ## Phase 4: feed and reactions
 
 | Id | Requirement | Status | Evidence / note |
 |---|---|---|---|
-| 4.1 | Feeds: for you (personalised), following, chronological, topic and interest discovery | PI | W1 |
-| 4.2 | Topic and author subscriptions | PI | W1 follow; topics W1 |
-| 4.3 | Featured creators, editorial selections, trending, new creators | PI | W1 basic; editorial W9 |
+| 4.1 | Feeds: for you (personalised), following, chronological, topic and interest discovery | LT | For you (with plain "why" reasons, never a score), Following (people, topics, reposts), Latest, topic pages; browser walk-through 24 Dec (local web build + API, 1440 and 390 px) |
+| 4.2 | Topic and author subscriptions | LT | Follow writers and topics; topic pages /pen/topics/<topic> |
+| 4.3 | Featured creators, editorial selections, trending, new creators | LT (part) / PI | "A new writer on Pen" is a For you reason; featured creators, editorial selections and trending W9 |
 | 4.4 | Challenges, daily prompts, weekly discussions | PI | W9 (editorial-owned, no invented content) |
-| 4.5 | Collaborative writing, collections, reposts with attribution, project updates, achievement posts, digests | PI | Collections and reposts W1; digests need email (X-4) |
-| 4.6 | Visible actions only: Appreciate, Respond, Share, More | PI | W1 |
-| 4.7 | More: save, add to collection, dedicate, support creator, collaborate, recommend, evidence, request connection, private interest, mute, hide, report, block | PI | W1 core; dedicate W5; support W6 |
-| 4.8 | Romantic interest private; uses existing private connection request | PI | W1 |
-| 4.9 | Hide public engagement counters | PI | W1 |
-| 4.10 | Follow/unfollow, mutual connections, collaboration requests, close circles, restricted audiences | PI | W1 |
-| 4.11 | Comment and reply permissions, moderation settings, notification controls | PI | W1 |
-| 4.12 | Following never opens private messaging | PI | W1 test |
+| 4.5 | Collaborative writing, collections, reposts with attribution, project updates, achievement posts, digests | LT (part) / PI | Collections (private), reposts with attribution and an optional note, co-authored work LT; project updates and achievement posts are kinds; digests need email (X-4) |
+| 4.6 | Visible actions only: Appreciate, Respond, Share, More | LT | Appreciate, Respond, Save, Share under each piece; everything else in More. browser walk-through 24 Dec (local web build + API, 1440 and 390 px) |
+| 4.7 | More: save, add to collection, dedicate, support creator, collaborate, recommend, evidence, request connection, private interest, mute, hide, report, block | LT (part) / PI | Save, add to collection, request a Pen connection, express interest privately, mute, hide, report, block LT; dedicate W5, support creator W6, collaborate/recommend/evidence W2 |
+| 4.8 | Romantic interest private; uses existing private connection request | LT | "Express interest privately" sends the existing interest request (Connections), shown only when the writer connected Pen with dating and the reader may already see that profile; pen.test.js |
+| 4.9 | Hide public engagement counters | LT | "Hide my counts" in Pen settings; appreciation is always a count, never names; pen.test.js "responses follow the writer's setting; appreciation is a count with one quiet notification" |
+| 4.10 | Follow/unfollow, mutual connections, collaboration requests, close circles, restricted audiences | LT | Follow, mutual Pen connections (request, accept, decline, withdraw, end), close circle (private), selected people; People screen; pen.test.js |
+| 4.11 | Comment and reply permissions, moderation settings, notification controls | LT | Per publication: who can respond (anyone who can read it, people who follow the writer, mutual connections, no one); the writer can remove responses; Pen notifications on/off in Settings > Notifications |
+| 4.12 | Following never opens private messaging | LT | pen.test.js "following is one way and never opens chat, a request or a match; a Pen connection does not either" |
 
 ## Phases 5–6: Showcase and advice basis
 
@@ -154,7 +154,7 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 |---|---|---|---|
 | 13.1 | No mass location landing pages | LT | None exist |
 | 13.2 | Sections /journal /pen /showcase /honours /research /innovation /collections /topics /conversations/public /creators /people /impact | PI | /pen W1; others W9 as views over Pen content |
-| 13.3 | Public portfolios /@username, /@username/pen, /showcase, /honours (opt-in) | PI | W1 /@handle/pen |
+| 13.3 | Public portfolios /@username, /@username/pen, /showcase, /honours (opt-in) | LT | Writer pages at /pen/@handle (server-rendered for visitors, ProfilePage data); /@username portfolios beyond Pen wait for W2/W7 |
 | 13.4 | Interlinking authors, publications, topics, collections, collaborators, projects, sources | PI | W1 basic, W9 |
 | 13.5 | Editorial system: editors, reviewers, approvals, scheduling, revisions, corrections, retractions, featured, citations, copyright, standards | PI | W9 |
 | 13.6 | Never fabricate people, credentials, research, interviews, success stories | LT | Rule; no seeded public content |
@@ -164,25 +164,25 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 | Id | Requirement | Status | Evidence / note |
 |---|---|---|---|
 | 14.1 | Audit current production search visibility (no assumption from empty site: search) | PI | W10 |
-| 14.2 | Server-rendered public pages, crawlable HTML, correct status codes, canonical URLs, unique titles/descriptions | PI | W1 for Pen pages; W10 site-wide |
-| 14.3 | Sitemap index, dynamic XML sitemaps, image/video sitemaps, RSS and Atom | PI | W1 Pen sitemap + RSS |
-| 14.4 | Open Graph, share previews, hreflang, pagination, breadcrumbs, author and dates | PI | W1 |
-| 14.5 | Structured data (Organization, WebSite, Article/BlogPosting, Person/ProfilePage, CreativeWork, …, JobPosting) only when visible content supports it | PI | W1 BlogPosting/ProfilePage; careers JobPosting exists in role pages (verify W10) |
+| 14.2 | Server-rendered public pages, crawlable HTML, correct status codes, canonical URLs, unique titles/descriptions | LT | Pen pages are server-rendered HTML with canonical URLs, unique titles and descriptions, 404/410 for missing or removed work; pen.test.js "public pages: …"; W10 for the rest of the site |
+| 14.3 | Sitemap index, dynamic XML sitemaps, image/video sitemaps, RSS and Atom | LT | Pen sitemap (/pen/sitemap.xml), RSS (/pen/rss.xml) and Atom (/pen/atom.xml) list only public + indexable work that passes the quality threshold |
+| 14.4 | Open Graph, share previews, hreflang, pagination, breadcrumbs, author and dates | LT (part) / PI | Open Graph and author/date tags on Pen pages; hreflang and breadcrumbs W10 |
+| 14.5 | Structured data (Organization, WebSite, Article/BlogPosting, Person/ProfilePage, CreativeWork, …, JobPosting) only when visible content supports it | LT (part) / PI | BlogPosting on publications and ProfilePage on writer pages, only for public work; rest W10 |
 | 14.6 | Redirects, broken-link detection, Core Web Vitals monitoring | PI | W10 |
 | 14.7 | Search Console, Bing Webmaster, IndexNow | BC | Needs owner's verified properties / key file approval |
-| 14.8 | Quality thresholds keep thin, duplicate, unreviewed pages out of the index | PI | W1 noindex rules |
+| 14.8 | Quality thresholds keep thin, duplicate, unreviewed pages out of the index | LT | Only `public_indexed` work with the writer's consent and 80+ characters is indexable; everything else is `noindex` |
 
 ## Phase 15: privacy and audiences
 
 | Id | Requirement | Status | Evidence / note |
 |---|---|---|---|
-| 15.1 | Audiences: only me, selected people, close circle, mutual connections, mutual matches, verified members, registered members, public, public + indexable | PI | W1 for publications; W2/W4 reuse |
-| 15.2 | Sensitive and dating data private by default; explicit consent for indexing | PI | W1 |
-| 15.3 | Pen names with private verification; creator identity separate from dating profile | PI | W1 |
-| 15.4 | Never index dating preferences, interest, matches, conversations, private photos, location, documents, contacts, payments | PI | W1 tests |
-| 15.5 | Server-side enforcement incl. sitemaps, caches, media | PI | W1 |
-| 15.6 | Removal from public pages, sitemaps, caches on visibility change; explain third-party caches | PI | W1 |
-| 15.7 | Export, deletion, correction, retention cover Pen data | PI | W1 (memberExport + delete cascade) |
+| 15.1 | Audiences: only me, selected people, close circle, mutual connections, mutual matches, verified members, registered members, public, public + indexable | LT | Nine audiences enforced in one place (services/pen/audience.js) for every read path; accounts that have not finished sign-up read like visitors; pen.test.js |
+| 15.2 | Sensitive and dating data private by default; explicit consent for indexing | LT | Public needs a one-time notice; indexing needs consent per publication; defaults are "Registered members" |
+| 15.3 | Pen names with private verification; creator identity separate from dating profile | LT | Own handle, pen name and bio; the handle suggestion is never drawn from the account name; pen.test.js "setting up Pen: … nothing from dating is shown" |
+| 15.4 | Never index dating preferences, interest, matches, conversations, private photos, location, documents, contacts, payments | LT | Public Pen pages and Pen API answers carry no account ids or dating fields; pen.test.js |
+| 15.5 | Server-side enforcement incl. sitemaps, caches, media | LT | Same audience check for pages, feeds, sitemap, RSS and featured-on-profile; Pen notifications carry no account id |
+| 15.6 | Removal from public pages, sitemaps, caches on visibility change; explain third-party caches | LT (part) / PI | Pages, sitemap and RSS are generated per request from the database, so a change of audience, unpublish, removal or block takes effect at once; text about third-party caches W10 |
+| 15.7 | Export, deletion, correction, retention cover Pen data | LT | pen.test.js "Pen data is in the member's download; Leave Pen removes it; deleting the account removes everything" |
 | 15.8 | No promise of absolute screenshot prevention | LT | Copy rule |
 
 ## Phase 16: recommendations
@@ -192,7 +192,7 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 | 16.1 | Separate recommenders: publications, creators, topics, projects, professional, collaboration, community, romantic | PI | Romantic exists (recommender.js, LT); Pen ones W1/W12 |
 | 16.2 | Consented signals only; no sensitive inference | PI | W12 |
 | 16.3 | Why am I seeing this, show less, not interested, reset, chronological, controls, diversity, new creators | PI | W1 basics, W12 |
-| 16.4 | Donations, spending, attractiveness, wealth, prestige, follower counts never boost romantic visibility | LT | Romantic recommender uses none of these; test added W1 |
+| 16.4 | Donations, spending, attractiveness, wealth, prestige, follower counts never boost romantic visibility | LT | pen.test.js "Pen activity never changes Discover: no boost from publishing, followers, appreciation or reposts" |
 | 16.5 | Healthy engagement metrics, no manipulative mechanics | PI | W12 |
 
 ## Phases 17–18: trust, safety, administration
@@ -200,7 +200,7 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 | Id | Requirement | Status | Evidence / note |
 |---|---|---|---|
 | 17.1 | Protections: impersonation, fake credentials, romance scams, solicitation, harassment, stalking, spam, fake engagement, plagiarism, copyright, non-consensual media, misleading fundraising, unwanted dedications, coordinated abuse, underage access, account takeover | PI | Dating side LT (safety.js); Pen and new areas W13 |
-| 17.2 | Report, block, mute, restrict, queues, appeals, evidence preservation, reviewer permissions, audit, escalation, emergency suspension | LT (dating) / PI (Pen) | moderationController; Pen reports into same queue W1 |
+| 17.2 | Report, block, mute, restrict, queues, appeals, evidence preservation, reviewer permissions, audit, escalation, emergency suspension | LT | Pen reports go into the existing queue (reasons include copyright or plagiarism); the team sees the reported text (audited) and can remove it; appeals restore it; pen.test.js "a report about Pen content reaches the team …" |
 | 17.3 | Private messages not freely readable by admins; lawful disclosure process with approvals and audit | LT | Report-linked message access only, audited (existing); disclosure workflow PI |
 | 18.1 | Admin modules for every area listed (members … internationalisation) | PI | Members, verification, moderation, appeals, recommendations, flags, audit, careers exist (LT); others with each feature |
 | 18.2 | Granular roles, configurable workflows, approvals for sensitive actions, immutable audit | LT (base) | rbac.js + admin_audit; extended per feature |
@@ -212,9 +212,9 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 | 19.1 | Audit stack and measure limits | PI | W15 |
 | 19.2 | Capacity models (accounts, DAU, concurrent, RPS, publishing, messages, uploads, feed, search, notifications, storage, bandwidth, DB ops, regions) | PI | W15, CAPACITY_VALIDATION.md |
 | 19.3 | Architecture paths: stateless services, horizontal scaling, regions, CDN, partitioning, replicas, pooling, caching, queues, workers, media pipeline, search, realtime gateways, presence, notifications, rate limits, backpressure, degradation, circuit breakers, retries, idempotency, outbox, DLQ, tracing, recovery, DR, cost monitoring | PI | ARCHITECTURE.md roadmap; immediately applicable pieces per feature (cursor pagination, idempotency keys, outbox) |
-| 19.4 | Domain boundaries for independent extraction | PI | Pen built as its own service module + routes |
+| 19.4 | Domain boundaries for independent extraction | LT | Pen is its own module (services/pen/*, routes/pen.js, db/penSchema.js) with its own tables |
 | 19.5 | Realtime: lifecycle, reconnection, heartbeats, presence expiry, offline delivery, acks, ordering, dedupe, failover, aggregation | LT (partial) | realtime.js SSE + poll exists; gateway design W15 |
-| 19.6 | Hybrid feed (fan-out on write/read, cursor pagination, ranking, invalidation, hot keys, removal propagation, privacy-aware cache) | PI | W1 fan-out-on-read with cursor pagination; hybrid design documented |
+| 19.6 | Hybrid feed (fan-out on write/read, cursor pagination, ranking, invalidation, hot keys, removal propagation, privacy-aware cache) | LT (part) / PI | Fan-out on read with cursor pagination (published_at, id) and bounded candidate windows LT; hybrid fan-out on write W15 |
 | 19.7 | DB: indexes, no unbounded scans, no N+1, partition-ready ids, migration safety, monitoring, bounded pools, lifecycle, backups, consistency per domain | PI | Per feature; pools bounded (PG_POOL_MAX) LT |
 | 19.8 | Media: direct uploads, resumable, validation, processing, responsive images, adaptive video, thumbnails, lifecycle, private delivery, CDN | BI | Needs object storage (X-2) |
 | 20.1 | Load-test tooling (k6 or equivalent) and progressive milestones | PI | W15; only isolated environments |
@@ -234,10 +234,10 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 | 22.4 | No app-store claims without release evidence | LT | Rule |
 | 23.1 | Per-phase engineering loop (inspect … verify deployment) and test types (unit, integration, e2e, permission, a11y, responsive, migration, restore, privacy, indexing, payment sandbox, performance, regression, recovery) | PI | Applied per phase; status in IMPLEMENTATION_STATUS.md |
 | 23.2 | Feature flags for unfinished or external functions; no fake buttons, mock success, placeholder dashboards, invented analytics | PI | Every new area ships behind a flag |
-| B.1 | Feather "Pen" entry in existing navigation opens /pen | PI | W1 |
-| B.2 | Pen tab in profiles; "Featured from Pen" on dating profile, up to 3, optional | PI | W1 |
-| B.3 | Same accounts, DB, APIs across web and apps; synced drafts/edits/deletes/reactions; deep and universal links | PI | W1 shared API; universal links need app association files and store apps (BC) |
-| B.4 | Public Pen pages without login; separate from dating info; no dating exposure without consent | PI | W1 |
-| B.5 | Contextual options: view Pen, view permitted profile, appreciate, respond, follow, request connection, express interest privately | PI | W1 |
-| B.6 | Followers never become matches; Pen optional; non-publishers not disadvantaged; money/popularity never buys romantic visibility | PI | W1 tests |
-| B.7 | Regression tests prove dating unaffected | PI | Full suite after each phase |
+| B.1 | Feather "Pen" entry in existing navigation opens /pen | LT | See 2.1 |
+| B.2 | Pen tab in profiles; "Featured from Pen" on dating profile, up to 3, optional | LT | Pen tab and "Featured from Pen" (up to 3, chosen in Pen settings; each reader sees only what they may read); pen.test.js; browser walk-through 24 Dec (local web build + API, 1440 and 390 px) |
+| B.3 | Same accounts, DB, APIs across web and apps; synced drafts/edits/deletes/reactions; deep and universal links | LT (part) / BC | One API and database for web and apps (the Expo screens are shared); deep links /pen/... in the app linking config; /.well-known association files are served but need the app signing details (X-11) |
+| B.4 | Public Pen pages without login; separate from dating info; no dating exposure without consent | LT | Visitors read public work without an account (server-rendered pages, and the app on request); nothing from dating is shown; browser walk-through 24 Dec (local web build + API, 1440 and 390 px) |
+| B.5 | Contextual options: view Pen, view permitted profile, appreciate, respond, follow, request connection, express interest privately | LT | More menu: View Pen, View profile (only when permitted), Appreciate, Respond, Follow, Request a Pen connection, Express interest privately, Repost, Add to a collection, Hide, Mute, Report, Block; browser walk-through 24 Dec (local web build + API, 1440 and 390 px) |
+| B.6 | Followers never become matches; Pen optional; non-publishers not disadvantaged; money/popularity never buys romantic visibility | LT | pen.test.js (follows never create requests or matches; Discover unchanged by Pen activity); Pen is optional and nothing in dating asks for it |
+| B.7 | Regression tests prove dating unaffected | LT | Full backend suite 163/163 on SQLite and 163/163 on Postgres after W1 (24 Dec), including every dating test |

@@ -7,12 +7,15 @@ import { useLive } from '../context/LiveContext';
 import { Avatar, Logo } from '../ui';
 import { go, goTab, useCurrentRoute } from '../navigation/navRef';
 import { greeting } from '../utils/format';
+import { FeatherIcon } from '../pen/FeatherIcon';
 
+/** Pen is a page of the app (not a tab): it sits between Chat and Profile and opens /pen. */
 const NAV = [
   { key: 'Home', label: 'Home', icon: 'home-outline', active: 'home' },
   { key: 'Connections', label: 'Connections', icon: 'people-outline', active: 'people' },
   { key: 'Guide', label: 'Setu Guide', icon: 'infinite', active: 'infinite' },
   { key: 'Chats', label: 'Chat', icon: 'chatbubble-ellipses-outline', active: 'chatbubble-ellipses' },
+  { key: 'Pen', label: 'Pen', icon: 'feather', active: 'feather' },
   { key: 'Profile', label: 'Profile', icon: 'person-outline', active: 'person' },
 ] as const;
 
@@ -23,6 +26,8 @@ const SECTION: Record<string, string> = {
   Connections: 'Connections', PersonProfile: 'Connections', Journey: 'Connections', Stage: 'Connections', Reflect: 'Connections',
   Guide: 'Guide', GuideChat: 'Guide',
   Chats: 'Chats', ChatThread: 'Chats', ChatProfile: 'Chats',
+  PenHome: 'Pen', PenPublication: 'Pen', PenTopic: 'Pen', PenAuthor: 'Pen', PenCompose: 'Pen', PenMine: 'Pen', PenSaved: 'Pen',
+  PenCollection: 'Pen', PenPeople: 'Pen', PenInvitations: 'Pen', PenSettings: 'Pen',
 };
 
 const webOnly: any = Platform.OS === 'web' ? { outlineStyle: 'none' } : null;
@@ -103,19 +108,22 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 function SideNav({ collapsed }: { collapsed: boolean }) {
   const route = useCurrentRoute();
   const { user } = useAuth();
-  const { snapshot } = useLive();
+  const { snapshot, on: featureOn } = useLive();
   const staff = !!user && user.role !== 'member';
   const badge: Record<string, number> = { Chats: snapshot?.messages.unread || 0, Connections: snapshot?.requests.pending || 0 };
   const section = SECTION[route] || (route && route !== 'Main' ? 'Profile' : 'Home');
+  const items = NAV.filter((n) => n.key !== 'Pen' || featureOn('pen'));
   return (
     <View style={[styles.side, collapsed && { width: 76 }]} accessibilityRole="navigation">
       <View style={{ gap: 6 }}>
-        {NAV.map((n) => {
+        {items.map((n) => {
           const on = section === n.key;
           return (
-            <Pressable key={n.key} onPress={() => goTab(n.key as any)} accessibilityRole="link" accessibilityLabel={n.label} accessibilityState={{ selected: on }}
+            <Pressable key={n.key} onPress={() => (n.key === 'Pen' ? go('PenHome') : goTab(n.key as any))} accessibilityRole="link" accessibilityLabel={n.label} accessibilityState={{ selected: on }}
               style={({ hovered }: any) => [styles.navItem, on && styles.navOn, hovered && !on && { backgroundColor: colors.primarySoft }, collapsed && { justifyContent: 'center', paddingHorizontal: 0 }]}>
-              <Ionicons name={(on ? n.active : n.icon) as any} size={n.key === 'Guide' ? 24 : 21} color={on ? '#fff' : n.key === 'Guide' ? colors.primary : colors.text} />
+              {n.key === 'Pen'
+                ? <FeatherIcon size={22} color={on ? '#fff' : colors.text} filled={on} cutColor={colors.primary} />
+                : <Ionicons name={(on ? n.active : n.icon) as any} size={n.key === 'Guide' ? 24 : 21} color={on ? '#fff' : n.key === 'Guide' ? colors.primary : colors.text} />}
               {!collapsed ? <Text style={[styles.navText, on && { color: '#fff' }]}>{n.label}</Text> : null}
               {badge[n.key] ? <View style={[styles.count, on && { backgroundColor: '#fff' }]}><Text style={[styles.countText, on && { color: colors.primary }]}>{badge[n.key] > 99 ? '99+' : badge[n.key]}</Text></View> : null}
             </Pressable>

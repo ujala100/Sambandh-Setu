@@ -77,6 +77,7 @@ router.get("/admin/reports", P("reports.review"), a(mod.listReports));
 router.get("/admin/reports/:id", P("reports.review"), a(mod.getReport));
 router.get("/admin/reports/:id/images", P("reports.review"), a(admin.reportImages));
 router.get("/admin/reports/:id/message", P("reports.review"), a(mod.reportMessage));
+router.get("/admin/reports/:id/pen", P("reports.review"), a(mod.reportPen));
 router.post("/admin/reports/:id/assign", P("reports.review"), a(mod.assignReport));
 router.post("/admin/reports/:id/notes", P("reports.review"), a(mod.addReportNote));
 router.post("/admin/reports/:id/escalate", P("reports.review"), a(mod.escalateReport));
@@ -120,6 +121,8 @@ router.delete("/admin/membership/grants/:id", P("membership.manage"), a(membersh
 router.use("/careers", require("./careers"));
 router.use("/hiring", require("./hiring"));
 router.use("/cron", require("./cron"));
+// Pen (routes/pen.js): public work can be read signed out; members write, follow and respond.
+router.use("/pen", require("./pen"));
 
 // ----- Signed in -----
 router.use(requireAuth);
@@ -214,6 +217,7 @@ router.post("/notifications/:notificationId/read", a(notif.markRead));
 
 router.get("/blocks", a(safety.listBlocks));
 router.post("/blocks", a(safety.block));
+router.delete("/blocks/pen/:ref", a(safety.unblockPen));
 router.delete("/blocks/:userId", a(safety.unblock));
 router.post("/reports", a(safety.report));
 router.get("/appeals", a(safety.listAppeals));
