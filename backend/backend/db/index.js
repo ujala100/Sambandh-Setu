@@ -129,7 +129,7 @@ const TABLES = [
     ...pen.PEN_TABLES,
     ...membership.MEMBERSHIP_TABLES,
     ...careers.CAREERS_TABLES,
-    "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
+    "mail_log", "mail_access", "mail_mailboxes", "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
     "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
     "verifications", "family_members", "reports", "blocks", "skips", "bookmarks", "photos",
     "user_settings", "stage_completions", "reflection_answers", "notifications", "messages", "chats",
@@ -399,6 +399,45 @@ CREATE TABLE IF NOT EXISTS legacy_imports (
     payload TEXT NOT NULL DEFAULT '{}',
     imported_at TEXT NOT NULL
 );
+
+-- Team mail (services/mail). The platform mailbox lives in the environment; these are the others.
+-- secret = the mailbox password sealed with AES-256-GCM, never returned by the API.
+CREATE TABLE IF NOT EXISTS mail_mailboxes (
+    id TEXT PRIMARY KEY,
+    address TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL DEFAULT '',
+    imap_host TEXT NOT NULL,
+    imap_port INTEGER NOT NULL DEFAULT 993,
+    smtp_host TEXT NOT NULL,
+    smtp_port INTEGER NOT NULL DEFAULT 465,
+    secret TEXT NOT NULL,
+    daily_limit INTEGER NOT NULL DEFAULT 500,
+    created_by TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+-- Who may open a mailbox ("system" = the platform mailbox). People with mail.manage open all.
+CREATE TABLE IF NOT EXISTS mail_access (
+    mailbox_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    can_send INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (mailbox_id, user_id)
+);
+-- Outgoing mail counted against each mailbox's provider limit. Counts only: no addresses or text.
+CREATE TABLE IF NOT EXISTS mail_log (
+    id TEXT PRIMARY KEY,
+    mailbox TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    purpose TEXT NOT NULL DEFAULT '',
+    recipients INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    actor_id TEXT,
+    message_id TEXT,
+    error TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mail_log_window ON mail_log(mailbox, created_at);
 
 CREATE TABLE IF NOT EXISTS guide_conversations (
     id TEXT PRIMARY KEY,

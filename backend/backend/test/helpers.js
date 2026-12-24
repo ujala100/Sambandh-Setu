@@ -38,7 +38,9 @@ const freshDatabase = async () => {
         await client.connect();
         try { await client.query(sql); } finally { await client.end(); }
     };
-    await admin(`CREATE DATABASE ${name}`);
+    // UTF8 like the production database, whatever the test server's default encoding is (a Windows
+    // cluster defaults to WIN1252, which cannot hold characters such as the arrow in audit notes).
+    await admin(`CREATE DATABASE ${name} ENCODING 'UTF8' TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C'`);
     const target = new URL(url);
     target.pathname = `/${name}`;
     return { target: target.toString(), drop: () => admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`) };

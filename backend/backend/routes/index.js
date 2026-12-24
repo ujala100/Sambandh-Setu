@@ -99,6 +99,7 @@ router.get("/admin/members/:userId", P("members.view"), a(admin.getMember));
 router.post("/admin/members/:userId/suspend", P("members.suspend"), a(admin.suspendMember));
 router.post("/admin/members/:userId/reactivate", P("members.suspend"), a(admin.reactivateMember));
 router.post("/admin/members/:userId/role", P("members.roles"), a(admin.setRole));
+router.post("/admin/members/:userId/confirm-email", P("members.suspend"), a(admin.confirmEmail));
 router.get("/admin/roles", P("roles.manage", "members.roles"), a(admin.listRoles));
 router.post("/admin/roles", P("roles.manage"), a(admin.createRole));
 router.patch("/admin/roles/:key", P("roles.manage"), a(admin.updateRole));
@@ -108,6 +109,25 @@ router.patch("/admin/features/:key", P("features.manage"), a(admin.updateFeature
 router.get("/admin/recommendations", P("recommendations.manage", "analytics.view"), a(admin.getRecommender));
 router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.updateRecommender));
 router.get("/admin/audit", P("audit.view"), a(admin.listAudit));
+
+// Team mail (controllers/mailController.js): each route also checks access to that mailbox.
+const mail = require("../controllers/mailController");
+const M = P("mail.use", "mail.manage");
+router.get("/admin/mail", M, a(mail.overview));
+router.get("/admin/mail/mailboxes", M, a(mail.listMailboxes));
+router.post("/admin/mail/mailboxes", M, a(mail.addMailbox));
+router.patch("/admin/mail/mailboxes/:mailboxId", M, a(mail.updateMailbox));
+router.delete("/admin/mail/mailboxes/:mailboxId", M, a(mail.removeMailbox));
+router.put("/admin/mail/mailboxes/:mailboxId/people/:userId", M, a(mail.grant));
+router.delete("/admin/mail/mailboxes/:mailboxId/people/:userId", M, a(mail.revoke));
+router.get("/admin/mail/:mailboxId/folders", M, a(mail.folders));
+router.get("/admin/mail/:mailboxId/messages", M, a(mail.messages));
+router.get("/admin/mail/:mailboxId/messages/:uid", M, a(mail.message));
+router.get("/admin/mail/:mailboxId/messages/:uid/attachments/:index", M, a(mail.attachment));
+router.post("/admin/mail/:mailboxId/messages/:uid/flags", M, a(mail.flags));
+router.post("/admin/mail/:mailboxId/messages/:uid/move", M, a(mail.move));
+router.delete("/admin/mail/:mailboxId/messages/:uid", M, a(mail.remove));
+router.post("/admin/mail/:mailboxId/send", M, a(mail.send));
 router.get("/admin/membership", P("membership.manage"), a(membership.adminOverview));
 router.patch("/admin/membership/policy", P("membership.manage"), a(membership.adminUpdatePolicy));
 router.get("/admin/members/:userId/membership", P("membership.manage"), a(membership.adminMember));

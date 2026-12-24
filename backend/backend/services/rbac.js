@@ -28,14 +28,16 @@ const PERMISSIONS = [
     { key: "roles.manage", label: "Create and edit roles" },
     { key: "audit.view", label: "Read the audit log" },
     { key: "membership.manage", label: "Manage the membership pricing policy, review members' prices and record equivalent verification" },
-    { key: "hiring.admin", label: "Run the Careers hiring console as platform owner (every hiring permission, including candidate records)" }
+    { key: "hiring.admin", label: "Run the Careers hiring console as platform owner (every hiring permission, including candidate records)" },
+    { key: "mail.use", label: "Read and answer mail in the team mailboxes they are given" },
+    { key: "mail.manage", label: "Add team mailboxes, choose who uses them and see sending limits (opens every mailbox)" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 const ALL = "*";
 
 const BUILT_IN = [
     { key: "member", name: "Member", description: "Regular member. No console access.", permissions: [] },
-    { key: "support", name: "Support", description: "Answers support requests.", permissions: ["overview.view", "tickets.handle", "members.view"] },
+    { key: "support", name: "Support", description: "Answers support requests.", permissions: ["overview.view", "tickets.handle", "members.view", "mail.use"] },
     { key: "verifier", name: "Verifier", description: "Reviews verification documents.", permissions: ["overview.view", "verifications.review", "members.view"] },
     { key: "moderator", name: "Moderator", description: "Keeps the community safe: reports, verification, suspensions.", permissions: ["overview.view", "reports.review", "verifications.review", "tickets.handle", "members.view", "members.suspend"] },
     { key: "analyst", name: "Analyst", description: "Reads analytics and recommendation metrics.", permissions: ["overview.view", "analytics.view"] },
@@ -51,6 +53,29 @@ const ensureRoles = async () => {
     for (const r of BUILT_IN) {
         await db.prepare(`INSERT INTO roles (key, name, description, permissions, built_in, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)
             ON CONFLICT (key) DO NOTHING`).run(r.key, r.name, r.description, JSON.stringify(r.permissions), now, now);
+    }
+    await applyLateGrants(db, now);
+};
+
+/**
+ * Permissions added after a database was set up reach the built-in roles once (a role the team has
+ * edited since keeps the team's choice afterwards: each grant is marked done in app_config).
+ */
+const LATE_GRANTS = [
+    { id: "mail-2026-12-24", grants: { support: ["mail.use"], admin: ["mail.use", "mail.manage"] } }
+];
+const applyLateGrants = async (db, now) => {
+    for (const g of LATE_GRANTS) {
+        const key = `rbac_grant:${g.id}`;
+        if (await db.prepare("SELECT 1 AS x FROM app_config WHERE key = ?").get(key)) continue;
+        for (const [role, perms] of Object.entries(g.grants)) {
+            const row = await db.prepare("SELECT permissions FROM roles WHERE key = ?").get(role);
+            if (!row) continue;
+            const current = parseJson(row.permissions, []);
+            const next = [...new Set([...current, ...perms])];
+            if (next.length !== current.length) await db.prepare("UPDATE roles SET permissions = ?, updated_at = ? WHERE key = ?").run(JSON.stringify(next), now, role);
+        }
+        await db.prepare("INSERT INTO app_config (key, value, updated_by, updated_at) VALUES (?, '1', NULL, ?) ON CONFLICT (key) DO NOTHING").run(key, now);
     }
 };
 

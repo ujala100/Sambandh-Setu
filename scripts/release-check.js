@@ -11,9 +11,10 @@ const U = process.argv[2].replace(/\/+$/, '');
 const VC = process.platform === 'win32' ? [process.execPath, [require('path').join(process.env.APPDATA, 'npm', 'node_modules', 'vercel', 'dist', 'vc.js')]] : ['vercel', []];
 const curl = (path, extra = []) => execFileSync(VC[0], [...VC[1], 'curl', U + path, '--scope', 'edurankai-s-projects', '--', '-s', ...extra],
   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
-const call = (method, path, token, body) => {
+const call = (method, path, token, body, adminKey) => {
   const args = ['-X', method, '-H', 'content-type: application/json'];
   if (token) args.push('-H', `authorization: Bearer ${token}`);
+  if (adminKey) args.push('-H', `x-admin-key: ${adminKey}`);
   if (body) args.push('--data', JSON.stringify(body));
   const out = curl('/api' + path, args);
   try { return JSON.parse(out); } catch { return { raw: out.slice(0, 200) }; }
@@ -43,10 +44,20 @@ const js = script ? curl(script) : '';
 check('web script calls the API on the same site (/api)', js.includes('="/api"?.trim()') && !/"[A-Za-z]:\/[^"]*\/api"/.test(js) && !js.includes('onrender.com'),
   script ? `${script.split('/').pop()}, ${Math.round(js.length / 1024)} KB` : 'script not found');
 
+// With email codes on, the check accounts (example.com never receives mail, so no code is sent to
+// it) are confirmed through the console's support action with ADMIN_API_KEY from the environment.
+const authConfig = call('GET', '/auth/config');
+const emailCodes = Boolean(authConfig.data && authConfig.data.emailCodes);
+check('auth config answers', Boolean(authConfig.data), `email codes ${emailCodes ? 'on' : 'off'}`);
 for (const [m, name] of [[W, 'Check Writer'], [M, 'Check Reader']]) {
   const s = call('POST', '/auth/signup', null, { fullName: name, email: m.email, password: pw, acceptTerms: true });
   m.token = s.data && s.data.token; m.id = s.data && s.data.user && s.data.user.id;
   check(`sign-up ${m.gender}`, Boolean(m.token), m.token ? '' : err(s));
+  if (emailCodes) {
+    check(`no code sent to a reserved example address (${m.gender})`, Boolean(s.data && s.data.verification && s.data.verification.required && !s.data.verification.sent));
+    const c = process.env.ADMIN_API_KEY ? call('POST', `/admin/members/${m.id}/confirm-email`, null, { note: 'Release check account (example.com)' }, process.env.ADMIN_API_KEY) : { error: 'ADMIN_API_KEY not set for the check' };
+    check(`email confirmed by the support action (${m.gender})`, Boolean(c.data && c.data.emailVerified), c.data ? '' : err(c));
+  }
   const a = call('PATCH', '/me/account', m.token, { dateOfBirth: m.gender === 'Woman' ? '1995-04-12' : '1993-02-20', gender: m.gender, location: 'Pune, Maharashtra' });
   const p = call('PATCH', '/me/profile', m.token, { interests: ['Books', 'Music', 'Travel'], values: ['Honesty', 'Respect'], profession: 'Engineer', education: 'B.Tech', bio: 'I value meaningful conversations and kindness.' });
   const o = call('POST', '/me/onboarding/complete', m.token);

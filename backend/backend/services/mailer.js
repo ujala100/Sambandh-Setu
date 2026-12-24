@@ -1,13 +1,19 @@
 /**
- * Outgoing email (Brevo). Email is optional: when it is not configured, features that need it
- * report `EMAIL_UNAVAILABLE` instead of pretending a message was sent.
- *
- * Local development can set EMAIL_PROVIDER=console to print messages to the server log.
- * The console provider is refused in production.
+ * Outgoing email. Providers:
+ *  - smtp: the platform mailbox (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS; GoDaddy Professional
+ *    Email = smtpout.secureserver.net:465). Sent through services/mail, inside the mailbox's daily
+ *    limit, which keeps the last MAIL_SYSTEM_RESERVE messages of 24 hours for this kind of mail.
+ *  - brevo: Brevo's HTTP API (EMAIL_API_KEY, EMAIL_FROM).
+ *  - console: local development only, prints messages to the server log; refused in production.
+ * Email is optional: when it is not configured, features that need it report `EMAIL_UNAVAILABLE`
+ * instead of pretending a message was sent.
  */
+const Mail = require("./mail");
+
 const provider = () => String(process.env.EMAIL_PROVIDER || "").toLowerCase();
 
 const isEmailConfigured = () => {
+    if (provider() === "smtp") return Boolean(Mail.systemMailbox());
     if (provider() === "brevo") return Boolean(process.env.EMAIL_API_KEY && process.env.EMAIL_FROM);
     if (provider() === "console") return process.env.NODE_ENV !== "production";
     return false;
@@ -15,11 +21,18 @@ const isEmailConfigured = () => {
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const sendEmail = async ({ to, subject, text, html }) => {
+const sendEmail = async ({ to, subject, text, html, purpose = "" }) => {
     if (!isEmailConfigured()) {
         const error = new Error("Email is not configured");
         error.code = "EMAIL_UNAVAILABLE";
         throw error;
+    }
+    if (provider() === "smtp") {
+        await Mail.send(Mail.systemMailbox(), {
+            kind: "system", purpose, to: [String(to).trim().toLowerCase()], subject, text,
+            html: html || `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>`
+        });
+        return;
     }
     if (provider() === "console") {
         console.info(`[email:console] to=${to} subject="${subject}"\n${text}`);
@@ -61,6 +74,7 @@ const sendOtpEmail = (to, code, purpose = "signup") => {
     const action = PURPOSE_TEXT[purpose] || "continue";
     return sendEmail({
         to,
+        purpose: `code:${purpose}`,
         subject: "Your Sambandh Setu verification code",
         text: `Use ${code} to ${action} on Sambandh Setu. The code expires in 10 minutes.\n\nIf you did not ask for this, you can ignore this email.`,
         html: `<p>Use this code to ${escapeHtml(action)} on Sambandh Setu:</p><h2 style="letter-spacing:4px">${code}</h2><p>The code expires in 10 minutes. If you did not ask for this, you can ignore this email.</p>`
@@ -69,6 +83,7 @@ const sendOtpEmail = (to, code, purpose = "signup") => {
 
 const sendFamilyInviteEmail = (to, { inviterName, relationship, link, message }) => sendEmail({
     to,
+    purpose: "family_invite",
     subject: `${inviterName} invited you to Sambandh Setu`,
     text: `${inviterName} has invited you, as their ${relationship.toLowerCase()}, to view selected parts of their Sambandh Setu profile.\n\n${message ? `Their note: "${message}"\n\n` : ""}Open the invitation: ${link}\n\nYou can accept or decline on that page.`
 });

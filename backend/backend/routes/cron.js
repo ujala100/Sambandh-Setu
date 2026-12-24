@@ -45,7 +45,9 @@ router.get("/hiring-retention", job("hiring-retention"));
 router.get("/member-retention", a(async (req, res) => {
     const startedAt = new Date().toISOString();
     const result = await require("../services/retention").sweep();
-    ok(res, { job: "member-retention", startedAt, finishedAt: new Date().toISOString(), result });
+    // Mail counts older than 30 days are not needed for any sending limit (services/mail).
+    const mailLog = await require("../services/mail").purgeLog();
+    ok(res, { job: "member-retention", startedAt, finishedAt: new Date().toISOString(), result: { ...result, mailLogRemoved: mailLog?.changes ?? null } });
 }));
 
 module.exports = router;

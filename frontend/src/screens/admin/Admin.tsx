@@ -14,8 +14,9 @@ import {
 import { formatDate, timeAgo } from '../../utils/format';
 import { Appeals, MemberSafety, Photos, Reports, Signals, SuspendSheet } from './Safety';
 import { MembershipAdmin } from './Membership';
+import { MailAdmin } from './Mail';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'members' | 'membership' | 'roles' | 'features' | 'recommendations' | 'audit';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'roles' | 'features' | 'recommendations' | 'audit';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -25,6 +26,7 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'photos', label: 'Profile photos', icon: 'images-outline', perms: ['reports.review'] },
   { key: 'signals', label: 'Chat safety signals', icon: 'chatbubbles-outline', perms: ['reports.review'] },
   { key: 'support', label: 'Support', icon: 'chatbubbles-outline', perms: ['tickets.handle'] },
+  { key: 'mail', label: 'Mail', icon: 'mail-outline', perms: ['mail.use', 'mail.manage'] },
   { key: 'members', label: 'Members', icon: 'people-outline', perms: ['members.view'] },
   { key: 'membership', label: 'Membership', icon: 'card-outline', perms: ['membership.manage'] },
   { key: 'roles', label: 'Roles & access', icon: 'key-outline', perms: ['roles.manage'] },
@@ -110,6 +112,7 @@ export default function Admin({ route, navigation }: any) {
     photos: <Photos />,
     signals: <Signals />,
     support: <Support />,
+    mail: <MailAdmin />,
     members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} canReview={can('reports.review')} />,
     membership: <MembershipAdmin canSearch={can('members.view')} />,
     roles: <Roles />,
@@ -381,6 +384,7 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, 
   const toast = useToast();
   const [detail, setDetail] = useState<any>(null);
   const [confirm, setConfirm] = useState(false);
+  const [emailNote, setEmailNote] = useState<string | null>(null);
   useEffect(() => { if (open && !detail) AdminApi.member(m.id).then(setDetail).catch((e) => toast.show(errorMessage(e), 'error')); }, [open]);
   const act = async (fn: () => Promise<any>) => { try { await fn(); setConfirm(false); setDetail(null); onChanged(); } catch (e) { toast.show(errorMessage(e), 'error'); } };
   return (
@@ -421,6 +425,16 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, 
                 <View style={styles.actions}>
                   {detail.status === 'active' ? <Button title="Suspend" variant="dangerOutline" size="sm" full={false} icon="ban-outline" onPress={() => setConfirm(true)} />
                     : <Button title="Reactivate" variant="outline" size="sm" full={false} icon="refresh" onPress={() => act(() => AdminApi.reactivate(m.id))} />}
+                  {!detail.emailVerified ? <Button title="Mark email as confirmed" variant="outline" size="sm" full={false} icon="mail-outline" onPress={() => setEmailNote('')} /> : null}
+                </View>
+              ) : null}
+              {emailNote !== null ? (
+                <View style={{ marginTop: space.md }}>
+                  <TextField label="How did you confirm this address?" value={emailNote} onChangeText={setEmailNote} placeholder="For example: the member replied from it to our support mailbox" helper="Only when the member's codes do not arrive. Saved in the audit log." />
+                  <ButtonRow>
+                    <Button title="Confirm email" size="sm" full={false} disabled={emailNote.trim().length < 3} onPress={() => act(async () => { await AdminApi.confirmEmail(m.id, emailNote.trim()); setEmailNote(null); toast.show('Email marked as confirmed'); })} />
+                    <Button title="Cancel" variant="ghost" size="sm" full={false} onPress={() => setEmailNote(null)} />
+                  </ButtonRow>
                 </View>
               ) : null}
             </>

@@ -323,6 +323,20 @@ const reactivateMember = async (req, res) => {
     H.ok(res, { id: user.id, status: "active" });
 };
 
+/**
+ * POST /admin/members/:userId/confirm-email { note }: support confirms an address after checking it
+ * another way (a member whose codes do not arrive). Audited with the reason.
+ */
+const confirmEmail = async (req, res) => {
+    const user = await Users.findById(H.id(req.params.userId, "userId"));
+    if (!user) throw ApiError.notFound("Member not found");
+    if (user.email_verified) return H.ok(res, { id: user.id, emailVerified: true });
+    const note = H.str(req.body?.note, "note", { max: 300, min: 3 });
+    await Users.updateUser(user.id, { email_verified: 1 });
+    await audit(req, "confirm_email", user.id, note);
+    H.ok(res, { id: user.id, emailVerified: true });
+};
+
 const setRole = async (req, res) => {
     const user = await Users.findById(H.id(req.params.userId, "userId"));
     if (!user) throw ApiError.notFound("Member not found");
@@ -413,7 +427,7 @@ module.exports = {
     listVerifications, verificationDocs, decideVerification,
     reportImages, suspendUser,
     listTickets, closeTicket,
-    listMembers, getMember, suspendMember, reactivateMember, setRole,
+    listMembers, getMember, suspendMember, reactivateMember, confirmEmail, setRole,
     listRoles, createRole, updateRole, deleteRole,
     listFeatures, updateFeature, getRecommender, updateRecommender,
     listAudit

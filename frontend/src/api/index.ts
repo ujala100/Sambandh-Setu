@@ -1,4 +1,4 @@
-import { api, qs } from './client';
+import { api, qs, request } from './client';
 
 export * from './client';
 
@@ -433,6 +433,44 @@ export type AdminMemberMembership = {
   orders: MembershipOrder[]; grants: MembershipGrant[];
 };
 
+// ---------------- Team mail (console) ----------------
+export type MailPerson = { name: string; address: string };
+export type MailLimits = { perDay: number; usedLast24h: number; maxRecipients: number; systemReserve: number; teamRemaining: number; remaining: number };
+export type MailMailbox = { id: string; address: string; displayName: string; system: boolean; canSend: boolean; incoming: string | null; outgoing: string; limits: MailLimits };
+export type MailMailboxAdmin = MailMailbox & { people: { userId: string; name: string; email: string; role: string; canSend: boolean }[] };
+export type MailFolder = { path: string; name: string; specialUse: string | null; messages: number | null; unseen: number | null };
+export type MailSummary = { uid: number; subject: string; from: MailPerson[]; to: MailPerson[]; date: string | null; seen: boolean; flagged: boolean; answered: boolean; size: number; hasAttachments: boolean };
+export type MailPage = { folder: string; items: MailSummary[]; total: number; page: number; pageSize: number; totalPages: number };
+export type MailMessage = {
+  uid: number; folder: string; subject: string; from: MailPerson[]; to: MailPerson[]; cc: MailPerson[]; replyTo: MailPerson[]; date: string | null;
+  messageId: string | null; inReplyTo: string | null; references: string[]; text: string; hadHtml: boolean;
+  attachments: { index: number; filename: string; contentType: string; size: number }[]; seen: boolean; flagged: boolean; answered: boolean;
+};
+export type MailDraft = {
+  to: string; cc?: string; bcc?: string; subject: string; text: string;
+  attachments?: { filename: string; contentType: string; data: string }[];
+  replyTo?: { folder: string; uid: number; messageId: string | null; references: string[] };
+};
+const mb = (id: string) => encodeURIComponent(id);
+export const MailApi = {
+  overview: () => api.get<{ mailboxes: MailMailbox[]; canManage: boolean; platformMailConfigured: boolean; limits: { perDay: number; maxRecipients: number; systemReserve: number } }>('/admin/mail'),
+  folders: (id: string) => api.get<{ folders: MailFolder[] }>(`/admin/mail/${mb(id)}/folders`),
+  messages: (id: string, folder: string, page = 1, q = '') => api.get<MailPage>(`/admin/mail/${mb(id)}/messages${qs({ folder, page, q })}`),
+  message: (id: string, folder: string, uid: number) => api.get<MailMessage>(`/admin/mail/${mb(id)}/messages/${uid}${qs({ folder })}`),
+  attachmentPath: (id: string, folder: string, uid: number, index: number) => `/admin/mail/${mb(id)}/messages/${uid}/attachments/${index}${qs({ folder })}`,
+  flags: (id: string, folder: string, uid: number, b: { seen?: boolean; flagged?: boolean }) => api.post(`/admin/mail/${mb(id)}/messages/${uid}/flags`, { folder, ...b }),
+  move: (id: string, folder: string, uid: number, to: 'inbox' | 'archive' | 'spam' | 'trash') => api.post<{ ok: boolean; folder: string }>(`/admin/mail/${mb(id)}/messages/${uid}/move`, { folder, to }),
+  remove: (id: string, folder: string, uid: number) => api.del(`/admin/mail/${mb(id)}/messages/${uid}${qs({ folder })}`),
+  send: (id: string, d: MailDraft) => request<{ sent: boolean; messageId: string; savedToSent: boolean; limits: MailLimits }>('POST', `/admin/mail/${mb(id)}/send`, d, { timeoutMs: 45000 }),
+  mailboxes: () => api.get<{ mailboxes: MailMailboxAdmin[]; limits: { perDay: number; maxRecipients: number; systemReserve: number } }>('/admin/mail/mailboxes'),
+  addMailbox: (b: { address: string; password: string; displayName?: string; smtpHost?: string; smtpPort?: number; imapHost?: string; imapPort?: number; dailyLimit?: number }) =>
+    request<MailMailbox>('POST', '/admin/mail/mailboxes', b, { timeoutMs: 45000 }),
+  updateMailbox: (id: string, b: { displayName?: string; password?: string; dailyLimit?: number }) => request<MailMailbox>('PATCH', `/admin/mail/mailboxes/${mb(id)}`, b, { timeoutMs: 45000 }),
+  removeMailbox: (id: string) => api.del(`/admin/mail/mailboxes/${mb(id)}`),
+  grant: (id: string, userId: string, canSend: boolean) => api.put(`/admin/mail/mailboxes/${mb(id)}/people/${userId}`, { canSend }),
+  revoke: (id: string, userId: string) => api.del(`/admin/mail/mailboxes/${mb(id)}/people/${userId}`),
+};
+
 export const AdminApi = {
   me: () => api.get<AdminMe>('/admin/me'),
   membership: () => api.get<AdminMembershipOverview>('/admin/membership'),
@@ -472,6 +510,7 @@ export const AdminApi = {
   member: (id: string) => api.get<any>(`/admin/members/${id}`),
   suspend: (id: string, note?: string, guideline?: string) => api.post(`/admin/members/${id}/suspend`, { note, guideline }),
   reactivate: (id: string) => api.post(`/admin/members/${id}/reactivate`),
+  confirmEmail: (id: string, note: string) => api.post<{ id: string; emailVerified: boolean }>(`/admin/members/${id}/confirm-email`, { note }),
   setRole: (id: string, role: string) => api.post(`/admin/members/${id}/role`, { role }),
   roles: () => api.get<{ roles: AdminRole[]; permissions: { key: string; label: string }[] }>('/admin/roles'),
   createRole: (b: { key: string; name: string; description?: string; permissions: string[] }) => api.post<AdminRole>('/admin/roles', b),
