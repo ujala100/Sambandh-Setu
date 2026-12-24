@@ -1,0 +1,24 @@
+# Database migrations
+
+## How the schema is applied
+
+- `backend/backend/db/index.js` holds the base DDL (`CREATE TABLE IF NOT EXISTS`), column migrations (`MIGRATIONS`: `ALTER TABLE … ADD COLUMN IF NOT EXISTS`), and composes feature schemas (`db/careersSchema.js`, and from W0.2 on `db/membershipSchema.js`, from W1 `db/penSchema.js`).
+- Postgres start-up (D-05): ownership guard → if `app_config['schema.version']` equals the hash of all DDL, nothing runs → otherwise one batch under `pg_advisory_xact_lock(727001)`: DDL, column migrations, audit guard, RLS on every Sambandh table, version stored. SQLite (dev, tests) applies the same DDL on open.
+- Every change is additive (new tables, new nullable or defaulted columns, new indexes). No destructive change ships without a written migration plan here and a tested backup restore.
+
+## Environments
+
+| Environment | Database | Persistence |
+|---|---|---|
+| Tests | in-memory SQLite per process, or a fresh Postgres database per process (`TEST_DATABASE_URL`) | none (by design) |
+| Local development | `backend/backend/data/sambandh_setu.db` (SQLite file, git-ignored) or a local embedded Postgres | persistent on the developer machine |
+| Preview (Vercel) | SQLite in /tmp (`ALLOW_EPHEMERAL_DB=true`) | none; per function instance |
+| Staging | separate Supabase project or branch | needs X-2 |
+| Production | dedicated Sambandh Postgres | needs X-3 / X-2 |
+
+## Log
+
+| Date | Change | Tables | Tested |
+|---|---|---|---|
+| 21–23 Dec | Careers and hiring schema; dating additions (consents, appeals, moderation, safety signals, login failures, report triage columns) | careers_* , hiring_*, job_*, consents, appeals, moderation_actions, report_notes, safety_signals, login_failures | Upgrade from ad29293 schema with sample rows: 27 → 66 tables, idempotent on rerun (24 Dec, embedded Postgres) |
+| 24 Dec | Ownership guard, schema-version fast path, RLS (D-05) | app_config row `schema.version` | guard-check 14/14 |
