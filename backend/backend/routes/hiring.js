@@ -77,6 +77,7 @@ router.post("/applications/:id/decision", can("applications.decide"), a(h.decide
 router.post("/applications/:id/reopen", can("applications.decide"), a(h.reopen));
 router.put("/applications/:id/handoff", can("applications.decide"), a(h.saveHandoff));
 router.get("/applications/:id/documents/:docId/link", seeApplication, a(h.documentLink));
+router.get("/applications/:id/cv-link", seeApplication, a(h.cvLink));
 router.get("/applications/:id/templates", can("applications.manage"), a(h.applicationTemplates));
 router.post("/applications/:id/messages", can("applications.manage"), a(h.composeMessage));
 router.patch("/applications/:id/messages/:messageId", can("applications.manage"), a(h.updateMessage));

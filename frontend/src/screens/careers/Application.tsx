@@ -580,6 +580,7 @@ function WhatYouSent({ app }: { app: CandidateApplication }) {
         <View style={{ gap: 2 }}>{f.links.map((l) => <Text key={l} style={[careersStyles.body, { color: colors.text }]} selectable>{l}</Text>)}</View>
       ) : '',
     },
+    { label: 'Link to your CV', value: f.cvLink ? <Text style={[careersStyles.body, { color: colors.text }]} selectable>{f.cvLink}</Text> : '' },
     { label: 'Experience', value: f.experience },
     ...app.questions.map((q) => ({ label: q.prompt, value: answer(q) })),
     { label: 'Adjustments you asked for', value: f.adjustments },

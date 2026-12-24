@@ -32,7 +32,7 @@ const OBJECT_TYPES: Record<string, string> = {
 // The wording privacy.js uses for the activity log in a candidate's full copy.
 const ACTION_NAMES: Record<string, string> = {
   'application.submit': 'Application submitted', 'application.withdraw': 'Application withdrawn', 'candidate.view': 'Application opened by the hiring team',
-  'document.open': 'File opened by the hiring team', 'application.assign': 'Recruiter or hiring manager assigned', 'application.note': 'Note added',
+  'document.open': 'File opened by the hiring team', 'cv_link.open': 'CV link opened by the hiring team', 'application.assign': 'Recruiter or hiring manager assigned', 'application.note': 'Note added',
   'application.stage': 'Moved to another stage', 'application.decision': 'Decision recorded', 'application.reopen': 'Decision reopened',
   'application.handoff': 'Onboarding details saved', 'application.erase': 'Application data erased', 'interview.schedule': 'Interview scheduled',
   'interview.edit': 'Interview changed', 'interview.cancelled': 'Interview cancelled', 'interview.completed': 'Interview marked as held',

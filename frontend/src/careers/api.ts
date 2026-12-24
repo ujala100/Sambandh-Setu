@@ -386,6 +386,7 @@ export const Hiring = {
   reopen: (appId: string, reason: string) => h.post<T.StaffApplication>(`/applications/${id(appId)}/reopen`, { reason }),
   saveHandoff: (appId: string, body: Body) => h.put<T.StaffApplication>(`/applications/${id(appId)}/handoff`, body),
   documentLink: (appId: string, docId: string) => h.get<{ url: string }>(`/applications/${id(appId)}/documents/${id(docId)}/link`),
+  cvLink: (appId: string) => h.get<{ url: string; service: string }>(`/applications/${id(appId)}/cv-link`),
   messageTemplatesFor: (appId: string) => h.get<{ items: T.MessageTemplate[] }>(`/applications/${id(appId)}/templates`),
   /** { subject, body, templateKey?, send?: true, confirmWording? }. Without send it is saved as a draft. */
   composeMessage: (appId: string, body: Body) => h.post<T.StaffApplication>(`/applications/${id(appId)}/messages`, body),

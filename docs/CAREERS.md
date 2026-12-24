@@ -27,7 +27,8 @@ The web app and the Android and iOS apps are one Expo codebase (`frontend/`). Th
 | Messages to candidates, staff notes, decision notes and scorecards go through a wording check. When it flags something, the person must confirm that the text is about the job. | `pipeline.js` `checkWording` |
 | Every export (roles, applications, audit log, candidate data) is written to the audit log before the file leaves. Application exports need a stated purpose. Contact details are included only on request, and only for a platform owner or recruiting administrator. | `imports.js`, `staff.js`, `privacy.js` |
 | The audit log is append-only: database triggers refuse UPDATE and DELETE. | `db/careersSchema.js` |
-| Candidate files are checked by content (PDF or .docx only; no scripts, macros or remote templates). They are stored in the database and opened through 2-minute signed links. | `documents.js` |
+| The CV is a link to the candidate's own cloud storage. The API checks its form (https, a real host name, up to 500 characters) and never opens it. Staff get the link from a call that writes `cv_link.open` to the audit log; the application record only says which service it is in. | `common.js` `cvLink`, `pipeline.js` `cvLink` |
+| Files uploaded before CV links (still served to their owner and staff) were checked by content (PDF or .docx only; no scripts, macros or remote templates). They are stored in the database and opened through 2-minute signed links. | `documents.js` |
 | Applicants are never asked to pay. | listing blockers, question rules, the candidate footer |
 
 ## Accounts and access
@@ -141,7 +142,7 @@ The filter lists offer only choices that have open roles.
 ## Applications
 
 1. The candidate starts a draft from an open role. There is one live application per person and role; starting again returns the existing one.
-2. The draft saves contact details, experience, links, answers and files. These carry over to the next application.
+2. The draft saves contact details, experience, the CV link, other links and answers. Contact details, the CV link and links carry over to the next application.
 3. Submitting needs consent to the current privacy notice (`privacyNotice.js` `VERSION`), which is stored in `candidate_consents`.
 4. Submitted applications move through the role's stages. The defaults are in `catalog.js` `DEFAULT_STAGES`. Each stage has an internal name and a candidate label: the candidate sees "Being reviewed", never "Recruiter review".
 5. Staff can:
@@ -153,7 +154,16 @@ The filter lists offer only choices that have open roles.
 
 Email copies of messages to candidates are off until someone switches them on in hiring settings (`emailCandidates`). Until then, candidates see messages in their careers account only.
 
-## Files
+## The CV link
+
+The application asks for a link to the CV, not a file. The candidate puts the CV in Google Drive, OneDrive, Dropbox or a similar service, shares it so that anyone with the link can view it, and pastes the link. On a role with `cv_required`, submitting needs the link (or a CV file uploaded before links replaced uploads).
+
+- Refused: anything other than `https`, IP addresses, `localhost`, links with a user name or password, links over 500 characters, and the link to someone's whole Google Drive (`/drive/my-drive` and similar) instead of a file.
+- Named, for the candidate and staff: Google Drive, OneDrive, Dropbox, iCloud Drive, Box, Zoho WorkDrive, MEGA, pCloud and Proton Drive (`common.js` `CLOUD_SERVICES`). Other https links are accepted but not named.
+- Staff see "CV in Google Drive" and the host name. **Open CV** calls `GET /api/hiring/applications/:id/cv-link`, which has the same rules as opening a file (no auditors; a panel member only after answering the conflict question) and is logged.
+- The link is in the candidate's data export, can be corrected through a privacy request, and is erased with the rest of their data. The privacy notice (version `2026-12-24.1`) tells candidates that the file is not copied and that anyone they shared the link with can open it.
+
+## Files uploaded before CV links
 
 | Accepted | Refused |
 |---|---|
@@ -434,6 +444,7 @@ Routes under `/api/careers/me` need a careers session; the router adds it for ev
 | POST | `/api/hiring/applications/:id/reopen` | applications.decide | reopen |
 | PUT | `/api/hiring/applications/:id/handoff` | applications.decide | saveHandoff |
 | GET | `/api/hiring/applications/:id/documents/:docId/link` | seeApplication | documentLink |
+| GET | `/api/hiring/applications/:id/cv-link` | seeApplication | cvLink |
 | GET | `/api/hiring/applications/:id/templates` | applications.manage | applicationTemplates |
 | POST | `/api/hiring/applications/:id/messages` | applications.manage | composeMessage |
 | PATCH | `/api/hiring/applications/:id/messages/:messageId` | applications.manage | updateMessage |

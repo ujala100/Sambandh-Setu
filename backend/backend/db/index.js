@@ -605,7 +605,10 @@ const MIGRATIONS = [
     // Pen content a removal was about ("pen_publication:<id>" or "pen_response:<id>"), so a review can restore it.
     { table: "moderation_actions", column: "content_ref", ddl: "TEXT" },
     // Where a block was made: "pen" blocks are listed by pen name only (controllers/safetyController.js).
-    { table: "blocks", column: "source", ddl: "TEXT NOT NULL DEFAULT ''" }
+    { table: "blocks", column: "source", ddl: "TEXT NOT NULL DEFAULT ''" },
+    // Careers: the CV as a link to the candidate's own cloud storage (services/hiring/applications.js).
+    { table: "applications", column: "cv_link", ddl: "TEXT NOT NULL DEFAULT ''" },
+    { table: "candidates", column: "cv_link", ddl: "TEXT NOT NULL DEFAULT ''" }
 ];
 
 /**

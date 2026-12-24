@@ -1,7 +1,7 @@
 /**
  * Starting the hiring team and publishing a hiring list: the setup key makes a careers account the
- * first hiring owner, and that owner imports roles without a pay range, which go live through the
- * normal submit, approve and publish steps and say that pay is shared during the hiring process.
+ * first hiring owner, and that owner imports roles that go live through the normal pay approval,
+ * submit, approve and publish steps. A role without a pay range stays in draft.
  */
 process.env.EMAIL_PROVIDER = "";
 process.env.ADMIN_API_KEY = "setup-key-for-tests-0123456789abcdef";
@@ -29,7 +29,10 @@ const careersAccount = async (email, name) => {
 };
 
 const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-const csvOf = (rows) => [Object.keys(rows[0]).join(","), ...rows.map((r) => Object.values(r).map(csvCell).join(","))].join("\n");
+const csvOf = (rows) => {
+    const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    return [keys.join(","), ...rows.map((r) => keys.map((k) => csvCell(r[k] ?? "")).join(","))].join("\n");
+};
 
 test("the setup key makes a careers account the first hiring owner, once, and it is audited", async () => {
     const session = await careersAccount("hiring.team@example.com", "Hiring Team");
@@ -54,42 +57,72 @@ test("the setup key makes a careers account the first hiring owner, once, and it
     assert.ok(await db.prepare("SELECT 1 AS x FROM admin_audit WHERE action = 'hiring_owner'").get());
 });
 
-test("roles imported without pay go live through submit, approve and publish, in the organisation's own departments", async () => {
+test("roles from the hiring list need an approved pay range before they go live; withdrawn families are refused", async () => {
     const session = await careersAccount("owner.two@example.com", "Owner Two");
     assert.equal((await withKey("POST", "/admin/hiring/owner", { email: "owner.two@example.com", note: "second test owner" })).status, 201);
     const token = session.token;
 
     const base = {
-        level: "manager", employment_type: "full_time", work_mode: "onsite", locations: "IN::", region: "South Asia",
-        responsibilities: "Run the site's daily operations | Keep maintenance records ready for audit | Work with vendors to agreed service levels",
-        requirements: "Experience running facilities in an Indian city | Clear written English", deadline: dateIn(90), contact_email: "careers@example.com"
+        level: "mid", employment_type: "full_time", work_mode: "hybrid", locations: "IN:Bengaluru:Karnataka", region: "South Asia",
+        requirements: "Professional experience in this kind of work | Clear written English", deadline: dateIn(90), contact_email: "careers@example.com"
     };
+    const pay = { pay_country: "IN", pay_kind: "salary", pay_currency: "INR", pay_min: "1800000", pay_max: "2600000", pay_period: "year", pay_public: "yes" };
     const rows = [
-        { ...base, external_id: "fac-1", title: "Facilities Operations Manager", family: "facilities", team: "Facilities Operations", summary: "Runs day-to-day operations across the company's offices and keeps maintenance, safety and vendor work on schedule." },
-        { ...base, external_id: "esg-1", title: "Accessibility Programme Lead", family: "sustainability", team: "Accessibility", level: "lead", work_mode: "hybrid", summary: "Leads the accessibility programme, so the app and website work for members who use assistive technology." }
+        {
+            ...base, ...pay, external_id: "eng-1", title: "Full-stack Engineer", family: "engineering", team: "Full-stack",
+            summary: "Builds features end to end across the Expo app, the web app and the Node.js API, with tests and careful releases.",
+            responsibilities: "Build features in TypeScript | Write tests and keep releases safe | Review code with the team"
+        },
+        {
+            ...base, ...pay, external_id: "ts-1", title: "Trust and Safety Specialist", family: "trust_safety", team: "Moderation",
+            summary: "Reviews reports from members, applies the community rules fairly and makes sure people at risk get help quickly.",
+            responsibilities: "Review reports against the community rules | Escalate urgent safety cases | Improve the guidance reviewers use"
+        },
+        {
+            ...base, external_id: "ts-2", title: "Fraud and Scam Analyst", family: "trust_safety", team: "Fraud and scam prevention",
+            summary: "Finds scam patterns in reports and account signals, and works with engineers on the protections that stop them early.",
+            responsibilities: "Investigate scam reports | Spot patterns across accounts | Work with engineers on protections"
+        }
     ];
     const preview = must(await api.call("POST", "/hiring/imports", { token, body: { csv: csvOf(rows), filename: "list.csv" } }), 201, "preview");
+    const noPay = preview.rows.find((r) => r.title === "Fraud and Scam Analyst");
+    assert.match(noPay.messages.join(" "), /compensation/i, "the recruiter is told the pay range is missing");
     const applied = must(await api.call("POST", `/hiring/imports/${preview.importId}/apply`, { token, body: {} }), 200, "apply");
-    assert.equal(applied.counts.created, 2, JSON.stringify(preview.rows).slice(0, 600));
+    assert.equal(applied.counts.created, 3, JSON.stringify(preview.rows).slice(0, 600));
 
     const list = must(await api.call("GET", "/hiring/roles?status=draft", { token }), 200, "drafts");
-    const ids = list.items.filter((r) => ["fac-1", "esg-1"].includes(r.externalId) || /Facilities Operations Manager|Accessibility Programme Lead/.test(r.title)).map((r) => r.id);
-    assert.equal(ids.length, 2);
+    const byTitle = Object.fromEntries(list.items.map((r) => [r.title, r.id]));
+    const paid = [byTitle["Full-stack Engineer"], byTitle["Trust and Safety Specialist"]];
+    const unpaid = byTitle["Fraud and Scam Analyst"];
+    assert.ok(paid.every(Boolean) && unpaid);
 
     const note = "Approved for publication on the platform owner's instruction";
+    const waiting = must(await api.call("POST", "/hiring/bulk/preview", { token, body: { roleIds: paid, action: "submit", note } }), 200, "submit before pay approval");
+    assert.equal(waiting.eligible.length, 0, "imported pay waits for approval");
+    for (const id of paid) must(await api.call("POST", `/hiring/roles/${id}/pay/approve`, { token }), 200, "approve pay");
+
     for (const action of ["submit", "approve", "publish"]) {
-        const p = must(await api.call("POST", "/hiring/bulk/preview", { token, body: { roleIds: ids, action, note } }), 200, `${action} preview`);
+        const p = must(await api.call("POST", "/hiring/bulk/preview", { token, body: { roleIds: [...paid, unpaid], action, note } }), 200, `${action} preview`);
         assert.equal(p.eligible.length, 2, `${action}: ${JSON.stringify(p.skipped)}`);
+        if (action === "submit") assert.match(p.skipped.find((s) => s.id === unpaid).reason, /compensation/i, "a role without pay stays in draft");
         const done = must(await api.call("POST", "/hiring/bulk/apply", { token, body: { token: p.token, action, note, roleIds: p.eligible.map((r) => r.id) } }), 200, `${action} apply`);
         assert.equal(done.counts.changed, 2);
     }
 
-    const found = must(await api.call("GET", `/careers/roles?${new URLSearchParams({ q: "accessibility programme" })}`), 200, "public search");
+    const found = must(await api.call("GET", `/careers/roles?${new URLSearchParams({ q: "trust and safety specialist" })}`), 200, "public search");
     assert.equal(found.total, 1);
     const detail = must(await api.call("GET", `/careers/roles/${found.items[0].slug}`), 200, "public role");
-    assert.ok(JSON.stringify(detail).includes(COMPENSATION), "pay is shared during the hiring process");
-    assert.equal(detail.jobPosting?.baseSalary, undefined, "no invented salary in structured data");
-    const overview = must(await api.call("GET", "/careers/overview"), 200, "overview");
-    assert.match(JSON.stringify(overview), /Sustainability, ESG and social impact/);
-    assert.match(JSON.stringify(overview), /Facilities, infrastructure and administration/);
+    assert.equal(detail.jobPosting?.baseSalary?.currency, "INR", "the approved range is in the structured data");
+    assert.equal(detail.jobPosting.baseSalary.value.minValue, 1800000);
+    assert.ok(!JSON.stringify(detail).includes(COMPENSATION));
+    const all = must(await api.call("GET", "/careers/roles"), 200, "public list");
+    assert.ok(!all.items.some((r) => r.title === "Fraud and Scam Analyst"), "the draft without pay is not public");
+
+    const withdrawn = must(await api.call("POST", "/hiring/imports", { token, body: { csv: csvOf([{ ...base, ...pay, title: "ESG Reporting Lead", family: "sustainability", summary: rows[0].summary, responsibilities: rows[0].responsibilities }]), filename: "old.csv" } }), 201, "withdrawn family preview");
+    assert.equal(withdrawn.rows[0].status, "error");
+    assert.match(withdrawn.rows[0].messages.join(" "), /not a role family/);
+    const overview = JSON.stringify(must(await api.call("GET", "/careers/overview"), 200, "overview"));
+    assert.ok(!/Sustainability, ESG|Facilities, infrastructure/.test(overview), "withdrawn families are not offered");
+    const teams = JSON.stringify(must(await api.call("GET", "/hiring/meta", { token }), 200, "meta"));
+    assert.ok(!/ESG Strategy|Corporate Real Estate/.test(teams), "nor their teams");
 });

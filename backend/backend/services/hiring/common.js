@@ -130,6 +130,45 @@ const cleanLinks = (value, field = "links") => {
     }).filter(Boolean);
 };
 
+/** Cloud storage services people commonly share a CV from, to name the service next to a link. */
+const CLOUD_SERVICES = [
+    ["Google Drive", /(^|\.)(drive|docs)\.google\.com$/],
+    ["OneDrive", /(^|\.)(onedrive\.live\.com|1drv\.ms|sharepoint\.com)$/],
+    ["Dropbox", /(^|\.)(dropbox\.com|db\.tt)$/],
+    ["iCloud Drive", /(^|\.)icloud\.com$/],
+    ["Box", /(^|\.)box\.com$/],
+    ["Zoho WorkDrive", /(^|\.)workdrive\.zoho\.(com|in|eu)$|(^|\.)zohoexternal\.(com|in|eu)$/],
+    ["MEGA", /(^|\.)mega\.(nz|io)$/],
+    ["pCloud", /(^|\.)pcloud\.(com|link)$/],
+    ["Proton Drive", /(^|\.)drive\.proton\.me$/]
+];
+const hostOf = (href) => { try { return new URL(href).hostname.toLowerCase(); } catch { return ""; } };
+/** "Google Drive" for a Google Drive link; "" for a service not in the list. */
+const cloudService = (href) => (CLOUD_SERVICES.find(([, re]) => re.test(hostOf(href))) || [""])[0];
+
+/**
+ * A link to the candidate's CV in their own cloud storage. The API never opens it: the hiring team
+ * does, from the application page (pipeline.js cvLink, which logs it). Only https links with a real
+ * host name, up to 500 characters; "" clears it.
+ */
+const cvLink = (value, field = "cvLink") => {
+    const raw = String(value ?? "").trim();
+    if (!raw) return "";
+    const refuse = (message) => ApiError.badRequest(message, [{ field }]);
+    let url;
+    try { url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`); } catch { throw refuse("Paste the full link to your CV, starting with https://"); }
+    if (url.protocol !== "https:") throw refuse("Use the secure link that starts with https://");
+    const host = url.hostname.toLowerCase();
+    if (!host.includes(".") || /^[\d.]+$/.test(host) || host.startsWith("[") || /(^|\.)localhost$/.test(host) || url.username || url.password) {
+        throw refuse("Paste the sharing link from your cloud storage, such as Google Drive, OneDrive or Dropbox");
+    }
+    if (/(^|\.)drive\.google\.com$/.test(host) && /^\/drive(\/u\/\d+)?\/(my-drive|home|recent|starred|shared-with-me)?\/?$/.test(url.pathname)) {
+        throw refuse("This is the link to your Drive, not to your CV. Open the file's sharing settings and copy the file's own link.");
+    }
+    if (url.href.length > 500) throw refuse("This link is too long. Copy the sharing link again: it can be up to 500 characters.");
+    return url.href;
+};
+
 /** International phone number: + and 8 to 15 digits. */
 const phone = (value, field = "phone") => {
     const digits = String(value || "").replace(/[\s().-]/g, "").replace(/^00/, "+");
@@ -139,5 +178,5 @@ const phone = (value, field = "phone") => {
 
 module.exports = {
     code, audit, asCandidate, notify, notifyStaff, staffWithRole, listNotifications, markNotificationsRead,
-    DEFAULT_SETTINGS, getSettings, updateSettings, today, addDays, addMonths, likeEscape, marks, count, pageOf, paged, cleanLinks, phone
+    DEFAULT_SETTINGS, getSettings, updateSettings, today, addDays, addMonths, likeEscape, marks, count, pageOf, paged, cleanLinks, phone, cvLink, cloudService, hostOf
 };

@@ -18,7 +18,7 @@ const Apps = require("./applications");
 const Documents = require("./documents");
 const Messages = require("./messages");
 const { can, need, applicationScope, roleScope, memberById, HIRING_ROLE_DEFS } = require("./access");
-const { audit, notify, notifyStaff, getSettings, addMonths, likeEscape, marks, pageOf, paged } = require("./common");
+const { audit, notify, notifyStaff, getSettings, addMonths, likeEscape, marks, pageOf, paged, cloudService, hostOf } = require("./common");
 
 const bad = (message, field) => ApiError.badRequest(message, field ? [{ field }] : []);
 const DAY = 864e5;
@@ -224,6 +224,8 @@ const getApplication = async (actor, id) => {
             ...(contact ? { email: app.email, phone: app.phone } : {}), ...(contact && can(actor, "applications.manage") ? { adjustments: app.adjustments } : {})
         } : { name: actor.scope === "panel" ? "Hidden until you answer the conflict question" : personName(actor, app) },
         contactHidden: !contact, answers: answers.map((a) => ({ question: a.prompt, type: a.type, value: a.value })), documents,
+        // The link itself comes from cvLink below, which logs that it was opened.
+        cv: content && app.cv_link ? { service: cloudService(app.cv_link), host: hostOf(app.cv_link) } : null,
         stage: stage ? { id: stage.id, name: stage.name, kind: stage.kind, targetDays: stage.target_days } : null, daysInStage: app.status === "active" ? daysSince(app.stage_since) : null,
         overdue: isOverdue({ ...app, target_days: stage?.target_days }), stages: Object.values(stages).filter((s) => !s.removed_at || s.id === app.stage_id).map(Roles.viewStage),
         source: C.nameOf(C.SOURCES, app.source), submittedAt: app.submitted_at, closedAt: app.closed_at, retainUntil: staffView || auditor ? app.retain_until : null,
@@ -263,6 +265,16 @@ const documentLink = async (actor, id, documentId) => {
     if (!doc) throw ApiError.notFound("File not found");
     await audit(actor, "document.open", { type: "document", id: doc.id, roleId: app.role_id, partnerId: app.partner_id, detail: { ref: app.ref, kind: doc.kind } });
     return { url: Documents.downloadLink(doc.id, "staff", actor.id) };
+};
+
+/** The candidate's CV link, for the same people who may open their files. Opening it is logged. */
+const cvLink = async (actor, id) => {
+    const app = await loadApplication(actor, id);
+    if (actor.role === "auditor") throw ApiError.forbidden("Auditors cannot open candidate files");
+    if (actor.scope === "panel" && !(await myPanel(actor, app.id)).some((p) => p.conflict === "none")) throw ApiError.forbidden("Answer the conflict of interest question first");
+    if (!app.cv_link || app.erased_at) throw ApiError.notFound("This application has no CV link");
+    await audit(actor, "cv_link.open", { type: "application", id: app.id, roleId: app.role_id, partnerId: app.partner_id, detail: { ref: app.ref, host: hostOf(app.cv_link) } });
+    return { url: app.cv_link, service: cloudService(app.cv_link) };
 };
 
 // ---------------- Assignment, notes, stages ----------------
@@ -705,6 +717,6 @@ const metrics = async (actor, query = {}) => {
 };
 
 module.exports = {
-    loadApplication, listApplications, board, getApplication, documentLink, updateApplication, addNote, moveStage, decide, reopen, saveHandoff, scheduleInterview, updateInterview,
+    loadApplication, listApplications, board, getApplication, documentLink, cvLink, updateApplication, addNote, moveStage, decide, reopen, saveHandoff, scheduleInterview, updateInterview,
     answerConflict, myInterviews, saveScorecard, composeMessage, updateMessage, messageTemplates, metrics, listClauses, FROM
 };

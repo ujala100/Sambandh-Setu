@@ -327,6 +327,7 @@ function Summary({ app, staff, members, onSaved, twoCol }: { app: App; staff: St
 function OverviewTab({ app, staff }: { app: App; staff: StaffMe }) {
   const toast = useToast();
   const [opening, setOpening] = useState('');
+  const [cvUrl, setCvUrl] = useState('');
   const c = app.candidate;
   if (!showsCandidate(app)) {
     const text = app.erased ? ERASED_TEXT
@@ -339,6 +340,18 @@ function OverviewTab({ app, staff }: { app: App; staff: StaffMe }) {
     try {
       const { url } = await Hiring.documentLink(app.id, docId);
       await openFileLink(url);
+    } catch (e) {
+      toast.show(errorMessage(e), 'error');
+    } finally {
+      setOpening('');
+    }
+  };
+  const openCv = async () => {
+    setOpening('cv');
+    try {
+      const { url } = await Hiring.cvLink(app.id);
+      setCvUrl(url);
+      await openExternal(url);
     } catch (e) {
       toast.show(errorMessage(e), 'error');
     } finally {
@@ -396,7 +409,26 @@ function OverviewTab({ app, staff }: { app: App; staff: StaffMe }) {
         </Section>
       ) : null}
 
-      <Section title="Files" subtitle="A file opens with a link that works for two minutes. Opening a file is recorded in the audit log.">
+      <Section title="CV" subtitle="The candidate shared their CV as a link to their own cloud storage. Opening it is recorded in the audit log.">
+        {app.cv ? (
+          <Panel style={styles.fileRow}>
+            <View style={{ flex: 1, minWidth: 180 }}>
+              <Text style={styles.strong}>{app.cv.service ? `CV in ${app.cv.service}` : 'CV link'}</Text>
+              <Text style={careersStyles.caption} numberOfLines={2}>{app.cv.host}</Text>
+              {cvUrl ? (
+                <Pressable onPress={() => openExternal(cvUrl)} accessibilityRole="link" accessibilityLabel="Open the CV link again" style={{ marginTop: 6 }}>
+                  {({ hovered }: any) => <Text style={[careersStyles.link, hovered && { textDecorationLine: 'underline' }]} numberOfLines={2}>{cvUrl}</Text>}
+                </Pressable>
+              ) : null}
+            </View>
+            <Button title="Open CV" icon="open-outline" variant="outline" size="sm" full={false} loading={opening === 'cv'} onPress={openCv}
+              accessibilityLabel={app.cv.service ? `Open the CV in ${app.cv.service}` : 'Open the CV link'} />
+          </Panel>
+        ) : <Text style={careersStyles.meta}>No CV link was added to this application.</Text>}
+        {app.cv ? <Text style={[careersStyles.caption, { marginTop: space.sm }]}>If the file asks you to request access, message the candidate and ask them to share it so anyone with the link can view it.</Text> : null}
+      </Section>
+
+      <Section title="Files" subtitle="Files uploaded before CV links. A file opens with a link that works for two minutes. Opening a file is recorded in the audit log.">
         {app.documents.length ? (
           <View style={{ gap: space.sm }}>
             {app.documents.map((d) => (

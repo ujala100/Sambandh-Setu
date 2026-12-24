@@ -22,29 +22,15 @@ const FAMILIES = [
     { key: "people", name: "People and recruiting", description: "Recruiting, people operations, learning and development.", teams: ["Recruiting", "People operations", "Learning and development"] },
     { key: "finance_ops", name: "Finance and operations", description: "Finance, administration and regional operations.", teams: ["Finance", "Administration", "Regional operations"] },
     { key: "marketing", name: "Marketing and communications", description: "Brand, growth, content and communications.", teams: ["Marketing", "Communications"] },
-    { key: "leadership", name: "Executive leadership", description: "Company-wide leadership, including C-level posts.", teams: ["Executive team"] },
-    // Departments of the Sambandh organisation plan (hiring list of 24 Dec 2026), with their teams.
-    {
-        key: "facilities", name: "Facilities, infrastructure and administration", description: "Offices and sites, facilities operations, physical security, health and safety, travel and business continuity.",
-        teams: ["Corporate Real Estate", "Campus Development", "Facilities Operations", "Physical Security", "Workplace Experience", "Administration", "Travel & Mobility", "Health, Safety & Environment", "Business Continuity", "Smart Infrastructure", "Hospitality Services", "Smart Campus Research Lab"]
-    },
-    {
-        key: "global_operations", name: "Global operations and shared services", description: "Shared business services, process excellence, service delivery, vendor operations, analytics and automation.",
-        teams: ["Shared Business Services", "Business Operations", "Process Excellence", "Enterprise Service Delivery", "Global Capability Centers", "Vendor Operations", "Enterprise Documentation", "Operational Analytics", "Intelligent Automation", "Service Governance", "Business Continuity Operations", "Operations Research", "Enterprise Automation Lab"]
-    },
-    {
-        key: "international", name: "International expansion and regional operations", description: "Market entry, regional operations, localisation, international partnerships and regional compliance.",
-        teams: ["Global Expansion Strategy", "Regional Operations", "Country Programs", "Localization", "International Partnerships", "Regional Compliance Coordination", "Cross-Border Programs", "International Market Intelligence", "Global Mobility", "Regional Communications", "International PMO", "Emerging Markets", "Global Expansion Research Center"]
-    },
-    {
-        key: "corporate_affairs", name: "Corporate communications and executive affairs", description: "Corporate, internal and crisis communications, media and analyst relations, executive affairs and reputation.",
-        teams: ["Corporate Communications", "Executive Affairs", "Media Relations", "Internal Communications", "Reputation Management", "Crisis Communications", "Analyst Relations", "Public Affairs Communications", "Corporate Publications", "Executive Events", "Thought Leadership", "Communications Strategy", "Corporate Storytelling & Archives", "Communications Research Lab"]
-    },
-    {
-        key: "sustainability", name: "Sustainability, ESG and social impact", description: "Environmental sustainability, ESG reporting, responsible innovation, accessibility, inclusion and social impact.",
-        teams: ["Environmental Sustainability", "ESG Strategy & Reporting", "Responsible Innovation", "Social Impact Programs", "Education & Digital Inclusion", "Accessibility", "Climate & Energy", "Corporate Philanthropy", "Employee Volunteering", "Impact Measurement", "Sustainability Research Institute"]
-    }
+    { key: "leadership", name: "Executive leadership", description: "Company-wide leadership, including C-level posts.", teams: ["Executive team"] }
 ];
+
+/**
+ * Families added on 24 Dec 2026 from an organisation plan that was not Sambandh's hiring list, and
+ * withdrawn the same day on the owner's instruction. The rows stay (archived roles point at them)
+ * but they are no longer offered to staff or shown to candidates.
+ */
+const RETIRED_FAMILIES = ["facilities", "global_operations", "international", "corporate_affairs", "sustainability"];
 
 const LEVELS = [
     { key: "intern", name: "Internship" },
@@ -266,6 +252,7 @@ const nameKey = (s) => String(s).normalize("NFKC").toLowerCase().replace(/[^\p{L
 const seed = async () => {
     const db = getDb();
     const now = nowIso();
+    await db.prepare(`UPDATE job_families SET active = 0 WHERE active = 1 AND key IN (${RETIRED_FAMILIES.map(() => "?").join(", ")})`).run(...RETIRED_FAMILIES);
     const have = new Set((await db.prepare("SELECT key FROM job_families").all()).map((r) => r.key));
     if (FAMILIES.some((f) => !have.has(f.key))) {
         await db.transaction(async (tx) => {
@@ -297,7 +284,7 @@ const families = async () => {
 };
 const teams = async () => {
     await ensureCatalog();
-    return (await getDb().prepare("SELECT id, family_key, name FROM job_teams ORDER BY family_key, name").all())
+    return (await getDb().prepare("SELECT t.id, t.family_key, t.name FROM job_teams t JOIN job_families f ON f.key = t.family_key AND f.active = 1 ORDER BY t.family_key, t.name").all())
         .map((t) => ({ id: t.id, family: t.family_key, name: t.name }));
 };
 

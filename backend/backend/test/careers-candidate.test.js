@@ -340,6 +340,53 @@ test("files: plain PDF and Word only, one of each kind, clean names, and signed 
     refused(await call("DELETE", `${mine(c, id)}/documents/${cv.id}`, { token: c.token }), 409, "ALREADY_SUBMITTED", "remove a file after submitting");
 });
 
+test("a CV link: secure links to cloud storage only, required when the role asks for a CV, carried over, opened by the hiring team through a logged call, erased on request", async () => {
+    const { token } = await k.owner();
+    const role = await k.openRole({ extra: { cvRequired: true } });
+    const c = await k.account("Lina");
+    const id = await draftFor(c, role);
+    const save = (body) => call("PATCH", mine(c, id), { token: c.token, body });
+    for (const bad of ["http://drive.google.com/file/d/abc/view", "https://drive.google.com/drive/my-drive", "javascript:alert(1)", "https://127.0.0.1/cv.pdf",
+        "https://user:secret@dropbox.com/s/cv.pdf", `https://example.com/${"x".repeat(600)}`]) {
+        assert.equal(refused(await save({ cvLink: bad }), 400, null, bad.slice(0, 40)).details[0].field, "cvLink", bad.slice(0, 40));
+    }
+    const version = await notice();
+    const submit = () => call("POST", `${mine(c, id)}/submit`, { token: c.token, body: { consent: true, noticeVersion: version } });
+    const missing = refused(await submit(), 400, "INCOMPLETE", "no CV yet");
+    assert.deepEqual(missing.details.map((d) => d.field), ["cvLink"]);
+
+    const link = "https://drive.google.com/file/d/1AbCdEfGh/view?usp=sharing";
+    const saved = must(await save({ cvLink: ` ${link} ` }), 200, "save the link");
+    assert.equal(saved.form.cvLink, link);
+    assert.equal(saved.form.cvService, "Google Drive");
+    must(await submit(), 200, "submit with a CV link");
+
+    // The record says where the CV is; the link itself comes from a call that is logged.
+    const staffView = must(await call("GET", `/hiring/applications/${id}`, { token }), 200, "staff view");
+    assert.deepEqual(staffView.cv, { service: "Google Drive", host: "drive.google.com" });
+    assert.ok(!JSON.stringify(staffView).includes("1AbCdEfGh"), "the link is not in the record itself");
+    const opened = must(await call("GET", `/hiring/applications/${id}/cv-link`, { token }), 200, "open the CV link");
+    assert.equal(opened.url, link);
+    assert.ok(await getDb().prepare("SELECT 1 AS x FROM hiring_audit WHERE action = 'cv_link.open' AND object_id = ?").get(id), "opening it is logged");
+    const auditor = await k.staff("Audra", "auditor");
+    refused(await call("GET", `/hiring/applications/${id}/cv-link`, { token: auditor.token }), 403, null, "an auditor");
+
+    // The next application starts with the same link, and the export includes it.
+    const second = must(await call("POST", "/careers/me/applications", { token: c.token, body: { roleSlug: (await k.openRole()).slug } }), 201, "a second application");
+    assert.equal(second.form.cvLink, link);
+    const data = must(await call("GET", "/careers/me/export", { token: c.token }), 200, "export");
+    assert.equal(data.profile.cvLink, link);
+    assert.ok(data.applications.some((a) => a.cvLink === link));
+
+    // Deleting the candidate's data removes the link everywhere.
+    const asked = must(await call("POST", "/careers/me/privacy-requests", { token: c.token, body: { kind: "delete" } }), 201, "ask for deletion");
+    must(await call("POST", `/hiring/privacy/requests/${asked.request.id}/resolve`, { token, body: { action: "complete", note: "Deleted as you asked." } }), 200, "complete the deletion");
+    const left = await getDb().prepare("SELECT COUNT(*) AS n FROM applications WHERE cv_link <> '' AND candidate_id = ?").get(await candidateIdOf(id));
+    assert.equal(Number(left.n), 0);
+    assert.ok(!(await getDb().prepare("SELECT id FROM candidates WHERE cv_link <> '' AND id = ?").get(await candidateIdOf(id))));
+    refused(await call("GET", `/hiring/applications/${id}/cv-link`, { token }), 404, null, "no link after deletion");
+});
+
 test("messages and notifications: replies after submitting, a daily limit, and read receipts", async () => {
     const { token } = await k.owner();
     const role = await k.openRole();

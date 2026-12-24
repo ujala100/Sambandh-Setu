@@ -202,9 +202,8 @@ const readiness = async (role, rel, db = getDb()) => {
     const owner = role.owner_id ? await memberById(role.owner_id) : null;
     if (!owner || owner.status !== "active") miss("owner");
 
-    // A pay range is optional: without one the listing says "Compensation shared during the hiring
-    // process". A range that was entered must be approved before the role goes live.
-    if (!rel.pay.length) warnings.push("No pay range: the listing will say compensation is shared during the hiring process. Some places require a pay range in job adverts: check local rules.");
+    // Every published role states its pay: a draft without an approved range cannot go live.
+    if (!rel.pay.length) miss("pay");
     else if (rel.pay.some((p) => p.status !== "approved")) blockers.push("Compensation is waiting for approval.");
     if (rel.pay.some((p) => Number(p.max_amount) > Number(p.min_amount) * 3)) warnings.push("The pay range is very wide. A narrower range is more useful to candidates.");
     if (rel.pay.length && rel.pay.every((p) => !p.is_public)) warnings.push("Pay will not be shown. Some places require a pay range in job adverts: check local rules.");

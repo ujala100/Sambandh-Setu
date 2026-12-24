@@ -13,7 +13,7 @@ const Roles = require("./roles");
 const Documents = require("./documents");
 const Messages = require("./messages");
 const Notice = require("./privacyNotice");
-const { audit, asCandidate, notifyStaff, code, getSettings, addMonths, cleanLinks, phone, marks } = require("./common");
+const { audit, asCandidate, notifyStaff, code, getSettings, addMonths, cleanLinks, phone, marks, cvLink, cloudService } = require("./common");
 
 const FINAL = ["hired", "not_selected", "offer_declined", "withdrawn"];
 const bad = (message, field) => ApiError.badRequest(message, field ? [{ field }] : []);
@@ -78,7 +78,7 @@ const listMine = async (candidate) => {
 
 const formOf = (app, answers) => ({
     fullName: app.full_name, email: app.email, phone: app.phone, country: app.country, timezone: app.timezone, links: H.parseJson(app.links, []),
-    experience: app.experience, adjustments: app.adjustments, source: app.source, answers
+    cvLink: app.cv_link || "", cvService: cloudService(app.cv_link || ""), experience: app.experience, adjustments: app.adjustments, source: app.source, answers
 });
 
 const candidateView = async (candidate, id) => {
@@ -120,9 +120,9 @@ const startApplication = async (candidate, account, slug) => {
     const now = nowIso();
     const id = generateId();
     try {
-        await db.prepare(`INSERT INTO applications (id, ref, role_id, candidate_id, status, full_name, email, phone, country, timezone, links, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?)`)
-            .run(id, `AP-${code(7)}`, role.id, candidate.id, candidate.full_name || account.full_name, account.email, candidate.phone, candidate.country, candidate.timezone, candidate.links || "[]", now, now);
+        await db.prepare(`INSERT INTO applications (id, ref, role_id, candidate_id, status, full_name, email, phone, country, timezone, links, cv_link, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .run(id, `AP-${code(7)}`, role.id, candidate.id, candidate.full_name || account.full_name, account.email, candidate.phone, candidate.country, candidate.timezone, candidate.links || "[]", candidate.cv_link || "", now, now);
     } catch (error) {
         // Two taps at once: the unique index keeps one application per person and role.
         const row = await db.prepare("SELECT id FROM applications WHERE role_id = ? AND candidate_id = ? AND status <> 'withdrawn' AND erased_at IS NULL").get(role.id, candidate.id);
@@ -167,6 +167,7 @@ const saveDraft = async (candidate, id, body) => {
         f.timezone = b.timezone || "";
     }
     if (b.links !== undefined) f.links = JSON.stringify(cleanLinks(b.links) || []);
+    if (b.cvLink !== undefined) f.cv_link = cvLink(b.cvLink);
     if (b.source !== undefined) f.source = H.oneOf(b.source || "careers_page", "source", C.keysOf(C.SOURCES));
     const db = getDb();
     const questions = b.answers === undefined ? [] : await db.prepare("SELECT * FROM job_role_questions WHERE role_id = ? AND removed_at IS NULL").all(app.role_id);
@@ -180,7 +181,7 @@ const saveDraft = async (candidate, id, body) => {
                 ON CONFLICT (application_id, question_id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).run(app.id, questionId, value, now);
         }
         // Contact details carry over to the next application this person starts.
-        const profile = Object.entries({ full_name: f.full_name, phone: f.phone, country: f.country, timezone: f.timezone, links: f.links }).filter(([, v]) => v);
+        const profile = Object.entries({ full_name: f.full_name, phone: f.phone, country: f.country, timezone: f.timezone, links: f.links, cv_link: f.cv_link }).filter(([, v]) => v);
         if (profile.length) await tx.prepare(`UPDATE candidates SET ${profile.map(([k]) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`).run(...profile.map(([, v]) => v), now, candidate.id);
     });
     return candidateView(candidate, app.id);
@@ -225,7 +226,8 @@ const missingFor = (app, role, questions, answers, documents) => {
     if (!app.country) missing.push({ field: "country", message: "Your country" });
     if (!app.timezone) missing.push({ field: "timezone", message: "Your time zone" });
     if (app.experience.length < 40) missing.push({ field: "experience", message: "A few sentences about your relevant experience" });
-    if (role.cv_required && !documents.some((d) => d.kind === "cv")) missing.push({ field: "cv", message: "Your CV" });
+    // The CV is a link to the candidate's own cloud storage; a file uploaded before links replaced uploads also counts.
+    if (role.cv_required && !app.cv_link && !documents.some((d) => d.kind === "cv")) missing.push({ field: "cvLink", message: "A link to your CV" });
     for (const q of questions) if (q.required && !answers[q.id]) missing.push({ field: `answers.${q.id}`, message: q.prompt });
     return missing;
 };

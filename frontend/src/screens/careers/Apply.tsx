@@ -5,8 +5,9 @@
  * application for the role is started or resumed (POST /careers/me/applications returns the one that
  * already exists); one that was already sent shows its status instead.
  *
- * The form has up to five steps: contact details, experience and files, the role's questions,
- * adjustments, and review and consent. What is on screen is the source of truth: changes are saved in
+ * The form has up to five steps: contact details, experience and CV, the role's questions,
+ * adjustments, and review and consent. The CV is a link to a file in the candidate's own cloud storage
+ * (Google Drive, OneDrive, Dropbox and the like), shared so that anyone with the link can view it. What is on screen is the source of truth: changes are saved in
  * the background (PATCH, debounced), a value the API would refuse stays on screen with the reason and is
  * not sent, and a failed save keeps everything that was typed and tries again.
  */
@@ -20,10 +21,10 @@ import {
   Button, CheckRow, ConfirmDialog, EmptyState, ErrorState, FieldLabel, type IconName, IconButton, InfoNote, Loading, RadioRow, Sheet, StepBar, SuccessMark, TextField,
   TextLink, useToast,
 } from '../../ui';
-import { ApiError, Careers, FILE_TYPES, MAX_FILE_BYTES, type PickedFile, careersRequest, errorMessage, pickDocument } from '../../careers/api';
+import { ApiError, Careers, errorMessage } from '../../careers/api';
 import { useCareers } from '../../careers/CareersContext';
 import { useDocumentMeta } from '../../careers/meta';
-import { fileSize, formatDate, formatLocations } from '../../careers/format';
+import { formatDate, formatLocations } from '../../careers/format';
 import type { CandidateApplication, CandidateDocument, PrivacyNotice, RoleQuestion } from '../../careers/types';
 import { Banner, BulletList, CONTENT_MAX, CareersFooter, CareersLayout, NavLink, Panel, Paused, Select, StatusPill, careersStyles, fieldError, isCode, isPaused } from '../../careers/ui';
 import { AuthSwitch, type JoinResult, SeparateNote, SignInForm, VerifyEmailPanel } from '../../careers/ui/candidate-auth';
@@ -35,23 +36,55 @@ import {
 
 type StepKey = 'contact' | 'experience' | 'questions' | 'adjustments' | 'review';
 const STEP_LABELS: Record<StepKey, string> = {
-  contact: 'Contact details', experience: 'Experience and files', questions: 'Questions', adjustments: 'Adjustments', review: 'Review and send',
+  contact: 'Contact details', experience: 'Experience and CV', questions: 'Questions', adjustments: 'Adjustments', review: 'Review and send',
 };
 
-type DocKind = 'cv' | 'cover_letter' | 'portfolio';
-const DOCS: { kind: DocKind; label: string; help: string }[] = [
-  { kind: 'cv', label: 'CV', help: 'Your CV or résumé.' },
-  { kind: 'cover_letter', label: 'Cover letter', help: 'A letter about why you want this role.' },
-  { kind: 'portfolio', label: 'Portfolio', help: 'Examples of your work in one file.' },
+/** Files uploaded before CV links replaced uploads: shown so they can be removed, never asked for. */
+const DOC_NAMES: Record<string, string> = { cv: 'CV', cover_letter: 'Cover letter', portfolio: 'Portfolio' };
+
+/** Services named next to a CV link. Same list as the API (services/hiring/common.js CLOUD_SERVICES). */
+const CLOUD_SERVICES: [string, RegExp][] = [
+  ['Google Drive', /(^|\.)(drive|docs)\.google\.com$/],
+  ['OneDrive', /(^|\.)(onedrive\.live\.com|1drv\.ms|sharepoint\.com)$/],
+  ['Dropbox', /(^|\.)(dropbox\.com|db\.tt)$/],
+  ['iCloud Drive', /(^|\.)icloud\.com$/],
+  ['Box', /(^|\.)box\.com$/],
+  ['Zoho WorkDrive', /(^|\.)workdrive\.zoho\.(com|in|eu)$|(^|\.)zohoexternal\.(com|in|eu)$/],
+  ['MEGA', /(^|\.)mega\.(nz|io)$/],
+  ['pCloud', /(^|\.)pcloud\.(com|link)$/],
+  ['Proton Drive', /(^|\.)drive\.proton\.me$/],
 ];
-const PDF = FILE_TYPES.document[0];
-const DOCX = FILE_TYPES.document[1];
+const parseLink = (raw: string): URL | null => {
+  const v = raw.trim();
+  if (!v) return null;
+  try { return new URL(/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : `https://${v}`); } catch { return null; }
+};
+const cloudService = (raw: string) => {
+  const host = parseLink(raw)?.hostname.toLowerCase() || '';
+  return CLOUD_SERVICES.find(([, re]) => re.test(host))?.[0] || '';
+};
+/** The checks services/hiring/common.js cvLink makes, so a link it would refuse stays on screen with the reason. */
+const cvLinkProblem = (raw: string) => {
+  if (!raw.trim()) return '';
+  const url = parseLink(raw);
+  if (!url) return 'Paste the full link to your CV, starting with https://';
+  if (url.protocol !== 'https:') return 'Use the secure link that starts with https://';
+  const host = url.hostname.toLowerCase();
+  if (!host.includes('.') || /^[\d.]+$/.test(host) || host.startsWith('[') || /(^|\.)localhost$/.test(host) || url.username || url.password) {
+    return 'Paste the sharing link from your cloud storage, such as Google Drive, OneDrive or Dropbox';
+  }
+  if (/(^|\.)drive\.google\.com$/.test(host) && /^\/drive(\/u\/\d+)?\/(my-drive|home|recent|starred|shared-with-me)?\/?$/.test(url.pathname)) {
+    return "This is the link to your Drive, not to your CV. Open the file's sharing settings and copy the file's own link.";
+  }
+  if (url.href.length > 500) return 'This link is too long. Copy the sharing link again: it can be up to 500 characters.';
+  return '';
+};
 
 /** Exact wording from the brief. Never ask about health conditions or disability details. */
 const ADJUSTMENTS_PROMPT = 'Tell us about any adjustments that would help you during the process';
 
 type Form = {
-  fullName: string; phone: string; country: string; timezone: string; links: string[]; experience: string; adjustments: string; source: string;
+  fullName: string; phone: string; country: string; timezone: string; links: string[]; cvLink: string; experience: string; adjustments: string; source: string;
   answers: Record<string, string>;
 };
 type Missing = { field: string; message: string };
@@ -62,6 +95,7 @@ const formFrom = (app: CandidateApplication): Form => ({
   country: app.form.country && app.form.country !== 'WW' ? app.form.country : '',
   timezone: app.form.timezone || '',
   links: app.form.links?.length ? [...app.form.links] : [''],
+  cvLink: app.form.cvLink || '',
   experience: app.form.experience || '',
   adjustments: app.form.adjustments || '',
   source: app.form.source || '',
@@ -105,6 +139,7 @@ const localError = (key: string, f: Form, questions: RoleQuestion[]): string => 
       if (list.length > 6) return 'Add up to 6 links';
       return list.some((l) => !linkOk(l)) ? LINK_ERROR : '';
     }
+    case 'cvLink': return cvLinkProblem(f.cvLink);
     case 'experience': return f.experience.trim().length > 4000 ? 'Keep this under 4,000 characters' : '';
     case 'adjustments': return f.adjustments.trim().length > 600 ? 'Keep this under 600 characters' : '';
     default: break;
@@ -132,7 +167,7 @@ const missingFor = (f: Form, app: CandidateApplication): Missing[] => {
   if (!f.country) out.push({ field: 'country', message: 'Your country' });
   if (!f.timezone.trim()) out.push({ field: 'timezone', message: 'Your time zone' });
   if (f.experience.trim().length < 40) out.push({ field: 'experience', message: 'A few sentences about your relevant experience' });
-  if (app.role.cvRequired && !app.documents.some((d) => d.kind === 'cv')) out.push({ field: 'cv', message: 'Your CV' });
+  if (app.role.cvRequired && !f.cvLink.trim() && !app.documents.some((d) => d.kind === 'cv')) out.push({ field: 'cvLink', message: 'A link to your CV' });
   for (const q of app.questions) if (q.required && !String(f.answers[q.id] ?? '').trim()) out.push({ field: `answers.${q.id}`, message: q.prompt });
   return out;
 };
@@ -140,7 +175,7 @@ const missingFor = (f: Form, app: CandidateApplication): Missing[] => {
 const stepOf = (field: string): StepKey => {
   if (field.startsWith('answers.')) return 'questions';
   if (['fullName', 'phone', 'country', 'timezone', 'email'].includes(field)) return 'contact';
-  if (['experience', 'links', 'cv', 'cover_letter', 'portfolio', 'file', 'source'].includes(field)) return 'experience';
+  if (['experience', 'links', 'cvLink', 'cv', 'cover_letter', 'portfolio', 'file', 'source'].includes(field)) return 'experience';
   if (field === 'adjustments') return 'adjustments';
   return 'review';
 };
@@ -150,18 +185,6 @@ const answerText = (q: RoleQuestion, v?: string) => {
   if (!s) return '';
   if (q.type === 'yes_no') return s === 'yes' ? 'Yes' : s === 'no' ? 'No' : s;
   return s;
-};
-
-const extOf = (name: string) => (/\.([a-z0-9]+)$/i.exec(name || '')?.[1] || '').toLowerCase();
-/** The checks we can make before uploading. The API checks the content again. */
-const fileProblem = (file: PickedFile) => {
-  const ext = extOf(file.name);
-  const type = (file.mimeType || '').toLowerCase();
-  if (ext === 'doc' || type === 'application/msword') return 'Older Word files (.doc) are not accepted. Save it as .docx or PDF, then upload it again.';
-  if (!(type === PDF || type === DOCX || ext === 'pdf' || ext === 'docx')) return 'Please choose a PDF or Word (.docx) file.';
-  if (!file.size) return 'This file is empty. Please choose another one.';
-  if (file.size > MAX_FILE_BYTES) return `This file is ${fileSize(file.size)}. Please choose one under 2.5 MB.`;
-  return '';
 };
 
 // ---------------- Autosave ----------------
@@ -465,8 +488,10 @@ function SignedOut({ slug, onJoined }: { slug: string; onJoined: (r: JoinResult)
       </Text>
       <View style={{ marginTop: space.sm }}>
         <BulletList icon="checkmark-circle-outline" color={colors.success} items={[
-          'A few short steps: contact details, your experience and files, any questions from the hiring team, adjustments, and a final check.',
-          r?.cvRequired ? 'Have your CV ready as a PDF or Word (.docx) file, up to 2.5 MB.' : 'You can add a CV, a cover letter and a portfolio as PDF or Word (.docx) files.',
+          'A few short steps: contact details, your experience and CV, any questions from the hiring team, adjustments, and a final check.',
+          r?.cvRequired
+            ? 'Have a link to your CV ready: put it in Google Drive, OneDrive, Dropbox or similar, and share it so that anyone with the link can view it.'
+            : 'You can add a link to your CV in Google Drive, OneDrive, Dropbox or similar, shared so that anyone with the link can view it.',
           'A person reads every application. We never ask applicants for payment, ID documents or bank details.',
         ]} />
       </View>
@@ -631,7 +656,7 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
   questionsRef.current = app.questions;
   const ownerEmail = useRef(account?.email || initial.form.email || '');
 
-  // Documents change only through the document calls, so a slower save response never hides a new upload.
+  // Documents change only through the document calls, so a slower save response never brings back a removed file.
   const onServer = useCallback((next: CandidateApplication) => setApp((a) => ({ ...next, documents: a.documents })), []);
   const saver = useAutosave({ appId: initial.id, formRef, questionsRef, signedIn: !!account, onServer, onConflict });
 
@@ -644,8 +669,8 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
   const [stepError, setStepError] = useState('');
   const [editName, setEditName] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
-  const [docBusy, setDocBusy] = useState<Partial<Record<DocKind, 'upload' | 'remove'>>>({});
-  const [docErr, setDocErr] = useState<Partial<Record<DocKind, string>>>({});
+  const [docBusy, setDocBusy] = useState('');
+  const [docErr, setDocErr] = useState('');
   const [consent, setConsent] = useState(false);
   const [consentError, setConsentError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -663,7 +688,7 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
       return n;
     });
   };
-  const set = (key: 'fullName' | 'phone' | 'country' | 'timezone' | 'experience' | 'adjustments' | 'source') => (v: string) => update(key, { [key]: v } as Partial<Form>);
+  const set = (key: 'fullName' | 'phone' | 'country' | 'timezone' | 'cvLink' | 'experience' | 'adjustments' | 'source') => (v: string) => update(key, { [key]: v } as Partial<Form>);
   const setAnswer = (id: string) => (v: string) => update(`answers.${id}`, (f) => ({ ...f, answers: { ...f.answers, [id]: v } }));
   const touch = (key: string) => () => setTouched((t) => (t[key] ? t : { ...t, [key]: true }));
 
@@ -683,12 +708,11 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
   const current: StepKey = steps.includes(step) ? step : 'adjustments';
   const index = steps.indexOf(current);
   const keysOf = (k: StepKey): string[] => (k === 'contact' ? ['fullName', 'phone', 'country', 'timezone']
-    : k === 'experience' ? ['experience', 'links', 'source']
+    : k === 'experience' ? ['experience', 'cvLink', 'links', 'source']
       : k === 'questions' ? questions.map((q) => `answers.${q.id}`)
         : k === 'adjustments' ? ['adjustments'] : []);
   const missing = missingFor(form, app);
   const stepDone = (k: StepKey) => k !== 'review' && !missing.some((m) => stepOf(m.field) === k) && !keysOf(k).some((key) => localError(key, form, questions));
-  const docOf = (kind: DocKind) => app.documents.find((d) => d.kind === kind);
   const stillMissing = incomplete.filter((m) => missing.some((x) => x.field === m.field));
 
   const err = (key: string) => {
@@ -723,52 +747,19 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
     }
   };
 
-  // ---- Files ----
+  // ---- Files uploaded before CV links ----
 
-  const upload = async (kind: DocKind, label: string) => {
-    setDocErr((s) => ({ ...s, [kind]: '' }));
-    let file: PickedFile | null = null;
-    try {
-      file = await pickDocument('document');
-    } catch (e) {
-      setDocErr((s) => ({ ...s, [kind]: errorMessage(e, 'The file could not be read. Please choose it again.') }));
-      return;
-    }
-    if (!file) return;
-    const problem = fileProblem(file);
-    if (problem) { setDocErr((s) => ({ ...s, [kind]: problem })); return; }
-    setDocBusy((s) => ({ ...s, [kind]: 'upload' }));
-    try {
-      // A file of up to 2.5 MB is sent as base64: allow more time than the default 20 seconds.
-      const res = await careersRequest<{ documents?: CandidateDocument[] }>('POST', `/me/applications/${encodeURIComponent(app.id)}/documents`,
-        { kind, name: file.name, data: file.base64 }, { timeoutMs: 120000 });
-      if (Array.isArray(res?.documents)) setApp((a) => ({ ...a, documents: res.documents as CandidateDocument[] }));
-      setExtra((s) => {
-        if (!s[kind]) return s;
-        const n = { ...s };
-        delete n[kind];
-        return n;
-      });
-      toast.show(`${label} uploaded`);
-    } catch (e) {
-      setDocErr((s) => ({ ...s, [kind]: errorMessage(e) }));
-      if (isCode(e, 'ALREADY_SUBMITTED') && e instanceof ApiError) onConflict(e);
-    } finally {
-      setDocBusy((s) => ({ ...s, [kind]: undefined }));
-    }
-  };
-
-  const removeDoc = async (kind: DocKind, doc: CandidateDocument) => {
-    setDocErr((s) => ({ ...s, [kind]: '' }));
-    setDocBusy((s) => ({ ...s, [kind]: 'remove' }));
+  const removeDoc = async (doc: CandidateDocument) => {
+    setDocErr('');
+    setDocBusy(doc.id);
     try {
       // The API answers { documents } here, not the whole application.
       const res = (await Careers.removeDocument(app.id, doc.id)) as unknown as { documents?: CandidateDocument[] };
       setApp((a) => ({ ...a, documents: Array.isArray(res?.documents) ? res.documents : a.documents.filter((d) => d.id !== doc.id) }));
     } catch (e) {
-      setDocErr((s) => ({ ...s, [kind]: errorMessage(e) }));
+      setDocErr(errorMessage(e));
     } finally {
-      setDocBusy((s) => ({ ...s, [kind]: undefined }));
+      setDocBusy('');
     }
   };
 
@@ -799,7 +790,7 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
       if (e instanceof ApiError && e.code === 'INCOMPLETE') {
         const list: Missing[] = (e.details || []).filter((d: any) => typeof d?.field === 'string').map((d: any) => ({ field: d.field, message: String(d.message || d.field) }));
         setIncomplete(list);
-        setExtra((s) => ({ ...s, ...Object.fromEntries(list.map((m) => [m.field, m.field === 'cv' ? 'Please add your CV' : 'Please fill this in to send your application'])) }));
+        setExtra((s) => ({ ...s, ...Object.fromEntries(list.map((m) => [m.field, m.field === 'cvLink' ? 'Please add a link to your CV' : 'Please fill this in to send your application'])) }));
         const first = list.map((m) => stepOf(m.field)).find((k) => steps.includes(k)) || 'review';
         if (first !== 'review') {
           setChecked((c) => ({ ...c, [first]: true }));
@@ -855,26 +846,35 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
     </View>
   );
 
+  const service = cloudService(form.cvLink);
   const experience = (
     <View>
-      <StepHead title="Experience and files" text="Tell the hiring team about the experience that matters for this role." />
+      <StepHead title="Experience and CV" text="Tell the hiring team about the experience that matters for this role, and share your CV." />
       <TextField label="Your relevant experience" required multiline value={form.experience} onChangeText={set('experience')} onBlur={touch('experience')}
         maxLength={4000} counter={4000} error={err('experience')}
         placeholder="For example: where you have done similar work, what you were responsible for, and what came of it."
         helper={form.experience.trim().length < 40 ? 'A few sentences is enough (at least 40 characters).' : undefined} />
+      <TextField label="Link to your CV" required={app.role.cvRequired} optional={!app.role.cvRequired} value={form.cvLink} onChangeText={set('cvLink')}
+        onBlur={touch('cvLink')} placeholder="https://drive.google.com/file/d/…" autoCapitalize="none" autoCorrect={false} keyboardType="url"
+        textContentType="URL" maxLength={500} icon="link-outline" error={err('cvLink')}
+        helper={service && !localError('cvLink', form, questions) ? `${service} link. Check that it is shared so anyone with the link can view it.` : undefined} />
+      <CvSteps />
+      {app.documents.length ? (
+        <View style={{ gap: space.sm, marginBottom: space.lg }}>
+          <Text style={styles.helper}>Uploaded earlier. Files are no longer needed: the link above is enough.</Text>
+          {app.documents.map((d) => (
+            <View key={d.id} style={styles.oldDoc}>
+              <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+              <Text style={[careersStyles.body, { flex: 1 }]} numberOfLines={1}>{`${DOC_NAMES[d.kind] || d.kind}: ${d.filename}`}</Text>
+              <Button title="Remove" size="sm" variant="dangerOutline" full={false} onPress={() => removeDoc(d)} loading={docBusy === d.id} disabled={!!docBusy}
+                accessibilityLabel={`Remove ${d.filename}`} />
+            </View>
+          ))}
+          {docErr ? <ErrorText text={docErr} /> : null}
+        </View>
+      ) : null}
       <LinksEditor links={form.links} onChange={(links) => update('links', { links })} onBlur={touch('links')} showErrors={!!(touched.links || checked.experience)}
         error={saver.serverErrors.links || extra.links} />
-      <FieldLabel label="Files" />
-      <Text style={[styles.helper, { marginTop: -4, marginBottom: space.md }]}>
-        PDF or Word (.docx), up to 2.5 MB each. We check every file and refuse files with scripts or macros.
-      </Text>
-      <View style={{ gap: space.md, marginBottom: space.lg }}>
-        {DOCS.map((d) => (
-          <DocSlot key={d.kind} label={d.label} help={d.help} required={d.kind === 'cv' && app.role.cvRequired} doc={docOf(d.kind)} busy={docBusy[d.kind]}
-            error={docErr[d.kind] || extra[d.kind] || (d.kind === 'cv' ? saver.serverErrors.cv : undefined)}
-            onUpload={() => upload(d.kind, d.label)} onRemove={() => { const doc = docOf(d.kind); if (doc) removeDoc(d.kind, doc); }} />
-        ))}
-      </View>
       {sourceOptions.length ? (
         <Select label="How did you hear about this role?" optional value={form.source} options={sourceOptions} onChange={set('source')} placeholder="Choose one"
           error={err('source')} style={{ marginBottom: space.lg }} />
@@ -917,10 +917,11 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
         { label: 'Country', value: countryName(form.country, meta?.countries) },
         { label: 'Time zone', value: form.timezone.trim() },
       ]} />
-      <SummaryCard title="Experience and files" onEdit={() => go('experience')} items={[
+      <SummaryCard title="Experience and CV" onEdit={() => go('experience')} items={[
         { label: 'Your relevant experience', value: form.experience.trim(), long: true },
+        { label: 'Link to your CV', value: form.cvLink.trim() },
         { label: 'Professional links', value: cleanLinkList(form.links).join('\n') },
-        ...DOCS.map((d) => ({ label: d.label, value: docOf(d.kind)?.filename || '' })),
+        ...app.documents.map((d) => ({ label: `${DOC_NAMES[d.kind] || d.kind} (uploaded earlier)`, value: d.filename })),
         ...(sourceOptions.length ? [{ label: 'How you heard about this role', value: sourceName }] : []),
       ]} />
       {questions.length ? (
@@ -1136,39 +1137,25 @@ function LinksEditor({ links, onChange, onBlur, showErrors, error }: {
   );
 }
 
-function DocSlot({ label, help, required, doc, busy, error, onUpload, onRemove }: {
-  label: string; help: string; required: boolean; doc?: CandidateDocument; busy?: 'upload' | 'remove'; error?: string; onUpload: () => void; onRemove: () => void;
-}) {
-  const lower = label === 'CV' ? 'CV' : label.toLowerCase();
+/** How to share a CV from cloud storage. Plain steps: the person stays in control of the file. */
+function CvSteps() {
+  const steps = [
+    'Upload your CV (PDF or Word) to Google Drive, OneDrive, Dropbox or another cloud storage service.',
+    "Open the file's sharing settings and choose \u201cAnyone with the link\u201d, with view-only access. Don't give edit access.",
+    'Copy the link and paste it above.',
+  ];
   return (
-    <View style={[styles.doc, !!error && { borderColor: colors.danger }]}>
-      <View style={styles.docTop}>
-        <View style={styles.docIcon}><Ionicons name={doc ? 'document-text' : 'document-attach-outline'} size={20} color={colors.primary} /></View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <FieldLabel label={label} required={required} optional={!required} />
-          {doc ? (
-            <>
-              <Text style={styles.docName} numberOfLines={1}>{doc.filename}</Text>
-              <Text style={careersStyles.caption}>{[doc.type, doc.sizeBytes ? fileSize(doc.sizeBytes) : ''].filter(Boolean).join(' · ')}</Text>
-            </>
-          ) : <Text style={careersStyles.caption}>{help}</Text>}
+    <View style={styles.cvSteps}>
+      <Text style={styles.cvStepsTitle}>How to share your CV</Text>
+      {steps.map((t, i) => (
+        <View key={t} style={styles.cvStep}>
+          <Text style={styles.cvStepNum}>{i + 1}</Text>
+          <Text style={[careersStyles.body, { flex: 1 }]}>{t}</Text>
         </View>
-      </View>
-      <View style={styles.docActions}>
-        {doc ? (
-          <>
-            <Button title="Replace" size="sm" variant="ghost" full={false} icon="swap-horizontal-outline" onPress={onUpload} loading={busy === 'upload'} disabled={!!busy}
-              accessibilityLabel={`Replace your ${lower}`} />
-            <Button title="Remove" size="sm" variant="dangerOutline" full={false} onPress={onRemove} loading={busy === 'remove'} disabled={!!busy}
-              accessibilityLabel={`Remove your ${lower}`} />
-          </>
-        ) : (
-          <Button title={label === 'CV' ? 'Upload your CV' : `Upload a ${lower}`} size="sm" variant="outline" full={false} icon="cloud-upload-outline" onPress={onUpload}
-            loading={busy === 'upload'} disabled={!!busy} />
-        )}
-      </View>
-      {busy === 'upload' ? <Text style={careersStyles.caption} accessibilityLiveRegion="polite">Uploading and checking the file…</Text> : null}
-      {error ? <ErrorText text={error} /> : null}
+      ))}
+      <Text style={styles.helper}>
+        {"We don't copy the file: the hiring team opens it from your link, and each time they do it is recorded. Keep it shared until the hiring process ends, then stop sharing it if you like."}
+      </Text>
     </View>
   );
 }
@@ -1297,11 +1284,11 @@ const styles = StyleSheet.create({
   readOnly: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, borderRadius: radius.input, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, paddingHorizontal: 14 },
   readOnlyText: { flex: 1, fontFamily: fonts.medium, fontSize: 15, color: colors.text, paddingVertical: 12 },
   linkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
-  doc: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface, padding: space.md, gap: space.sm },
-  docTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  docIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  docName: { fontFamily: fonts.semibold, fontSize: 14.5, color: colors.text, marginTop: -4 },
-  docActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  oldDoc: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, padding: space.sm },
+  cvSteps: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, backgroundColor: colors.surface, padding: space.md, gap: space.sm, marginTop: -space.sm, marginBottom: space.lg },
+  cvStepsTitle: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+  cvStep: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  cvStepNum: { width: 22, height: 22, borderRadius: 11, overflow: 'hidden', textAlign: 'center', lineHeight: 22, fontFamily: fonts.semibold, fontSize: 12, color: colors.primaryText, backgroundColor: colors.primarySoft },
   nav: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, padding: space.sm, gap: 2 },
   navItem: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 46, paddingHorizontal: space.sm, borderRadius: radius.input },
   navOn: { backgroundColor: colors.primarySoft },

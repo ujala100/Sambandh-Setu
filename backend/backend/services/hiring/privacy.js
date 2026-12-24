@@ -26,7 +26,7 @@ const Apps = require("./applications");
 const Notice = require("./privacyNotice");
 const { HIRING_ROLE_DEFS, need, candidateOf, accountById } = require("./access");
 const {
-    audit, asCandidate, notify, notifyStaff, staffWithRole, code, getSettings, today, addDays, addMonths, likeEscape, marks, count, pageOf, paged, cleanLinks, phone
+    audit, asCandidate, notify, notifyStaff, staffWithRole, code, getSettings, today, addDays, addMonths, likeEscape, marks, count, pageOf, paged, cleanLinks, phone, cvLink
 } = require("./common");
 
 const { DRAFT_DAYS } = Notice;
@@ -69,7 +69,7 @@ const historyActor = (actor) => (actor === "system" ? { actorKind: "system", act
 /** Readable names for the activity log in a full copy. Anything else shows its code. */
 const ACTIVITY = {
     "application.submit": "Application submitted", "application.withdraw": "Application withdrawn", "candidate.view": "Application opened by the hiring team",
-    "document.open": "File opened by the hiring team", "application.assign": "Recruiter or hiring manager assigned", "application.note": "Note added",
+    "document.open": "File opened by the hiring team", "cv_link.open": "CV link opened by the hiring team", "application.assign": "Recruiter or hiring manager assigned", "application.note": "Note added",
     "application.stage": "Moved to another stage", "application.decision": "Decision recorded", "application.reopen": "Decision reopened",
     "application.handoff": "Onboarding details saved", "application.erase": "Application data erased", "interview.schedule": "Interview scheduled",
     "interview.edit": "Interview changed", "interview.cancelled": "Interview cancelled", "interview.completed": "Interview marked as held",
@@ -144,7 +144,7 @@ const collect = async (candidate, account, { staff = false } = {}) => {
             ...base,
             stage: a.status === "active" ? Apps.labelOf(stages[a.stage_id]) : "",
             contact: { fullName: a.full_name, email: a.email, phone: a.phone, country: C.countryName(a.country), timezone: a.timezone },
-            links: H.parseJson(a.links, []), experience: a.experience, adjustments: a.adjustments, heardAboutUs: C.nameOf(C.SOURCES, a.source), withdrawReason: a.withdraw_reason,
+            links: H.parseJson(a.links, []), cvLink: a.cv_link || "", experience: a.experience, adjustments: a.adjustments, heardAboutUs: C.nameOf(C.SOURCES, a.source), withdrawReason: a.withdraw_reason,
             answers: of(answers, a.id).map((x) => ({ question: x.prompt, answer: x.value })),
             documents: of(documents, a.id).map(viewDocument),
             history: Apps.timeline(of(history, a.id), stages, a.role_title).items.map((h) => ({ step: h.title, at: h.at })),
@@ -208,7 +208,7 @@ const collect = async (candidate, account, { staff = false } = {}) => {
         } : null,
         profile: {
             fullName: candidate.full_name, email: candidate.email, phone: candidate.phone, country: C.countryName(candidate.country), timezone: candidate.timezone,
-            links: H.parseJson(candidate.links, []), createdAt: candidate.created_at, updatedAt: candidate.updated_at,
+            links: H.parseJson(candidate.links, []), cvLink: candidate.cv_link || "", createdAt: candidate.created_at, updatedAt: candidate.updated_at,
             restricted: Boolean(candidate.restricted_at), restrictedAt: candidate.restricted_at, erasedAt: candidate.erased_at
         },
         savedRoles: saved.map((s) => ({ ref: s.ref, title: s.title, savedAt: s.created_at })),
@@ -419,7 +419,7 @@ const logView = async (actor, p) => {
 
 const effectOf = (p) => {
     if (p.kind === "access") return "Completing gives you a full copy of this candidate's data, including notes and scorecards, to check and send to them. Your note tells the candidate how they will receive it.";
-    if (p.kind === "correct") return "You can enter corrected contact details when you complete it (name, phone, country, time zone, links). Add any other correction as a note on the application. Your note tells the candidate what changed.";
+    if (p.kind === "correct") return "You can enter corrected contact details when you complete it (name, phone, country, time zone, links, CV link). Add any other correction as a note on the application. Your note tells the candidate what changed.";
     if (p.kind === "restrict") return "Completing pauses stage moves, decisions, interview scheduling and messages on all of this candidate's applications until someone lifts the restriction.";
     if (p.application_id) return `Completing permanently erases application ${p.app_ref || ""}: answers, files, messages, notes and scorecards. A record without personal data stays for statistics. This cannot be undone.`;
     return "Completing permanently erases all of this candidate's applications, files, messages, notes and scorecards, and closes their careers account. A record without personal data stays for statistics. This cannot be undone.";
@@ -457,7 +457,7 @@ const getRequest = async (actor, id) => {
 };
 
 /** Contact details a privacy administrator may correct. Anything else goes in a note on the application. */
-const CORRECTABLE = { fullName: "full_name", phone: "phone", country: "country", timezone: "timezone", links: "links" };
+const CORRECTABLE = { fullName: "full_name", phone: "phone", country: "country", timezone: "timezone", links: "links", cvLink: "cv_link" };
 const cleanCorrections = (input) => {
     if (input === undefined || input === null) return {};
     if (typeof input !== "object" || Array.isArray(input)) throw bad("corrections must be an object", "corrections");
@@ -475,6 +475,7 @@ const cleanCorrections = (input) => {
         f.timezone = input.timezone;
     }
     if (input.links !== undefined) f.links = JSON.stringify(cleanLinks(input.links) || []);
+    if (input.cvLink !== undefined) f.cv_link = cvLink(input.cvLink);
     return f;
 };
 
@@ -636,7 +637,7 @@ const eraseApplication = async (applicationId, { actor = "system", reason = "req
             }
         }
         if (onlyDraft) return { id, ref: app.ref, erased: false };
-        const claimed = await tx.prepare(`UPDATE applications SET full_name = '', email = '', phone = '', country = '', timezone = '', links = '[]', experience = '',
+        const claimed = await tx.prepare(`UPDATE applications SET full_name = '', email = '', phone = '', country = '', timezone = '', links = '[]', cv_link = '', experience = '',
                 adjustments = '', next_action = '', next_action_at = NULL, decision_note = '', handoff = '{}', withdraw_reason = '',
                 status = CASE WHEN status = 'active' THEN 'withdrawn' ELSE status END, closed_at = CASE WHEN status = 'active' THEN ? ELSE closed_at END,
                 erased_at = ?, updated_at = ?
@@ -694,7 +695,7 @@ const eraseCandidate = async (candidateId, { actor = "system", reason = "request
         if (by.length) {
             await tx.prepare(`UPDATE listing_reports SET reporter_email = '' WHERE reporter_email <> '' AND (${by.join(" OR ")})`).run(...emails, ...(account ? [`account:${account.id}`] : []));
         }
-        await tx.prepare(`UPDATE candidates SET account_id = NULL, full_name = '', email = '', phone = '', country = '', timezone = '', links = '[]', comm_prefs = '{}',
+        await tx.prepare(`UPDATE candidates SET account_id = NULL, full_name = '', email = '', phone = '', country = '', timezone = '', links = '[]', cv_link = '', comm_prefs = '{}',
             restricted_at = NULL, erased_at = COALESCE(erased_at, ?), updated_at = ? WHERE id = ?`).run(now, now, cid);
         const open = await tx.prepare("SELECT id, ref, kind FROM privacy_requests WHERE candidate_id = ? AND status = 'received'").all(cid);
         for (const p of open) {

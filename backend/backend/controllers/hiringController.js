@@ -135,6 +135,7 @@ const decide = async (req, res) => ok(res, await Pipeline.decide(req.actor, req.
 const reopen = async (req, res) => ok(res, await Pipeline.reopen(req.actor, req.params.id, body(req)));
 const saveHandoff = async (req, res) => ok(res, await Pipeline.saveHandoff(req.actor, req.params.id, body(req)));
 const documentLink = async (req, res) => ok(res, await Pipeline.documentLink(req.actor, req.params.id, req.params.docId));
+const cvLink = async (req, res) => ok(res, await Pipeline.cvLink(req.actor, req.params.id));
 const composeMessage = async (req, res) => ok(res, await Pipeline.composeMessage(req.actor, req.params.id, body(req)), 201);
 const updateMessage = async (req, res) => ok(res, await Pipeline.updateMessage(req.actor, req.params.id, req.params.messageId, body(req)));
 const applicationTemplates = async (req, res) => ok(res, await Pipeline.messageTemplates(req.actor, req.params.id));
@@ -210,7 +211,7 @@ module.exports = {
     saveStages, saveQuestions, saveCriteria, saveTeam, saveTranslation, removeTranslation, previewRole, board, roleTemplates, teams, addTeam,
     bulkPreview, bulkApply, importTemplate, importColumns, previewImport, listImports, getImport, importErrors, applyImport, rollbackImport,
     exportRoles, exportApplications,
-    listApplications, getApplication, updateApplication, addNote, moveStage, decide, reopen, saveHandoff, documentLink,
+    listApplications, getApplication, updateApplication, addNote, moveStage, decide, reopen, saveHandoff, documentLink, cvLink,
     composeMessage, updateMessage, applicationTemplates, scheduleInterview, saveScorecard, messageTemplates, saveMessageTemplate,
     updateInterview, answerConflict, myInterviews,
     listMembers, inviteMember, resendInvite, updateMember, removeMember,

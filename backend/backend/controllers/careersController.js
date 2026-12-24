@@ -81,7 +81,7 @@ const sitemap = async (req, res) => {
     const urls = [`<url><loc>${xml(`${base}/careers`)}</loc></url>`,
         ...rows.map((r) => `<url><loc>${xml(`${base}/careers/roles/${r.slug}`)}</loc><lastmod>${xml(String(r.updated_at).slice(0, 10))}</lastmod></url>`)];
     res.set("Content-Type", "application/xml; charset=utf-8");
-    res.set("Cache-Control", "public, max-age=3600");
+    res.set("Cache-Control", "public, max-age=300, s-maxage=300");
     res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`);
 };
 

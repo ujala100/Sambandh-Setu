@@ -137,6 +137,8 @@ export type CandidateMessage = { id: string; direction: 'to_candidate' | 'from_c
 export type ApplicationForm = {
   fullName: string; email: string; phone: string; country: string; timezone: string; links: string[]; experience: string; adjustments: string;
   source: string; answers: Record<string, string>;
+  /** A link to the CV in the candidate's own cloud storage, and the service it is in ("" when not one we know). */
+  cvLink?: string; cvService?: string;
 };
 
 export type CandidateApplication = {
@@ -287,6 +289,8 @@ export type StaffApplication = {
   contactHidden: boolean;
   answers: { question: string; type: string; value: string }[];
   documents: CandidateDocument[];
+  /** Where the candidate's CV link points; the link itself comes from Hiring.cvLink, which is logged. */
+  cv?: { service: string; host: string } | null;
   stage: { id: string; name: string; kind: string; targetDays: number | null };
   daysInStage: number; overdue: boolean; stages: Stage[]; source: string; submittedAt: string | null; closedAt: string | null; retainUntil: string | null;
   recruiter: { id: string; name: string } | null; manager: { id: string; name: string } | null; nextAction: string; nextActionAt: string | null;
