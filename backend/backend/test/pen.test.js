@@ -707,7 +707,8 @@ test("public pages: only public work is shown, search engines are invited only w
     assert.equal(author.status, 200);
     assert.ok(author.body.includes("Neha Writes"));
     assert.ok(author.body.includes("A Letter to My Younger Self"));
-    assert.ok(!author.body.includes("Notes Not For Search"), "a page open to search lists only work its writer let search engines list");
+    assert.ok(author.body.includes("Notes Not For Search"), "a writer's page shows all their public work");
+    assert.equal(author.headers["x-robots-tag"], "noindex, follow", "a list holding work kept out of search stays out of search");
     assert.ok(!author.body.includes("Members Only Thoughts"));
     const upper = await page(`/pen/@${a.handle.toUpperCase()}`);
     assert.equal(upper.status, 301);
@@ -720,8 +721,14 @@ test("public pages: only public work is shown, search engines are invited only w
     const map = await page("/pen/sitemap.xml");
     assert.equal(map.status, 200);
     assert.ok(map.body.includes(`${site}${indexed.path}`));
-    assert.ok(map.body.includes(`${site}/pen/@${a.handle}`));
+    assert.ok(!map.body.includes(`${site}/pen/@${a.handle}<`), "the sitemap lists a writer's page only when all of it may be indexed");
     for (const p of [open, members, privateOne]) assert.ok(!map.body.includes(p.id), `sitemap lists ${p.id}`);
+    const open2 = await writer({ consent: true, displayName: "Only Indexed" });
+    await publish(open2, { title: "All of it may be listed", body: `${LONG} ${LONG}`, audience: "public_indexed", indexConsent: true });
+    const listed = await page(`/pen/@${open2.handle}`);
+    assert.equal(listed.headers["x-robots-tag"], undefined);
+    assert.ok(listed.body.includes('<meta name="robots" content="index, follow">'));
+    assert.ok((await page("/pen/sitemap.xml")).body.includes(`${site}/pen/@${open2.handle}<`));
     const rss = await page("/pen/rss.xml");
     assert.match(rss.headers["content-type"], /application\/rss\+xml/);
     assert.ok(rss.body.includes(indexed.id) && !rss.body.includes(open.id));
@@ -754,4 +761,88 @@ test("public pages: only public work is shown, search engines are invited only w
         ok(await api.call("PATCH", "/admin/features/pen", { token: team.token, body: { enabled: true } }));
     }
     ok(await api.call("GET", "/pen/feed"));
+});
+
+// ---------------- Search and categories ----------------
+
+test("search finds only what the reader may read; categories are views over kinds; search pages stay out of indexes", async () => {
+    const t = tag();
+    const word = `zq${crypto.randomBytes(4).toString("hex")}`;
+    const a = await writer({ consent: true, displayName: `Moon Writer ${word}` });
+    const b = await writer();
+    const poem = await publish(a, { kind: "poetry", title: `Moon ${word}`, body: LONG, audience: "public", template: "dusk", topics: [t] });
+    const letter = await publish(a, { kind: "letter", title: `Letter ${word}`, body: LONG, topics: [t] });
+    const diary = await publish(a, { kind: "journal", title: `Diary ${word}`, body: LONG, audience: "only_me", topics: [t] });
+    const quiet = await writer({ displayName: `Quiet ${word}` });
+    await publish(quiet, { title: "Only for members" });
+
+    // Signed out: public work, and only writers who have public work.
+    const anon = ok(await api.call("GET", `/pen/search?q=${word.toUpperCase()}`));
+    assert.deepEqual(anon.publications.map((p) => p.id), [poem.id]);
+    assert.deepEqual(anon.authors.map((x) => x.handle), [a.handle]);
+    assert.deepEqual(anon.collections, []);
+    assert.deepEqual(ok(await api.call("GET", `/pen/search?q=${t}`)).topics, [{ topic: t, count: 1 }]);
+
+    // A member reads members-only work too, finds Pen writers by name, never someone else's private work.
+    const col = ok(await api.call("POST", "/pen/collections", { token: a.token, body: { title: `Shelf ${word}` } }), 201);
+    const asB = ok(await api.call("GET", `/pen/search?q=${word}`, { token: b.token }));
+    assert.deepEqual(asB.publications.map((p) => p.id).sort(), [poem.id, letter.id].sort());
+    assert.ok(!asB.publications.some((p) => p.id === diary.id));
+    assert.deepEqual(asB.authors.map((x) => x.handle).sort(), [a.handle, quiet.handle].sort());
+    assert.deepEqual(asB.collections, [], "collections are private to their owner");
+    assert.deepEqual(ok(await api.call("GET", `/pen/search?q=${t}`, { token: b.token })).topics, [{ topic: t, count: 2 }]);
+    const asA = ok(await api.call("GET", `/pen/search?q=${word}`, { token: a.token }));
+    assert.deepEqual(asA.collections, [{ id: col.id, title: `Shelf ${word}`, items: 0 }]);
+
+    // Titles rank first; wildcards are text; one letter finds nothing.
+    const ranked = ok(await api.call("GET", `/pen/search?q=moon ${word}`, { token: b.token }));
+    assert.equal(ranked.publications[0].id, poem.id);
+    assert.ok(!ok(await api.call("GET", "/pen/search?q=%25%25")).publications.some((p) => p.id === poem.id));
+    assert.deepEqual(ok(await api.call("GET", "/pen/search?q=z")), { query: "z", publications: [], authors: [], topics: [], collections: [] });
+
+    // A block hides the writer and their work from search, both ways.
+    ok(await api.call("POST", `/pen/authors/${a.handle}/block`, { token: b.token }), 201);
+    const blocked = ok(await api.call("GET", `/pen/search?q=${word}`, { token: b.token }));
+    assert.deepEqual(blocked.publications, []);
+    assert.deepEqual(blocked.authors.map((x) => x.handle), [quiet.handle]);
+    assert.ok(!ok(await api.call("GET", `/pen/search?q=${b.name}`, { token: a.token })).authors.some((x) => x.handle === b.handle));
+    ok(await api.call("DELETE", `/pen/authors/${a.handle}/block`, { token: b.token }));
+
+    // Categories: a filter on the feed, a page on the site.
+    assert.deepEqual((ok(await api.call("GET", `/pen/feed?topic=${t}&category=poetry`))).items.map((i) => i.id), [poem.id]);
+    assert.deepEqual((ok(await api.call("GET", `/pen/feed?tab=latest&topic=${t}&category=letters`, { token: b.token }))).items.map((i) => i.id), [letter.id]);
+    assert.deepEqual((ok(await api.call("GET", `/pen/feed?topic=${t}&category=nonsense`))).items.map((i) => i.id), [poem.id], "an unknown category is ignored");
+
+    const poetry = await page("/pen/poetry");
+    assert.equal(poetry.status, 200);
+    assert.ok(poetry.body.includes(`Moon ${word}`));
+    assert.ok(poetry.body.includes("tpl-dusk"), "the writer's card design");
+    assert.ok(!poetry.body.includes(`Letter ${word}`));
+    assert.ok(!(await page("/pen/letters")).body.includes(`Letter ${word}`), "members-only work never reaches a public page");
+    const unknown = await page("/pen/not-a-category");
+    assert.equal(unknown.status, 404);
+    assert.equal(unknown.headers["x-robots-tag"], "noindex, nofollow");
+    assert.equal(unknown.body, (await page(`/pen/p/${"c".repeat(24)}`)).body);
+
+    // A category is offered to search engines once it holds three pieces their writers let search engines list.
+    const c = await writer({ consent: true });
+    for (let i = 0; i < 3; i += 1) await publish(c, { kind: "humour", title: `Joke ${i} ${word}`, body: LONG, audience: "public_indexed", indexConsent: true });
+    const humour = await page("/pen/humour");
+    assert.equal(humour.headers["x-robots-tag"], undefined);
+    assert.ok(humour.body.includes('<meta name="robots" content="index, follow">'));
+    assert.ok(humour.body.includes(`Joke 0 ${word}`));
+    const map = await page("/pen/sitemap.xml");
+    assert.ok(map.body.includes(`${site}/pen/humour`));
+    assert.ok(!map.body.includes(`${site}/pen/letters<`), "a category without indexable work is not in the sitemap");
+
+    // The search page: public results only, never indexed, the query escaped.
+    const found = await page(`/pen?q=${word}`);
+    assert.equal(found.status, 200);
+    assert.equal(found.headers["x-robots-tag"], "noindex, follow");
+    assert.ok(found.body.includes('<meta name="robots" content="noindex, follow">'));
+    assert.ok(found.body.includes(`Moon ${word}`) && found.body.includes(`Moon Writer ${word}`));
+    assert.ok(!found.body.includes(`Letter ${word}`) && !found.body.includes(`Quiet ${word}`));
+    const evil = await page(`/pen?q=${encodeURIComponent("<script>alert(1)</script>")}`);
+    assert.ok(!evil.body.includes("<script>alert(1)</script>"));
+    assert.ok(evil.body.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
 });

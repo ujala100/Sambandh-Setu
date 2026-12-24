@@ -12,6 +12,8 @@ const ph = (n) => Array.from({ length: n }, () => "?").join(", ");
 
 /** Short pieces are sent whole in feeds; longer ones as a summary with "Read". */
 const INLINE_MAX = 700;
+/** Short personal pieces (constants.js CARD_KINDS) up to this length are set as designed cards. */
+const CARD_CHARS = 320;
 
 const pathOf = (row) => `/pen/p/${row.id}${row.slug ? `-${row.slug}` : ""}`;
 
@@ -98,7 +100,8 @@ const items = async (viewer, rows, { full = false, extra = {} } = {}) => {
             language: r.language,
             rtl: C.RTL_LANGUAGES.includes(r.language),
             topics: H.parseJson(r.topics, []),
-            template: C.VERSE_KINDS.includes(r.kind) ? r.template || null : null,
+            template: C.CARD_KINDS.includes(r.kind) ? r.template || null : null,
+            card: C.CARD_KINDS.includes(r.kind) && text.length <= CARD_CHARS,
             audience: r.audience,
             audienceLabel: audienceLabel(r.audience),
             responses: r.responses,
@@ -127,4 +130,4 @@ const items = async (viewer, rows, { full = false, extra = {} } = {}) => {
     });
 };
 
-module.exports = { items, pathOf, isLive, indexEligible, audienceLabel, INLINE_MAX };
+module.exports = { items, pathOf, isLive, indexEligible, audienceLabel, INLINE_MAX, CARD_CHARS };

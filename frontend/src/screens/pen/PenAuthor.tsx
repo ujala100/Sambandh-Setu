@@ -16,14 +16,14 @@ export function PenAuthor({ route, navigation }: any) {
   useEffect(() => { if (author) navigation.setOptions({ title: `${author.displayName} (@${author.handle}) · Pen` }); }, [author?.handle, author?.displayName]);
 
   return (
-    <PenFrame title="Pen" back="PenHome" variant="center" maxWidth={720} refreshing={feed.refreshing} onRefresh={feed.refresh}>
+    <PenFrame mark back="PenHome" variant="center" maxWidth={720} refreshing={feed.refreshing} onRefresh={feed.refresh}>
       {loading && !author ? <Loading /> : error || !author ? (
         <EmptyState icon="person-outline" tint="slate" title="No one uses this handle on Pen" text="The writer may have changed their handle or left Pen, or the link may be incomplete." />
       ) : (
         <View>
           <AuthorHeader author={author} onChange={setData} onBlocked={() => navigation.navigate('PenHome')} />
           {author.relation?.self ? <OwnNote /> : null}
-          <PenHeading title="Publications" style={{ marginTop: 0, marginBottom: space.md }} />
+          <PenHeading title="Writing" style={{ marginTop: 0, marginBottom: space.md }} />
           <FeedList feed={feed} context="author" emptyTitle="Nothing to read here yet"
             emptyText={author.relation?.self ? 'Your published work appears here. Drafts and work you shared with fewer people are in Your publications.' : 'Work this writer shares with you will appear here.'} />
         </View>

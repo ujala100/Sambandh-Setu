@@ -9,6 +9,7 @@ import { useLayout } from '../hooks/useLayout';
 import { useLive } from '../context/LiveContext';
 import { articlePathForSlug } from '../content/articles';
 import { Button, IconName, Logo, LogoMark } from '../ui';
+import { FeatherIcon } from '../pen/FeatherIcon';
 
 export const AUTH_APP_PALETTE = {
   background: '#F8F5E9',
@@ -74,9 +75,11 @@ export function MarketingHeader({ active = 'Home', actions }: { active?: string;
       {width >= 1100 ? (
         <View style={styles.links} role="navigation" accessibilityLabel="Site">
           {items.map(({ label, go }) => (
-            <Pressable key={label} onPress={go} accessibilityRole="link" accessibilityState={{ selected: active === label }}
+            <Pressable key={label} onPress={go} accessibilityRole="link" accessibilityLabel={label} accessibilityState={{ selected: active === label }}
               style={({ hovered }: any) => [styles.link, active === label && styles.linkOn, hovered && active !== label && styles.linkHover]}>
-              <Text style={[styles.linkText, active === label && { color: colors.primaryText, fontFamily: fonts.semibold }]}>{label}</Text>
+              {/* Pen is shown by its feather mark, not the word (owner, 24 Dec). */}
+              {label === 'Pen' ? <FeatherIcon size={22} color={active === label ? colors.primaryText : colors.textSoft} />
+                : <Text style={[styles.linkText, active === label && { color: colors.primaryText, fontFamily: fonts.semibold }]}>{label}</Text>}
             </Pressable>
           ))}
         </View>

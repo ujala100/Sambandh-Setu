@@ -82,8 +82,7 @@ export default function Home({ navigation }: any) {
       {on('pen') ? (
         <Pressable onPress={() => navigation.navigate('PenHome')} accessibilityRole="link" accessibilityLabel="Pen" hitSlop={4}
           style={({ pressed }: any) => [styles.penEntry, pressed && { opacity: 0.7 }]}>
-          <FeatherIcon size={21} color={HOME_COLORS.heading} />
-          <Text style={styles.penEntryText}>Pen</Text>
+          <FeatherIcon size={23} color={HOME_COLORS.heading} />
         </Pressable>
       ) : null}
       <IconButton icon="notifications-outline" label={snapshot?.notifications.unread ? `Notifications, ${snapshot.notifications.unread} unread` : 'Notifications'} color={HOME_COLORS.heading} bg={HOME_COLORS.surface} badge={!!snapshot?.notifications.unread} onPress={() => navigation.navigate('Notifications')} />
@@ -386,7 +385,6 @@ function HomeBackdrop() {
 
 const styles = StyleSheet.create({
   penEntry: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  penEntryText: { fontFamily: fonts.semibold, fontSize: 10.5, color: HOME_COLORS.heading, marginTop: 1 },
   mobileHead: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: space.xl, backgroundColor: HOME_COLORS.roseSoft, marginHorizontal: -16, marginTop: -16, padding: 16, paddingTop: 20, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderBottomWidth: 1, borderColor: HOME_COLORS.roseLine },
   greet: { fontFamily: fonts.display, fontSize: 24, color: HOME_COLORS.heading },
   greetName: { color: HOME_COLORS.greenText },

@@ -69,6 +69,7 @@ import { ConsolePrivacy } from '../screens/hiring/Privacy';
 import { ConsoleAudit } from '../screens/hiring/Audit';
 import { ConsoleSettings } from '../screens/hiring/Settings';
 import { PenHome } from '../screens/pen/PenHome';
+import { CATEGORY_KEYS } from '../pen/theme';
 import { PenPublication } from '../screens/pen/PenPublication';
 import { PenAuthor, PenTopic } from '../screens/pen/PenAuthor';
 import { PenCompose } from '../screens/pen/PenCompose';
@@ -142,7 +143,7 @@ const PEN_MEMBER_SCREENS: { name: string; component: React.ComponentType<any>; t
   { name: 'PenInvitations', component: PenInvitations, title: 'Invitations · Pen' },
   { name: 'PenSettings', component: PenSettings, title: 'Pen settings' },
 ];
-/** Addresses: /pen, /pen/p/<id>-<slug>, /pen/@handle, /pen/topics/<topic>, and the member pages. */
+/** Addresses: /pen (and /pen/<category>), /pen/p/<id>-<slug>, /pen/@handle, /pen/topics/<topic>, and the member pages. */
 const PEN_PATHS = {
   PenHome: 'pen',
   PenPublication: 'pen/p/:slug',
@@ -186,10 +187,48 @@ const articleToInfoPath = (path: string) => {
 };
 const infoToArticlePath = (path: string) => path.replace(/^\/info\/([^/?#]+)/, (whole, slug: string) => articlePathForSlug(decodeURIComponent(slug)) || whole);
 
+/**
+ * Pen's categories have their own addresses (/pen/poetry, /pen/letters, ...: CATEGORIES in
+ * pen/theme.ts, the same as the server's). They open Pen's home on that category (PenHome, param c),
+ * and links to it show the category's address. Any other /pen/<name> stays a writer's page.
+ */
+const penCategoryToHome = (path: string) => {
+  const m = path.match(/^\/?pen\/([a-z-]+)\/?(?:\?([^#]*))?$/);
+  if (!m || !CATEGORY_KEYS.includes(m[1])) return path;
+  return `/pen?c=${m[1]}${m[2] ? `&${m[2]}` : ''}`;
+};
+const penHomeToCategory = (path: string) => {
+  const m = path.match(/^\/pen\?([^#]*)$/);
+  if (!m) return path;
+  const pairs = m[1].split('&').filter(Boolean);
+  const c = pairs.find((p) => p.startsWith('c='))?.slice(2) || '';
+  if (!CATEGORY_KEYS.includes(c)) return path;
+  const rest = pairs.filter((p) => !p.startsWith('c='));
+  return `/pen/${c}${rest.length ? `?${rest.join('&')}` : ''}`;
+};
+
+/**
+ * React Navigation keeps the address a state was read from on its focused route (route.path) and
+ * writes that address back to the browser on the first load. When one of the mappings above changed
+ * the address, the focused route must keep the address that was asked for (/pen/poetry, /privacy),
+ * or the browser would show the internal form (/pen?c=poetry, /info/privacy-policy).
+ */
+const keepAskedPath = (state: any, path: string): any => {
+  if (!state?.routes?.length) return state;
+  const i = typeof state.index === 'number' ? state.index : state.routes.length - 1;
+  const route = state.routes[i];
+  const next = route.state ? { ...route, state: keepAskedPath(route.state, path) } : { ...route, path };
+  return { ...state, routes: state.routes.map((r: any, k: number) => (k === i ? next : r)) };
+};
+
 const linking: LinkingOptions<any> = {
   prefixes: [Linking.createURL('/'), 'https://sambandh.online', 'https://www.sambandh.online', 'https://sambandh-setu-xi.vercel.app'],
-  getStateFromPath: (path, options) => getStateFromPath(articleToInfoPath(path), options),
-  getPathFromState: (state, options) => infoToArticlePath(getPathFromState(state, options)),
+  getStateFromPath: (path, options) => {
+    const mapped = penCategoryToHome(articleToInfoPath(path));
+    const state = getStateFromPath(mapped, options);
+    return mapped === path ? state : keepAskedPath(state, path);
+  },
+  getPathFromState: (state, options) => penHomeToCategory(infoToArticlePath(getPathFromState(state, options))),
   config: {
     screens: {
       Landing: '',

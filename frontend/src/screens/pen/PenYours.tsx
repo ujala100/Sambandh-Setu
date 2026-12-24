@@ -128,12 +128,12 @@ export function PenCollection({ route, navigation }: any) {
       {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : data ? (
         <View>
           {!data.items.length ? <EmptyState icon="folder-open-outline" tint="green" title="This collection is empty" text="Use the More options menu under any publication to add it here." /> : (
-            <PenSheet>
+            <View style={{ gap: 16 }}>
               {data.items.map((i) => (
                 <PenCard key={i.id} item={i} context="saved" onChange={update} onRemoved={() => setData((d) => (d ? { ...d, items: d.items.filter((x) => x.id !== i.id) } : d))}
                   extra={<Text style={[penStyles.meta, { marginTop: 4 }]}><Text style={penStyles.link} onPress={() => removeItem(i.id)} accessibilityRole="button">Remove from this collection</Text></Text>} />
               ))}
-            </PenSheet>
+            </View>
           )}
           <Text style={[penStyles.link, { color: colors.dangerStrong, marginTop: space.xl }]} onPress={() => setConfirm(true)} accessibilityRole="button">Delete this collection</Text>
           <CollectionSheet visible={editing} id={id} initial={{ title: data.title, description: data.description }} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />

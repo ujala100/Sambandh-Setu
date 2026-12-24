@@ -80,6 +80,7 @@ const feed = async (req, res) => {
         cursor: typeof q.cursor === "string" ? q.cursor.slice(0, 80) : undefined,
         topic: q.topic ? Pubs.normalizeTopic(q.topic) || undefined : undefined,
         kind: C.KINDS[q.kind] ? q.kind : undefined,
+        category: C.CATEGORY_KEYS.includes(q.category) ? q.category : undefined,
         group: ["writing", "ideas", "life"].includes(q.group) ? q.group : undefined
     };
     const result = tab === "following" ? await Feed.following(v, filters) : tab === "for_you" ? await Feed.forYou(v, filters) : await Feed.latest(v, filters);
@@ -113,6 +114,13 @@ const authorPublications = async (req, res) => {
         cursor: typeof req.query.cursor === "string" ? req.query.cursor : undefined,
         kind: C.KINDS[req.query.kind] ? req.query.kind : undefined
     }));
+};
+
+/** GET /api/pen/search?q=: publications, writers, topics and (signed in) your own collections. */
+const search = async (req, res) => {
+    const v = await viewer(req);
+    res.set("Cache-Control", "no-store");
+    H.ok(res, await Feed.search(v, typeof req.query.q === "string" ? req.query.q : ""));
 };
 
 const topics = async (req, res) => {
@@ -276,7 +284,7 @@ module.exports = {
     responses, respond, removeResponse,
     follow: onAuthor(Social.follow), unfollow: onAuthor(Social.unfollow), mute: onAuthor(Social.mute), unmute: onAuthor(Social.unmute),
     connect: onAuthor(Social.requestConnection), disconnect: onAuthor(Social.endConnection), connections, answerConnection,
-    circle, addToCircle: onAuthor(Social.addToCircle), removeFromCircle: onAuthor(Social.removeFromCircle), searchHandles, blockAuthor, unblockAuthor,
+    circle, addToCircle: onAuthor(Social.addToCircle), removeFromCircle: onAuthor(Social.removeFromCircle), searchHandles, blockAuthor, unblockAuthor, search,
     saved, collections, createCollection, updateCollection, deleteCollection, collection, addToCollection, removeFromCollection,
     followTopic, unfollowTopic, nowIso
 };

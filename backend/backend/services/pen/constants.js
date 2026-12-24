@@ -10,7 +10,8 @@ const KIND_GROUPS = [
     {
         key: "writing", label: "Writing", kinds: [
             ["post", "Short post"], ["quote", "Quote"], ["poetry", "Poetry"], ["shayari", "Shayari"], ["ghazal", "Ghazal"],
-            ["story", "Story"], ["essay", "Essay"], ["open_letter", "Open letter"], ["journal", "Personal journal"], ["article", "Article"]
+            ["story", "Story"], ["essay", "Essay"], ["letter", "Letter"], ["open_letter", "Open letter"], ["journal", "Personal journal"], ["article", "Article"],
+            ["thought", "Thought"]
         ]
     },
     {
@@ -25,7 +26,9 @@ const KIND_GROUPS = [
             ["sport", "Sporting achievement"], ["milestone", "Personal milestone"], ["philosophy", "Philosophical perspective"],
             ["advice", "Advice"], ["opinion", "Personal opinion"], ["question", "Question"], ["aspiration", "Future aspiration"],
             ["failure_lessons", "Failure and lessons learned"], ["dedication", "Dedication"], ["tribute", "Tribute"],
-            ["charitable_initiative", "Charitable initiative"]
+            ["charitable_initiative", "Charitable initiative"], ["feeling", "Feeling"], ["memory", "Memory"], ["confession", "Confession"],
+            ["reflection", "Reflection"], ["humour", "Humour"], ["adventure", "Adventure"], ["travel", "Travel"], ["life_story", "Life story"],
+            ["relationships", "Relationships"]
         ]
     }
 ];
@@ -34,6 +37,43 @@ const KINDS = Object.fromEntries(KIND_GROUPS.flatMap((g) => g.kinds.map(([key, l
 const KIND_KEYS = Object.keys(KINDS);
 /** Short forms: shown whole in feeds, typeset with a quote template when one is chosen. */
 const VERSE_KINDS = ["quote", "poetry", "shayari", "ghazal"];
+/** Short personal forms that can be set as a card with a design (when the text is short enough). */
+const CARD_KINDS = [...VERSE_KINDS, "thought", "post", "feeling", "memory", "confession", "reflection", "humour", "dedication", "question", "letter"];
+
+/**
+ * Pen's navigation (final directive of 24 Dec, section 07): categories are views over kinds, named in
+ * personal words. Primary ones are tabs; the rest sit under "More". Kinds keep their precise labels in
+ * the editor, search and metadata. The address of a category is /pen/<key>.
+ */
+const CATEGORIES = [
+    { key: "poetry", label: "Poetry", kinds: ["poetry", "shayari", "ghazal", "quote"], primary: true },
+    { key: "stories", label: "Stories", kinds: ["story", "life_story"], primary: true },
+    { key: "letters", label: "Letters", kinds: ["letter", "open_letter"], primary: true },
+    { key: "thoughts", label: "Thoughts", kinds: ["thought", "post", "philosophy", "opinion"] },
+    { key: "feelings", label: "Feelings", kinds: ["feeling"] },
+    { key: "dreams", label: "Dreams", kinds: ["aspiration"] },
+    { key: "memories", label: "Memories", kinds: ["memory"] },
+    { key: "confessions", label: "Confessions", kinds: ["confession"] },
+    { key: "reflections", label: "Reflections", kinds: ["reflection", "journal"] },
+    { key: "humour", label: "Humour", kinds: ["humour"] },
+    { key: "adventures", label: "Adventures", kinds: ["adventure"] },
+    { key: "travel", label: "Travel", kinds: ["travel"] },
+    { key: "life-stories", label: "Life stories", kinds: ["life_story", "professional_experience"] },
+    { key: "proud-moments", label: "Proud moments", kinds: ["sport"] },
+    { key: "things-ive-built", label: "Things I've built", kinds: ["innovation", "invention", "engineering_project", "product_demo"] },
+    { key: "what-ive-discovered", label: "What I've discovered", kinds: ["research_summary"] },
+    { key: "lessons", label: "Lessons I've learned", kinds: ["advice", "failure_lessons"] },
+    { key: "milestones", label: "Personal milestones", kinds: ["milestone"] },
+    { key: "my-journey", label: "My journey", kinds: ["entrepreneurship"] },
+    { key: "works-in-progress", label: "Works in progress", kinds: ["progress_report"] },
+    { key: "kindness", label: "Acts of kindness", kinds: ["charitable_initiative"] },
+    { key: "for-someone-special", label: "For someone special", kinds: ["dedication", "tribute"] },
+    { key: "questions", label: "Questions", kinds: ["question"] },
+    { key: "relationships", label: "Relationships", kinds: ["relationships"] },
+    { key: "essays", label: "Essays and articles", kinds: ["essay", "article"] }
+];
+const CATEGORY_KEYS = CATEGORIES.map((c) => c.key);
+
 /** Kinds that usually stay private: a journal starts as "Only me". */
 const PRIVATE_BY_DEFAULT = ["journal"];
 /** Longer forms need a title before they can be published. */
@@ -79,12 +119,19 @@ const AI_ASSISTANCE = [
 ];
 const AI_KEYS = AI_ASSISTANCE.map(([k]) => k);
 
-/** Quote design templates (typography only; no images). */
+/** Card designs: type, colour and soft gradients drawn by the app (no pictures, nothing to download). */
 const TEMPLATES = [
     ["plain", "Plain"],
     ["serif", "Serif"],
     ["framed", "Framed"],
-    ["ink", "Ink"]
+    ["ink", "Ink"],
+    ["rose", "Rose"],
+    ["blush", "Blush"],
+    ["wine", "Wine"],
+    ["dusk", "Dusk"],
+    ["dawn", "Dawn"],
+    ["night", "Night"],
+    ["paper", "Paper"]
 ];
 const TEMPLATE_KEYS = TEMPLATES.map(([k]) => k);
 
@@ -128,7 +175,7 @@ const RESERVED_HANDLES = new Set([
     "admin", "administrator", "api", "app", "about", "careers", "collections", "console", "drafts", "help", "home", "invitations",
     "login", "logout", "me", "mine", "mod", "moderator", "new", "official", "pen", "people", "press", "privacy", "root", "safety",
     "sambandh", "sambandhsetu", "saved", "settings", "setu", "signup", "staff", "support", "system", "team", "terms", "topics",
-    "verified", "write", "www"
+    "verified", "write", "www", "search", "art", "explore", "discover", "following", ...CATEGORY_KEYS
 ]);
 
 const pairs = (list) => list.map(([key, label, description]) => (description ? { key, label, description } : { key, label }));
@@ -137,6 +184,8 @@ const pairs = (list) => list.map(([key, label, description]) => (description ? {
 const publicConfig = () => ({
     kindGroups: KIND_GROUPS.map((g) => ({ key: g.key, label: g.label, kinds: g.kinds.map(([key, label]) => ({ key, label })) })),
     verseKinds: VERSE_KINDS,
+    cardKinds: CARD_KINDS,
+    categories: CATEGORIES.map(({ key, label, kinds, primary }) => ({ key, label, kinds, primary: Boolean(primary) })),
     titleRequired: TITLE_REQUIRED,
     audiences: pairs(AUDIENCES),
     responses: pairs(RESPONSES),
@@ -149,7 +198,7 @@ const publicConfig = () => ({
 });
 
 module.exports = {
-    KIND_GROUPS, KINDS, KIND_KEYS, VERSE_KINDS, PRIVATE_BY_DEFAULT, TITLE_REQUIRED, AUDIENCES, AUDIENCE_KEYS, PUBLIC_AUDIENCES,
+    KIND_GROUPS, KINDS, KIND_KEYS, VERSE_KINDS, CARD_KINDS, CATEGORIES, CATEGORY_KEYS, PRIVATE_BY_DEFAULT, TITLE_REQUIRED, AUDIENCES, AUDIENCE_KEYS, PUBLIC_AUDIENCES,
     RESPONSES, RESPONSE_KEYS, OWNERSHIP, OWNERSHIP_KEYS, AI_ASSISTANCE, AI_KEYS, TEMPLATES, TEMPLATE_KEYS,
     LANGUAGES, LANGUAGE_KEYS, RTL_LANGUAGES, LIMITS, RESERVED_HANDLES, publicConfig
 };

@@ -9,6 +9,7 @@ import { useLayout } from '../../hooks/useLayout';
 import { useLive } from '../../context/LiveContext';
 import { Button, Logo, TextLink } from '../../ui';
 import { MarketingFooter, MarketingHeader } from '../../layout/AuthLayout';
+import { FeatherIcon } from '../../pen/FeatherIcon';
 
 const NATIVE_DRIVER = false;
 /** On the web, section titles are <h2> and card titles <h3> (the page title is the <h1>). */
@@ -147,7 +148,11 @@ function Welcome({ navigation }: any) {
                 {[['Privacy', 'privacy-policy'], ['Terms', 'terms'], ['Guidelines', 'community-guidelines'], ['Safety', 'safety']].map(([label, slug]) => (
                   <TextLink key={slug} title={label} color="#3E6B4D" size={12.5} onPress={() => navigation.navigate('Info', { slug })} />
                 ))}
-                {penOn ? <TextLink title="Pen" color="#3E6B4D" size={12.5} onPress={() => navigation.navigate('PenHome')} /> : null}
+                {penOn ? (
+                  <Pressable onPress={() => navigation.navigate('PenHome')} accessibilityRole="link" accessibilityLabel="Pen" hitSlop={8}>
+                    <FeatherIcon size={17} color="#3E6B4D" />
+                  </Pressable>
+                ) : null}
                 <TextLink title="Careers" color="#3E6B4D" size={12.5} onPress={() => navigation.navigate('CareersHome')} />
               </View>
             </View>

@@ -5,6 +5,7 @@
  * profile and the reader may already see that profile.
  */
 import { api, qs } from '../api/client';
+import { CATEGORY_KEYS } from './theme';
 
 export type PenByline = { handle: string; displayName: string; path: string };
 
@@ -28,6 +29,8 @@ export type PenItem = {
   rtl: boolean;
   topics: string[];
   template: string | null;
+  /** Short personal pieces are set as designed cards (the server decides; the public pages use the same flag). */
+  card?: boolean;
   audience: string;
   audienceLabel: string;
   responses: string;
@@ -76,6 +79,9 @@ export type PenOption = { key: string; label: string; description?: string };
 export type PenConfig = {
   kindGroups: { key: string; label: string; kinds: PenOption[] }[];
   verseKinds: string[];
+  /** Kinds that can be set as a designed card. */
+  cardKinds?: string[];
+  categories?: { key: string; label: string; kinds: string[]; primary: boolean }[];
   /** Kinds that need a title before they can be published. */
   titleRequired: string[];
   audiences: PenOption[];
@@ -106,12 +112,21 @@ export type PenResponse = { id: string; body: string; parentId: string | null; c
 export type PenPerson = PenByline & { since: string; id?: string };
 export type PenRevision = { id: string; title: string; body: string; note: string; createdAt: string };
 export type PenCollection = { id: string; title: string; description: string; items: number; updatedAt: string };
+/** What search finds for the reader: only work they may read, writers, topics, and (signed in) their own collections. */
+export type PenSearch = {
+  query: string;
+  publications: PenItem[];
+  authors: (PenByline & { bio: string })[];
+  topics: { topic: string; count: number }[];
+  collections: { id: string; title: string; items: number }[];
+};
 
 const h = (handle: string) => encodeURIComponent(handle.replace(/^@+/, ''));
 
 export const PenApi = {
   config: () => api.get<PenConfig>('/pen/config'),
-  feed: (q: { tab?: string; cursor?: string; topic?: string; kind?: string; group?: string } = {}) => api.get<PenPage & { tab: string }>(`/pen/feed${qs(q)}`),
+  feed: (q: { tab?: string; cursor?: string; topic?: string; kind?: string; group?: string; category?: string } = {}) => api.get<PenPage & { tab: string }>(`/pen/feed${qs(q)}`),
+  search: (q: string) => api.get<PenSearch>(`/pen/search${qs({ q })}`),
   publication: (id: string) => api.get<{ publication: PenItem; author: PenAuthor }>(`/pen/p/${id}`),
   author: (handle: string) => api.get<PenAuthor>(`/pen/authors/${h(handle)}`),
   authorPublications: (handle: string, cursor?: string) => api.get<PenPage>(`/pen/authors/${h(handle)}/publications${qs({ cursor })}`),
@@ -180,5 +195,7 @@ export const penRoute = (path: string): { name: string; params: any } | null => 
   if (m) return { name: 'PenAuthor', params: { handle: m[1].toLowerCase() } };
   m = p.match(/^pen\/topics\/([^/?#]+)/);
   if (m) return { name: 'PenTopic', params: { topic: decodeURIComponent(m[1]) } };
+  m = p.match(/^pen\/([a-z-]+)\/?$/);
+  if (m && CATEGORY_KEYS.includes(m[1])) return { name: 'PenHome', params: { c: m[1] } };
   return p === 'pen' ? { name: 'PenHome', params: undefined } : null;
 };

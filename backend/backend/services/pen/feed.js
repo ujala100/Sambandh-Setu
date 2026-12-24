@@ -27,12 +27,16 @@ const parseCursor = (cursor) => {
 };
 const cursorOf = (at, id) => `${at}|${id}`;
 
-/** Optional filters shared by the list endpoints: topic and kind group or kind. */
-const filtersSql = ({ topic, kind, group } = {}) => {
+const CATEGORY = Object.fromEntries(C.CATEGORIES.map((c) => [c.key, c]));
+const inKinds = (kinds, where, params) => { where.push(`p.kind IN (${kinds.map(() => "?").join(", ")})`); params.push(...kinds); };
+
+/** Optional filters shared by the list endpoints: topic, and a kind, a category (constants.js CATEGORIES) or a kind group. */
+const filtersSql = ({ topic, kind, group, category } = {}) => {
     const where = [];
     const params = [];
     if (topic) { where.push("EXISTS (SELECT 1 FROM pen_publication_topics t WHERE t.publication_id = p.id AND t.topic = ?)"); params.push(topic); }
     if (kind && C.KINDS[kind]) { where.push("p.kind = ?"); params.push(kind); }
+    else if (category && CATEGORY[category]) inKinds(CATEGORY[category].kinds, where, params);
     else if (group) {
         const kinds = C.KIND_KEYS.filter((k) => C.KINDS[k].group === group);
         if (kinds.length) { where.push(`p.kind IN (${kinds.map(() => "?").join(", ")})`); params.push(...kinds); }
@@ -218,10 +222,11 @@ const popularTopics = async (viewer, { limit = 24 } = {}) => {
 };
 
 /** Signed-out reads: public publications only (used by public pages, sitemap and RSS too). */
-const publicLatest = async ({ cursor, limit = PAGE, indexedOnly = false, authorId, topic } = {}) => {
+const publicLatest = async ({ cursor, limit = PAGE, indexedOnly = false, authorId, topic, category } = {}) => {
     const vis = Audience.visibleWhere(null);
     const where = [vis.sql];
     const params = [...vis.params];
+    if (category && CATEGORY[category]) inKinds(CATEGORY[category].kinds, where, params);
     if (indexedOnly) where.push("p.audience = 'public_indexed' AND p.index_consent_at IS NOT NULL");
     if (authorId) { where.push("p.author_id = ?"); params.push(String(authorId)); }
     if (topic) { where.push("EXISTS (SELECT 1 FROM pen_publication_topics t WHERE t.publication_id = p.id AND t.topic = ?)"); params.push(topic); }
@@ -230,7 +235,57 @@ const publicLatest = async ({ cursor, limit = PAGE, indexedOnly = false, authorI
     return getDb().prepare(`SELECT p.* FROM ${Audience.FROM} WHERE ${where.join(" AND ")} ORDER BY p.published_at DESC, p.id DESC LIMIT ?`).all(...params, limit);
 };
 
+// ---------------- Search ----------------
+
+const SEARCH_LIMIT = 20;
+const likeEscape = (s) => String(s).replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * Search for the reader: publications they may read (title, summary, text), Pen writers, topics in
+ * work they may read, and, signed in, their own collections (collections are private). Writers found
+ * by a signed-out visitor are those with public work; members find any active Pen profile, as the
+ * handle search does. Blocked people and accounts on a visibility hold never appear. Nothing is ranked
+ * by anything but text and time.
+ */
+const search = async (viewer, query) => {
+    const q = String(query ?? "").normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, 80);
+    const term = q.toLowerCase().replace(/^[@#]+/, "");
+    const out = { query: q, publications: [], authors: [], topics: [], collections: [] };
+    if (term.length < 2) return out;
+    const db = getDb();
+    const like = `%${likeEscape(term)}%`;
+    const prefix = `${likeEscape(term)}%`;
+    const vis = Audience.visibleWhere(viewer);
+    const ff = Audience.feedFilters(viewer);
+    const pubs = await db.prepare(`SELECT p.* FROM ${Audience.FROM} WHERE ${vis.sql} AND ${ff.sql}
+        AND (LOWER(p.title) LIKE ? ESCAPE '\\' OR LOWER(p.summary) LIKE ? ESCAPE '\\' OR LOWER(p.body) LIKE ? ESCAPE '\\')
+        ORDER BY CASE WHEN LOWER(p.title) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, p.published_at DESC, p.id DESC LIMIT ${SEARCH_LIMIT}`)
+        .all(...vis.params, ...ff.params, like, like, like, like);
+    out.publications = await Views.items(viewer, pubs);
+
+    const me = viewer?.id || null;
+    const blocked = me ? "AND pp.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?) AND pp.user_id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?)" : "";
+    const withWork = me ? "" : `AND EXISTS (SELECT 1 FROM ${Audience.FROM} WHERE p.author_id = pp.user_id AND ${vis.sql})`;
+    const authors = await db.prepare(`SELECT pp.handle, pp.display_name, pp.bio FROM pen_profiles pp JOIN users u ON u.id = pp.user_id
+        WHERE u.status = 'active' AND NOT EXISTS (SELECT 1 FROM profiles hp WHERE hp.user_id = pp.user_id AND hp.visibility_hold IS NOT NULL)
+        AND (pp.handle LIKE ? ESCAPE '\\' OR LOWER(pp.display_name) LIKE ? ESCAPE '\\') ${blocked} ${withWork}
+        ORDER BY CASE WHEN pp.handle LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, pp.handle LIMIT 10`)
+        .all(prefix, like, ...(me ? [me, me] : []), ...(me ? [] : vis.params), prefix);
+    out.authors = authors.map((a) => ({ handle: a.handle, displayName: a.display_name, bio: a.bio || "", path: `/pen/@${a.handle}` }));
+
+    const topics = await db.prepare(`SELECT t.topic, COUNT(*) AS n FROM pen_publication_topics t JOIN pen_publications p ON p.id = t.publication_id ${Audience.JOINS}
+        WHERE ${vis.sql} AND t.topic LIKE ? ESCAPE '\\' GROUP BY t.topic ORDER BY n DESC, t.topic LIMIT 10`).all(...vis.params, like);
+    out.topics = topics.map((t) => ({ topic: t.topic, count: Number(t.n) }));
+
+    if (me) {
+        const cols = await db.prepare(`SELECT c.id, c.title, (SELECT COUNT(*) FROM pen_collection_items i WHERE i.collection_id = c.id) AS n FROM pen_collections c
+            WHERE c.owner_id = ? AND LOWER(c.title) LIKE ? ESCAPE '\\' ORDER BY c.title LIMIT 10`).all(me, like);
+        out.collections = cols.map((c) => ({ id: c.id, title: c.title, items: Number(c.n) }));
+    }
+    return out;
+};
+
 module.exports = {
     parseCursor, cursorOf, latest, following, forYou, authorPublications, topicPublications, saved, collectionItems,
-    popularTopics, publicLatest, interestTopics, nowIso
+    popularTopics, publicLatest, interestTopics, search, nowIso
 };

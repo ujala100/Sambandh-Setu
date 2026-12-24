@@ -30,5 +30,7 @@ router.get("/atom.xml", page(pages.atom));
 router.get("/p/:idslug", page(pages.publication));
 router.get("/topics/:topic", page(pages.topic));
 router.get("/@:handle", page(pages.author));
+// Categories (constants.js CATEGORIES): /pen/poetry, /pen/stories, ... Unknown names get the neutral 404.
+router.get("/:category", page(pages.category));
 
 module.exports = router;

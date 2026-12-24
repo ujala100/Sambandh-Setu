@@ -12,7 +12,8 @@
  */
 const SITE_PAGES = [
     // Public pages of the web app, with how often they change.
-    ["/", "weekly", "1.0"], ["/careers", "daily", "0.9"], ["/careers/jobs", "daily", "0.9"], ["/pen", "daily", "0.9"],
+    // Pen's front page is in the Pen sitemap, which lists it only while it may be indexed (pen/pages.js).
+    ["/", "weekly", "1.0"], ["/careers", "daily", "0.9"], ["/careers/jobs", "daily", "0.9"],
     ["/about", "monthly", "0.6"], ["/verification", "monthly", "0.5"], ["/safety", "monthly", "0.5"],
     ["/safety/meeting-safely", "yearly", "0.4"], ["/safety/scams", "yearly", "0.4"], ["/safety/privacy", "yearly", "0.4"], ["/safety/helplines", "yearly", "0.4"],
     ["/community-guidelines", "monthly", "0.5"], ["/support", "monthly", "0.5"], ["/privacy", "monthly", "0.4"], ["/terms", "monthly", "0.4"],

@@ -9,7 +9,8 @@ import { formatDate, formatTime, timeAgo } from '../../utils/format';
 import { PenMarkdown, serif } from '../../pen/Markdown';
 import { PenApi, PenConfig, PenDraftInput, PenEditor, PenRevision, penRoute } from '../../pen/api';
 import { labelOf, usePen, usePenConfig } from '../../pen/session';
-import { PenFrame, PenHeading, QuoteDesign, TextChoices, VERSE_KINDS, penStyles } from '../../pen/ui';
+import { CARD_KINDS, PenDesign, PenFrame, PenHeading, TextChoices, VERSE_KINDS, penStyles } from '../../pen/ui';
+import { CARD_CHARS, DESIGNS, pen, plainLength } from '../../pen/theme';
 
 type Form = Required<Pick<PenDraftInput, 'kind' | 'title' | 'body' | 'summary' | 'language' | 'topics' | 'audience' | 'selected' | 'indexConsent' | 'responses' | 'ownership' | 'sourceCredit' | 'aiAssistance'>> & { template: string | null };
 
@@ -43,7 +44,7 @@ export function PenCompose({ route, navigation }: any) {
 }
 
 function Composer({ route, navigation }: any) {
-  const pen = usePen();
+  const session = usePen();
   const cfg = usePenConfig();
   const toast = useToast();
   const { wide } = useLayout();
@@ -72,11 +73,14 @@ function Composer({ route, navigation }: any) {
     if (route.params?.id) {
       idRef.current = route.params.id;
       PenApi.edit(route.params.id).then((e) => { if (live) { setEd(e); setForm(fromEditor(e)); } }).catch((e) => { if (live) setLoadError(errorMessage(e)); });
-    } else if (pen.profile && !form) {
-      setForm({ ...EMPTY, audience: pen.profile.defaultAudience || 'members', responses: pen.profile.defaultResponses || 'everyone' });
+    } else if (session.profile && !form) {
+      // "Share a moment", "Dedicate something" and the other shortcuts on Pen's home start with a kind.
+      const kind = typeof route.params?.kind === 'string' && /^[a-z_]{2,40}$/.test(route.params.kind) ? route.params.kind : EMPTY.kind;
+      setForm({ ...EMPTY, kind, audience: session.profile.defaultAudience || 'members', responses: session.profile.defaultResponses || 'everyone' });
+      if (route.params?.pick) setSheet('kind');
     }
     return () => { live = false; };
-  }, [route.params?.id, pen.profile?.handle]);
+  }, [route.params?.id, session.profile?.handle]);
 
   const role = ed?.role || 'author';
   const live = ed?.status === 'published' || ed?.status === 'scheduled';
@@ -84,14 +88,16 @@ function Composer({ route, navigation }: any) {
   liveRef.current = live;
   const removed = ed?.status === 'removed';
   const verse = !!form && VERSE_KINDS.includes(form.kind);
+  const cardKinds = cfg?.cardKinds || CARD_KINDS;
+  const designable = !!form && cardKinds.includes(form.kind);
 
   const payload = useCallback((f: Form): PenDraftInput => {
-    const all: PenDraftInput = { ...f, template: VERSE_KINDS.includes(f.kind) ? f.template : null };
+    const all: PenDraftInput = { ...f, template: (cfg?.cardKinds || CARD_KINDS).includes(f.kind) ? f.template : null };
     if (role === 'coauthor') return Object.fromEntries(TEXT_FIELDS.map((k) => [k, (f as any)[k]])) as PenDraftInput;
     // An audience the server would refuse yet (search indexing without consent) waits until it is confirmed.
     if (all.audience === 'public_indexed' && !all.indexConsent) { delete all.audience; delete all.indexConsent; }
     return all;
-  }, [role]);
+  }, [role, cfg]);
 
   /** Saves now (creates the draft the first time). Returns the editor view, or null on failure. */
   const saveNow = useCallback(async (f: Form | null = formRef.current): Promise<PenEditor | null> => {
@@ -109,7 +115,7 @@ function Composer({ route, navigation }: any) {
         setStatus({ state: 'saved', at: new Date().toISOString() });
         return e;
       } catch (err) {
-        if (pen.handle(err)) { setStatus({ state: 'idle' }); return null; }
+        if (session.handle(err)) { setStatus({ state: 'idle' }); return null; }
         const field = err instanceof ApiError ? err.field : undefined;
         if (field) setErrors((s) => ({ ...s, [field]: errorMessage(err) }));
         setStatus({ state: 'error', message: errorMessage(err) });
@@ -162,7 +168,7 @@ function Composer({ route, navigation }: any) {
       if (r && navigation.replace) navigation.replace(r.name, r.params);
       else if (r) navigation.navigate(r.name, r.params);
     } catch (e) {
-      if (!pen.handle(e)) {
+      if (!session.handle(e)) {
         const field = e instanceof ApiError ? e.field : undefined;
         if (field) setErrors((s) => ({ ...s, [field]: errorMessage(e) }));
         toast.show(errorMessage(e), 'error');
@@ -187,11 +193,11 @@ function Composer({ route, navigation }: any) {
   };
 
   if (loadError) return <EmptyState icon="document-text-outline" tint="slate" title="This draft is not available" text={loadError} />;
-  if (!pen.me) return <Loading />;
-  if (!pen.profile && !route.params?.id) {
+  if (!session.me) return <Loading />;
+  if (!session.profile && !route.params?.id) {
     return (
       <EmptyState icon="create-outline" tint="green" title="Choose how you appear on Pen first" text="Pick a pen name and handle. They are separate from your dating profile."
-        action="Choose a pen name" onAction={() => pen.ready(() => {}, 'write')} />
+        action="Choose a pen name" onAction={() => session.ready(() => {}, 'write')} />
     );
   }
   if (!form || !cfg) return <Loading />;
@@ -218,8 +224,8 @@ function Composer({ route, navigation }: any) {
           <Text style={styles.kind}>{kindLabel}</Text>
           {form.title ? <Text style={penStyles.pageTitle}>{form.title}</Text> : null}
           <View style={{ marginTop: space.lg }}>
-            {verse && form.template && form.template !== 'plain'
-              ? <QuoteDesign item={{ body: form.body, template: form.template, rtl: cfg.rtlLanguages.includes(form.language), kind: form.kind, sourceCredit: form.sourceCredit }} large />
+            {designable && form.body.trim() && plainLength(form.body) <= CARD_CHARS
+              ? <PenDesign item={{ body: form.body, template: form.template, rtl: cfg.rtlLanguages.includes(form.language), kind: form.kind, sourceCredit: form.sourceCredit, author: session.profile }} page />
               : <PenMarkdown text={form.body || '_Nothing written yet._'} tone={verse ? 'verse' : 'reading'} rtl={cfg.rtlLanguages.includes(form.language)} />}
           </View>
         </View>
@@ -300,7 +306,8 @@ function Composer({ route, navigation }: any) {
         </View>
       )}
 
-      <KindSheet visible={sheet === 'kind'} cfg={cfg} value={form.kind} onClose={() => setSheet(null)} onChange={(kind) => { setSheet(null); set({ kind, template: VERSE_KINDS.includes(kind) ? form.template : null }); }} />
+      <KindSheet visible={sheet === 'kind'} cfg={cfg} value={form.kind} first={route.params?.pick === 'ideas' ? 'ideas' : undefined} onClose={() => setSheet(null)}
+        onChange={(kind) => { setSheet(null); set({ kind, template: cardKinds.includes(kind) ? form.template : null }); }} />
       <AudienceSheet visible={sheet === 'audience'} cfg={cfg} form={form} onClose={() => setSheet(null)} onDone={(patch) => { setSheet(null); set(patch); }} />
       <ScheduleSheet visible={sheet === 'schedule'} busy={busy === 'publish'} onClose={() => setSheet(null)} onSchedule={(at) => publish(at)} />
       {id ? <RevisionsSheet visible={sheet === 'revisions'} id={id} onClose={() => setSheet(null)} onRestored={(e) => { setEd((o) => ({ ...e, role: o?.role })); setForm(fromEditor(e)); dirty.current = false; setSheet(null); toast.show('Restored. The text you replaced is kept as a revision.'); }} /> : null}
@@ -316,7 +323,7 @@ function Composer({ route, navigation }: any) {
 // ---------------- Settings column ----------------
 
 function Settings({ cfg, form, set, errors, ed, disabled, onAudience }: { cfg: PenConfig; form: Form; set: (p: Partial<Form>) => void; errors: Record<string, string>; ed: PenEditor | null; disabled: boolean; onAudience: () => void }) {
-  const verse = VERSE_KINDS.includes(form.kind);
+  const designable = (cfg.cardKinds || CARD_KINDS).includes(form.kind);
   const lang = cfg.languages.map((l) => ({ value: l.key, label: l.label }));
   return (
     <View>
@@ -335,11 +342,22 @@ function Settings({ cfg, form, set, errors, ed, disabled, onAudience }: { cfg: P
       <SelectField label="Who can respond" value={form.responses} options={cfg.responses.map((o) => ({ value: o.key, label: o.label }))} onChange={(v) => set({ responses: v })} />
       <TopicsField cfg={cfg} topics={form.topics} onChange={(topics) => set({ topics })} error={errors.topics} disabled={disabled} />
       <SelectField label="Language" value={form.language} options={lang} onChange={(v) => set({ language: v })} title="Language of the text" />
-      {verse ? (
+      {designable ? (
         <View style={{ marginBottom: space.lg }}>
-          <Text style={styles.fieldLabel}>Design</Text>
-          <TextChoices options={cfg.templates.map((t) => ({ key: t.key, label: t.label }))} value={form.template || 'plain'} onChange={(t) => set({ template: t === 'plain' ? null : t })} label="Quote design" />
-          <Text style={penStyles.meta}>Type and rules only. See it in Preview.</Text>
+          <Text style={styles.fieldLabel}>Card design</Text>
+          <View style={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel="Card design">
+            {cfg.templates.map((t) => {
+              const on = (form.template || 'paper') === t.key;
+              return (
+                <Pressable key={t.key} onPress={disabled ? undefined : () => set({ template: t.key === 'paper' ? null : t.key })} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t.label}
+                  style={styles.swatchItem}>
+                  <Swatch design={t.key} on={on} />
+                  <Text style={[styles.swatchLabel, on && { color: pen.ink, fontFamily: fonts.semibold }]}>{t.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={penStyles.meta}>Short pieces (up to about {CARD_CHARS} characters) are shown as a card in this design. See it in Preview.</Text>
         </View>
       ) : null}
       <SelectField label="Whose work is it" value={form.ownership} options={cfg.ownership.map((o) => ({ value: o.key, label: o.label }))} onChange={(v) => set({ ownership: v })} error={errors.ownership} />
@@ -377,11 +395,26 @@ function TopicsField({ cfg, topics, onChange, error, disabled }: { cfg: PenConfi
 
 // ---------------- Sheets ----------------
 
-function KindSheet({ visible, cfg, value, onClose, onChange }: { visible: boolean; cfg: PenConfig; value: string; onClose: () => void; onChange: (k: string) => void }) {
+/** A small sample of a card design: its colour or gradient, a frame or quotation mark where it has one. */
+function Swatch({ design, on }: { design: string; on: boolean }) {
+  const d = DESIGNS[design] || DESIGNS.paper;
   return (
-    <Sheet visible={visible} onClose={onClose} title="What are you writing?" maxWidth={520}>
+    <View style={[styles.swatch, on && styles.swatchOn]}>
+      <View style={[styles.swatchFill, { backgroundColor: d.bg }]}>
+        {d.to ? <View style={[StyleSheet.absoluteFill, { backgroundColor: d.to, opacity: 0.55, top: '45%' as any }]} /> : null}
+        {d.frame ? <View style={[StyleSheet.absoluteFill, { margin: 4, borderWidth: 1, borderColor: pen.wine }]} /> : null}
+        <Text style={[styles.swatchText, { color: d.ink }]}>{d.mark ? '“' : 'Aa'}</Text>
+      </View>
+    </View>
+  );
+}
+
+function KindSheet({ visible, cfg, value, first, onClose, onChange }: { visible: boolean; cfg: PenConfig; value: string; first?: string; onClose: () => void; onChange: (k: string) => void }) {
+  const groups = first ? [...cfg.kindGroups.filter((g) => g.key === first), ...cfg.kindGroups.filter((g) => g.key !== first)] : cfg.kindGroups;
+  return (
+    <Sheet visible={visible} onClose={onClose} title={first === 'ideas' ? 'Showcase your talent' : 'What are you writing?'} maxWidth={520}>
       <ScrollView style={{ maxHeight: 480 }}>
-        {cfg.kindGroups.map((g) => (
+        {groups.map((g) => (
           <View key={g.key} style={{ marginBottom: space.md }}>
             <Text style={styles.groupLabel}>{g.label}</Text>
             {g.kinds.map((k) => <RadioRow key={k.key} label={k.label} selected={value === k.key} onPress={() => onChange(k.key)} boxed={false} />)}
@@ -395,7 +428,7 @@ function KindSheet({ visible, cfg, value, onClose, onChange }: { visible: boolea
 
 /** The nine audiences, with what each needs: people for "Selected", consents for public work. */
 function AudienceSheet({ visible, cfg, form, onClose, onDone }: { visible: boolean; cfg: PenConfig; form: Form; onClose: () => void; onDone: (p: Partial<Form>) => void }) {
-  const pen = usePen();
+  const session = usePen();
   const toast = useToast();
   const [audience, setAudience] = useState(form.audience);
   const [selected, setSelected] = useState<string[]>(form.selected);
@@ -411,12 +444,12 @@ function AudienceSheet({ visible, cfg, form, onClose, onDone }: { visible: boole
     const t = setTimeout(() => PenApi.handles(term).then((r) => setFound(r.items)).catch(() => setFound([])), 250);
     return () => clearTimeout(t);
   }, [q]);
-  const needsPublicConsent = PUBLIC.includes(audience) && !pen.profile?.publicConsent;
+  const needsPublicConsent = PUBLIC.includes(audience) && !session.profile?.publicConsent;
   const ready = (!needsPublicConsent || publicOk) && (audience !== 'public_indexed' || indexConsent);
   const done = async () => {
     setBusy(true);
     try {
-      if (needsPublicConsent) { await PenApi.saveMe({ publicConsent: true }); await pen.reloadMe(); }
+      if (needsPublicConsent) { await PenApi.saveMe({ publicConsent: true }); await session.reloadMe(); }
       onDone({ audience, selected: audience === 'selected' ? selected : form.selected, indexConsent: audience === 'public_indexed' ? indexConsent : false });
     } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
   };
@@ -574,6 +607,13 @@ const styles = StyleSheet.create({
   groupLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 1.1, textTransform: 'uppercase', color: colors.navy, marginBottom: 2 },
   sub: { marginLeft: 12, marginBottom: 12, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: colors.border },
   found: { flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingHorizontal: 8, borderRadius: radius.sm },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 8 },
+  swatchItem: { alignItems: 'center', width: 58, gap: 4 },
+  swatch: { width: 48, height: 48, borderRadius: 12, padding: 2, borderWidth: 2, borderColor: 'transparent' },
+  swatchOn: { borderColor: pen.rose },
+  swatchFill: { flex: 1, borderRadius: 9, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: pen.line },
+  swatchText: { fontFamily: serif, fontSize: 15, fontWeight: '700' },
+  swatchLabel: { fontFamily: fonts.regular, fontSize: 11.5, color: pen.muted },
   revision: { paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: colors.border, gap: 2 },
   contributor: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
 });

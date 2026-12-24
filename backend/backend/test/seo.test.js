@@ -34,7 +34,8 @@ test("the sitemap index lists the pages, careers and Pen sitemaps, and each answ
         assert.match(child.text, /<urlset/, p);
     }
     const pages = await get("/pages-sitemap.xml");
-    for (const p of ["/careers/jobs", "/pen", "/privacy", "/terms"]) assert.ok(pages.text.includes(`${p}</loc>`), p);
+    for (const p of ["/careers/jobs", "/privacy", "/terms"]) assert.ok(pages.text.includes(`${p}</loc>`), p);
+    assert.ok((await get("/pen/sitemap.xml")).text.includes("/pen</loc>"), "Pen's front page, while it may be indexed");
 });
 
 test("ownership files answer only with the configured name or code", async () => {

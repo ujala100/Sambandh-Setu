@@ -31,6 +31,7 @@ router.get("/authors/:handle", a(pen.author));
 router.get("/authors/:handle/publications", a(pen.authorPublications));
 router.get("/topics", a(pen.topics));
 router.get("/topics/:topic", a(pen.topic));
+router.get("/search", a(pen.search));
 
 // Your Pen
 router.get("/me", ...member, a(pen.me));

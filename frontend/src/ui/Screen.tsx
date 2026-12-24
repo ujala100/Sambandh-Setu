@@ -8,6 +8,8 @@ import { useLayout } from '../hooks/useLayout';
 
 type Props = {
   title?: string;
+  /** Shown in place of the title text (for example Pen's feather mark); `title` still names the screen for screen readers. */
+  titleNode?: React.ReactNode;
   subtitle?: string;
   /** true = go back; string = route to open when there is no history (e.g. after a page refresh). */
   back?: boolean | string;
@@ -44,7 +46,7 @@ export function useGoBack(fallback?: string) {
     else nav.navigate(fallback || 'Main');
   };
 }
-export function Screen({ title, subtitle, back, onBack, variant = 'large', headerRight, children, footer, aside, asideOnMobile, asideWidth, sidebar, scroll = true, padded = true, maxWidth, bg = colors.bg, tab, refreshing, onRefresh, breadcrumb, centerContent, fill = false }: Props) {
+export function Screen({ title, titleNode, subtitle, back, onBack, variant = 'large', headerRight, children, footer, aside, asideOnMobile, asideWidth, sidebar, scroll = true, padded = true, maxWidth, bg = colors.bg, tab, refreshing, onRefresh, breadcrumb, centerContent, fill = false }: Props) {
   const { wide, gutter } = useLayout();
   const goBack = useGoBack(typeof back === 'string' ? back : undefined);
   const handleBack = onBack || goBack;
@@ -57,7 +59,7 @@ export function Screen({ title, subtitle, back, onBack, variant = 'large', heade
   fill && { minHeight: 0 },
 ]}>
         {breadcrumb ? <Text style={styles.crumbs}>{breadcrumb.join('  ›  ')}</Text> : null}
-        {title && variant !== 'none' ? (
+        {(title || titleNode) && variant !== 'none' ? (
           <View style={styles.wideHead}>
             {back || onBack ? (
               <Pressable onPress={handleBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} style={styles.wideBack}>
@@ -65,7 +67,8 @@ export function Screen({ title, subtitle, back, onBack, variant = 'large', heade
               </Pressable>
             ) : null}
             <View style={{ flex: 1 }}>
-              <Text style={styles.wideTitle} accessibilityRole="header">{title}</Text>
+              {titleNode ? <View accessibilityRole="header" accessibilityLabel={title} style={{ alignSelf: 'flex-start' }}>{titleNode}</View>
+                : <Text style={styles.wideTitle} accessibilityRole="header">{title}</Text>}
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>
             {headerRight}
@@ -97,9 +100,10 @@ export function Screen({ title, subtitle, back, onBack, variant = 'large', heade
   const showBar = variant !== 'none' && (back || onBack || variant === 'center' || headerRight);
   const content = (
     <>
-      {variant === 'large' && title ? (
+      {variant === 'large' && (title || titleNode) ? (
         <View style={{ marginBottom: space.lg }}>
-          <Text style={styles.largeTitle} accessibilityRole="header">{title}</Text>
+          {titleNode ? <View accessibilityRole="header" accessibilityLabel={title} style={{ alignSelf: 'flex-start' }}>{titleNode}</View>
+            : <Text style={styles.largeTitle} accessibilityRole="header">{title}</Text>}
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
       ) : null}
@@ -118,7 +122,8 @@ export function Screen({ title, subtitle, back, onBack, variant = 'large', heade
           ) : <View style={{ width: 8 }} />}
           {variant === 'center' ? (
             <View style={{ flex: 1, alignItems: 'center' }}>
-              <Text style={styles.centerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>
+              {titleNode ? <View accessibilityRole="header" accessibilityLabel={title}>{titleNode}</View>
+                : <Text style={styles.centerTitle} numberOfLines={1} accessibilityRole="header">{title}</Text>}
               {subtitle ? <Text style={[styles.subtitle, { marginTop: 0, fontSize: 12 }]} numberOfLines={1}>{subtitle}</Text> : null}
             </View>
           ) : <View style={{ flex: 1 }} />}

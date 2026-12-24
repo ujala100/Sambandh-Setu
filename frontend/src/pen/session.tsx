@@ -174,7 +174,7 @@ function JoinSheet({ why, onClose }: { why: string | null; onClose: () => void }
       <Text style={styles.p}>
         {unfinished
           ? 'Members who have finished setting up their account can appreciate, respond, follow and write on Pen.'
-          : 'Pen is part of Sambandh Setu. Reading public work needs no account; members can also appreciate, respond, follow and write.'}
+          : 'Pen is part of Sambandh Setu. Members can appreciate, respond, follow writers and write.'}
       </Text>
       <View style={{ gap: 10, marginTop: space.md }}>
         {unfinished ? <Button title="Continue setting up" onPress={() => go(next)} /> : (

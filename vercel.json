@@ -20,7 +20,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/pen/(p/.*|@.*|topics/.*|sitemap\\.xml|rss\\.xml|atom\\.xml)",
+      "source": "/pen/(p/.*|@.*|topics/.*|sitemap\\.xml|rss\\.xml|atom\\.xml|poetry|stories|letters|thoughts|feelings|dreams|memories|confessions|reflections|humour|adventures|travel|life-stories|proud-moments|things-ive-built|what-ive-discovered|lessons|milestones|my-journey|works-in-progress|kindness|for-someone-special|questions|relationships|essays)",
       "destination": "/api/index"
     },
     {

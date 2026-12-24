@@ -36,7 +36,7 @@ export function PenPublication({ route, navigation }: any) {
   const change = (next: PenItem) => setData((d) => (d ? { ...d, publication: next } : d));
 
   return (
-    <PenFrame title="Pen" back="PenHome" variant="center" maxWidth={720}>
+    <PenFrame mark back="PenHome" variant="center" maxWidth={720}>
       {loading && !data ? <Loading /> : error || !item || !author ? (
         <EmptyState icon="document-text-outline" tint="slate" title="This publication is not available"
           text="It may have been unpublished or deleted by its writer, shared with a smaller audience, or the link may be incomplete." />
