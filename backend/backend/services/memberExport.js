@@ -16,6 +16,7 @@ const Consents = require("./consents");
 const Retention = require("./retention");
 const { parseJson } = require("../utils/helpers");
 const Mfa = require("./mfa");
+const LegacyImport = require("./legacyImport");
 
 const SECTIONS = {
     account: "Your sign-in details and account status. Your password is never included.",
@@ -42,6 +43,7 @@ const SECTIONS = {
     activity: "Actions you took in Discover (viewed, saved, skipped, sent interest), used to order your suggestions.",
     membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh Setu does not store card or bank details.",
     signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included.",
+    movedAccount: "If your account moved here from the earlier Sambandh Setu service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
     pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications. Other members appear by their Pen handle only."
 };
 
@@ -216,6 +218,7 @@ const buildExport = async (userId) => {
                 .map((g) => ({ id: g.id, step: g.action_group, recordedAt: g.created_at, expiresAt: g.expires_at || null, revokedAt: g.revoked_at || null }))
         },
         signInSecurity: await Mfa.status(uid),
+        movedAccount: await LegacyImport.exportFor(uid),
         pen: await penExport(uid)
     };
 };

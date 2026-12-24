@@ -129,7 +129,7 @@ const TABLES = [
     ...pen.PEN_TABLES,
     ...membership.MEMBERSHIP_TABLES,
     ...careers.CAREERS_TABLES,
-    "safety_signals", "appeals", "moderation_actions", "report_notes",
+    "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
     "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
     "verifications", "family_members", "reports", "blocks", "skips", "bookmarks", "photos",
     "user_settings", "stage_completions", "reflection_answers", "notifications", "messages", "chats",
@@ -390,6 +390,15 @@ CREATE TABLE IF NOT EXISTS consents (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_consents_user ON consents(user_id, created_at);
+
+-- Accounts moved from the earlier API on Render at their first sign-in here (services/legacyImport.js):
+-- what they share with members who have not moved yet waits here until both have.
+CREATE TABLE IF NOT EXISTS legacy_imports (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    payload TEXT NOT NULL DEFAULT '{}',
+    imported_at TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS guide_conversations (
     id TEXT PRIMARY KEY,
@@ -655,6 +664,27 @@ const resolveTarget = (target) => {
     return path.join(__dirname, "..", "data", "sambandh_setu.db");
 };
 
+/**
+ * Pool settings for a Postgres URL. TLS comes from the environment, not from the URL: pg lets a URL's
+ * sslmode replace the ssl option given in code, and hosted URLs (Supabase's POSTGRES_URL, for one)
+ * carry sslmode=require, which pg treats as full verification against the system CAs only.
+ *   PGSSL_CA                       PEM of the provider's CA (escaped \n allowed): verify against it.
+ *   PGSSL_REJECT_UNAUTHORIZED=false encrypt without verifying (providers with a CA you cannot pin).
+ *   neither                        verify against the system CAs.
+ *   sslmode=disable in the URL     no TLS (local databases only).
+ */
+const pgConnectionOptions = (url) => {
+    const u = new URL(url);
+    const mode = (u.searchParams.get("sslmode") || "").toLowerCase();
+    for (const k of ["sslmode", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat", "supa"]) u.searchParams.delete(k);
+    const ca = (process.env.PGSSL_CA || "").replace(/\\n/g, "\n").trim();
+    let ssl;
+    if (mode === "disable") ssl = false;
+    else if (ca) ssl = { ca, rejectUnauthorized: true };
+    else ssl = { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" };
+    return { connectionString: u.toString(), ssl };
+};
+
 const initDb = (target) => {
     const resolved = resolveTarget(target);
     if (!resolved) {
@@ -674,10 +704,8 @@ const initDb = (target) => {
         const { Pool, types } = require("pg");
         types.setTypeParser(20, (val) => (val === null ? null : parseInt(val, 10)));
         const pool = new Pool({
-            connectionString: resolved,
-            // Verify the server certificate by default. Set PGSSL_REJECT_UNAUTHORIZED=false only for
-            // providers that use a private CA you cannot pin.
-            ssl: { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" },
+            // Verifies the server certificate by default; see pgConnectionOptions.
+            ...pgConnectionOptions(resolved),
             max: Number(process.env.PG_POOL_MAX || (process.env.VERCEL ? 3 : 10)),
             idleTimeoutMillis: 10000,
             connectionTimeoutMillis: 10000

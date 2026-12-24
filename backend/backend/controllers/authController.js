@@ -20,6 +20,7 @@ const Consents = require("../services/consents");
 const { issueOtp, consumeOtp } = require("../services/otpService");
 const { isEmailConfigured } = require("../services/mailer");
 const Mfa = require("../services/mfa");
+const LegacyImport = require("../services/legacyImport");
 const { createToken } = require("../middleware/requireAuth");
 const { meView } = require("../services/views");
 const ApiError = require("../utils/ApiError");
@@ -72,6 +73,13 @@ const signup = async (req, res) => {
     if (req.body?.acceptTerms !== true) throw ApiError.badRequest("Please accept the Terms of Service and Privacy Policy", [{ field: "acceptTerms" }]);
 
     if (await Users.findByEmail(email)) throw ApiError.conflict("An account with this email already exists. Please log in instead.");
+    // Someone who joined on the earlier service and signs up again with the same email and password
+    // gets their own account back rather than a second one (services/legacyImport.js).
+    const moved = LegacyImport.enabled() ? await LegacyImport.signIn(email, password) : null;
+    if (moved) {
+        if (moved.status === "suspended") throw await suspended(moved);
+        return finishSignIn(res, moved, { moved: true, verification: { required: false, sent: false } });
+    }
     if (phone && await Users.findByPhone(phone)) throw ApiError.conflict("This mobile number is already linked to another account.");
 
     const user = await Users.createUser({ email, displayName, phone, passwordHash: await Users.hashPassword(password) });
@@ -127,6 +135,14 @@ const login = async (req, res) => {
     // A mobile number is used to sign in only once it has been verified (SMS is not set up yet).
     const user = found && found.status !== "deleted" && found.password_hash && (byEmail || found.phone_verified) ? found : null;
     const matches = await bcrypt.compare(pass, await hashToCompare(user));
+    if (!user && !found && byEmail && LegacyImport.enabled()) {
+        // No account here: the member may have joined on the earlier service (services/legacyImport.js).
+        const moved = await LegacyImport.signIn(identifier, pass);
+        if (moved) {
+            await LoginAttempts.clearFailures(identifier);
+            return finishSignIn(res, moved, { reactivated: false, moved: true });
+        }
+    }
     if (!user || !matches) {
         await LoginAttempts.recordFailure(identifier);
         throw ApiError.unauthorized("Incorrect email, mobile number or password");

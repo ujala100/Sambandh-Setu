@@ -3,6 +3,7 @@
   "installCommand": "npm ci --prefix frontend --no-audit --no-fund && npm ci --prefix backend/backend --omit=dev --no-audit --no-fund",
   "buildCommand": "cd frontend && npx expo export -p web --output-dir ../dist",
   "outputDirectory": "dist",
+  "regions": ["bom1"],
   "functions": {
     "api/index.js": {
       "maxDuration": 30,
