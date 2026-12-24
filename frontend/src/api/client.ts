@@ -5,9 +5,12 @@ import { Platform } from 'react-native';
  * Production web uses the same-origin API on Vercel. Local web development uses the API
  * server on port 5000; other native/LAN builds can set EXPO_PUBLIC_API_URL explicitly.
  */
-const rawEnvUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
-const envUrl = rawEnvUrl
-  ? (/\/api(?:\/v1)?$/.test(rawEnvUrl) ? rawEnvUrl : `${rawEnvUrl}/api`)
+const rawEnvUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+// Only a web address or a path on this site is used. Anything else (on 24 Dec a Windows shell
+// turned "/api" into "C:/Program Files/Git/api") would send every request nowhere.
+const usableEnvUrl = rawEnvUrl && (/^https?:\/\/[^\s/]+/i.test(rawEnvUrl) || /^\/[A-Za-z0-9_-]/.test(rawEnvUrl)) ? rawEnvUrl : undefined;
+const envUrl = usableEnvUrl
+  ? (/\/api(?:\/v1)?$/.test(usableEnvUrl) ? usableEnvUrl : `${usableEnvUrl}/api`)
   : undefined;
 const isLocalWeb = Platform.OS === 'web' && typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');

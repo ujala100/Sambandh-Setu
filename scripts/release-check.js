@@ -10,7 +10,7 @@ const U = process.argv[2].replace(/\/+$/, '');
 // arguments reach curl exactly as given. Elsewhere the `vercel` executable is called the same way.
 const VC = process.platform === 'win32' ? [process.execPath, [require('path').join(process.env.APPDATA, 'npm', 'node_modules', 'vercel', 'dist', 'vc.js')]] : ['vercel', []];
 const curl = (path, extra = []) => execFileSync(VC[0], [...VC[1], 'curl', U + path, '--scope', 'edurankai-s-projects', '--', '-s', ...extra],
-  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
 const call = (method, path, token, body) => {
   const args = ['-X', method, '-H', 'content-type: application/json'];
   if (token) args.push('-H', `authorization: Bearer ${token}`);
@@ -33,6 +33,15 @@ const M = mk('m', 'Man');
 const health = call('GET', '/health');
 check('API health and database', health.data && health.data.status === 'ok' && health.data.database === 'ready', JSON.stringify(health.data || health));
 for (const p of ['/', '/login', '/careers', '/pen', '/robots.txt', '/pen/sitemap.xml']) check(`page ${p}`, status(p) === '200');
+
+// The site's own script must call the API on the same site. On 24 Dec a build argument "/api" given
+// from Git Bash reached the build as "C:/Program Files/Git/api": the API answered every check here
+// while every request from a browser failed. So the address compiled into the script is read too.
+const shell = curl('/login');
+const script = (shell.match(/\/_expo\/static\/js\/web\/[A-Za-z0-9._-]+\.js/) || [])[0];
+const js = script ? curl(script) : '';
+check('web script calls the API on the same site (/api)', js.includes('="/api"?.trim()') && !/"[A-Za-z]:\/[^"]*\/api"/.test(js) && !js.includes('onrender.com'),
+  script ? `${script.split('/').pop()}, ${Math.round(js.length / 1024)} KB` : 'script not found');
 
 for (const [m, name] of [[W, 'Check Writer'], [M, 'Check Reader']]) {
   const s = call('POST', '/auth/signup', null, { fullName: name, email: m.email, password: pw, acceptTerms: true });
