@@ -134,8 +134,9 @@ export function OtpInput({ value, onChange, error, autoFocus = true }: { value: 
   const ref = useRef<any>(null);
   const digits = value.padEnd(6, ' ').slice(0, 6).split('');
   return (
-    <Pressable onPress={() => ref.current?.focus()} style={{ alignSelf: 'center' }} accessibilityLabel="Verification code">
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+    <Pressable onPress={() => ref.current?.focus()} style={{ alignSelf: 'center', width: '100%', maxWidth: 326 }} accessibilityLabel="Verification code">
+      {/* Boxes shrink below 46px on narrow phones, so the six always fit inside the card. */}
+      <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center' }}>
         {digits.map((d, i) => {
           const active = i === Math.min(value.length, 5);
           return (
@@ -346,7 +347,7 @@ const styles = StyleSheet.create({
   error: { fontFamily: fonts.medium, fontSize: 12, color: colors.danger, flex: 1 },
   cc: { height: '100%' as any, paddingHorizontal: 14, justifyContent: 'center', borderRightWidth: 1, borderRightColor: colors.border, backgroundColor: colors.bg, borderTopLeftRadius: radius.input, borderBottomLeftRadius: radius.input, minHeight: 46 },
   ccText: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
-  otpBox: { width: 46, height: 54, borderRadius: radius.input, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  otpBox: { flex: 1, maxWidth: 46, height: 54, borderRadius: radius.input, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   otpFilled: { borderColor: colors.primary, borderWidth: 1.5 },
   otpText: { fontFamily: fonts.bold, fontSize: 20, color: colors.text },
   hiddenInput: { position: 'absolute', opacity: 0.01, width: '100%' as any, height: '100%' as any, color: 'transparent' },

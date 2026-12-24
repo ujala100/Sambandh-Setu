@@ -42,6 +42,8 @@ import { Verification, VerificationFlow } from '../screens/settings/Verification
 import { Appeals } from '../screens/settings/Appeals';
 import { AIPrivacy, GuideAccess, GuideConversation, GuideHistory, GuideSettings, SensitiveTopics } from '../screens/settings/GuideSettings';
 import { ChatSettings, CustomChatPrefs, DiscoverySettings, NotificationSettings } from '../screens/settings/Preferences';
+import { AuthenticatorApp } from '../screens/settings/Security';
+import { Membership } from '../screens/settings/Membership';
 import { About, ContactSupport, FAQDetail, FAQs, Help, ReportProblem, SafetyResources } from '../screens/settings/Help';
 import { CareersHome } from '../screens/careers/Home';
 import { CareersJobs } from '../screens/careers/Jobs';
@@ -190,6 +192,8 @@ const linking: LinkingOptions<any> = {
       DeleteAccount: 'settings/account/delete',
       PasswordSecurity: 'settings/security',
       ChangePassword: 'settings/security/password',
+      AuthenticatorApp: 'settings/security/authenticator',
+      Membership: 'settings/membership',
       PrivacyVisibility: 'settings/privacy',
       ProfileSharing: 'settings/privacy/sharing',
       BlockedUsers: 'settings/privacy/blocked',
@@ -302,6 +306,8 @@ export default function RootNavigator() {
           <Stack.Screen name="DeleteAccount" component={DeleteAccount} options={{ title: 'Delete Account' }} />
           <Stack.Screen name="PasswordSecurity" component={PasswordSecurity} options={{ title: 'Password & Security' }} />
           <Stack.Screen name="ChangePassword" component={ChangePassword} options={{ title: 'Change Password' }} />
+          <Stack.Screen name="AuthenticatorApp" component={AuthenticatorApp} options={{ title: 'Authenticator app' }} />
+          <Stack.Screen name="Membership" component={Membership} options={{ title: 'Membership' }} />
           <Stack.Screen name="PrivacyVisibility" component={PrivacyVisibility} options={{ title: 'Privacy & Visibility' }} />
           <Stack.Screen name="ProfileSharing" component={ProfileSharing} options={{ title: 'Profile Information Sharing' }} />
           <Stack.Screen name="BlockedUsers" component={BlockedUsers} options={{ title: 'Blocked Users' }} />

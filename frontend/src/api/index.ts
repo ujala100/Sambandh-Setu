@@ -185,16 +185,23 @@ export type VerificationRetention = { photosDeletedAfterDecision: boolean; photo
 // ---------- Endpoints ----------
 
 type Session = { token: string; user: Me };
+/** Sign-in answer when the account has an authenticator app: no session until the second step. */
+export type MfaChallenge = { mfaRequired: true; challenge: string; methods: ('totp' | 'recovery_code')[]; reactivated?: boolean };
+/** A sign-in step answers with a session, or with the challenge for the second step. */
+export type SignIn<T = {}> = (Session & T) | MfaChallenge;
+export const needsSecondStep = (r: any): r is MfaChallenge => Boolean(r && r.mfaRequired && r.challenge);
 
 export const Auth = {
   config: () => api.get<AuthConfig>('/auth/config'),
   signup: (b: { fullName: string; email: string; phone?: string; password: string; acceptTerms: boolean }) =>
     api.post<Session & { verification: { required: boolean; sent: boolean } }>('/auth/signup', b),
-  login: (identifier: string, password: string) => api.post<Session & { reactivated: boolean }>('/auth/login', { identifier, password }),
+  login: (identifier: string, password: string) => api.post<SignIn<{ reactivated: boolean }>>('/auth/login', { identifier, password }),
+  /** Second step: a 6-digit code from the authenticator app, or one recovery code. */
+  loginMfa: (challenge: string, code: string) => api.post<Session & { recoveryCodesLeft: number }>('/auth/login/mfa', { challenge, code }),
   requestLoginCode: (email: string) => api.post('/auth/login/code', { email }),
-  loginWithCode: (email: string, code: string) => api.post<Session>('/auth/login/verify', { email, code }),
+  loginWithCode: (email: string, code: string) => api.post<SignIn>('/auth/login/verify', { email, code }),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
-  resetPassword: (email: string, code: string, newPassword: string) => api.post<Session>('/auth/reset-password', { email, code, newPassword }),
+  resetPassword: (email: string, code: string, newPassword: string) => api.post<SignIn>('/auth/reset-password', { email, code, newPassword }),
   verifyEmail: (code: string) => api.post<Session>('/auth/verify-email', { code }),
   resendEmailCode: () => api.post('/auth/verify-email/resend'),
   changePassword: (currentPassword: string, newPassword: string) => api.post<Session>('/auth/change-password', { currentPassword, newPassword }),
@@ -218,6 +225,46 @@ export const MeApi = {
   requestDeleteCode: () => api.post('/me/delete/code'),
   deactivate: (b: { password?: string; code?: string }) => api.post('/me/deactivate', b),
   deleteAccount: (b: { password?: string; code?: string }) => api.del('/me', { ...b, confirm: 'DELETE' }),
+};
+
+/** Sign-in security (backend services/mfa.js). The secret and recovery codes are shown once. */
+export type SecurityStatus = { available: boolean; totp: { enabled: boolean; since: string | null }; recoveryCodesLeft: number };
+export const SecurityApi = {
+  get: () => api.get<SecurityStatus>('/me/security'),
+  setupTotp: (password: string) => api.post<{ secret: string; otpauthUrl: string; qrSvg: string }>('/me/security/totp/setup', { password }),
+  confirmTotp: (code: string) => api.post<SecurityStatus & { recoveryCodes: string[] }>('/me/security/totp/confirm', { code }),
+  disableTotp: (password: string, code: string) => api.post<SecurityStatus>('/me/security/totp/disable', { password, code }),
+  newRecoveryCodes: (password: string, code: string) => api.post<SecurityStatus & { recoveryCodes: string[] }>('/me/security/recovery-codes', { password, code }),
+};
+
+/** Membership (backend services/membership.js). Amounts are in minor units (centimes). */
+export type MembershipDuration = {
+  key: 'day' | 'week' | 'month' | 'quarter'; label: string; standard: number; minimum: number; price: number;
+  saved: number; additional: number; perMonthEquivalent: number | null; billedFor: string;
+};
+export type MembershipStep = {
+  key: 'email' | 'security' | 'mobile' | 'identity'; label: string; howTo: string;
+  status: 'done' | 'todo' | 'expired' | 'unavailable'; method: string | null; validUntil: string | null;
+  unavailableReason: string | null; worthOnMonth: number;
+};
+export type MembershipPeriod = { id: string; duration: MembershipDuration['key']; source: string; startsAt: string; endsAt: string; status: string };
+export type MembershipOrder = {
+  id: string; duration: MembershipDuration['key']; amount: number; standard: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded';
+  provider: string; policyVersion: number; createdAt: string; paidAt: string | null; refundedAt: string | null;
+};
+export type MembershipState = {
+  active: MembershipPeriod | null; upcoming: MembershipPeriod[];
+  checkout: { available: false; reason: string } | { available: true; provider: string; sandbox: boolean };
+  quote: { currency: string; policyVersion: number; durations: MembershipDuration[]; steps: MembershipStep[]; explanation: string };
+};
+export const MembershipApi = {
+  get: () => api.get<MembershipState>('/membership'),
+  orders: () => api.get<{ items: MembershipOrder[] }>('/membership/orders'),
+  checkout: (duration: MembershipDuration['key'], idempotencyKey: string) =>
+    api.post<{ order: MembershipOrder; next: { kind: string; orderId: string } | null; repeated: boolean }>('/membership/checkout', { duration, idempotencyKey }),
+  /** Sandbox provider only (never in production): completes a test payment, no money moves. */
+  sandboxPay: (orderId: string) => api.post<{ outcome: string }>(`/membership/orders/${orderId}/sandbox-pay`),
+  review: (message: string) => api.post<{ ticketId: string }>('/membership/review', { message }),
 };
 
 export const Home = { get: () => api.get<HomeData>('/home') };
@@ -355,8 +402,26 @@ export type AdminFeature = { key: FeatureKey; name: string; group: string; descr
 export type AdminMember = { id: string; name: string; email: string; status: string; role: string; age: number | null; location: string; profession: string; onboardingCompleted: boolean; emailVerified: boolean; verified: boolean; createdAt: string; lastActiveAt: string | null };
 export type RecMetrics = { days: number; counts: Record<string, number>; rates: { viewRate: number | null; interestRate: number | null; skipRate: number | null; acceptanceRate: number | null } };
 
+export type MembershipPolicy = { version: number; weights: Record<MembershipStep['key'], number>; validityDays: { identity: number }; updatedAt?: string; updatedBy?: string | null };
+export type MembershipGrant = { id: string; group: string; reason: string; grantedBy: string | null; expiresAt: string | null; revokedAt: string | null; createdAt: string };
+export type AdminMembershipOverview = {
+  policy: MembershipPolicy; currency: string;
+  steps: { key: MembershipStep['key']; label: string; defaultWeight: number }[];
+  durations: { key: MembershipDuration['key']; label: string; standard: number; minimum: number }[];
+  provider: { key: string; name: string } | null; checkoutFlag: boolean; activeMembers: number; orders: Record<string, number>;
+};
+export type AdminMemberMembership = {
+  quote: MembershipState['quote'] & { factorBp: number }; entitlement: { active: MembershipPeriod | null; upcoming: MembershipPeriod[] };
+  orders: MembershipOrder[]; grants: MembershipGrant[];
+};
+
 export const AdminApi = {
   me: () => api.get<AdminMe>('/admin/me'),
+  membership: () => api.get<AdminMembershipOverview>('/admin/membership'),
+  updateMembershipPolicy: (b: { weights?: Partial<Record<MembershipStep['key'], number>>; validityDays?: { identity: number } }) => api.patch<MembershipPolicy>('/admin/membership/policy', b),
+  memberMembership: (userId: string) => api.get<AdminMemberMembership>(`/admin/members/${userId}/membership`),
+  grantMembershipEquivalent: (userId: string, b: { group: 'identity'; reason: string; expiresAt?: string }) => api.post<MembershipGrant>(`/admin/members/${userId}/membership/grants`, b),
+  revokeMembershipGrant: (id: string) => api.del(`/admin/membership/grants/${id}`),
   claim: (key: string) => api.post<{ role: string }>('/admin/claim', { key }),
   overview: () => api.get<any>('/admin/overview'),
   analytics: (days = 14) => api.get<{ days: number; rows: { day: string; signups: number; requests: number; accepted: number; messages: number; impressions: number }[]; recommendations: RecMetrics }>(`/admin/analytics?days=${days}`),

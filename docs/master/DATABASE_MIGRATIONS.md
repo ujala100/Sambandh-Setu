@@ -22,3 +22,4 @@
 |---|---|---|---|
 | 21–23 Dec | Careers and hiring schema; dating additions (consents, appeals, moderation, safety signals, login failures, report triage columns) | careers_* , hiring_*, job_*, consents, appeals, moderation_actions, report_notes, safety_signals, login_failures | Upgrade from ad29293 schema with sample rows: 27 → 66 tables, idempotent on rerun (24 Dec, embedded Postgres) |
 | 24 Dec | Ownership guard, schema-version fast path, RLS (D-05) | app_config row `schema.version` | guard-check 14/14 |
+| 24 Dec | Membership and second factor (W0.2, W0.3), all new tables, additive (`db/membershipSchema.js`) | membership_orders, memberships, payment_events, membership_grants, mfa_factors, mfa_recovery_codes; app_config row `membership.policy` (written on the first policy save) | Full suite 150/150 on SQLite and on Postgres; schema hash changes, so the next start-up applies the batch once |

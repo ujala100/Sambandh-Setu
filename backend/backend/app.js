@@ -31,7 +31,8 @@ if (process.env.NODE_ENV !== "test" && process.env.LOG_REQUESTS !== "false") {
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors(corsOptions));
 // Photos are sent as data URLs (max 1.5 MB each, up to 2 per verification request).
-app.use(express.json({ limit: "4mb" }));
+// The raw body is kept for signed payment webhooks (services/payments.js).
+app.use(express.json({ limit: "4mb", verify: (req, res, buf) => { if (req.originalUrl.startsWith("/api/payments/webhook/") || req.originalUrl.startsWith("/api/v1/payments/webhook/")) req.rawBody = buf; } }));
 
 const health = async (req, res) => {
     try {

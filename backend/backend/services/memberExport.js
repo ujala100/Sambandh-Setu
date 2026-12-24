@@ -15,6 +15,7 @@ const J = require("./journey");
 const Consents = require("./consents");
 const Retention = require("./retention");
 const { parseJson } = require("../utils/helpers");
+const Mfa = require("./mfa");
 
 const SECTIONS = {
     account: "Your sign-in details and account status. Your password is never included.",
@@ -38,7 +39,9 @@ const SECTIONS = {
     notifications: "Your notifications.",
     supportTickets: "Messages you sent to support.",
     dataRequests: "Earlier downloads of your data.",
-    activity: "Actions you took in Discover (viewed, saved, skipped, sent interest), used to order your suggestions."
+    activity: "Actions you took in Discover (viewed, saved, skipped, sent interest), used to order your suggestions.",
+    membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh Setu does not store card or bank details.",
+    signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included."
 };
 
 const firstNameShown = (user, settings) => {
@@ -202,7 +205,16 @@ const buildExport = async (userId) => {
         dataRequests: (await all("SELECT id, status, created_at FROM data_requests WHERE user_id = ? ORDER BY created_at", uid))
             .map((d) => ({ id: d.id, status: d.status, requestedAt: d.created_at })),
         activity: (await all("SELECT type, target_id, created_at FROM rec_events WHERE user_id = ? ORDER BY created_at", uid))
-            .map((e) => ({ action: e.type, memberId: e.target_id, at: e.created_at }))
+            .map((e) => ({ action: e.type, memberId: e.target_id, at: e.created_at })),
+        membership: {
+            periods: (await all("SELECT id, duration, source, order_id, starts_at, ends_at, status, created_at FROM memberships WHERE user_id = ? ORDER BY starts_at", uid))
+                .map((m) => ({ id: m.id, duration: m.duration, source: m.source, orderId: m.order_id || null, startsAt: m.starts_at, endsAt: m.ends_at, status: m.status })),
+            orders: (await all("SELECT id, duration, amount_minor, standard_minor, currency, status, provider, policy_version, created_at, paid_at, refunded_at FROM membership_orders WHERE user_id = ? ORDER BY created_at", uid))
+                .map((o) => ({ id: o.id, duration: o.duration, amountMinor: o.amount_minor, standardMinor: o.standard_minor, currency: o.currency, status: o.status, provider: o.provider, policyVersion: o.policy_version, createdAt: o.created_at, paidAt: o.paid_at || null, refundedAt: o.refunded_at || null })),
+            equivalentVerification: (await all("SELECT id, action_group, expires_at, revoked_at, created_at FROM membership_grants WHERE user_id = ? ORDER BY created_at", uid))
+                .map((g) => ({ id: g.id, step: g.action_group, recordedAt: g.created_at, expiresAt: g.expires_at || null, revokedAt: g.revoked_at || null }))
+        },
+        signInSecurity: await Mfa.status(uid)
     };
 };
 

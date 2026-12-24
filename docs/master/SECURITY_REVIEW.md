@@ -15,6 +15,8 @@ Living record of security and privacy controls, findings and their state. Add a 
 | Privacy | Consent records with document versions; data export; deletion; verification image retention | privacy-data.test.js |
 | Staff access | Permission-based roles; staff actions audited; message content visible to moderators only through a report | admin.test.js, safety.test.js |
 | Careers | Separate accounts and token audience; exports logged and permission-gated; no ID or bank data requested | careers-*.test.js |
+| Second factor | TOTP (RFC 6238, ±1 step) with replay refusal; secrets AES-256-GCM encrypted; 10 recovery codes stored as keyed hashes and spent on use; sign-in challenge is a 5-minute token tied to token_version; attempts limited per account; password + current code to turn off or replace codes; production offers it only with MFA_ENCRYPTION_KEY; re-authentication errors are 400 so the app never mistakes them for an ended session | mfa.test.js |
+| Payments | Amount always computed on the server; idempotency keys; webhook HMAC-SHA256 signature over the raw body with a 5-minute window; each provider event applied once (unique index); amount and currency checked; sandbox refused in production; checkout behind a flag that is off | membership.test.js |
 
 ## Open items
 
@@ -22,6 +24,8 @@ Living record of security and privacy controls, findings and their state. Add a 
 |---|---|---|---|
 | S-1 | A database password for another platform was pasted in chat on 24 Dec | Owner to rotate it; never used for Sambandh | open (owner) |
 | S-2 | A read-only copy of that platform's tables is on the developer machine (Documents/sambandh-backups) | Owner to delete; the agent may not delete it | open (owner) |
-| S-3 | No second factor yet | TOTP + recovery codes (W0.3), passkeys next | todo |
+| S-3 | No second factor yet | TOTP + recovery codes done 24 Dec (W0.3); passkeys (0.5) and step-up for delete, email and password changes (0.4a) next | partly done |
 | S-4 | Media stored as base64 in rows | Move to private object storage with signed URLs (X-2) | blocked |
 | S-5 | Preview deployments use an ephemeral database | Acceptable for page review only; never for real data | accepted |
+| S-6 | Turning on the authenticator keeps sessions already signed in on other devices | The screen tells the member to use "Log out of all devices"; consider ending other sessions on enrolment | accepted, documented |
+| S-7 | MFA_ENCRYPTION_KEY must be set in production before members can enrol, and must never be rotated without re-encrypting secrets | Added to the cutover runbook; key kept only in Vercel env | open (with X-3) |

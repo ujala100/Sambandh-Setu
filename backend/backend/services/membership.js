@@ -1,0 +1,390 @@
+/**
+ * The one Sambandh membership (owner directive 23 Dec 2026, sections 04–06).
+ *
+ * - Exactly one entitlement: a member has access while a row in `memberships` covers the moment.
+ *   Durations (24 hours, 7 days, 1 calendar month, 3 calendar months) are billing options only; every
+ *   duration gives the same complete product.
+ * - Prices are fixed by the directive and computed on the server in integer minor units (rappen):
+ *     price = standard − round((standard − minimum) × completion factor), kept within [minimum, standard].
+ * - The completion factor is the share of the currently offered verification steps the member has
+ *   completed, weighted by a configurable policy. Methods inside one step are equivalent and count
+ *   once. A step that is not offered yet (for example mobile codes before SMS exists) is left out,
+ *   so it never raises anyone's price. Nothing else (gender, religion, location, occupation, income,
+ *   looks, popularity, matches, reports …) is read here.
+ * - The factor is never shown as a number: members see their price, what each step is worth and what
+ *   is left. Staff see it when they handle a price review.
+ * - Checkout is off until a payment provider is approved (flag `membership_checkout`, default off);
+ *   only the sandbox provider exists, and never in production.
+ */
+const { getDb, generateId, nowIso } = require("../db");
+const ApiError = require("../utils/ApiError");
+const { parseJson } = require("../utils/helpers");
+const { isEmailConfigured } = require("./mailer");
+const Features = require("./features");
+const Payments = require("./payments");
+const Mfa = require("./mfa");
+
+const CURRENCY = "CHF";
+const POLICY_KEY = "membership.policy";
+
+/** Fixed by the owner's directive (section 04). Changing them is a code change. */
+const DURATIONS = [
+    { key: "day", label: "24 hours", standard: 100, minimum: 10, hours: 24, months: 0 },
+    { key: "week", label: "7 days", standard: 500, minimum: 25, hours: 168, months: 0 },
+    { key: "month", label: "1 month", standard: 1400, minimum: 80, hours: 0, months: 1 },
+    { key: "quarter", label: "3 months", standard: 3000, minimum: 120, hours: 0, months: 3 }
+];
+const DURATION_KEYS = DURATIONS.map((d) => d.key);
+const durationOf = (key) => DURATIONS.find((d) => d.key === key);
+
+/** Verification steps (section 05). Default weights; the policy can change them. */
+const STEPS = [
+    { key: "email", label: "Confirm your email address", weight: 20, howTo: "Settings > Account > Email address: confirm the code we send you." },
+    { key: "security", label: "Turn on an authenticator app", weight: 25, howTo: "Settings > Password & Security > Authenticator app: add Google Authenticator, Microsoft Authenticator or another compatible app." },
+    { key: "mobile", label: "Confirm your mobile number", weight: 15, howTo: "Settings > Account > Phone number: confirm the code we text you." },
+    { key: "identity", label: "Verify your identity", weight: 40, howTo: "Settings > Verification: send an identity document for review. If you cannot use the documents listed, contact support: the team can accept an equivalent verification." }
+];
+const STEP_KEYS = STEPS.map((s) => s.key);
+
+const clampInt = (value, min, max, fallback) => {
+    const n = Number(value);
+    return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
+};
+
+// ---------------- Policy ----------------
+
+const normalisePolicy = (saved = {}) => ({
+    version: clampInt(saved.version, 1, 1e9, 1),
+    weights: Object.fromEntries(STEPS.map((s) => [s.key, clampInt(saved.weights?.[s.key], 0, 100, s.weight)])),
+    validityDays: { identity: clampInt(saved.validityDays?.identity, 30, 1825, 365) },
+    updatedAt: saved.updatedAt || null,
+    updatedBy: saved.updatedBy || null
+});
+
+const loadPolicy = async () => {
+    const row = await getDb().prepare("SELECT value FROM app_config WHERE key = ?").get(POLICY_KEY);
+    return normalisePolicy(parseJson(row?.value, {}));
+};
+
+const savePolicy = async (policy, actorId) => {
+    const at = nowIso();
+    const value = JSON.stringify({ ...policy, updatedAt: at, updatedBy: actorId || null });
+    await getDb().prepare(`INSERT INTO app_config (key, value, updated_by, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
+        .run(POLICY_KEY, value, actorId || null, at);
+    return loadPolicy();
+};
+
+const updatePolicy = async (input, actorId) => {
+    const current = await loadPolicy();
+    const weights = { ...current.weights };
+    for (const [k, v] of Object.entries(input?.weights || {})) {
+        if (!STEP_KEYS.includes(k)) throw ApiError.badRequest(`Unknown verification step: ${k}`, [{ field: `weights.${k}` }]);
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 0 || n > 100) throw ApiError.badRequest("Each weight is a whole number from 0 to 100", [{ field: `weights.${k}` }]);
+        weights[k] = n;
+    }
+    if (!Object.values(weights).some((w) => w > 0)) throw ApiError.badRequest("At least one verification step needs a weight above 0");
+    const validityDays = { ...current.validityDays };
+    if (input?.validityDays?.identity !== undefined) {
+        const n = Number(input.validityDays.identity);
+        if (!Number.isInteger(n) || n < 30 || n > 1825) throw ApiError.badRequest("Identity verification validity is 30 to 1825 days", [{ field: "validityDays.identity" }]);
+        validityDays.identity = n;
+    }
+    return savePolicy({ version: current.version + 1, weights, validityDays }, actorId);
+};
+
+// ---------------- Verification steps and price ----------------
+
+const addDays = (iso, days) => new Date(new Date(iso).getTime() + days * 86400000).toISOString();
+
+/** Which steps are offered and which this member has completed (with validity). */
+const stepStates = async (userId, policy) => {
+    const db = getDb();
+    const now = nowIso();
+    const user = await db.prepare("SELECT id, email_verified, phone_verified FROM users WHERE id = ?").get(userId);
+    if (!user) throw ApiError.notFound();
+    const doc = await db.prepare("SELECT id, updated_at FROM verifications WHERE user_id = ? AND type = 'identity' AND status = 'verified' ORDER BY updated_at DESC LIMIT 1").get(userId);
+    const grant = await db.prepare(`SELECT id, expires_at, created_at FROM membership_grants
+        WHERE user_id = ? AND action_group = 'identity' AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
+        ORDER BY created_at DESC LIMIT 1`).get(userId, now);
+    const docUntil = doc ? addDays(doc.updated_at, policy.validityDays.identity) : null;
+    const docValid = Boolean(doc && docUntil > now);
+    const strong = await Mfa.hasConfirmedFactor(userId);
+    const smsAvailable = Boolean(process.env.SMS_PROVIDER);
+
+    const state = {
+        email: { available: isEmailConfigured(), done: Boolean(user.email_verified), method: user.email_verified ? "email_code" : null, validUntil: null, unavailableReason: "Email codes are not available yet." },
+        security: { available: Mfa.available() || strong, done: strong, method: strong ? "authenticator_app" : null, validUntil: null, unavailableReason: "Authenticator apps are not available yet." },
+        mobile: { available: smsAvailable, done: Boolean(user.phone_verified), method: user.phone_verified ? "sms_code" : null, validUntil: null, unavailableReason: "Mobile codes are not available yet." },
+        identity: {
+            available: true,
+            done: docValid || Boolean(grant),
+            method: docValid ? "document_review" : grant ? "equivalent_verification" : null,
+            validUntil: docValid ? docUntil : grant ? grant.expires_at : null,
+            expired: Boolean(doc && !docValid && !grant)
+        }
+    };
+    return STEPS.map((s) => ({ ...s, weight: policy.weights[s.key], ...state[s.key] }));
+};
+
+const priceFor = (d, factorBp) => {
+    const discount = Math.round(((d.standard - d.minimum) * factorBp) / 10000);
+    return Math.min(d.standard, Math.max(d.minimum, d.standard - discount));
+};
+
+/** The member's prices. `factorBp` (0–10000) is internal and is not sent to members. */
+const quote = async (userId) => {
+    const policy = await loadPolicy();
+    const steps = await stepStates(userId, policy);
+    const offered = steps.filter((s) => s.available && s.weight > 0);
+    const offeredWeight = offered.reduce((n, s) => n + s.weight, 0);
+    const doneWeight = offered.filter((s) => s.done).reduce((n, s) => n + s.weight, 0);
+    const factorBp = offeredWeight ? Math.round((doneWeight * 10000) / offeredWeight) : 0;
+    const month = durationOf("month");
+    return {
+        currency: CURRENCY,
+        policyVersion: policy.version,
+        factorBp,
+        durations: DURATIONS.map((d) => {
+            const price = priceFor(d, factorBp);
+            return {
+                key: d.key, label: d.label, standard: d.standard, minimum: d.minimum, price,
+                saved: d.standard - price, additional: price - d.minimum,
+                // Shown next to the total, never instead of it: 3 months is billed as one payment.
+                perMonthEquivalent: d.months > 1 ? Math.round(price / d.months) : null,
+                billedFor: d.months > 1 ? `${d.months} months` : d.label
+            };
+        }),
+        steps: steps.map((s) => ({
+            key: s.key, label: s.label, howTo: s.howTo,
+            status: s.done && s.available ? "done" : s.available ? (s.expired ? "expired" : "todo") : "unavailable",
+            method: s.available ? s.method : null,
+            validUntil: s.available && s.done ? s.validUntil : null,
+            unavailableReason: s.available ? null : s.unavailableReason,
+            // What this step is worth on the 1-month price, given the steps offered today.
+            worthOnMonth: s.available && s.weight > 0 && offeredWeight ? Math.round(((month.standard - month.minimum) * s.weight) / offeredWeight) : 0
+        })),
+        explanation: "Your price is the standard price minus a share of the difference between the standard and the lowest price. "
+            + "The share is how much of the available verification you have completed. Steps we don't offer yet are left out, so they never raise your price. "
+            + "Only verification counts: nothing about who you are, where you live, your work, your looks or your activity on Sambandh."
+    };
+};
+
+const publicQuote = (q) => {
+    const { factorBp, ...rest } = q; // eslint-disable-line no-unused-vars
+    return rest;
+};
+
+// ---------------- Entitlement ----------------
+
+const addMonths = (date, n) => {
+    const d = new Date(date.getTime());
+    const day = d.getUTCDate();
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() + n);
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, last));
+    return d;
+};
+
+const periodEnd = (startIso, durationKey) => {
+    const d = durationOf(durationKey);
+    const start = new Date(startIso);
+    return (d.months ? addMonths(start, d.months) : new Date(start.getTime() + d.hours * 3600000)).toISOString();
+};
+
+const periodView = (m) => ({ id: m.id, duration: m.duration, source: m.source, startsAt: m.starts_at, endsAt: m.ends_at, status: m.status });
+
+const entitlement = async (userId) => {
+    const db = getDb();
+    const now = nowIso();
+    const active = await db.prepare("SELECT * FROM memberships WHERE user_id = ? AND status = 'active' AND starts_at <= ? AND ends_at > ? ORDER BY ends_at DESC LIMIT 1").get(userId, now, now);
+    const upcoming = await db.prepare("SELECT * FROM memberships WHERE user_id = ? AND status = 'active' AND starts_at > ? ORDER BY starts_at LIMIT 10").all(userId, now);
+    return { active: active ? periodView(active) : null, upcoming: upcoming.map(periodView) };
+};
+
+const hasAccess = async (userId) => Boolean((await entitlement(userId)).active);
+
+// ---------------- Orders and payments ----------------
+
+const orderView = (o) => ({
+    id: o.id, duration: o.duration, amount: o.amount_minor, standard: o.standard_minor, currency: o.currency, status: o.status,
+    provider: o.provider, policyVersion: o.policy_version, createdAt: o.created_at, paidAt: o.paid_at, refundedAt: o.refunded_at
+});
+
+const isUniqueViolation = (e) => Boolean(e) && (e.code === "23505" || /UNIQUE constraint failed/i.test(String(e.message || "")));
+
+const checkoutState = async (user) => {
+    const flag = await Features.isEnabled("membership_checkout", user);
+    const provider = Payments.activeProvider();
+    if (!flag || !provider) return { available: false, reason: "Membership payments are not open yet. Prices are shown so you can see what you would pay." };
+    return { available: true, provider: provider.key, sandbox: provider.key === "sandbox" };
+};
+
+const checkout = async (user, { duration, idempotencyKey }) => {
+    const state = await checkoutState(user);
+    if (!state.available) throw new ApiError(403, "CHECKOUT_UNAVAILABLE", state.reason);
+    if (!DURATION_KEYS.includes(duration)) throw ApiError.badRequest(`duration must be one of: ${DURATION_KEYS.join(", ")}`, [{ field: "duration" }]);
+    if (!/^[A-Za-z0-9_-]{8,80}$/.test(String(idempotencyKey || ""))) throw ApiError.badRequest("idempotencyKey is required (8–80 letters, digits, - or _)", [{ field: "idempotencyKey" }]);
+    const db = getDb();
+    const existing = await db.prepare("SELECT * FROM membership_orders WHERE user_id = ? AND idempotency_key = ?").get(user.id, idempotencyKey);
+    if (existing) return { order: orderView(existing), next: existing.status === "pending" ? { kind: existing.provider, orderId: existing.id } : null, repeated: true };
+
+    const q = await quote(user.id);
+    const d = q.durations.find((x) => x.key === duration);
+    const provider = Payments.provider(state.provider);
+    if (d.price < (provider.minimumMinor[CURRENCY] || 1)) throw new ApiError(409, "BELOW_PROVIDER_MINIMUM", "This amount is below what the payment provider can charge. Choose a longer duration.");
+    const id = generateId();
+    const at = nowIso();
+    try {
+        await db.prepare(`INSERT INTO membership_orders (id, user_id, duration, amount_minor, standard_minor, currency, factor_bp, policy_version, quote, provider, provider_ref, idempotency_key, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 'pending', ?, ?)`)
+            .run(id, user.id, duration, d.price, d.standard, CURRENCY, q.factorBp, q.policyVersion, JSON.stringify({ duration: d, steps: q.steps.map((s) => ({ key: s.key, status: s.status })) }), provider.key, idempotencyKey, at, at);
+    } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        const again = await db.prepare("SELECT * FROM membership_orders WHERE user_id = ? AND idempotency_key = ?").get(user.id, idempotencyKey);
+        return { order: orderView(again), next: again.status === "pending" ? { kind: again.provider, orderId: again.id } : null, repeated: true };
+    }
+    const order = await db.prepare("SELECT * FROM membership_orders WHERE id = ?").get(id);
+    const { providerRef, next } = await provider.createPayment(order);
+    await db.prepare("UPDATE membership_orders SET provider_ref = ?, updated_at = ? WHERE id = ?").run(providerRef, nowIso(), id);
+    return { order: orderView({ ...order, provider_ref: providerRef }), next, repeated: false };
+};
+
+const EVENT_TYPES = ["payment.succeeded", "payment.failed", "payment.refunded"];
+
+/**
+ * Applies one provider event exactly once. The event row is claimed first inside the transaction, so
+ * a repeated or concurrent delivery of the same event changes nothing.
+ */
+const applyEvent = async (providerKey, event) => {
+    if (!event || typeof event.id !== "string" || !event.id || event.id.length > 200) throw ApiError.badRequest("Event id is missing");
+    if (!EVENT_TYPES.includes(event.type)) throw ApiError.badRequest("Unsupported event type");
+    if (!/^[0-9a-f]{24}$/.test(String(event.orderId || ""))) throw ApiError.badRequest("Event order id is missing");
+    const db = getDb();
+    try {
+        return await db.transaction(async (tx) => {
+            const now = nowIso();
+            const eventRowId = generateId();
+            await tx.prepare("INSERT INTO payment_events (id, provider, event_id, type, order_id, outcome, created_at) VALUES (?, ?, ?, ?, ?, '', ?)")
+                .run(eventRowId, providerKey, event.id, event.type, event.orderId, now);
+            const order = await tx.prepare("SELECT * FROM membership_orders WHERE id = ? AND provider = ?").get(event.orderId, providerKey);
+            let outcome = "ignored";
+            if (!order) outcome = "unknown_order";
+            else if (event.type === "payment.succeeded") {
+                if (order.status !== "pending") outcome = "not_pending";
+                else if (Number(event.amountMinor) !== Number(order.amount_minor) || String(event.currency) !== order.currency) outcome = "amount_mismatch";
+                else if (!order.user_id) outcome = "account_deleted";
+                else {
+                    const latest = await tx.prepare("SELECT MAX(ends_at) AS e FROM memberships WHERE user_id = ? AND status = 'active' AND ends_at > ?").get(order.user_id, now);
+                    const start = latest?.e && latest.e > now ? latest.e : now;
+                    await tx.prepare(`INSERT INTO memberships (id, user_id, order_id, source, duration, starts_at, ends_at, status, note, created_by, created_at)
+                        VALUES (?, ?, ?, 'purchase', ?, ?, ?, 'active', '', NULL, ?)`)
+                        .run(generateId(), order.user_id, order.id, order.duration, start, periodEnd(start, order.duration), now);
+                    await tx.prepare("UPDATE membership_orders SET status = 'paid', paid_at = ?, updated_at = ? WHERE id = ?").run(now, now, order.id);
+                    outcome = "applied";
+                }
+            } else if (event.type === "payment.failed") {
+                if (order.status === "pending") {
+                    await tx.prepare("UPDATE membership_orders SET status = 'failed', updated_at = ? WHERE id = ?").run(now, order.id);
+                    outcome = "failed";
+                } else outcome = "not_pending";
+            } else if (event.type === "payment.refunded") {
+                if (order.status !== "paid") outcome = "not_paid";
+                else {
+                    await tx.prepare("UPDATE membership_orders SET status = 'refunded', refunded_at = ?, updated_at = ? WHERE id = ?").run(now, now, order.id);
+                    // Access bought with this payment ends now (or never starts, if it was scheduled).
+                    await tx.prepare("UPDATE memberships SET status = 'cancelled' WHERE order_id = ? AND starts_at > ?").run(order.id, now);
+                    await tx.prepare("UPDATE memberships SET ends_at = ? WHERE order_id = ? AND status = 'active' AND starts_at <= ? AND ends_at > ?").run(now, order.id, now, now);
+                    outcome = "refunded";
+                }
+            }
+            await tx.prepare("UPDATE payment_events SET outcome = ? WHERE id = ?").run(outcome, eventRowId);
+            return { outcome, duplicate: false };
+        });
+    } catch (error) {
+        if (isUniqueViolation(error)) return { outcome: "duplicate", duplicate: true };
+        throw error;
+    }
+};
+
+/** Sandbox only (never production): completes a pending sandbox order through the same event path. */
+const sandboxPay = async (userId, orderId) => {
+    const sandbox = Payments.provider("sandbox");
+    if (!sandbox.available()) throw ApiError.notFound();
+    const order = await getDb().prepare("SELECT * FROM membership_orders WHERE id = ? AND user_id = ?").get(String(orderId), userId);
+    if (!order || order.provider !== "sandbox") throw ApiError.notFound();
+    return applyEvent("sandbox", { id: `sbx_evt_${order.id}`, type: "payment.succeeded", orderId: order.id, amountMinor: order.amount_minor, currency: order.currency });
+};
+
+const orders = async (userId) => (await getDb()
+    .prepare("SELECT * FROM membership_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 50").all(userId)).map(orderView);
+
+const requestReview = async (user, message) => {
+    const text = typeof message === "string" ? message.trim() : "";
+    if (text.length < 10 || text.length > 2000) throw ApiError.badRequest("Tell us in 10 to 2000 characters what looks wrong with your price", [{ field: "message" }]);
+    const q = await quote(user.id);
+    const summary = q.steps.map((s) => `${s.key}: ${s.status}`).join(", ");
+    const id = generateId();
+    await getDb().prepare("INSERT INTO support_tickets (id, user_id, kind, category, subject, message, status, created_at) VALUES (?, ?, 'membership', 'price_review', ?, ?, 'open', ?)")
+        .run(id, user.id, "Membership price review", `${text}\n\n[Steps when asked: ${summary}. Policy version ${q.policyVersion}.]`, nowIso());
+    return { ticketId: id };
+};
+
+// ---------------- Staff ----------------
+
+const grantView = (g) => ({ id: g.id, group: g.action_group, reason: g.reason, grantedBy: g.granted_by, expiresAt: g.expires_at, revokedAt: g.revoked_at, createdAt: g.created_at });
+
+const grantEquivalent = async (userId, { group, reason, expiresAt }, actorId) => {
+    const db = getDb();
+    if (!(await db.prepare("SELECT id FROM users WHERE id = ?").get(userId))) throw ApiError.notFound();
+    if (group !== "identity") throw ApiError.badRequest("An equivalent verification can be recorded for the identity step only", [{ field: "group" }]);
+    const why = typeof reason === "string" ? reason.trim() : "";
+    if (why.length < 10 || why.length > 500) throw ApiError.badRequest("Write the reason and what was checked (10–500 characters)", [{ field: "reason" }]);
+    let until = null;
+    if (expiresAt) {
+        const t = Date.parse(expiresAt);
+        if (!Number.isFinite(t) || t <= Date.now() || t > Date.now() + 5 * 365 * 86400000) throw ApiError.badRequest("expiresAt must be a future date within five years", [{ field: "expiresAt" }]);
+        until = new Date(t).toISOString();
+    }
+    const id = generateId();
+    await db.prepare("INSERT INTO membership_grants (id, user_id, action_group, reason, granted_by, expires_at, revoked_at, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)")
+        .run(id, userId, group, why, actorId || null, until, nowIso());
+    return grantView(await db.prepare("SELECT * FROM membership_grants WHERE id = ?").get(id));
+};
+
+const revokeGrant = async (grantId) => {
+    const done = await getDb().prepare("UPDATE membership_grants SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").run(nowIso(), String(grantId));
+    if (!done.changes) throw ApiError.notFound();
+};
+
+const memberDetail = async (userId) => {
+    const db = getDb();
+    if (!(await db.prepare("SELECT id FROM users WHERE id = ?").get(userId))) throw ApiError.notFound();
+    const grants = await db.prepare("SELECT * FROM membership_grants WHERE user_id = ? ORDER BY created_at DESC LIMIT 20").all(userId);
+    return { quote: await quote(userId), entitlement: await entitlement(userId), orders: await orders(userId), grants: grants.map(grantView) };
+};
+
+const overview = async () => {
+    const db = getDb();
+    const now = nowIso();
+    const active = await db.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM memberships WHERE status = 'active' AND starts_at <= ? AND ends_at > ?").get(now, now);
+    const byStatus = await db.prepare("SELECT status, COUNT(*) AS n FROM membership_orders GROUP BY status").all();
+    const provider = Payments.activeProvider();
+    return {
+        policy: await loadPolicy(),
+        steps: STEPS.map(({ key, label, weight }) => ({ key, label, defaultWeight: weight })),
+        durations: DURATIONS.map(({ key, label, standard, minimum }) => ({ key, label, standard, minimum })),
+        currency: CURRENCY,
+        provider: provider ? { key: provider.key, name: provider.name } : null,
+        checkoutFlag: await Features.isEnabled("membership_checkout", null),
+        activeMembers: Number(active?.n || 0),
+        orders: Object.fromEntries(byStatus.map((r) => [r.status, Number(r.n)]))
+    };
+};
+
+module.exports = {
+    CURRENCY, DURATIONS, STEPS, quote, publicQuote, entitlement, hasAccess, checkoutState, checkout, applyEvent, sandboxPay,
+    orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor
+};

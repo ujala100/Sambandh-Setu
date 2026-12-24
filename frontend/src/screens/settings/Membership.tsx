@@ -1,0 +1,254 @@
+import React, { useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { MembershipApi, MembershipDuration, MembershipOrder, MembershipState, MembershipStep, errorMessage } from '../../api';
+import { useLoad } from '../../hooks/useAsync';
+import { useLayout } from '../../hooks/useLayout';
+import { colors, fonts, space } from '../../theme';
+import { Button, Card, ErrorState, InfoNote, Loading, RadioRow, Segmented, TextField, TextLink, useToast } from '../../ui';
+import { formatDate } from '../../utils/format';
+import { SettingsPage } from './SettingsHome';
+
+/** Amounts arrive in minor units (centimes). */
+const money = (minor: number, currency = 'CHF') => `${currency} ${(minor / 100).toFixed(2)}`;
+
+const DURATION_NAMES: Record<MembershipDuration['key'], string> = { day: '24 hours', week: '7 days', month: '1 month', quarter: '3 months' };
+
+const METHOD: Record<string, string> = {
+  email_code: 'confirmed with an email code',
+  authenticator_app: 'authenticator app turned on',
+  sms_code: 'confirmed with a text message code',
+  document_review: 'identity document reviewed',
+  equivalent_verification: 'equivalent verification accepted by the team',
+};
+
+/** Where each step is done in Settings. */
+const STEP_ROUTE: Record<MembershipStep['key'], { route: string; label: string }> = {
+  email: { route: 'EmailAddress', label: 'Go to Email address' },
+  security: { route: 'AuthenticatorApp', label: 'Go to Authenticator app' },
+  mobile: { route: 'PhoneNumber', label: 'Go to Phone number' },
+  identity: { route: 'Verification', label: 'Go to Verification' },
+};
+
+const ORDER_STATUS: Record<MembershipOrder['status'], string> = { pending: 'Waiting for payment', paid: 'Paid', failed: 'Payment failed', refunded: 'Refunded' };
+
+function StepRow({ step, currency, last, wide, onGo }: { step: MembershipStep; currency: string; last: boolean; wide: boolean; onGo: () => void }) {
+  const state = step.status === 'done'
+    ? `Done: ${METHOD[step.method || ''] || 'complete'}${step.validUntil ? `, valid until ${formatDate(step.validUntil)}` : ''}.`
+    : step.status === 'expired' ? 'Expired. Verify again to count it.'
+    : step.status === 'unavailable' ? `${step.unavailableReason || 'Not offered yet.'} It is left out, so it does not raise your price.`
+    : 'Not done yet.';
+  const worth = step.status !== 'unavailable' && step.worthOnMonth ? money(step.worthOnMonth, currency) : null;
+  return (
+    <View style={[styles.step, !last && styles.rule]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.md }}>
+        <Text style={styles.stepTitle}>{step.label}</Text>
+        {wide && worth ? <Text style={styles.worth}>{worth}</Text> : null}
+      </View>
+      {!wide && worth ? <Text style={[styles.small, { color: colors.text }]}>Worth {worth} on the 1-month price.</Text> : null}
+      <Text style={[styles.small, step.status === 'done' && { color: colors.success }]}>{state}</Text>
+      {step.status === 'todo' || step.status === 'expired' ? (
+        <>
+          <Text style={[styles.small, { marginTop: 4 }]}>{step.howTo}</Text>
+          <TextLink title={STEP_ROUTE[step.key].label} size={13} onPress={onGo} style={{ alignSelf: 'flex-start' }} />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** Buying, shown only while checkout is open (feature flag and an approved provider; sandbox outside production). */
+function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; onPaid: () => void }) {
+  const toast = useToast();
+  const [duration, setDuration] = useState<MembershipDuration['key']>('month');
+  const [pending, setPending] = useState<{ orderId: string; kind: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // One key per attempt, so a repeated tap returns the same order instead of a second one.
+  const key = useRef(`m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`);
+  if (!state.checkout.available) return null;
+  const sandbox = state.checkout.sandbox;
+  const d = state.quote.durations.find((x) => x.key === duration)!;
+
+  const choose = (k: MembershipDuration['key']) => { setDuration(k); setPending(null); key.current = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`; };
+  const start = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const r = await MembershipApi.checkout(duration, key.current);
+      if (r.next) setPending(r.next);
+      else { key.current = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`; onPaid(); }
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const payInSandbox = async () => {
+    if (!pending) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await MembershipApi.sandboxPay(pending.orderId);
+      setPending(null);
+      key.current = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      toast.show('Test payment recorded');
+      onPaid();
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <Card style={{ marginBottom: space.lg }}>
+      <Text style={styles.h} accessibilityRole="header">Buy a membership</Text>
+      {sandbox ? <InfoNote tone="amber" icon="flask-outline" text="Test mode: payments here are simulated and no money moves. This mode is never available on the live site." style={{ marginBottom: space.md }} /> : null}
+      {wide ? (
+        <Segmented options={state.quote.durations.map((x) => ({ key: x.key, label: DURATION_NAMES[x.key] }))} value={duration} onChange={choose} style={{ marginBottom: space.md }} />
+      ) : (
+        <View style={{ marginBottom: space.sm }}>
+          {state.quote.durations.map((x) => (
+            <RadioRow key={x.key} label={DURATION_NAMES[x.key]} description={money(x.price, state.quote.currency)} selected={duration === x.key} onPress={() => choose(x.key)} />
+          ))}
+        </View>
+      )}
+      <Text style={styles.body}>{DURATION_NAMES[d.key]} for {money(d.price, state.quote.currency)}{d.perMonthEquivalent ? `, billed as one payment (${money(d.perMonthEquivalent, state.quote.currency)} a month)` : ''}. If you already have a membership, the new period starts when the current one ends.</Text>
+      {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: space.md }} /> : null}
+      {pending ? (
+        sandbox ? <Button title="Complete the test payment" onPress={payInSandbox} loading={busy} style={{ marginTop: space.md }} />
+          : <InfoNote icon="time-outline" text="Your order is waiting for the payment provider." style={{ marginTop: space.md }} />
+      ) : (
+        <Button title={`Continue with ${money(d.price, state.quote.currency)}`} onPress={start} loading={busy} style={{ marginTop: space.md }} />
+      )}
+    </Card>
+  );
+}
+
+function PriceReview() {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setError(null);
+    if (message.trim().length < 10) return setError('Tell us in at least 10 characters what looks wrong');
+    setBusy(true);
+    try { const r = await MembershipApi.review(message.trim()); setSent(r.ticketId); setMessage(''); toast.show('Sent to the team'); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  if (sent) return <InfoNote tone="green" icon="checkmark-circle" text={`Sent. A member of the team will look at your price and reply in Help & Support. Reference ${sent.slice(-8).toUpperCase()}.`} />;
+  if (!open) return <TextLink title="Does your price look wrong? Ask a person to check it" size={13} onPress={() => setOpen(true)} style={{ alignSelf: 'flex-start' }} />;
+  return (
+    <Card>
+      <Text style={styles.h} accessibilityRole="header">Ask a person to check your price</Text>
+      <Text style={[styles.small, { marginBottom: space.md }]}>We include which steps are done, so you don't need to. Don't include passwords or document numbers.</Text>
+      <TextField label="What looks wrong?" required value={message} onChangeText={setMessage} multiline numberOfLines={4} maxLength={2000} />
+      {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.md }} /> : null}
+      <Button title="Send to the team" onPress={send} loading={busy} />
+    </Card>
+  );
+}
+
+/** Settings > Membership: one price for everyone, lowered only by completed verification. */
+export function Membership({ navigation }: any) {
+  const { wide } = useLayout();
+  const { data, error, loading, reload } = useLoad(() => MembershipApi.get());
+  const history = useLoad(() => MembershipApi.orders().then((r) => r.items));
+  const page = (children: React.ReactNode) => (
+    <SettingsPage active="membership" title="Membership" subtitle="Your price, and the verification steps that lower it.">{children}</SettingsPage>
+  );
+  if (loading && !data) return page(<Loading />);
+  if (error && !data) return page(<ErrorState message={error} onRetry={reload} />);
+  if (!data) return page(null);
+
+  const q = data.quote;
+  const month = q.durations.find((d) => d.key === 'month');
+  const orders = history.data || [];
+
+  return page(
+    <>
+      <Card style={{ marginBottom: space.lg }}>
+        <Text style={styles.over}>Your membership</Text>
+        {data.active ? (
+          <Text style={styles.status}>Active until {formatDate(data.active.endsAt)}</Text>
+        ) : (
+          <Text style={styles.status}>No membership</Text>
+        )}
+        {data.upcoming.map((p) => (
+          <Text key={p.id} style={styles.small}>Then {DURATION_NAMES[p.duration]} from {formatDate(p.startsAt)} to {formatDate(p.endsAt)}.</Text>
+        ))}
+        {!data.checkout.available ? <Text style={[styles.body, { marginTop: space.sm }]}>{data.checkout.reason}</Text> : null}
+      </Card>
+
+      <Buy state={data} wide={wide} onPaid={() => { reload(); history.reload(); }} />
+
+      <Card style={{ marginBottom: space.lg }}>
+        <Text style={styles.h} accessibilityRole="header">Your prices</Text>
+        <View style={[styles.tr, styles.rule]}>
+          <Text style={[styles.th, styles.c1]}>Duration</Text>
+          <Text style={[styles.th, styles.cn]}>Your price</Text>
+          {wide ? <Text style={[styles.th, styles.cn]}>Standard</Text> : null}
+          {wide ? <Text style={[styles.th, styles.cn]}>Lowest</Text> : null}
+        </View>
+        {q.durations.map((d, i) => (
+          <View key={d.key} style={[styles.tr, i < q.durations.length - 1 && styles.rule]}>
+            <View style={styles.c1}>
+              <Text style={styles.td}>{DURATION_NAMES[d.key]}</Text>
+              {d.perMonthEquivalent ? <Text style={styles.tiny}>{money(d.perMonthEquivalent, q.currency)} a month, one payment</Text> : null}
+              {!wide ? <Text style={styles.tiny}>Standard {money(d.standard, q.currency)}{'\n'}Lowest {money(d.minimum, q.currency)}</Text> : null}
+            </View>
+            <Text style={[styles.td, styles.cn, { fontFamily: fonts.semibold }]}>{money(d.price, q.currency)}</Text>
+            {wide ? <Text style={[styles.td, styles.cn, styles.muted]}>{money(d.standard, q.currency)}</Text> : null}
+            {wide ? <Text style={[styles.td, styles.cn, styles.muted]}>{money(d.minimum, q.currency)}</Text> : null}
+          </View>
+        ))}
+        {month ? (
+          <Text style={[styles.body, { marginTop: space.md }]}>
+            {month.saved > 0 ? `On 1 month you save ${money(month.saved, q.currency)} on the standard price. ` : ''}
+            {month.additional > 0 ? `The remaining steps below would take ${money(month.additional, q.currency)} more off.` : 'You have the lowest price.'}
+          </Text>
+        ) : null}
+      </Card>
+
+      <Card style={{ marginBottom: space.lg }}>
+        <Text style={styles.h} accessibilityRole="header">What lowers your price</Text>
+        {wide ? <Text style={[styles.small, { marginBottom: space.sm, textAlign: 'right' }]}>Worth on 1 month</Text> : null}
+        {q.steps.map((s, i) => (
+          <StepRow key={s.key} step={s} currency={q.currency} last={i === q.steps.length - 1} wide={wide} onGo={() => navigation.navigate(STEP_ROUTE[s.key].route)} />
+        ))}
+        <Text style={[styles.small, { marginTop: space.md }]}>{q.explanation}</Text>
+      </Card>
+
+      {orders.length ? (
+        <Card style={{ marginBottom: space.lg }}>
+          <Text style={styles.h} accessibilityRole="header">Payments</Text>
+          {orders.map((o, i) => (
+            <View key={o.id} style={[styles.tr, i < orders.length - 1 && styles.rule]}>
+              <View style={styles.c1}>
+                <Text style={styles.td}>{DURATION_NAMES[o.duration]}</Text>
+                <Text style={styles.tiny}>{formatDate(o.paidAt || o.createdAt)}{o.provider === 'sandbox' ? ' · test payment' : ''}</Text>
+              </View>
+              <Text style={[styles.td, styles.cn]}>{money(o.amount, o.currency)}</Text>
+              <Text style={[styles.td, styles.cn, styles.muted, { flex: wide ? 1.4 : 1.2 }]}>{ORDER_STATUS[o.status] || o.status}</Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      <PriceReview />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  over: { fontFamily: fonts.semibold, fontSize: 11.5, letterSpacing: 0.8, color: colors.muted, textTransform: 'uppercase', marginBottom: 6 },
+  status: { fontFamily: fonts.bold, fontSize: 20, color: colors.text, marginBottom: 4 },
+  h: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text, marginBottom: 10 },
+  body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSoft },
+  small: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.muted },
+  tiny: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: colors.muted, marginTop: 2 },
+  muted: { color: colors.muted },
+  tr: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 8 },
+  rule: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  th: { fontFamily: fonts.semibold, fontSize: 12, color: colors.muted },
+  td: { fontFamily: fonts.regular, fontSize: 14, color: colors.text },
+  c1: { flex: 1.5, minWidth: 0 },
+  cn: { flex: 1, textAlign: 'right' },
+  step: { paddingVertical: 12 },
+  stepTitle: { fontFamily: fonts.semibold, fontSize: 14.5, color: colors.text, flex: 1, marginBottom: 2 },
+  worth: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+});

@@ -13,8 +13,9 @@ import {
 } from '../../ui';
 import { formatDate, timeAgo } from '../../utils/format';
 import { Appeals, MemberSafety, Photos, Reports, Signals, SuspendSheet } from './Safety';
+import { MembershipAdmin } from './Membership';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'members' | 'roles' | 'features' | 'recommendations' | 'audit';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'members' | 'membership' | 'roles' | 'features' | 'recommendations' | 'audit';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -25,6 +26,7 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'signals', label: 'Chat safety signals', icon: 'chatbubbles-outline', perms: ['reports.review'] },
   { key: 'support', label: 'Support', icon: 'chatbubbles-outline', perms: ['tickets.handle'] },
   { key: 'members', label: 'Members', icon: 'people-outline', perms: ['members.view'] },
+  { key: 'membership', label: 'Membership', icon: 'card-outline', perms: ['membership.manage'] },
   { key: 'roles', label: 'Roles & access', icon: 'key-outline', perms: ['roles.manage'] },
   { key: 'features', label: 'Live features', icon: 'toggle-outline', perms: ['features.manage'] },
   { key: 'recommendations', label: 'Recommendations', icon: 'sparkles-outline', perms: ['recommendations.manage', 'analytics.view'] },
@@ -109,6 +111,7 @@ export default function Admin({ route, navigation }: any) {
     signals: <Signals />,
     support: <Support />,
     members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} canReview={can('reports.review')} />,
+    membership: <MembershipAdmin canSearch={can('members.view')} />,
     roles: <Roles />,
     features: <Features />,
     recommendations: <Recommendations canEdit={can('recommendations.manage')} />,

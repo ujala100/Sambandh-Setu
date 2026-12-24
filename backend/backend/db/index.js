@@ -14,6 +14,7 @@ const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 const careers = require("./careersSchema");
+const membership = require("./membershipSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -124,6 +125,7 @@ function createSqliteAdapter(sqliteDb) {
 
 // Schema. Portable SQL: TEXT ids, ISO-8601 TEXT timestamps, INTEGER booleans, JSON stored as TEXT.
 const TABLES = [
+    ...membership.MEMBERSHIP_TABLES,
     ...careers.CAREERS_TABLES,
     "safety_signals", "appeals", "moderation_actions", "report_notes",
     "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
@@ -517,7 +519,8 @@ CREATE TABLE IF NOT EXISTS safety_signals (
 );
 CREATE INDEX IF NOT EXISTS idx_safety_signals_status ON safety_signals(status, updated_at);
 CREATE INDEX IF NOT EXISTS idx_safety_signals_chat ON safety_signals(chat_id, subject_id, created_at);
-${careers.CAREERS_DDL}`;
+${careers.CAREERS_DDL}
+${membership.MEMBERSHIP_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [

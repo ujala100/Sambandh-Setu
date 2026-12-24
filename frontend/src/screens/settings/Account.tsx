@@ -314,7 +314,8 @@ export function PasswordSecurity({ navigation }: any) {
     <SettingsPage active="security" title="Password & Security" subtitle="Keep your account safe.">
       <Card padded={false}>
         <ListRow icon="key-outline" tint="purple" title="Change password" subtitle={user?.hasPassword ? 'Update your password regularly' : 'Set a password for your account'} onPress={() => navigation.navigate('ChangePassword')} />
-        <ListRow icon="phone-portrait-outline" tint="blue" title="Log out of all devices" subtitle="Sign out everywhere, including this device" onPress={() => setConfirm(true)} />
+        <ListRow icon="phone-portrait-outline" tint="green" title="Authenticator app" subtitle="Ask for a code from your phone when you log in" onPress={() => navigation.navigate('AuthenticatorApp')} />
+        <ListRow icon="log-out-outline" tint="blue" title="Log out of all devices" subtitle="Sign out everywhere, including this device" onPress={() => setConfirm(true)} />
         <ListRow icon="shield-checkmark-outline" tint="green" title="Verification" subtitle="Verify your identity to build trust" onPress={() => navigation.navigate('Verification')} last />
       </Card>
       <Card padded={false} style={{ marginTop: space.lg }}>

@@ -7,6 +7,7 @@
 - Code: worktree `Desktop/Sambandh-Setu-careers`, branch `feat/careers-and-hiring` (from `karan/frontend` @ ad29293). Commits are local only; nothing pushed.
 - Live site www.sambandh.online is unchanged (Vercel project setu-app, API on Render). See `DEPLOYMENT_STATUS.md`.
 - Tests: `cd backend/backend && npm test` (SQLite). Postgres run: `TEST_DATABASE_URL=postgres://…` against a throwaway local server (embedded-postgres), never a shared database.
+- Local run for browser checks: API `PORT=5000 NODE_ENV=development SQLITE_DB_PATH=<scratch file> JWT_SECRET=… OTP_HMAC_SECRET=… ADMIN_API_KEY=<24+ chars> PAYMENTS_SANDBOX_SECRET=… node server.js` (no `.env` in this worktree, so nothing remote is reachable); web from `expo export -p web` on another port (local web calls :5000).
 - Frontend checks: `cd frontend && npx tsc --noEmit`; screenshots via a local `expo export -p web` build, a static server and Playwright (see PROGRESS.md "Deployments").
 
 ## Work order
@@ -16,8 +17,8 @@ Product rule (Part B): Sambandh stays a dating platform; Pen is one added sectio
 | # | Work | State |
 |---|---|---|
 | W0.1 | Directives saved verbatim; requirements matrix and the nine status documents | done 24 Dec |
-| W0.2 | One membership: pricing engine (CHF, 4 durations, continuous authenticity discount), entitlement, orders with idempotency, signed webhook adapter, admin policy, member screen; checkout behind a flag (no gateway yet) | in progress |
-| W0.3 | TOTP authenticator + recovery codes + sign-in second step; passkeys after | todo |
+| W0.2 | One membership: pricing engine (CHF, 4 durations, continuous authenticity discount), entitlement, orders with idempotency, signed webhook adapter, admin policy, member screen; checkout behind a flag (no gateway yet) | done 24 Dec, locally tested (live payments wait for X-5) |
+| W0.3 | TOTP authenticator + recovery codes + sign-in second step; passkeys after | done 24 Dec, locally tested; passkeys (0.5) and step-up for other actions (0.4a) still to do |
 | W0.4 | Environments: persistent local dev DB, isolated preview, staging/prod plan; production cutover runbook | todo (prod blocked: X-3) |
 | W1 | Pen core: publications (kinds, Markdown editor, drafts, autosave, revisions, scheduling, audiences, language, ownership and AI disclosure), Appreciate / Respond / Share / More, follow, collections, saves, mute/hide/report/block, feeds (for you, following, latest) with "why", author pages /@handle/pen, Pen tab and "Featured from Pen" (max 3) on profiles, feather entry in navigation, public SSR pages, sitemap, RSS, moderation queue | todo |
 | W2 | Showcase (accomplishments, pin 5, states) + advice basis and labels, high-stakes review | todo |
@@ -38,6 +39,14 @@ Product rule (Part B): Sambandh stays a dating platform; Pen is one added sectio
 | W17 | Release: preview, staging, production when X-3 lands | todo |
 
 ## Phase summaries
+
+### Phase 0, part 2: membership and sign-in security (24 Dec)
+- Implemented: one membership with four durations in CHF and a continuous authenticity discount (W0.2): entitlement, orders with idempotency, sandbox provider, signed webhooks, refunds, policy versions, price review requests, equivalent verification by staff, Settings > Membership, team console > Membership, membership and sign-in security in "Download your data". Authenticator app (W0.3): set-up with QR code and key, recovery codes shown once, second sign-in step (app code or recovery code) after password, emailed code or password reset, turn off and replace codes with password + code.
+- Corrected: a wrong password while managing the authenticator returned 401, which the app treats as "session ended" and signs the member out; now 400 (found in the browser walk-through). In production the authenticator is offered only with its own key (MFA_ENCRYPTION_KEY), so rotating JWT_SECRET can never lock members out; until the key is set the step is left out of prices. Code boxes now fit narrow phones (shared component). Step instructions now name the real Settings paths.
+- Tested: backend 150/150 on SQLite and 150/150 on Postgres; mfa.test.js 8/8, membership.test.js 9/9; frontend typecheck clean; browser walk-through of the built web app against a local API: set-up, wrong password, recovery codes, second step with app code (desktop) and recovery code (phone), reuse of a spent recovery code refused, prices before and after the authenticator (CHF 14.00 → 8.92 a month with email and SMS not offered), sandbox purchase (active until 24 Jan 2027), console policy and member view; screenshots at 1440 and 390 px.
+- Deployment: see DEPLOYMENT_STATUS.md (preview). Production unchanged; blocked by X-3.
+- Remaining blockers: X-3/X-2 database; X-5 gateway; X-6 legal entity for receipts; MFA_ENCRYPTION_KEY to be set in production (listed in the cutover runbook).
+- Next: W0.4 (environments), then W1 Pen core.
 
 ### Phase 0, part 1 (24 Dec)
 - Implemented: directives saved; requirements matrix (every requirement, exact statuses); status documents created.

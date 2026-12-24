@@ -27,6 +27,7 @@ const PERMISSIONS = [
     { key: "recommendations.manage", label: "Tune the recommendation system" },
     { key: "roles.manage", label: "Create and edit roles" },
     { key: "audit.view", label: "Read the audit log" },
+    { key: "membership.manage", label: "Manage the membership pricing policy, review members' prices and record equivalent verification" },
     { key: "hiring.admin", label: "Run the Careers hiring console as platform owner (every hiring permission, including candidate records)" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);

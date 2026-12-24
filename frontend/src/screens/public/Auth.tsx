@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ApiError, Auth, SuspensionInfo, errorMessage } from '../../api';
+import { ApiError, Auth, MfaChallenge, SuspensionInfo, errorMessage, needsSecondStep } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { AUTH_APP_PALETTE, AuthLayout } from '../../layout/AuthLayout';
 import { colors, fonts, radius, space } from '../../theme';
-import { Button, CheckRow, Divider, InfoNote, OtpInput, PasswordField, PhoneField, TextField, TextLink } from '../../ui';
+import { Button, CheckRow, Divider, InfoNote, OtpInput, PasswordField, PhoneField, TextField, TextLink, useToast } from '../../ui';
 import { useLayout } from '../../hooks/useLayout';
 import { useLive } from '../../context/LiveContext';
 
@@ -50,6 +50,66 @@ function AuthCornerHearts() {
   );
 }
 
+// ---------------- Second sign-in step ----------------
+
+/**
+ * Asked after the password (or an emailed code) when the account has an authenticator app turned on
+ * (POST /auth/login/mfa). The challenge lasts 5 minutes; after that the member starts again.
+ */
+function SecondStep({ challenge, remember, appTheme, onRestart }: { challenge: string; remember: boolean; appTheme: boolean; onRestart: (message?: string) => void }) {
+  const { startSession } = useAuth();
+  const toast = useToast();
+  const [recovery, setRecovery] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const link = appTheme ? '#4B7857' : undefined;
+
+  const submit = async () => {
+    setError(null);
+    const value = recovery ? code.trim().toUpperCase() : code;
+    if (!recovery && value.length !== 6) return setError('Enter the 6-digit code from your authenticator app');
+    if (recovery && value.replace(/[^A-Z2-7]/g, '').length !== 10) return setError('Enter one of your recovery codes, for example ABCDE-FGH23');
+    setBusy(true);
+    try {
+      const r = await Auth.loginMfa(challenge, value);
+      await startSession(r.token, r.user, { remember });
+      if (recovery && r.recoveryCodesLeft <= 3) {
+        toast.show(r.recoveryCodesLeft ? `You have ${r.recoveryCodesLeft} recovery code${r.recoveryCodesLeft === 1 ? '' : 's'} left. Get new ones in Password & Security.` : 'That was your last recovery code. Get new ones in Password & Security.', 'info');
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'MFA_CHALLENGE_EXPIRED') return onRestart(e.message);
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <CardTitle title="Enter your security code" subtitle="Your account asks for a second step when you log in." />
+      <Text style={[styles.cardSub, appTheme && styles.authBodyApp, { marginTop: 0, marginBottom: space.lg }]}>
+        {recovery
+          ? 'Type one of the recovery codes you saved when you turned on the authenticator app. Each code works once.'
+          : 'Open your authenticator app and enter the 6-digit code shown for Sambandh Setu.'}
+      </Text>
+      {recovery ? (
+        <TextField label="Recovery code" required icon="key-outline" value={code} onChangeText={setCode} placeholder="ABCDE-FGH23" autoCapitalize="characters" autoComplete="one-time-code" onSubmitEditing={submit} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
+      ) : (
+        <View style={{ marginBottom: space.lg }}><OtpInput value={code} onChange={setCode} error={!!error} /></View>
+      )}
+      {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.lg }} /> : null}
+      <Button title="Verify & Log in" arrow onPress={submit} loading={busy} disabled={!recovery && code.length !== 6} style={appTheme && styles.authButtonApp} />
+      <TextLink title={recovery ? 'Use my authenticator app instead' : 'Use a recovery code instead'} size={13} color={link} style={{ alignSelf: 'center', marginTop: 10 }}
+        onPress={() => { setError(null); setCode(''); setRecovery((v) => !v); }} />
+      <TextLink title="Start again" size={13} color={link} style={{ alignSelf: 'center' }} onPress={() => onRestart()} />
+      <Text style={[styles.hint, appTheme && styles.authBodyApp, { marginTop: space.md, marginBottom: 0, textAlign: 'center' }]}>
+        {'Lost your phone and your recovery codes? If you are still logged in on another device, go to Settings > Help & Support > Contact Support there.'}
+      </Text>
+    </>
+  );
+}
+
 // ---------------- Login ----------------
 
 export function Login({ navigation }: any) {
@@ -68,6 +128,8 @@ export function Login({ navigation }: any) {
   const fail = (message: string | null, codeName: string | null = null) => { setError(message); setErrorCode(codeName); };
   // ACCOUNT_SUSPENDED details: the guideline and whether a request for review can be sent (services/safety.js).
   const [suspension, setSuspension] = useState<SuspensionInfo | null>(null);
+  // Set when the account has an authenticator app: the second step replaces the form.
+  const [mfa, setMfa] = useState<MfaChallenge | null>(null);
 
   const submit = async () => {
     fail(null);
@@ -77,14 +139,16 @@ export function Login({ navigation }: any) {
       if (mode === 'password') {
         if (!password) { setBusy(false); return fail('Enter your password'); }
         const r = await Auth.login(identifier.trim(), password);
-        await startSession(r.token, r.user, { remember });
+        if (needsSecondStep(r)) setMfa(r);
+        else await startSession(r.token, r.user, { remember });
       } else if (mode === 'code') {
         if (!EMAIL_RE.test(identifier.trim())) { setBusy(false); return fail('Enter the email address on your account'); }
         await Auth.requestLoginCode(identifier.trim());
         setMode('code-sent');
       } else {
         const r = await Auth.loginWithCode(identifier.trim(), code);
-        await startSession(r.token, r.user, { remember });
+        if (needsSecondStep(r)) setMfa(r);
+        else await startSession(r.token, r.user, { remember });
       }
     } catch (e) {
       fail(errorMessage(e), e instanceof ApiError ? e.code : null);
@@ -119,8 +183,13 @@ export function Login({ navigation }: any) {
             <Text style={styles.authCardBadgeText}>MEMBER SIGN IN</Text>
           </View>
         ) : null}
-        <CardTitle title="Log in to Sambandh Setu" subtitle="Continue your journey towards meaningful connections." />
         {notice ? <InfoNote tone="amber" icon="time-outline" text={notice} style={{ marginBottom: space.lg }} /> : null}
+        {mfa ? (
+          <SecondStep challenge={mfa.challenge} remember={remember} appTheme={appTheme}
+            onRestart={(message) => { setMfa(null); setPassword(''); setCode(''); if (mode === 'code-sent') setMode('code'); fail(message || null); }} />
+        ) : (
+        <>
+        <CardTitle title="Log in to Sambandh Setu" subtitle="Continue your journey towards meaningful connections." />
         <TextField label={mode === 'password' ? 'Email address or mobile number' : 'Email address'} required icon="mail-outline" value={identifier} onChangeText={setIdentifier}
           placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="username" textContentType="username" editable={mode !== 'code-sent'} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
         {mode === 'password' ? (
@@ -162,6 +231,8 @@ export function Login({ navigation }: any) {
           <TextLink title="Create one" color={appTheme ? '#4B7857' : undefined} onPress={() => navigation.navigate('SignUp')} />
         </View>
         <InfoNote tone={appTheme ? 'pink' : undefined} icon="shield-checkmark" text="Other members see your profile only as your privacy settings allow." style={{ marginTop: space.lg }} />
+        </>
+        )}
       </View>
     </AuthLayout>
   );
@@ -288,6 +359,8 @@ export function ForgotPassword({ navigation, route }: any) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // The password is changed; the account's authenticator app is still asked for before logging in.
+  const [mfa, setMfa] = useState<MfaChallenge | null>(null);
   // Known only once the config has loaded; until then the server answers EMAIL_UNAVAILABLE if needed.
   const emailOff = config.emailDelivery === 'off';
 
@@ -311,7 +384,8 @@ export function ForgotPassword({ navigation, route }: any) {
     setBusy(true);
     try {
       const r = await Auth.resetPassword(email.trim(), code, password);
-      await startSession(r.token, r.user);
+      if (needsSecondStep(r)) setMfa(r);
+      else await startSession(r.token, r.user);
     } catch (e) {
       setError(errorMessage(e));
     } finally { setBusy(false); }
@@ -343,7 +417,12 @@ export function ForgotPassword({ navigation, route }: any) {
             <Text style={styles.authCardBadgeText}>ACCOUNT RECOVERY</Text>
           </View>
         ) : null}
-        {step === 'request' ? (
+        {mfa ? (
+          <>
+            <InfoNote tone="green" icon="checkmark-circle" text="Your new password is saved. Your account also asks for your authenticator app, so finish logging in below." style={{ marginBottom: space.lg }} />
+            <SecondStep challenge={mfa.challenge} remember appTheme={appTheme} onRestart={() => navigation.navigate('Login')} />
+          </>
+        ) : step === 'request' ? (
           <>
             <CardTitle icon="lock-closed" title="Forgot Password?" subtitle="No worries! Enter your registered email address and we'll send you a code to reset your password." />
             <TextField label="Email address" required icon="mail-outline" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" helper="Enter the email address linked to your account." palette={appTheme ? AUTH_APP_PALETTE : undefined} />

@@ -19,6 +19,7 @@ const Safety = require("../services/safety");
 const Consents = require("../services/consents");
 const { issueOtp, consumeOtp } = require("../services/otpService");
 const { isEmailConfigured } = require("../services/mailer");
+const Mfa = require("../services/mfa");
 const { createToken } = require("../middleware/requireAuth");
 const { meView } = require("../services/views");
 const ApiError = require("../utils/ApiError");
@@ -26,6 +27,18 @@ const H = require("../utils/helpers");
 
 // 403 ACCOUNT_SUSPENDED with the guideline cited and the state of any request for review (services/safety.js).
 const suspended = (user) => Safety.suspendedError(user);
+
+/**
+ * Ends a successful password, email-code or reset step: a session, or, when the account has an
+ * authenticator app, a short-lived challenge for POST /auth/login/mfa (services/mfa.js).
+ */
+const finishSignIn = async (res, user, extra = {}) => {
+    if (await Mfa.hasConfirmedFactor(user.id)) {
+        res.set("Cache-Control", "no-store");
+        return H.ok(res, { mfaRequired: true, challenge: Mfa.issueChallenge(user), methods: ["totp", "recovery_code"], ...extra });
+    }
+    return H.ok(res, { ...(await session(user)), ...extra });
+};
 
 const session = async (user) => {
     const profile = Users.expandProfile(await Users.getProfile(user.id));
@@ -122,7 +135,26 @@ const login = async (req, res) => {
     if (user.status === "suspended") throw await suspended(user);
     let current = user;
     if (user.status === "deactivated") current = await Users.updateUser(user.id, { status: "active" });
-    H.ok(res, { ...(await session(current)), reactivated: user.status === "deactivated" });
+    return finishSignIn(res, current, { reactivated: user.status === "deactivated" });
+};
+
+/** POST /auth/login/mfa { challenge, code }: the second step, with a 6-digit app code or a recovery code. */
+const loginMfa = async (req, res) => {
+    const claims = Mfa.readChallenge(req.body?.challenge);
+    const user = await Users.findById(claims.sub);
+    if (!user || user.status === "deleted" || Number(user.token_version || 0) !== Number(claims.tv)) {
+        throw new ApiError(401, "MFA_CHALLENGE_EXPIRED", "That sign-in took too long. Enter your password again.");
+    }
+    if (user.status === "suspended") throw await suspended(user);
+    const key = `mfa:${user.id}`;
+    await LoginAttempts.assertNotLocked(key);
+    if (!(await Mfa.verifySecondFactor(user.id, req.body?.code))) {
+        await LoginAttempts.recordFailure(key);
+        throw new ApiError(401, "INVALID_MFA_CODE", "That code didn't work. Use the newest code from your authenticator app, or one of your recovery codes.");
+    }
+    await LoginAttempts.clearFailures(key);
+    const status = await Mfa.status(user.id);
+    H.ok(res, { ...(await session(user)), recoveryCodesLeft: status.recoveryCodesLeft });
 };
 
 /** Sign-in with an emailed code (only when email is configured). */
@@ -147,7 +179,7 @@ const loginWithCode = async (req, res) => {
     if (user.status === "suspended") throw await suspended(user);
     const updated = await Users.updateUser(user.id, { email_verified: 1, status: user.status === "deactivated" ? "active" : user.status });
     await LoginAttempts.clearFailures(email);
-    H.ok(res, await session(updated));
+    return finishSignIn(res, updated);
 };
 
 const forgotPassword = async (req, res) => {
@@ -179,7 +211,7 @@ const resetPassword = async (req, res) => {
         status: user.status === "deactivated" ? "active" : user.status
     });
     await LoginAttempts.clearFailures(email, user.phone);
-    H.ok(res, { ...(await session(updated)), reactivated: user.status === "deactivated" });
+    return finishSignIn(res, updated, { reactivated: user.status === "deactivated" });
 };
 
 const changePassword = async (req, res) => {
@@ -202,4 +234,5 @@ const logout = async (req, res) => {
     H.ok(res, { loggedOut: true });
 };
 
-module.exports = { config, signup, verifyEmail, resendEmailCode, login, requestLoginCode, loginWithCode, forgotPassword, resetPassword, changePassword, logout, session };
+module.exports = {
+    loginMfa, config, signup, verifyEmail, resendEmailCode, login, requestLoginCode, loginWithCode, forgotPassword, resetPassword, changePassword, logout, session };

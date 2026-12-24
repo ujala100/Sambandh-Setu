@@ -22,6 +22,6 @@ Production env on Vercel (names only): EXPO_PUBLIC_API_URL (points at Render), e
 1. Read-only check of the target database: it must hold Sambandh's tables (users with username/display_name/onboarding_completed). The API refuses anything else (DB_FOREIGN_SCHEMA).
 2. Backup (read-only transaction export) stored outside the repo; record row counts.
 3. Restore the backup into a throwaway local Postgres and run the upgrade there (old schema → new, idempotent); compare counts.
-4. Set Production env: DATABASE_URL, JWT_SECRET (Render's value keeps sessions; a new one signs everyone out), OTP_HMAC_SECRET, CRON_SECRET, APP_URL=https://www.sambandh.online, GUIDE_SERVICE_URL/KEY, EMAIL_*/SMTP_*, ADMIN_API_KEY.
+4. Set Production env: DATABASE_URL, JWT_SECRET (Render's value keeps sessions; a new one signs everyone out), OTP_HMAC_SECRET, MFA_ENCRYPTION_KEY (a separate random value of 32+ characters; never rotated without re-encrypting), CRON_SECRET, APP_URL=https://www.sambandh.online, GUIDE_SERVICE_URL/KEY, EMAIL_*/SMTP_*, ADMIN_API_KEY (24+ characters). Never set PAYMENTS_SANDBOX_SECRET in production (the sandbox is refused there anyway).
 5. `vercel deploy --prod --skip-domain` with build env `EXPO_PUBLIC_API_URL=/api`; verify /api/health, sign-in, discover, chat on the deployment URL.
 6. `vercel promote` to the domain. Keep Render running until traffic and data are confirmed; Render is retired only on the owner's word.

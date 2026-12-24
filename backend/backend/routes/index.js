@@ -26,6 +26,8 @@ const verification = require("../controllers/verificationController");
 const guide = require("../controllers/guideController");
 const admin = require("../controllers/adminController");
 const mod = require("../controllers/moderationController");
+const membership = require("../controllers/membershipController");
+const security = require("../controllers/securityController");
 const { servePhoto } = require("../services/photos");
 
 const router = express.Router();
@@ -53,6 +55,9 @@ router.post("/auth/login/code", ...otp, a(auth.requestLoginCode));
 router.post("/auth/login/verify", ...otp, a(auth.loginWithCode));
 router.post("/auth/forgot-password", ...otp, a(auth.forgotPassword));
 router.post("/auth/reset-password", ...otp, a(auth.resetPassword));
+router.post("/auth/login/mfa", ...otp, a(auth.loginMfa));
+// Signed payment provider events (no session; the signature is the authentication).
+router.post("/payments/webhook/:provider", a(membership.webhook));
 router.post("/appeals/account", ...appealLimiters, a(safety.submitAccountAppeal));
 router.get("/photos/:id", a(servePhoto));
 router.get("/family/invitations/:token", feature("family_access"), a(family.invitation));
@@ -102,6 +107,11 @@ router.patch("/admin/features/:key", P("features.manage"), a(admin.updateFeature
 router.get("/admin/recommendations", P("recommendations.manage", "analytics.view"), a(admin.getRecommender));
 router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.updateRecommender));
 router.get("/admin/audit", P("audit.view"), a(admin.listAudit));
+router.get("/admin/membership", P("membership.manage"), a(membership.adminOverview));
+router.patch("/admin/membership/policy", P("membership.manage"), a(membership.adminUpdatePolicy));
+router.get("/admin/members/:userId/membership", P("membership.manage"), a(membership.adminMember));
+router.post("/admin/members/:userId/membership/grants", P("membership.manage"), a(membership.adminGrant));
+router.delete("/admin/membership/grants/:id", P("membership.manage"), a(membership.adminRevokeGrant));
 
 // ----- Careers, hiring console and scheduled jobs -----
 // Careers accounts and hiring staff do not use dating sessions, so these routers are mounted before
@@ -140,6 +150,17 @@ router.patch("/me/profile", a(me.updateProfile));
 router.post("/me/photo", feature("photo_uploads"), a(me.uploadPhoto));
 router.delete("/me/photo", a(me.removePhoto));
 router.get("/me/settings", a(me.getSettings));
+router.get("/me/security", a(security.get));
+router.post("/me/security/totp/setup", a(security.setupTotp));
+router.post("/me/security/totp/confirm", ...otp, a(security.confirmTotp));
+router.post("/me/security/totp/disable", ...otp, a(security.disableTotp));
+router.post("/me/security/recovery-codes", ...otp, a(security.newRecoveryCodes));
+// Membership: open to every signed-in account (pricing, history and price reviews never need payment).
+router.get("/membership", a(membership.get));
+router.post("/membership/checkout", a(membership.checkout));
+router.get("/membership/orders", a(membership.orders));
+router.post("/membership/orders/:id/sandbox-pay", a(membership.sandboxPay));
+router.post("/membership/review", a(membership.review));
 router.patch("/me/settings", a(me.updateSettings));
 router.post("/me/onboarding/complete", a(me.completeOnboarding));
 router.post("/me/email/change", ...otp, a(me.requestEmailChange));
