@@ -29,6 +29,45 @@ Successful responses use a `{ "data": ... }` envelope. Errors use the contract s
 
 Development login returns `{ "data": { "token": "...", "user": { ... } } }`. Seed usernames are `aanya`, `rohan`, `karthik`, `arjun`, `varun`, `siddharth`, `aditya`, `sai-kiran`, and `nikhil`.
 
+## Accounts, sign-in and sessions
+
+A session answer is `{ token, user }` (`user` as from `GET /me`). Tokens last 30 days and carry the account's `token_version`: a password change or reset and "log out everywhere" end every older session, and a suspended or deleted account's sessions stop at once. Any request with an ended session answers `401` ("Your session has ended. Please sign in again.").
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/auth/config` | Public. `{ emailCodes, emailDelivery, smsCodes, googleSignIn, passwordRules }`. `emailDelivery` is `email`, `console` (local development only: codes are printed in the API server log, never returned; refused in production) or `off` (no email provider; nothing that needs a code is offered). |
+| POST | `/auth/signup` | `{ fullName, email, phone?, password, acceptTerms: true }` → `201` session plus `verification: { required, sent }`. Existing email → `409`. |
+| POST | `/auth/login` | `{ identifier, password }`; `identifier` is an email address or a verified mobile number. → session plus `reactivated`. Wrong or unknown details → `401` (same answer and timing). |
+| POST | `/auth/login/code`, `/auth/login/verify` | `{ email }`, then `{ email, code }` → session. Same answer whether or not the account exists. Confirms the email address. |
+| POST | `/auth/forgot-password`, `/auth/reset-password` | `{ email }` (same answer whether or not the account exists), then `{ email, code, newPassword }` → session plus `reactivated`; every other session ends. Without an email provider, `forgot-password` answers `503 EMAIL_UNAVAILABLE` with what to do instead. |
+| POST | `/auth/verify-email`, `/auth/verify-email/resend` | Signed in. `{ code }` → session. |
+| POST | `/auth/change-password` | Signed in. `{ currentPassword, newPassword }` → a fresh session for this device; every other session ends. |
+| POST | `/auth/logout` | Signed in. `{ everywhere: true }` ends every session. |
+| POST | `/auth/refresh` | Signed in. A fresh session token. |
+
+Codes are 6 digits, expire after 10 minutes, work once, and lock for 10 minutes after 5 wrong tries. Sign-in errors:
+
+| Status | Code | When |
+|---|---|---|
+| 429 | `LOGIN_LOCKED` | Too many failed password sign-ins for one typed email address or mobile number (counted in the database, the same way for unknown addresses; cleared by a successful sign-in or reset). `details: [{ retryAfterSeconds }]`. Defaults 10 per 15 minutes: `RATE_LIMIT_LOGIN_ACCOUNT_MAX`, `RATE_LIMIT_LOGIN_ACCOUNT_WINDOW_MS`. The per-IP limit (`RATE_LIMIT_AUTH_IP_MAX`) applies as well. |
+| 403 | `ACCOUNT_SUSPENDED` | Correct details for a suspended account. |
+| 400 / 429 | `INVALID_OTP` / `OTP_LOCKED`, `COOLDOWN_ACTIVE` | Wrong or expired code / too many wrong tries, or a new code asked for within 30 seconds. |
+| 503 / 502 | `EMAIL_UNAVAILABLE` / `EMAIL_SEND_FAILED` | No email provider / the provider failed. |
+
+### Who may use dating features (18+)
+
+`GET /home`, `/discover`, `/bookmarks`, `/skips`, `/people/*`, `/requests/*`, `/connections/*` (including the journey and Reflect), `/chats/*`, `POST /family/invites` and `POST /guide/chat` need, today: a confirmed email address (only while email codes are on), finished onboarding, and a stored date of birth that makes the member 18 or over (`middleware/requireMember.js`). Otherwise they answer `403` with:
+
+| Code | Meaning | The app |
+|---|---|---|
+| `EMAIL_VERIFICATION_REQUIRED` | Email address not confirmed. | Shows email confirmation. |
+| `ONBOARDING_REQUIRED` | Onboarding not finished, or no valid date of birth. | Shows onboarding. |
+| `AGE_REQUIREMENT` | The date of birth on file is under 18. | Shows onboarding with an 18+ explanation. |
+
+Account, settings, notifications, data export, deactivation, deletion, verification, safety (block, report, support, appeals) and onboarding routes stay open, so a member can always manage or leave their account. Members who do not meet the onboarding and age rule are never shown to others. `GET /me` reports `onboardingCompleted: true` only when onboarding is finished and the member is 18 or over.
+
+`PATCH /me/account` refuses a `dateOfBirth` that is not a real date, is under 18 or is over 100 (`400 VALIDATION_ERROR`, field `dateOfBirth`); a date of birth cannot be removed. `POST /me/onboarding/complete` refuses to finish without one.
+
 ## Discover
 
 | Method | Path | Purpose |
@@ -36,6 +75,30 @@ Development login returns `{ "data": { "token": "...", "user": { ... } } }`. See
 | GET | `/discover?query=&filters=` | List discoverable profiles, excluding the current user, active connections, and pending requests. |
 
 `query` is an optional text search. `filters` is an optional URL-encoded JSON object with supported string fields `gender`, `education`, and `profession`. The endpoint returns at most 50 profiles.
+
+### Discover, saved and skipped profiles, and consent rules (current API)
+
+The table above describes the first version. The routes below are what the app uses now; all of them need the member rule above (`403 ONBOARDING_REQUIRED` and so on).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/discover?q=&page=&sort=recommended\|newest\|active&ageMin=&ageMax=&location=&education=&profession=&verifiedOnly=true` | `{ items, newProfiles, page, pageSize: 10, total, totalPages, sort }`. Any page number is accepted; a page past the end answers the last page, and `page` in the answer is the page served. Each card has `reasons` (at most three plain sentences such as "You both value Honesty"), built only from what both members show on their profiles; no score is ever returned. |
+| GET | `/people/:userId` | Profile page. Besides `connectionId`, `requestId`, `chatId` and `stage`: `reasons`, `skipped`, `closedAt` (closed connection), `canSendInterest` and `interestNote` (why interest cannot be sent; a decline uses the same wording as "not accepting new requests", so it is never announced). `404` when blocked either way, unavailable or not allowed by the member's privacy settings. |
+| POST, DELETE | `/people/:userId/bookmark` | Save for later, or remove. Private: nobody is notified. `400` for your own profile, `404` when you cannot view the profile. |
+| GET | `/bookmarks?page=` | Your Saved list, newest first: `{ items: [card + savedAt], page, pageSize: 30, total, totalPages }`. People who are blocked either way, inactive, hidden by their privacy settings or under the member rule are left out. A block deletes saved entries in both directions; deleting an account removes them. |
+| POST | `/people/:userId/skip` | "Not interested". `400` for your own profile, `404` when the profile is unavailable. Nobody is notified. |
+| DELETE | `/people/:userId/skip` | Undo a skip: the person can appear in Discover again and the skip stops counting in recommendations. Always `{ skipped: false }`. |
+| GET | `/skips?page=` | Your Not interested list, same shape as `/bookmarks`, with `skippedAt`. |
+| POST | `/connections/:id/close` | Close a connection (unmatch). Either person, at any time, without a reason or a notification. The chat ends for both people; only the person who closed can send interest again (the other sees "not accepting new requests"). `{ status: "closed" }`. |
+| GET | `/chats/:chatId/profile` | Adds `sharedValues` and `ideas`: up to four optional conversation openers while the connection is active. The app only offers them; nothing is ever sent automatically. |
+
+Discover leaves out: yourself; anyone blocked either way; anyone you have a connection with (active, paused or closed) or a pending request with, either way; people who declined your interest, until they send you one; people you skipped; hidden, paused, deactivated and suspended profiles; members who have not finished onboarding or are under 18; and anyone whose privacy settings exclude you (`privacy.showInDiscover`, `privacy.whoCanSeeProfile`, `discovery.peopleWhoCanFindMe`, and `discovery.ageRangeVisibility`, where the default `preferences` uses the age range of that member's own partner preferences).
+
+Consent rules for requests, chats and notifications:
+
+- A chat exists only after an interest request is accepted. Every `/chats/:chatId/...` route answers `404` when either person has blocked the other and `410 CHAT_CLOSED` once the connection is closed. A paused connection is read-only (`409 CONFLICT` on send).
+- `POST /requests` answers `409 CONFLICT` while your own profile is hidden. Requests from members who hid their profile or are deactivated or suspended are not listed (`GET /requests`), counted (home, realtime) or accepted until they return. Withdrawing a request also deletes its notification for the other person.
+- Notification settings: `notifications.inApp: false` stops every in-app notification except decisions about the member's own account or content; `notifications.requests: false` stops `request_received` and `request_accepted` (a match); `notifications.messages: false` stops `message`; a muted chat creates no message notifications. Unread counts never include anything from a blocked member or from a closed chat.
 
 ## Requests and connections
 
@@ -239,12 +302,16 @@ Every route needs a permission; members get `404`. `X-Admin-Key: <ADMIN_API_KEY>
 | GET | `/admin/analytics?days=14` | `analytics.view` |
 | GET | `/admin/verifications?status=in_review\|needs_action\|verified\|all`, `/admin/verifications/:id/docs` | `verifications.review` |
 | POST | `/admin/verifications/:id/decision` `{ status: verified\|needs_action, note }` | `verifications.review` |
-| GET | `/admin/reports?status=open\|closed\|all`, `/admin/reports/:id/images` | `reports.review` |
-| POST | `/admin/reports/:id/close` `{ action: none\|suspend, note }` | `reports.review` (+ `members.suspend` to suspend) |
+| GET | `/admin/reports?status=active\|open\|in_review\|escalated\|closed\|all&severity=&assigned=me\|none&userId=`, `/admin/reports/:id`, `/admin/reports/:id/images`, `/admin/reports/:id/message` | `reports.review` (see Trust and safety) |
+| POST | `/admin/reports/:id/assign`, `/notes`, `/escalate`, `/close` | `reports.review` (+ `members.suspend` to suspend or close an account) |
+| GET, POST | `/admin/appeals`, `/admin/appeals/:id/decide` | `reports.review` or `members.suspend` (suspensions need `members.suspend`; warnings and removals need `reports.review`) |
+| GET, POST | `/admin/photos`, `/admin/photos/:id/image`, `/admin/photos/:id/approve`, `/admin/photos/:id/remove` | `reports.review` |
+| GET, POST | `/admin/signals`, `/admin/signals/:id/review` | `reports.review` |
+| POST | `/admin/members/:userId/warn`, `/admin/members/:userId/hold` | `reports.review` |
 | GET | `/admin/tickets?status=open\|closed\|all` | `tickets.handle` |
 | POST | `/admin/tickets/:id/close` `{ reply, note }` | `tickets.handle` |
 | GET | `/admin/members?q=&status=&role=&page=`, `/admin/members/:userId` | `members.view` |
-| POST | `/admin/members/:userId/suspend`, `/admin/members/:userId/reactivate` | `members.suspend` |
+| POST | `/admin/members/:userId/suspend` `{ note, guideline? }`, `/admin/members/:userId/reactivate` | `members.suspend` |
 | POST | `/admin/members/:userId/role` `{ role }` | `members.roles` |
 | GET | `/admin/roles` | `roles.manage` or `members.roles` |
 | POST, PATCH, DELETE | `/admin/roles`, `/admin/roles/:key` | `roles.manage` |
@@ -252,3 +319,148 @@ Every route needs a permission; members get `404`. `X-Admin-Key: <ADMIN_API_KEY>
 | GET | `/admin/recommendations` | `recommendations.manage` or `analytics.view` |
 | PATCH | `/admin/recommendations` `{ weights, tuning }` or `{ reset: true }` | `recommendations.manage` |
 | GET | `/admin/audit` | `audit.view` |
+
+## Trust and safety (dating)
+
+Code: `services/safety.js` (rules), `controllers/safetyController.js` (members),
+`controllers/moderationController.js` (team console). Rules only sort queues, hide a profile from
+new people while an under-18 report waits, and show safety tips. A person decides every warning,
+removal, suspension and appeal, and every console action is written to `admin_audit`
+(automatic rules appear as actor "Automatic rule").
+
+### Reports (members)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/reports` `{ userId?, contentType: user\|message\|photo\|profile\|other, contentRef?, reason, details?, images?, alsoBlock? }` | `201 { id, status: "open" }`. `reason` is one of the labels below (older labels still accepted). For `contentType: "message"`, `contentRef` must be a message the reporter received; otherwise it is dropped. |
+
+Reasons and severity: "Someone under 18", "Sexual content involving a minor", "Threats or violence" are
+`urgent`; "Asking for money", "Scam or suspicious activity", "Scam or fraud", "Harassment or unwanted
+contact", "Harassment or abuse", "Safety concern" are `high`; "Fake or misleading profile",
+"Misleading information", "Spam", "Inappropriate behaviour", "Inappropriate content", "Offensive or
+abusive content" are `normal`; "Other" is `low`.
+
+- Under-18 reports ("Someone under 18", "Sexual content involving a minor") put the reported profile on
+  a **visibility hold**: it disappears from Discover, profile pages, saved lists and interest requests
+  for everyone who is not already connected with them, and the member cannot send new interest
+  (`409` "…our team is reviewing a report about your profile…"). It is not a suspension: they can sign
+  in and talk with existing connections. The hold ends when the last such report is closed, or by hand.
+- **Repeat reports**: when 3 or more different people have reported a member within 7 days, every open
+  report about them moves up one severity level and is marked `repeat: true`. Nothing else happens
+  automatically.
+
+### Report triage (console)
+
+| Method | Path | Body / notes |
+|---|---|---|
+| GET | `/admin/reports` | Default `status=active` (open, in review, escalated), most severe first, oldest first within a severity. Each item: `id, reason, details, contentType, status, category, categoryLabel, severity, repeat, hasMessage, screenshots, assignedTo, escalatedTo, outcome, outcomeLabel, outcomeReason, guideline, createdAt, updatedAt, closedAt, reporter { id, name, email }, reported { id, name, email, status, reportsAgainst, signals }`. `signals` = `{ reports, reporters7d, reporters30d, reporters90d, upheld, repeat, onHold }` (distinct reporters; `upheld` = decisions not overturned). |
+| GET | `/admin/reports/:id` | The item plus `notes`, `history` (audit), `related` reports, `memberActions`, `hold`, `canHandle`, `canSuspend`, `escalationRoles`, `assignees`, `outcomes`, `guidelines`, `suggestedGuideline`. Audited (`view_report`). |
+| GET | `/admin/reports/:id/message` | The one reported message (only when it was sent by the reported member). Audited. |
+| POST | `/admin/reports/:id/assign` `{ userId? }` | No `userId`: assign to yourself; `null`: unassign. Status becomes `in_review` (or stays `escalated`). |
+| POST | `/admin/reports/:id/notes` `{ note }` | Internal; members never see notes. `201`. |
+| POST | `/admin/reports/:id/escalate` `{ role?, note }` | Hands the report to a role that holds every permission of yours and more, and reviews reports (default: the closest). Only that role or higher can then assign or close it (`403` otherwise). |
+| POST | `/admin/reports/:id/close` `{ outcome, reason, guideline?, removePhoto?, removeBio? }` | `outcome`: `no_violation`, `warning`, `content_removed`, `suspended`, `banned` (account closed). `reason` (3–300 characters) is required. `guideline` defaults from the report's category. `content_removed` needs `removePhoto` and/or `removeBio`. `suspended`/`banned` need `members.suspend`. Older consoles may still send `{ action: none\|suspend, note }`. Response `{ id, status: "closed", outcome, actionId, action }`. `409` if already closed. |
+
+What people are told:
+- The reporter gets `report_reviewed`: "We reviewed your report and took action under our Community
+  Guidelines…" when the outcome is a warning, removal, suspension or closure; "…didn't find a
+  violation…" for `no_violation`. They are never told which action.
+- The reported member gets `moderation_action` for a warning or removal (title names the guideline,
+  body says how to ask for a review). Suspension is shown at sign-in (below). These notifications are
+  always delivered, whatever the member's notification settings.
+
+### Members, warnings and holds (console)
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/admin/members/:userId/warn` | `{ guideline, reason }` → `201 { id, action: "warning" }` and a `moderation_action` notification. |
+| POST | `/admin/members/:userId/hold` | `{ hold: true\|false, note }` places or lifts the visibility hold. |
+| GET | `/admin/members/:userId` | Adds `reports[].severity`, `reports[].outcome` and `safety { reports, reporters7d, reporters30d, reporters90d, upheld, repeat, onHold, hold, pendingPhotoUrl, actions[], appeals[] }`. |
+
+Guideline codes: `genuine`, `respect`, `money`, `privacy`, `adults_only`, `content`, `spam`,
+`child_safety` (title and text in `services/safety.js` GUIDELINES; the last four still need adding to
+the published Community Guidelines).
+
+### Suspension and requests for review (appeals)
+
+Sign-in (`/auth/login`, `/auth/login/verify`, `/auth/reset-password`) for a suspended account answers
+`403 ACCOUNT_SUSPENDED` with `details[0] = { accountStatus: suspended|closed, guideline, appeal: { status: none|pending|declined, canAppeal, submittedAt, decidedAt, nextAppealAt } }`
+and a message that says whether a review is waiting or was declined.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/appeals/account` `{ email, password, message }` | No session (the account cannot sign in). Limited per IP (`RATE_LIMIT_APPEAL_IP_MAX`, default 10 an hour) and per email (`RATE_LIMIT_APPEAL_EMAIL_MAX`, default 5 an hour), and wrong passwords count towards the per-account sign-in limit (`429 LOGIN_LOCKED`). `401` "Incorrect email or password" for a wrong email or password (same answer). `409` when the account is not suspended, `409 APPEAL_PENDING` when one is waiting, `409 APPEAL_NOT_AVAILABLE` (with `nextAppealAt`) within 30 days of a declined review. `message` 20–1000 characters. `201 { id, status: "pending", type: "suspension", createdAt }`. Asking for a review never lifts the suspension. |
+| GET | `/appeals` | Signed in: `{ items: [{ id, type, actionId, status, reply, createdAt, decidedAt }], appealable: [{ id, action: warning\|content_removed, guideline, status, createdAt }] }`. |
+| POST | `/appeals` `{ actionId, message }` | Ask for a review of a warning or removal. `404` for someone else's decision, `409` when it was already reviewed or one is waiting. |
+| GET | `/admin/appeals?status=pending\|decided\|all` | Pending first (oldest first). Each item has the member, the decision being reviewed and the member's report signals. |
+| POST | `/admin/appeals/:id/decide` `{ decision: uphold\|overturn, note, reply? }` | `overturn` on a suspension reactivates the account; on a removed photo it is put back when the member has no photo now. The member gets `appeal_decided`. `409` if already decided. |
+
+One request for review can wait per member at a time (also a unique index). Reactivating a member
+from the Members section closes a waiting suspension request.
+
+### Profile photos
+
+- `moderation_status` per photo: `approved` (all photos before this change), `pending`, `rejected`.
+  Other members only ever see `profiles.avatar_photo_id`, which only holds an approved photo; a
+  rejected photo's link answers `404`.
+- Feature flag `photo_prereview` (default off). On: `POST /me/photo` answers
+  `201 { photoUrl, pendingPhotoUrl, moderationStatus: "pending", message }`, the photo is stored as
+  `profiles.pending_photo_id` and only its owner gets a link (`GET /me` → `user.pendingPhotoUrl`); the
+  current photo stays until the new one is approved. Off: `201 { photoUrl, pendingPhotoUrl: null, moderationStatus: "approved" }`
+  and the photo is live at once and listed for review as `recent`.
+- `DELETE /me/photo` removes the photo and any waiting one; `DELETE /me/photo?pending=true` withdraws
+  only the waiting one.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/photos?view=queue\|removed` | Queue: waiting photos (oldest first), then live photos from the last 14 days nobody has reviewed. `{ preReview, preReviewRollout, recentDays, removedKeptDays, reasons[], counts, items: [{ id, queue: pending\|recent\|removed, status, url, reason, createdAt, moderatedAt, moderatedBy, member }] }`. Removed photos are kept 30 days for reviews, then deleted. |
+| GET | `/admin/photos/:id/image` | Data URL of any profile photo, including removed ones. Audited. |
+| POST | `/admin/photos/:id/approve` | A waiting photo goes live (the old one is deleted); a live one is marked reviewed. |
+| POST | `/admin/photos/:id/remove` `{ reason, note? }` | `reason`: `sexual`, `violent_or_hateful`, `minor`, `not_you`, `contact_details`, `advertising`. Takes the photo off the profile and sends a `moderation_action` notification that can be appealed. |
+
+### Chat safety tips
+
+`POST /chats/:chatId/messages` is never blocked. Plain rules (`services/safety.js` CHAT_RULES) check
+each message: `money` (asking for money, gift cards, crypto, bank/UPI details, "investment"
+schemes) always; `off_platform` (WhatsApp, Telegram and similar) and `contact` (links, phone numbers,
+email addresses) in the sender's first 10 messages of that chat. Only the rule codes are stored
+(`messages.safety_flags`).
+
+- `GET /chats/:chatId/messages`: a flagged message from the other person has
+  `safetyNotice: { kind, rules, title, text }`. The sender never sees it.
+- The team gets one open low-priority signal per chat and sender (later matches add to `hits`; at most
+  one new signal a day). Signals hold rule codes and counts, never message text.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/signals?status=open\|reviewed\|all` | `{ items: [{ id, kind: "chat", status, hits, rules: [{ code, label }], member, signals, reviewedBy, reviewedAt, reviewNote }] }` |
+| POST | `/admin/signals/:id/review` `{ outcome: dismissed\|actioned, note? }` | Closes the signal. Warnings or suspensions are separate actions. |
+
+### Overview
+
+`GET /admin/overview` → `queues` adds `reportsUrgent`, `appeals`, `photos` (waiting) and `signals`
+(open); `reports` now counts open, in-review and escalated reports.
+
+## Member data, privacy and consent (dating)
+
+Every consent is an append-only row in `consents` (`services/consents.js`): kind, version of the wording, granted or withdrawn, a reference id and the time. Kinds: `terms_of_service` and `privacy_policy` (recorded at sign-up; versions from `TERMS_VERSION` and `PRIVACY_POLICY_VERSION`), `family_access`, `verification_review` and `ai_guide_data`. Consents are part of the data export and are deleted with the account.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/me/export` | "Download my data" (`services/memberExport.js`). Readable JSON with `exportedAt`, `about.sections` (what each section holds) and the sections `account`, `profile`, `partnerPreferences`, `photos` (details only, never image data), `settings`, `consents`, `interestRequests`, `connections`, `conversations`, `reflections`, `familyAccess`, `guideConversations`, `reportsFiled`, `blocks`, `savedProfiles`, `skippedProfiles`, `verification`, `accountStanding`, `notifications`, `supportTickets`, `dataRequests`, `activity`. It holds only what the member already sees of other people: names follow their name-sharing switch, the other person's messages only while the chat is still readable (not closed, nobody blocked), never anyone else's Reflect answers, never reports about the member or team notes. Retention rules are applied first. |
+| DELETE | `/me` | Deletes the account and every row about the member (cascades from `users`, plus one-time codes). Shared chats go for both people. Reports other members made about the member are kept with `reported_user_id` cleared; `admin_audit` keeps ids only. Sessions end because the account no longer exists. |
+| PATCH | `/me/settings` | Changing `guide.accessProfile` or `guide.accessPreferences` records an `ai_guide_data` consent (grant or withdrawal). A shorter `ai.retention` applies at once. Keys the app no longer shows are still accepted and do nothing (listed in `models/settings.js`). |
+| GET | `/verification` | Adds `retention: { photosDeletedAfterDecision, photosDeletedAfterDays, keptUntilAccountDeletion }`; each request adds `documentPhotosKept` and `documentPhotosDeletedAt`. New status `expired`: nobody reviewed the request within the retention period, its photos were deleted, and it can be submitted again. |
+| POST | `/verification` | Needs `consent: true`, otherwise `400 CONSENT_REQUIRED`. Records a `verification_review` consent. The response adds `retention`. |
+| POST | `/admin/verifications/:id/decision` | Deletes the request's document photos as soon as the decision is saved (outcome, document type, details typed and dates are kept). `verified` on a request whose photos are already deleted answers `409 DOCUMENTS_DELETED`. |
+| GET | `/family` | Adds `shares` (exactly what an active family member sees for each permission), `alwaysShown` (what anyone with the link sees before accepting) and `neverShared`. Each item adds `canSee`. Permissions are `basicProfile`, `photos`, `partnerPreferences`; `communicationSupport` never shared anything and is no longer stored. |
+| POST | `/family/invites` | Needs `consent: true`, otherwise `400 CONSENT_REQUIRED`. The invitation and a `family_access` consent are written together; `PATCH /family/:memberId` (when permissions change) and `DELETE /family/:memberId` record a change or a withdrawal. |
+| GET | `/family/invitations/:token` | Adds `canSee`. |
+| POST | `/guide/chat` | Implemented (the "integration status" note above is out of date). Adds `label: "AI suggestion"`, `notice` (plain statement that replies are AI suggestions, not facts) and `historySaved`. Only the details the member allowed are sent to the AI service: `interests`, `relationship_priorities` (values) and `languages` with "Profile information"; `partner_type` (a short summary of basic partner preferences) with "Partner preferences". About the other person: the name the member sees and the interests on their profile card. Never chats, Reflect answers, photos, contact, family, religion, caste, health or income. |
+| GET | `/guide/conversations`, `/guide/conversations/:id` | Apply the member's `ai.retention` first (`30d`/`90d`: older messages are deleted, emptied conversations go, and a conversation that started before the period gets the title "Earlier conversation"). Guide messages carry `label`; the conversation carries `notice`. |
+
+Retention (`services/retention.js`): long-running servers run `sweep()` at start and every `RETENTION_SWEEP_MS` (default 6 hours); on serverless hosts a signed-in request starts a background sweep when one is due. Verification document photos are deleted after the decision and at the latest `VERIFICATION_RETENTION_DAYS` (default 30) after upload. Schema: table `consents`; migration `verifications.images_deleted_at`.
+
+## Careers and hiring
+
+The careers routes (`/api/careers`: public listings, careers accounts and the candidate's own applications) and the hiring console routes (`/api/hiring`) are listed in [docs/CAREERS.md](../../docs/CAREERS.md#reference), with the permission each one needs. Careers uses its own accounts and tokens: a dating session is not accepted there, and a careers session is not accepted here.

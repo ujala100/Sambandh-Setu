@@ -38,7 +38,7 @@ const health = async (req, res) => {
         await ensureReady();
         res.json({ data: { status: "ok", database: isReady() ? "ready" : "starting" } });
     } catch (error) {
-        res.status(503).json({ error: { code: "NOT_READY", message: error.code === "DB_NOT_CONFIGURED" ? "Database is not configured" : "Database is not reachable", details: [] } });
+        res.status(503).json({ error: { code: "NOT_READY", message: error.code === "DB_NOT_CONFIGURED" ? "Database is not configured" : error.code === "DB_FOREIGN_SCHEMA" ? "Database belongs to another application" : "Database is not reachable", details: [] } });
     }
 };
 app.get(["/health", "/health/live", "/health/ready", "/api/health"], health);

@@ -13,6 +13,7 @@ const ICON: Record<string, [any, keyof typeof colors.tint]> = {
   stage_completed: ['infinite', 'purple'], stage_advanced: ['flag-outline', 'purple'], reflection_shared: ['eye-outline', 'purple'],
   connection_paused: ['pause-circle-outline', 'amber'], connection_resumed: ['play-circle-outline', 'green'],
   family_accepted: ['people-circle-outline', 'teal'], family_declined: ['people-circle-outline', 'slate'], verification_update: ['shield-checkmark-outline', 'green'],
+  report_reviewed: ['flag-outline', 'green'], moderation_action: ['alert-circle-outline', 'amber'], appeal_decided: ['scale-outline', 'blue'],
 };
 
 export default function Notifications({ navigation }: any) {
@@ -26,6 +27,9 @@ export default function Notifications({ navigation }: any) {
     else if ((n.target === 'journey' || n.target === 'connection') && n.refId) navigation.navigate('Journey', { connectionId: n.refId });
     else if (n.target === 'family') navigation.navigate('FamilyAccess');
     else if (n.target === 'verification') navigation.navigate('Verification');
+    // A warning, a removal or a decision on a request for review: where the member can ask for a review.
+    else if (n.target === 'appeal') navigation.navigate('Appeals', n.type === 'moderation_action' && n.refId ? { actionId: n.refId } : undefined);
+    else if (n.target === 'safety') navigation.navigate('ReportSafety');
   };
 
   const readAll = async () => {

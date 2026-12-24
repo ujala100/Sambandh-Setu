@@ -1,0 +1,209 @@
+/**
+ * "Download my data" (GET /me/export): everything Sambandh Setu keeps about the signed-in
+ * member, as readable JSON with one section per kind of data.
+ *
+ * It contains the member's own data, plus what they can already see of other people in the app and
+ * nothing more: names follow the other person's name-sharing switch, messages from someone blocked
+ * either way or from a closed chat are left out (the member's own messages are kept), a partner's
+ * Reflect answers are never included, and reports about the member, notes by the team and anyone
+ * else's private data never are. Image data is not included; photos are listed with their details.
+ */
+const { getDb, nowIso } = require("../db");
+const Users = require("../models/users");
+const Settings = require("../models/settings");
+const J = require("./journey");
+const Consents = require("./consents");
+const Retention = require("./retention");
+const { parseJson } = require("../utils/helpers");
+
+const SECTIONS = {
+    account: "Your sign-in details and account status. Your password is never included.",
+    profile: "Your profile as you entered it, including fields only you can see.",
+    partnerPreferences: "The partner preferences you set.",
+    photos: "Every image you uploaded that we still keep: profile photo, verification documents and report evidence. Details only, not the images.",
+    settings: "All your settings.",
+    consents: "What you agreed to and when (terms, privacy policy, family access, verification review, Setu Guide data), including withdrawals.",
+    interestRequests: "Interest requests you sent and received, with their notes. \"closed\" means the request ended without being accepted.",
+    connections: "Your connections, their status and the Setu journey stages you completed.",
+    conversations: "Your chats. Messages from the other person are included only while you can still read them in the app.",
+    reflections: "Your own Reflect answers and who you chose to share each one with. Other people's answers are never included.",
+    familyAccess: "Family members you invited, what each can see, and the status of each invitation.",
+    guideConversations: "Your Setu Guide conversations that are still kept under your history retention setting.",
+    reportsFiled: "Reports you made. Reports about you are not included.",
+    blocks: "People you blocked.",
+    savedProfiles: "Profiles you saved for later.",
+    skippedProfiles: "Profiles you skipped.",
+    verification: "Your verification requests and their outcome. Document photos are deleted after a decision or after the retention period.",
+    accountStanding: "Decisions our team made about your account or content, and your requests for review.",
+    notifications: "Your notifications.",
+    supportTickets: "Messages you sent to support.",
+    dataRequests: "Earlier downloads of your data.",
+    activity: "Actions you took in Discover (viewed, saved, skipped, sent interest), used to order your suggestions."
+};
+
+const firstNameShown = (user, settings) => {
+    const first = Users.firstName(user);
+    return settings?.privacy?.sharing?.name === false ? `${first.charAt(0)}.` : first;
+};
+
+const stageTitle = (key) => J.STAGES.find((s) => s.key === key)?.title || key;
+
+/** The full export for one member. Applies retention rules first so nothing past its period is included. */
+const buildExport = async (userId) => {
+    const uid = String(userId);
+    const db = getDb();
+    const all = (sql, ...args) => db.prepare(sql).all(...args);
+    const settings = await Settings.getSettings(uid);
+    await Retention.purgeGuideHistory(uid, settings);
+    await Retention.purgeVerificationImagesForUser(uid);
+
+    const u = await Users.findById(uid);
+    const profile = Users.expandProfile(await Users.getProfile(uid)) || {};
+    const { preferences = {}, ...profileFields } = profile;
+
+    const requests = await all("SELECT * FROM connection_requests WHERE sender_id = ? OR recipient_id = ? ORDER BY created_at", uid, uid);
+    const connections = await all("SELECT * FROM connections WHERE participant_a = ? OR participant_b = ? ORDER BY created_at", uid, uid);
+    const blocksMade = await all("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ? ORDER BY created_at", uid);
+    const blockedBy = new Set((await all("SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?", uid)).map((r) => r.id));
+    const blockedEitherWay = new Set([...blocksMade.map((b) => b.blocked_id), ...blockedBy]);
+    const bookmarks = await all("SELECT target_id, created_at FROM bookmarks WHERE user_id = ? ORDER BY created_at", uid);
+    const skips = await all("SELECT target_id, created_at FROM skips WHERE user_id = ? ORDER BY created_at", uid);
+
+    // Names of the other people involved, as the member sees them in the app.
+    const otherIds = new Set();
+    for (const r of requests) otherIds.add(r.sender_id === uid ? r.recipient_id : r.sender_id);
+    for (const c of connections) otherIds.add(c.participant_a === uid ? c.participant_b : c.participant_a);
+    for (const r of [...blocksMade.map((b) => b.blocked_id), ...bookmarks.map((b) => b.target_id), ...skips.map((s) => s.target_id)]) otherIds.add(r);
+    const ids = [...otherIds];
+    const people = ids.length ? await all(`SELECT * FROM users WHERE id IN (${ids.map(() => "?").join(", ")})`, ...ids) : [];
+    const theirSettings = await Settings.getMany(ids);
+    const names = Object.fromEntries(people.map((p) => [p.id, firstNameShown(p, theirSettings[p.id])]));
+    const person = (id) => ({ memberId: id, name: names[id] || "Member" });
+
+    const photos = await all("SELECT id, kind, mime, LENGTH(data) AS size, moderation_status, created_at FROM photos WHERE user_id = ? ORDER BY created_at", uid);
+    const completions = await all("SELECT connection_id, stage, created_at FROM stage_completions WHERE user_id = ? ORDER BY created_at", uid);
+
+    const conversations = [];
+    for (const c of connections) {
+        const chat = await db.prepare("SELECT * FROM chats WHERE connection_id = ?").get(c.id);
+        if (!chat) continue;
+        const other = c.participant_a === uid ? c.participant_b : c.participant_a;
+        // The app no longer shows a chat that was closed or where either person blocked the other.
+        const onlyMine = c.status === "closed" || blockedEitherWay.has(other);
+        const rows = await all("SELECT sender_id, text, read_at, created_at FROM messages WHERE chat_id = ? ORDER BY created_at, id", chat.id);
+        conversations.push({
+            chatId: chat.id,
+            connectionId: c.id,
+            with: person(other),
+            mutedByYou: parseJson(chat.muted_by, []).includes(uid),
+            otherPersonsMessagesIncluded: !onlyMine,
+            messages: rows.filter((m) => m.sender_id === uid || !onlyMine).map((m) => (m.sender_id === uid
+                ? { from: "you", text: m.text, sentAt: m.created_at }
+                : { from: "them", text: m.text, sentAt: m.created_at, readByYouAt: m.read_at || null }))
+        });
+    }
+
+    const reflections = (await all("SELECT * FROM reflection_answers WHERE author_id = ? ORDER BY connection_id, stage, question_key", uid)).map((r) => {
+        const conn = connections.find((c) => c.id === r.connection_id);
+        const q = J.questionsFor(r.stage).find((x) => x.key === r.question_key);
+        return {
+            connectionId: r.connection_id,
+            with: conn ? person(conn.participant_a === uid ? conn.participant_b : conn.participant_a) : null,
+            stage: stageTitle(r.stage),
+            question: q?.prompt || r.question_key,
+            answer: parseJson(r.value, r.value),
+            otherText: r.other_text,
+            sharing: r.sharing,
+            updatedAt: r.updated_at
+        };
+    });
+
+    const guideConversations = [];
+    for (const c of await all("SELECT * FROM guide_conversations WHERE user_id = ? ORDER BY created_at", uid)) {
+        const messages = await all("SELECT role, text, created_at FROM guide_messages WHERE conversation_id = ? ORDER BY created_at, id", c.id);
+        guideConversations.push({
+            id: c.id, title: c.title, topic: c.topic, connectionId: c.connection_id, createdAt: c.created_at, updatedAt: c.updated_at,
+            messages: messages.map((m) => ({ from: m.role === "user" ? "you" : "Setu Guide (AI suggestions)", text: m.text, at: m.created_at }))
+        });
+    }
+
+    const notifications = (await all("SELECT type, actor_id, ref_id, payload, read_at, created_at FROM notifications WHERE recipient_id = ? ORDER BY created_at", uid))
+        .filter((n) => !n.actor_id || !blockedEitherWay.has(n.actor_id))
+        .map((n) => ({ type: n.type, details: parseJson(n.payload, {}), read: Boolean(n.read_at), createdAt: n.created_at }));
+
+    const familyKeys = ["basicProfile", "photos", "partnerPreferences"];
+    const keepPermissions = (p) => Object.fromEntries(Object.entries(parseJson(p, {})).filter(([k]) => familyKeys.includes(k)));
+
+    return {
+        exportedAt: nowIso(),
+        about: {
+            description: "Everything Sambandh Setu keeps about you, as of the time above. Dates are in UTC (ISO 8601).",
+            sections: SECTIONS
+        },
+        account: {
+            id: u.id, username: u.username, name: u.display_name, email: u.email, emailVerified: Boolean(u.email_verified),
+            phone: u.phone || "", phoneVerified: Boolean(u.phone_verified), status: u.status, role: u.role || "member",
+            onboardingCompleted: Boolean(u.onboarding_completed), lastActiveAt: u.last_active_at || null, createdAt: u.created_at, updatedAt: u.updated_at
+        },
+        profile: profileFields,
+        partnerPreferences: preferences,
+        photos: photos.map((p) => ({
+            id: p.id, kind: p.kind, type: p.mime, approxSizeKb: Math.max(1, Math.round((Number(p.size) || 0) * 0.75 / 1024)), uploadedAt: p.created_at,
+            inUseAsProfilePhoto: p.id === profile.avatarPhotoId, waitingForReview: p.id === profile.pendingPhotoId, review: p.moderation_status || "approved"
+        })),
+        settings,
+        consents: await Consents.list(uid),
+        interestRequests: {
+            // The app never tells a sender that their interest was declined, or that the other person
+            // blocked them, so those requests show as "closed" here too.
+            sent: requests.filter((r) => r.sender_id === uid).map((r) => ({
+                id: r.id, to: person(r.recipient_id), note: r.message, sentAt: r.created_at,
+                status: r.status === "declined" || (r.status === "withdrawn" && blockedBy.has(r.recipient_id)) ? "closed" : r.status,
+                acceptedAt: r.status === "accepted" ? r.updated_at : null
+            })),
+            // Likewise a request its sender withdrew simply ends for the person who received it.
+            received: requests.filter((r) => r.recipient_id === uid).map((r) => ({
+                id: r.id, from: person(r.sender_id), note: blockedEitherWay.has(r.sender_id) ? null : r.message, receivedAt: r.created_at,
+                status: r.status === "withdrawn" ? "closed" : r.status,
+                answeredAt: ["accepted", "declined"].includes(r.status) ? r.updated_at : null
+            }))
+        },
+        connections: connections.map((c) => ({
+            id: c.id, with: person(c.participant_a === uid ? c.participant_b : c.participant_a), status: c.status, stage: stageTitle(c.stage),
+            pausedByYou: c.paused_by === uid, closedByYou: c.closed_by === uid, createdAt: c.created_at, pausedAt: c.paused_at || null, closedAt: c.closed_at || null,
+            stagesYouCompleted: completions.filter((s) => s.connection_id === c.id).map((s) => ({ stage: stageTitle(s.stage), completedAt: s.created_at }))
+        })),
+        conversations,
+        reflections,
+        familyAccess: (await all("SELECT * FROM family_members WHERE owner_id = ? ORDER BY created_at", uid)).map((f) => ({
+            id: f.id, relationship: f.relationship, invitedBy: f.method, contact: f.contact, note: f.message, status: f.status,
+            canSee: keepPermissions(f.permissions), acceptedAt: f.accepted_at || null, createdAt: f.created_at, updatedAt: f.updated_at
+        })),
+        guideConversations,
+        reportsFiled: (await all("SELECT id, content_type, reason, details, photo_ids, status, created_at FROM reports WHERE reporter_id = ? ORDER BY created_at", uid)).map((r) => ({
+            id: r.id, about: r.content_type, reason: r.reason, details: r.details, evidencePhotos: parseJson(r.photo_ids, []).length, status: r.status, createdAt: r.created_at
+        })),
+        blocks: blocksMade.map((b) => ({ ...person(b.blocked_id), blockedAt: b.created_at })),
+        savedProfiles: bookmarks.map((b) => ({ ...person(b.target_id), savedAt: b.created_at })),
+        skippedProfiles: skips.map((s) => ({ ...person(s.target_id), skippedAt: s.created_at })),
+        verification: (await all("SELECT * FROM verifications WHERE user_id = ? ORDER BY created_at", uid)).map((v) => ({
+            id: v.id, type: v.type, document: v.doc_type, status: v.status, detailsYouEntered: parseJson(v.details, {}), noteFromReviewer: v.reviewer_note,
+            documentPhotosKept: parseJson(v.photo_ids, []).length, documentPhotosDeletedAt: v.images_deleted_at || null, submittedAt: v.created_at, updatedAt: v.updated_at
+        })),
+        accountStanding: {
+            decisions: (await all("SELECT id, action, guideline, status, created_at FROM moderation_actions WHERE user_id = ? ORDER BY created_at", uid))
+                .map((a) => ({ id: a.id, action: a.action, guideline: a.guideline, status: a.status, createdAt: a.created_at })),
+            reviewRequests: (await all("SELECT id, type, message, status, reply, created_at, decided_at FROM appeals WHERE user_id = ? ORDER BY created_at", uid))
+                .map((a) => ({ id: a.id, type: a.type, message: a.message, status: a.status, reply: a.reply, createdAt: a.created_at, decidedAt: a.decided_at || null }))
+        },
+        notifications,
+        supportTickets: (await all("SELECT id, kind, category, subject, message, status, created_at FROM support_tickets WHERE user_id = ? ORDER BY created_at", uid))
+            .map((t) => ({ id: t.id, kind: t.kind, category: t.category, subject: t.subject, message: t.message, status: t.status, createdAt: t.created_at })),
+        dataRequests: (await all("SELECT id, status, created_at FROM data_requests WHERE user_id = ? ORDER BY created_at", uid))
+            .map((d) => ({ id: d.id, status: d.status, requestedAt: d.created_at })),
+        activity: (await all("SELECT type, target_id, created_at FROM rec_events WHERE user_id = ? ORDER BY created_at", uid))
+            .map((e) => ({ action: e.type, memberId: e.target_id, at: e.created_at }))
+    };
+};
+
+module.exports = { buildExport, SECTIONS };

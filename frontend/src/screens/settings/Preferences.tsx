@@ -12,20 +12,17 @@ function useSet() {
   return (patch: any) => updateSettings(patch).catch((e) => toast.show(errorMessage(e), 'error'));
 }
 
-const FREQ: Record<string, string> = { realtime: 'Real-time', daily: 'Daily digest', weekly: 'Weekly digest', important: 'Only important' };
-
 export function NotificationSettings({ navigation }: any) {
   const { settings } = useAuth();
   const set = useSet();
   if (!settings) return null;
   const n = settings.notifications;
   return (
-    <SettingsPage active="notifications" title="Notifications" subtitle="Choose how and when we notify you.">
+    <SettingsPage active="notifications" title="Notifications" subtitle="Choose what we notify you about.">
+      {/* Push, email and digest settings are not shown: Sambandh Setu does not send push, email or digest notifications yet. */}
       <Group label="Channels">
         <View style={{ paddingHorizontal: 16 }}>
-          <ToggleRow icon="notifications-outline" tint="amber" title="In-app notifications" description="Shown in the bell on Home." value={n.inApp} onChange={(v) => set({ notifications: { inApp: v } })} />
-          <ToggleRow icon="phone-portrait-outline" tint="blue" title="Push notifications" description="On your phone when the app is installed." value={n.push} onChange={(v) => set({ notifications: { push: v } })} />
-          <ToggleRow icon="mail-outline" tint="purple" title="Email" description="Important account and safety updates." value={n.email} onChange={(v) => set({ notifications: { email: v } })} last />
+          <ToggleRow icon="notifications-outline" tint="amber" title="In-app notifications" description="Shown in the bell on Home, as they happen." value={n.inApp} onChange={(v) => set({ notifications: { inApp: v } })} last />
         </View>
       </Group>
       <Group label="What to notify me about">
@@ -37,7 +34,7 @@ export function NotificationSettings({ navigation }: any) {
           <ToggleRow title="Safety & verification" description="Verification results and safety notices" value={n.safety} onChange={(v) => set({ notifications: { safety: v } })} last />
         </View>
       </Group>
-      <Card padded={false}><ListRow icon="time-outline" tint="blue" title="Notification frequency" value={FREQ[n.frequency]} onPress={() => navigation.navigate('SettingOption', { key: 'notificationFrequency' })} last /></Card>
+      <InfoNote text="Notifications appear in the app only. We do not send push notifications, emails or digests about activity. Decisions about your own account, such as a warning, are always shown." />
     </SettingsPage>
   );
 }
@@ -54,8 +51,7 @@ export function ChatSettings({ navigation }: any) {
       <Card padded={false}>
         <ListRow icon="people-outline" tint="blue" title="Allow messages from" subtitle="Who can send you interest and start a conversation" value={ALLOW[c.allowMessagesFrom]} onPress={() => navigation.navigate('SettingOption', { key: 'allowMessagesFrom' })} />
         <View style={{ paddingHorizontal: 16 }}>
-          <ToggleRow icon="checkmark-done-outline" tint="green" title="Read receipts" description="Show when you've read messages. Shown only when both people have this on." value={c.readReceipts} onChange={(v) => set({ chat: { readReceipts: v } })} />
-          <ToggleRow icon="ellipsis-horizontal" tint="purple" title="Typing indicator" description="Saved preference." value={c.typingIndicator} onChange={(v) => set({ chat: { typingIndicator: v } })} last />
+          <ToggleRow icon="checkmark-done-outline" tint="green" title="Read receipts" description="Show when you've read messages. Shown only when both people have this on." value={c.readReceipts} onChange={(v) => set({ chat: { readReceipts: v } })} last />
         </View>
       </Card>
       <InfoNote icon="lock-closed" text="Chats are only possible between connected members. Block or report anyone from the chat menu." style={{ marginTop: space.lg }} />
@@ -93,7 +89,8 @@ export function DiscoverySettings({ navigation }: any) {
   const d = settings.discovery;
   const find: Record<string, string> = { everyone: 'Everyone', matching: 'Matching preferences', verified: 'Verified members', nobody: 'Nobody' };
   const age: Record<string, string> = { everyone: 'All ages', preferences: 'My preferences', custom: `${d.ageMin}-${d.ageMax}` };
-  const dist: Record<string, string> = { city: 'My city', '50': '50 km', '100': '100 km', '200': '200 km', anywhere: 'Anywhere' };
+  // Only "My city" and "Anywhere" work today (distance in km would need locations we do not collect); older choices behave as Anywhere.
+  const dist: Record<string, string> = { city: 'My city', '50': 'Anywhere', '100': 'Anywhere', '200': 'Anywhere', anywhere: 'Anywhere' };
   const sugg: Record<string, string> = { balanced: 'Balanced', values: 'Shared values', nearby: 'Nearby', new: 'Newest' };
   return (
     <SettingsPage active="discovery" title="Discovery Settings" subtitle="Manage how you appear and who you can discover.">

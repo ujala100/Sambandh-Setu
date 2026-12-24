@@ -16,6 +16,8 @@ const Rbac = require("../services/rbac");
 const Features = require("../services/features");
 const Rec = require("../services/recommender");
 const { notify } = require("../services/notify");
+const Safety = require("../services/safety");
+const Retention = require("../services/retention");
 const { userFromToken, bearer } = require("../middleware/requireAuth");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -106,7 +108,12 @@ const overview = async (req, res) => {
         },
         queues: {
             verifications: await count("SELECT COUNT(*) AS n FROM verifications WHERE status = 'in_review'"),
-            reports: await count("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
+            // Trust and safety (controllers/moderationController.js): reports not yet closed (open, in review or escalated).
+            reports: await count(`SELECT COUNT(*) AS n FROM reports WHERE status IN ${Safety.ACTIVE_SQL}`),
+            reportsUrgent: await count(`SELECT COUNT(*) AS n FROM reports WHERE status IN ${Safety.ACTIVE_SQL} AND severity = 'urgent'`),
+            appeals: await count("SELECT COUNT(*) AS n FROM appeals WHERE status = 'pending'"),
+            photos: await count("SELECT COUNT(*) AS n FROM photos WHERE kind = 'avatar' AND moderation_status = 'pending'"),
+            signals: await count("SELECT COUNT(*) AS n FROM safety_signals WHERE status = 'open'"),
             tickets: await count("SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'")
         }
     });
@@ -166,35 +173,19 @@ const decideVerification = async (req, res) => {
     const status = H.oneOf(req.body?.status, "status", ["verified", "needs_action"]);
     const note = H.str(req.body?.note, "note", { max: 300, optional: true }) || "";
     if (status === "needs_action" && !note) throw ApiError.badRequest("Tell the member what to fix");
+    // Document photos are deleted once a decision is made (services/retention.js), so "verified" needs a request whose photos are still here.
+    if (status === "verified" && !H.parseJson(v.photo_ids, []).length) {
+        throw new ApiError(409, "DOCUMENTS_DELETED", "The document photos of this request were already deleted. The member needs to submit the documents again.");
+    }
     await getDb().prepare("UPDATE verifications SET status = ?, reviewer_note = ?, updated_at = ? WHERE id = ?").run(status, note, nowIso(), v.id);
+    await Retention.purgeVerificationImages(v);
     await audit(req, `verification_${status}`, v.id, note);
     await notify(v.user_id, { type: "verification_update", refId: v.id, payload: { status, type: v.type } });
     H.ok(res, { id: v.id, status });
 };
 
 // ---------------- Reports ----------------
-
-const listReports = async (req, res) => {
-    const status = statusParam(req, ["open", "closed", "all"], "open");
-    const rows = await getDb().prepare(`SELECT r.*, a.display_name AS reporter_name, a.email AS reporter_email,
-            b.display_name AS reported_name, b.email AS reported_email, b.status AS reported_status
-        FROM reports r JOIN users a ON a.id = r.reporter_id LEFT JOIN users b ON b.id = r.reported_user_id
-        ${status === "all" ? "" : "WHERE r.status = ?"} ORDER BY r.created_at DESC LIMIT 200`).all(...(status === "all" ? [] : [status]));
-    const against = {};
-    for (const r of rows) {
-        if (r.reported_user_id && against[r.reported_user_id] === undefined) {
-            against[r.reported_user_id] = await count("SELECT COUNT(*) AS n FROM reports WHERE reported_user_id = ?", r.reported_user_id);
-        }
-    }
-    H.ok(res, {
-        items: rows.map((r) => ({
-            id: r.id, reason: r.reason, details: r.details, contentType: r.content_type, status: r.status, createdAt: r.created_at,
-            screenshots: H.parseJson(r.photo_ids, []).length,
-            reporter: { id: r.reporter_id, name: r.reporter_name, email: r.reporter_email },
-            reported: r.reported_user_id ? { id: r.reported_user_id, name: r.reported_name, email: r.reported_email, status: r.reported_status, reportsAgainst: against[r.reported_user_id] } : null
-        }))
-    });
-};
+// Listing, triage and closing reports live in controllers/moderationController.js.
 
 const reportImages = async (req, res) => {
     const r = await getDb().prepare("SELECT * FROM reports WHERE id = ?").get(H.id(req.params.id));
@@ -213,22 +204,6 @@ const suspendUser = async (req, userId, note) => {
     await Users.updateUser(user.id, { status: "suspended", token_version: Number(user.token_version || 0) + 1 });
     await audit(req, "suspend_user", user.id, note);
     return user;
-};
-
-const closeReport = async (req, res) => {
-    const r = await getDb().prepare("SELECT * FROM reports WHERE id = ?").get(H.id(req.params.id));
-    if (!r) throw ApiError.notFound();
-    const note = H.str(req.body?.note, "note", { max: 300, optional: true }) || "";
-    const action = H.oneOf(req.body?.action || "none", "action", ["none", "suspend"]);
-    if (action === "suspend") {
-        if (!has(req, "members.suspend")) throw ApiError.forbidden("Your role cannot suspend members");
-        if (!r.reported_user_id) throw ApiError.badRequest("This report is not about a member");
-        await suspendUser(req, r.reported_user_id, `report ${r.id}${note ? `: ${note}` : ""}`);
-    }
-    await getDb().prepare("UPDATE reports SET status = 'closed' WHERE id = ?").run(r.id);
-    await audit(req, "close_report", r.id, note);
-    await notify(r.reporter_id, { type: "report_reviewed", refId: r.id });
-    H.ok(res, { id: r.id, status: "closed", action });
 };
 
 // ---------------- Support ----------------
@@ -295,7 +270,10 @@ const getMember = async (req, res) => {
     if (!u) throw ApiError.notFound("Member not found");
     const p = Users.expandProfile(await Users.getProfile(u.id));
     const verifications = await getDb().prepare("SELECT id, type, doc_type, status, created_at FROM verifications WHERE user_id = ? ORDER BY created_at DESC").all(u.id);
-    const reports = await getDb().prepare("SELECT id, reason, status, created_at FROM reports WHERE reported_user_id = ? ORDER BY created_at DESC LIMIT 20").all(u.id);
+    const reports = await getDb().prepare("SELECT id, reason, status, severity, outcome, created_at FROM reports WHERE reported_user_id = ? ORDER BY created_at DESC LIMIT 20").all(u.id);
+    const signals = (await Safety.memberSignals([u.id]))[u.id];
+    const actions = await getDb().prepare("SELECT id, action, guideline, status, note, created_at FROM moderation_actions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20").all(u.id);
+    const appeals = await getDb().prepare("SELECT id, type, status, created_at, decided_at FROM appeals WHERE user_id = ? ORDER BY created_at DESC LIMIT 10").all(u.id);
     await audit(req, "view_member", u.id);
     H.ok(res, {
         id: u.id, name: u.display_name, email: u.email, phone: u.phone || "", status: u.status, role: u.role || "member",
@@ -310,13 +288,24 @@ const getMember = async (req, res) => {
             blockedBy: await count("SELECT COUNT(*) AS n FROM blocks WHERE blocked_id = ?", u.id)
         },
         verifications: verifications.map((v) => ({ id: v.id, type: v.type, docType: v.doc_type, status: v.status, createdAt: v.created_at })),
-        reports: reports.map((r) => ({ id: r.id, reason: r.reason, status: r.status, createdAt: r.created_at }))
+        reports: reports.map((r) => ({ id: r.id, reason: r.reason, status: r.status, severity: r.severity, outcome: r.outcome || null, createdAt: r.created_at })),
+        // Trust and safety record (services/safety.js). The pending photo is shown to the team only.
+        safety: {
+            ...signals,
+            hold: p.visibilityHold,
+            pendingPhotoUrl: p.pendingPhotoId ? Users.photoUrl(p.pendingPhotoId) : null,
+            actions: actions.map((a) => ({ id: a.id, action: a.action, guideline: Safety.guidelineView(a.guideline), status: a.status, note: a.note, createdAt: a.created_at })),
+            appeals: appeals.map((a) => ({ id: a.id, type: a.type, status: a.status, createdAt: a.created_at, decidedAt: a.decided_at }))
+        }
     });
 };
 
 const suspendMember = async (req, res) => {
     const note = H.str(req.body?.note, "note", { max: 300, optional: true }) || "";
+    const guideline = H.oneOf(req.body?.guideline, "guideline", Object.keys(Safety.GUIDELINES), { optional: true }) || "";
     const user = await suspendUser(req, H.id(req.params.userId, "userId"), note);
+    // Recorded so the member is told why at sign-in and can ask for a review (services/safety.js).
+    await Safety.recordAction({ userId: user.id, action: "suspended", guideline, actorId: req.staff.id, note });
     H.ok(res, { id: user.id, status: "suspended" });
 };
 
@@ -325,6 +314,11 @@ const reactivateMember = async (req, res) => {
     if (!user) throw ApiError.notFound("Member not found");
     if (user.status !== "suspended" && user.status !== "deactivated") throw ApiError.conflict("This account is already active");
     await Users.updateUser(user.id, { status: "active" });
+    // The recorded suspension ends; a request for review still waiting is no longer needed.
+    const now = nowIso();
+    await getDb().prepare("UPDATE moderation_actions SET status = 'ended', updated_at = ? WHERE user_id = ? AND action IN ('suspended', 'banned') AND status = 'active'").run(now, user.id);
+    await getDb().prepare("UPDATE appeals SET status = 'closed', decision_note = 'Account reactivated', decided_by = ?, decided_at = ?, updated_at = ? WHERE user_id = ? AND type = 'suspension' AND status = 'pending'")
+        .run(req.staff.id || null, now, now, user.id);
     await audit(req, "reactivate_user", user.id, H.str(req.body?.note, "note", { max: 300, optional: true }) || "");
     H.ok(res, { id: user.id, status: "active" });
 };
@@ -409,7 +403,7 @@ const listAudit = async (req, res) => {
     H.ok(res, {
         items: rows.map((r) => ({
             id: r.id, action: r.action, refId: r.ref_id, target: r.target_name || null, note: r.note,
-            actor: r.actor_id ? r.actor_name || "Former member" : "Admin key", createdAt: r.created_at
+            actor: r.actor_id === Safety.SYSTEM ? "Automatic rule" : r.actor_id ? r.actor_name || "Former member" : "Admin key", createdAt: r.created_at
         }))
     });
 };
@@ -417,7 +411,7 @@ const listAudit = async (req, res) => {
 module.exports = {
     perm, claim, me, overview, analytics,
     listVerifications, verificationDocs, decideVerification,
-    listReports, reportImages, closeReport,
+    reportImages, suspendUser,
     listTickets, closeTicket,
     listMembers, getMember, suspendMember, reactivateMember, setRole,
     listRoles, createRole, updateRole, deleteRole,

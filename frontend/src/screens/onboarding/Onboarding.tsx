@@ -30,8 +30,20 @@ const PANEL: Record<number, { heading: string; highlight: string; intro: string 
 };
 const AGES = Array.from({ length: 43 }, (_, i) => String(18 + i));
 
+/** Age today from YYYY-MM-DD, or null if the date is not real or in the future. The server checks again. */
+const ageFrom = (iso: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  const dob = new Date(Date.UTC(y, m - 1, d));
+  if (dob.getUTCFullYear() !== y || dob.getUTCMonth() !== m - 1 || dob.getUTCDate() !== d) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - y;
+  if (now.getUTCMonth() + 1 < m || (now.getUTCMonth() + 1 === m && now.getUTCDate() < d)) age -= 1;
+  return age < 0 ? null : age;
+};
+
 export function Onboarding({ navigation, route }: any) {
-  const { user, setUser } = useAuth();
+  const { user, setUser, block, signOut } = useAuth();
   const { wide } = useLayout();
   const pink = !wide;
   const fieldPalette = pink ? AUTH_APP_PALETTE : undefined;
@@ -51,6 +63,14 @@ export function Onboarding({ navigation, route }: any) {
   const setPref = (k: string, v: any) => setF((s) => ({ ...s, prefs: { ...s.prefs, [k]: v } }));
   const toggle = (k: 'values' | 'channels' | 'styles' | 'conflict' | 'languages', v: string) => set(k, (f[k] as string[]).includes(v) ? (f[k] as string[]).filter((x) => x !== v) : [...(f[k] as string[]), v]);
   const go = (n: number) => navigation.setParams({ step: n });
+  // Why a member is sent here: Discover, connections and chat were refused (403 ONBOARDING_REQUIRED
+  // or AGE_REQUIREMENT), or the date of birth on file is under 18 (then onboardingCompleted is false).
+  const underAge = typeof p.age === 'number' ? p.age < 18 : block?.code === 'AGE_REQUIREMENT';
+  const reason = underAge
+    ? { title: 'Sambandh Setu is only for adults aged 18 and over', text: 'The date of birth on your account makes you younger than 18, so Discover, connections and chat are not available. If that date is a mistake, enter your correct date of birth below and finish your profile.' }
+    : block?.code === 'ONBOARDING_REQUIRED'
+      ? { title: 'Please finish setting up your profile', text: 'Discover, connections and chat open once your profile is complete. Sambandh Setu is for adults aged 18 and over, so we ask for your date of birth.' }
+      : null;
 
   useEffect(() => { setError(null); }, [step]);
 
@@ -69,7 +89,10 @@ export function Onboarding({ navigation, route }: any) {
     const e: Record<string, string> = {};
     if (step === 1) {
       if (f.fullName.trim().length < 2) e.fullName = 'Enter your full name';
+      const age = ageFrom(f.dateOfBirth);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dateOfBirth)) e.dateOfBirth = 'Enter your date of birth as DD/MM/YYYY';
+      else if (age === null || age > 100) e.dateOfBirth = 'Please check your date of birth';
+      else if (age < 18) e.dateOfBirth = 'You must be at least 18 years old to use Sambandh Setu';
       if (!f.gender) e.gender = 'Select your gender';
       if (!f.location) e.location = 'Select your city';
       if (!f.education) e.education = 'Select your education';
@@ -119,6 +142,7 @@ export function Onboarding({ navigation, route }: any) {
           <Button title={step === 4 && !Object.values(f.prefs).some((v) => (Array.isArray(v) ? v.length : v)) ? 'Skip for now' : 'Save & Continue'} arrow tone={pink ? 'pink' : undefined} onPress={save} loading={busy} />
         </ButtonRow>
       )}
+      <TextLink title="Log out" size={13} color={pink ? colors.primaryText : colors.muted} style={{ alignSelf: 'center', marginTop: space.lg }} onPress={() => signOut()} />
     </View>
   );
 
@@ -143,10 +167,11 @@ export function Onboarding({ navigation, route }: any) {
 
       {step === 1 ? (
         <View>
+          {reason ? <InfoNote tone="amber" icon="information-circle" title={reason.title} text={reason.text} style={{ marginBottom: space.lg }} /> : null}
           <ProfileSection pink={pink} icon="person-outline" title="Personal details" subtitle="Start with the essentials. You can update these later." decoration={pink ? 'hearts' : undefined} decorationPosition="topRight">
             <View style={wide ? styles.two : undefined}>
               <View style={wide ? styles.col : undefined}><TextField label="Full Name" required icon="person-outline" value={f.fullName} onChangeText={(v) => set('fullName', v)} placeholder="Your full name" error={errors.fullName} palette={fieldPalette} /></View>
-              <View style={wide ? styles.col : undefined}><DateField label="Date of Birth" required value={f.dateOfBirth} onChange={(v) => set('dateOfBirth', v)} error={errors.dateOfBirth} palette={fieldPalette} /></View>
+              <View style={wide ? styles.col : undefined}><DateField label="Date of Birth" required value={f.dateOfBirth} onChange={(v) => set('dateOfBirth', v)} error={errors.dateOfBirth} helper="Sambandh Setu is for adults aged 18 and over." palette={fieldPalette} /></View>
             </View>
             <View style={wide ? styles.two : undefined}>
               <View style={wide ? styles.col : undefined}><SelectField label="Gender" required icon="male-female-outline" value={f.gender} options={GENDERS} onChange={(v) => set('gender', v)} placeholder="Select gender" error={errors.gender} palette={fieldPalette} /></View>
@@ -272,7 +297,7 @@ function Review({ f, onEdit, pink = false }: { f: any; onEdit: (n: number) => vo
           <Pressable onPress={() => onEdit(r.step)} accessibilityRole="button" accessibilityLabel={`Edit ${r.title}`} hitSlop={8} style={{ padding: 6 }}><Ionicons name="pencil" size={17} color={pink ? colors.primaryText : colors.primary} /></Pressable>
         </View>
       ))}
-      <InfoNote tone={pink ? 'green' : 'blue'} icon="shield-checkmark" title="Your information is safe and secure with us." text="We use this information only to suggest compatible matches." style={{ marginTop: space.md }} />
+      <InfoNote tone={pink ? 'green' : 'blue'} icon="shield-checkmark" title="You can change this later" text="Edit your profile at any time, and choose what other members can see in Settings > Privacy & Visibility." style={{ marginTop: space.md }} />
     </ProfileSection>
   );
 }
@@ -291,15 +316,21 @@ export function OnboardingDone({ navigation }: any) {
   };
   const items = [
     { icon: 'people', tint: colors.tint.blue, title: 'Get compatible matches', text: "We'll suggest profiles that align with your preferences." },
-    { icon: 'shield-checkmark', tint: colors.tint.purple, title: 'Your privacy matters', text: 'Your information is safe and secure with us.' },
+    { icon: 'shield-checkmark', tint: colors.tint.purple, title: 'Your privacy matters', text: 'Choose what other members can see in Settings > Privacy & Visibility.' },
     { icon: 'heart', tint: colors.tint.pink, title: 'Take the next step', text: 'Explore profiles, connect, and start your journey.' },
   ];
   return (
     <AuthLayout heading="You're" highlight="all set!" intro="Thank you for sharing your preferences. We're excited to help you find meaningful connections on Sambandh Setu." mobileTitle="">
-      <ResultView tone="blue" title={wide ? 'Profile Completed!' : 'Your Sambandh profile is ready!'} message="Your profile has been created successfully. We'll now suggest compatible matches based on your preferences, values, and relationship goals."
+      <ResultView tone="blue" title={error ? 'Your profile is not finished yet' : wide ? 'Profile Completed!' : 'Your Sambandh profile is ready!'}
+        message={error ? 'Please go back and check your details.' : "Your profile has been created successfully. We'll now suggest compatible matches based on your preferences, values, and relationship goals."}
         primary={done ? { label: 'Explore Matches', onPress: () => finish('Connections', { tab: 'discover' }), arrow: true } : undefined}
         secondary={done ? { label: 'Go to Dashboard', onPress: () => finish('Home') } : undefined}>
-        {error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : !done ? <Text style={{ textAlign: 'center', color: colors.muted }}>Finishing up…</Text> : (
+        {error ? (
+          <View style={{ gap: 10 }}>
+            <InfoNote tone="red" icon="alert-circle" text={error} />
+            <TextLink title="Go back and check your profile" size={13} style={{ alignSelf: 'center' }} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Onboarding', { step: 1 }))} />
+          </View>
+        ) : !done ? <Text style={{ textAlign: 'center', color: colors.muted }}>Finishing up…</Text> : (
           <View style={{ gap: 10 }}>
             {items.map((i) => (
               <View key={i.title} style={[styles.doneItem, { backgroundColor: i.tint.bg }]}>

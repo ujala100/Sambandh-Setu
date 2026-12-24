@@ -26,7 +26,10 @@ const getHome = async (req, res) => {
     }
 
     const attention = [];
-    const received = (await db.prepare("SELECT sender_id FROM connection_requests WHERE recipient_id = ? AND status = 'pending'").all(me.id)).filter((r) => !blocked.has(r.sender_id));
+    const pendingRows = await db.prepare("SELECT sender_id FROM connection_requests WHERE recipient_id = ? AND status = 'pending'").all(me.id);
+    // Same rule as the Requests list: nothing from blocked people, or from people who hid their profile or left.
+    const away = await Access.unavailableAmong(pendingRows.map((r) => r.sender_id));
+    const received = pendingRows.filter((r) => !blocked.has(r.sender_id) && !away.has(r.sender_id));
     if (received.length) {
         attention.push({ key: "requests", icon: "requests", title: `${received.length} new interest request${received.length > 1 ? "s" : ""}`, description: "Someone has shown interest in you.", target: "requests" });
     }
@@ -42,13 +45,15 @@ const getHome = async (req, res) => {
             attention.push({ key: `stage-${c.id}`, icon: "journey", title: `${name} is waiting on you`, description: `They completed the ${J.STAGES.find((s) => s.key === c.stage)?.title} stage.`, target: "journey", connectionId: c.id });
         }
     }
+    // Same chats as the Chats list: not closed (unmatched) and nobody blocked either way.
     const unreadChats = (await db.prepare(`SELECT COUNT(DISTINCT m.chat_id) AS n FROM messages m JOIN chats ch ON ch.id = m.chat_id JOIN connections c ON c.id = ch.connection_id
-        WHERE (c.participant_a = ? OR c.participant_b = ?) AND m.sender_id <> ? AND m.read_at IS NULL`).get(me.id, me.id, me.id)).n;
+        WHERE (c.participant_a = ? OR c.participant_b = ?) AND c.status <> 'closed' AND m.sender_id <> ? AND m.read_at IS NULL
+        AND ${Access.notBlockedSql("m.sender_id")}`).get(me.id, me.id, me.id, me.id, me.id)).n;
     if (unreadChats) attention.push({ key: "chats", icon: "chat", title: `Unread messages in ${unreadChats} chat${unreadChats > 1 ? "s" : ""}`, description: "Reply when you are ready.", target: "chats" });
 
     const profile = Users.expandProfile(await Users.getProfile(me.id));
     const comp = Users.completeness(me, profile);
-    if (!profile.avatarPhotoId) attention.push({ key: "photo", icon: "photo", title: "Add a profile photo", description: "A clear photo helps people get to know you.", target: "photo" });
+    if (!profile.avatarPhotoId && !profile.pendingPhotoId) attention.push({ key: "photo", icon: "photo", title: "Add a profile photo", description: "A clear photo helps people get to know you.", target: "photo" });
 
     H.ok(res, {
         firstName: Users.firstName(me),

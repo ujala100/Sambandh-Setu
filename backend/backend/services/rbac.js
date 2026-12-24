@@ -18,7 +18,7 @@ const PERMISSIONS = [
     { key: "overview.view", label: "View the console overview" },
     { key: "analytics.view", label: "View analytics and recommendation metrics" },
     { key: "verifications.review", label: "Review verification documents" },
-    { key: "reports.review", label: "Review reports and close them" },
+    { key: "reports.review", label: "Review reports, profile photos, chat safety signals and requests for review" },
     { key: "tickets.handle", label: "Answer and close support requests" },
     { key: "members.view", label: "Search members and see account details" },
     { key: "members.suspend", label: "Suspend and reactivate members" },
@@ -26,7 +26,8 @@ const PERMISSIONS = [
     { key: "features.manage", label: "Turn features on or off, roll out and announce" },
     { key: "recommendations.manage", label: "Tune the recommendation system" },
     { key: "roles.manage", label: "Create and edit roles" },
-    { key: "audit.view", label: "Read the audit log" }
+    { key: "audit.view", label: "Read the audit log" },
+    { key: "hiring.admin", label: "Run the Careers hiring console as platform owner (every hiring permission, including candidate records)" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 const ALL = "*";
@@ -37,7 +38,7 @@ const BUILT_IN = [
     { key: "verifier", name: "Verifier", description: "Reviews verification documents.", permissions: ["overview.view", "verifications.review", "members.view"] },
     { key: "moderator", name: "Moderator", description: "Keeps the community safe: reports, verification, suspensions.", permissions: ["overview.view", "reports.review", "verifications.review", "tickets.handle", "members.view", "members.suspend"] },
     { key: "analyst", name: "Analyst", description: "Reads analytics and recommendation metrics.", permissions: ["overview.view", "analytics.view"] },
-    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles.", permissions: PERMISSION_KEYS.filter((p) => p !== "roles.manage") },
+    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles and the Careers hiring console.", permissions: PERMISSION_KEYS.filter((p) => p !== "roles.manage" && p !== "hiring.admin") },
     { key: "super_admin", name: "Super admin", description: "Owner. Every permission, including roles.", permissions: [ALL] }
 ];
 const LOCKED = new Set(["member", "super_admin"]);

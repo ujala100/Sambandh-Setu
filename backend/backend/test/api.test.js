@@ -190,7 +190,7 @@ test("people outside a connection cannot read its chat or journey", async () => 
 
 test("family invitations: link works, permissions apply, removal revokes", async () => {
     const m = await member(api.call);
-    const inv = await api.call("POST", "/family/invites", { token: m.token, body: { method: "link", relationship: "Mother", permissions: { partnerPreferences: false } } });
+    const inv = await api.call("POST", "/family/invites", { token: m.token, body: { method: "link", relationship: "Mother", permissions: { partnerPreferences: false }, consent: true } });
     assert.equal(inv.status, 201);
     const token = inv.data.link.split("/family/invite/")[1];
     const preview = await api.call("GET", `/family/invitations/${token}`);
@@ -207,12 +207,12 @@ test("family invitations: link works, permissions apply, removal revokes", async
 test("verification stays in review until a person decides", async () => {
     const m = await member(api.call);
     const png = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString("base64");
-    const sub = await api.call("POST", "/verification", { token: m.token, body: { type: "identity", docType: "Aadhaar Card", images: [png], details: { fullName: "Member", idLast4: "1234" } } });
+    const sub = await api.call("POST", "/verification", { token: m.token, body: { type: "identity", docType: "Aadhaar Card", images: [png], details: { fullName: "Member", idLast4: "1234" }, consent: true } });
     assert.equal(sub.status, 201);
     assert.equal(sub.data.status, "in_review");
     const again = await api.call("POST", "/verification", { token: m.token, body: { type: "identity", docType: "Passport", images: [png] } });
     assert.equal(again.status, 409);
-    const fake = await api.call("POST", "/verification", { token: m.token, body: { type: "professional", docType: "Salary slip", images: ["data:image/png;base64,AAAA"] } });
+    const fake = await api.call("POST", "/verification", { token: m.token, body: { type: "professional", docType: "Salary slip", images: ["data:image/png;base64,AAAA"], consent: true } });
     assert.equal(fake.status, 400);
     assert.equal((await api.call("GET", "/admin/overview")).status, 404, "the team console is hidden from the public");
 });

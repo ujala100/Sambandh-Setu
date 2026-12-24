@@ -6,7 +6,9 @@
  */
 const express = require("express");
 const { requireAuth, optionalAuth } = require("../middleware/requireAuth");
+const { requireMember } = require("../middleware/requireMember");
 const { otpIpRateLimiter, otpEmailRateLimiter, authIpLimiter, createUserRateLimiter } = require("../middleware/rateLimit");
+const RateLimit = require("../middleware/rateLimit");
 const { maintenanceGuard } = require("../middleware/maintenance");
 const { requireFeature: feature, evaluate } = require("../services/features");
 const realtime = require("../services/realtime");
@@ -23,11 +25,19 @@ const family = require("../controllers/familyController");
 const verification = require("../controllers/verificationController");
 const guide = require("../controllers/guideController");
 const admin = require("../controllers/adminController");
+const mod = require("../controllers/moderationController");
 const { servePhoto } = require("../services/photos");
 
 const router = express.Router();
 const otp = [otpIpRateLimiter, otpEmailRateLimiter];
 const guideLimiter = createUserRateLimiter({ windowMs: 60 * 1000, maxRequests: Number(process.env.GUIDE_RATE_PER_MINUTE || 20) });
+// Requests to review a suspension (no session, because suspended accounts cannot sign in): per IP and
+// per email address, on top of the per-account password limit in the controller.
+const appealLimit = (envKey, fallback) => Math.max(1, Number.parseInt(process.env[envKey], 10) || fallback);
+const appealLimiters = [
+    RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_APPEAL_IP_MAX", 10) }),
+    RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_APPEAL_EMAIL_MAX", 5), keyGenerator: RateLimit.emailKeyGenerator })
+];
 
 router.use(maintenanceGuard);
 
@@ -43,6 +53,7 @@ router.post("/auth/login/code", ...otp, a(auth.requestLoginCode));
 router.post("/auth/login/verify", ...otp, a(auth.loginWithCode));
 router.post("/auth/forgot-password", ...otp, a(auth.forgotPassword));
 router.post("/auth/reset-password", ...otp, a(auth.resetPassword));
+router.post("/appeals/account", ...appealLimiters, a(safety.submitAccountAppeal));
 router.get("/photos/:id", a(servePhoto));
 router.get("/family/invitations/:token", feature("family_access"), a(family.invitation));
 router.post("/family/invitations/:token/accept", feature("family_access"), a(family.accept));
@@ -56,9 +67,25 @@ router.get("/admin/analytics", P("analytics.view"), a(admin.analytics));
 router.get("/admin/verifications", P("verifications.review"), a(admin.listVerifications));
 router.get("/admin/verifications/:id/docs", P("verifications.review"), a(admin.verificationDocs));
 router.post("/admin/verifications/:id/decision", P("verifications.review"), a(admin.decideVerification));
-router.get("/admin/reports", P("reports.review"), a(admin.listReports));
+// Trust and safety (controllers/moderationController.js): reports, requests for review, photos, chat signals.
+router.get("/admin/reports", P("reports.review"), a(mod.listReports));
+router.get("/admin/reports/:id", P("reports.review"), a(mod.getReport));
 router.get("/admin/reports/:id/images", P("reports.review"), a(admin.reportImages));
-router.post("/admin/reports/:id/close", P("reports.review"), a(admin.closeReport));
+router.get("/admin/reports/:id/message", P("reports.review"), a(mod.reportMessage));
+router.post("/admin/reports/:id/assign", P("reports.review"), a(mod.assignReport));
+router.post("/admin/reports/:id/notes", P("reports.review"), a(mod.addReportNote));
+router.post("/admin/reports/:id/escalate", P("reports.review"), a(mod.escalateReport));
+router.post("/admin/reports/:id/close", P("reports.review"), a(mod.closeReport));
+router.get("/admin/appeals", P("reports.review", "members.suspend"), a(mod.listAppeals));
+router.post("/admin/appeals/:id/decide", P("reports.review", "members.suspend"), a(mod.decideAppeal));
+router.get("/admin/photos", P("reports.review"), a(mod.listPhotos));
+router.get("/admin/photos/:id/image", P("reports.review"), a(mod.photoImage));
+router.post("/admin/photos/:id/approve", P("reports.review"), a(mod.approvePhoto));
+router.post("/admin/photos/:id/remove", P("reports.review"), a(mod.removePhoto));
+router.get("/admin/signals", P("reports.review"), a(mod.listSignals));
+router.post("/admin/signals/:id/review", P("reports.review"), a(mod.reviewSignal));
+router.post("/admin/members/:userId/warn", P("reports.review"), a(mod.warnMember));
+router.post("/admin/members/:userId/hold", P("reports.review"), a(mod.setVisibilityHold));
 router.get("/admin/tickets", P("tickets.handle"), a(admin.listTickets));
 router.post("/admin/tickets/:id/close", P("tickets.handle"), a(admin.closeTicket));
 router.get("/admin/members", P("members.view"), a(admin.listMembers));
@@ -76,8 +103,26 @@ router.get("/admin/recommendations", P("recommendations.manage", "analytics.view
 router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.updateRecommender));
 router.get("/admin/audit", P("audit.view"), a(admin.listAudit));
 
+// ----- Careers, hiring console and scheduled jobs -----
+// Careers accounts and hiring staff do not use dating sessions, so these routers are mounted before
+// the dating sign-in. A dating team member with the "hiring.admin" permission reaches the hiring
+// console through services/hiring/access.js, which reads their token itself.
+router.use("/careers", require("./careers"));
+router.use("/hiring", require("./hiring"));
+router.use("/cron", require("./cron"));
+
 // ----- Signed in -----
 router.use(requireAuth);
+// Retention rules (Guide history, verification photos): on serverless hosts, where server.js timers
+// never run, a signed-in request starts a background sweep when one is due. It never delays the request.
+router.use(require("../services/retention").sweepWhenDue);
+
+// Dating features need a confirmed email (while email codes are on), finished onboarding and a date
+// of birth that makes the member 18 or over (middleware/requireMember.js). Add new dating routes
+// here. Account, settings, notifications, export, deletion, verification, safety, Guide history and
+// onboarding routes are left out so a member can always manage or leave their account.
+const DATING_PATHS = ["/home", "/discover", "/bookmarks", "/skips", "/people", "/requests", "/connections", "/chats", "/family/invites", "/guide/chat"];
+router.use(DATING_PATHS, requireMember);
 
 router.post("/auth/verify-email", ...otp, a(auth.verifyEmail));
 router.post("/auth/verify-email/resend", ...otp, a(auth.resendEmailCode));
@@ -113,6 +158,8 @@ router.get("/people/:userId", a(people.getPerson));
 router.post("/people/:userId/bookmark", a(people.bookmark));
 router.delete("/people/:userId/bookmark", a(people.unbookmark));
 router.post("/people/:userId/skip", a(people.skip));
+router.delete("/people/:userId/skip", a(people.unskip));
+router.get("/skips", a(people.listSkips));
 
 router.get("/requests", a(conn.listRequests));
 router.post("/requests", a(conn.sendRequest));
@@ -148,6 +195,8 @@ router.get("/blocks", a(safety.listBlocks));
 router.post("/blocks", a(safety.block));
 router.delete("/blocks/:userId", a(safety.unblock));
 router.post("/reports", a(safety.report));
+router.get("/appeals", a(safety.listAppeals));
+router.post("/appeals", a(safety.submitAppeal));
 router.post("/support/tickets", a(safety.createTicket));
 
 router.get("/family", feature("family_access"), a(family.list));

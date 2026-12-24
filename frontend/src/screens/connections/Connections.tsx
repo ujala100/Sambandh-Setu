@@ -1,24 +1,25 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ConnectionItem, Connections as ConnApi, DiscoverQuery, People, Person, RequestItem, Requests, errorMessage } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, space } from '../../theme';
-import { Avatar, Button, Card, CheckRow, ConfirmDialog, EmptyState, ErrorState, IconButton, Loading, Screen, Segmented, SelectField, Sheet, SkeletonList, StageDots, StatePill, Txt, UnderlineTabs, useToast } from '../../ui';
-import { ActionMenu, DiscoverCard, DiscoverRow, Meta, PersonLine, useBlock, useBookmark, VerifiedTick } from '../../components/People';
+import { Avatar, Button, Card, CheckRow, ConfirmDialog, EmptyState, ErrorState, IconButton, Loading, Screen, Segmented, SelectField, Sheet, SkeletonList, StageDots, StatePill, TextLink, Txt, UnderlineTabs, useToast } from '../../ui';
+import { ActionMenu, CLOSE_CONNECTION_MESSAGE, DiscoverCard, DiscoverRow, Meta, PersonLine, SkippedNotice, SuggestionsInfo, useBlock, useBookmark, VerifiedTick } from '../../components/People';
+import { Pager } from '../../components/Pager';
 import { ProfileDetail } from '../../components/ProfileDetail';
 import { usePersonActions } from './PersonProfile';
 import { useLive, useLiveRefresh } from '../../context/LiveContext';
 import { FeaturePaused } from '../../components/Live';
 import { formatDate, nameAge, timeAgo } from '../../utils/format';
 
-type Tab = 'discover' | 'requests' | 'active';
+type Tab = 'discover' | 'requests' | 'active' | 'saved';
 
 export default function Connections({ route, navigation }: any) {
-  const tab: Tab = ['discover', 'requests', 'active'].includes(route.params?.tab) ? route.params.tab : 'discover';
+  const tab: Tab = ['discover', 'requests', 'active', 'saved'].includes(route.params?.tab) ? route.params.tab : 'discover';
   const setTab = (t: Tab) => navigation.setParams({ tab: t });
-  const sub = { discover: 'Find people who share your values, goals and future hopes.', requests: 'Manage your interest requests.', active: 'Continue your journey with your connections.' }[tab];
+  const sub = { discover: 'Find people who share your values, goals and future hopes.', requests: 'Manage your interest requests.', active: 'Continue your journey with your connections.', saved: 'Profiles you saved for later or marked not interested. Only you can see these lists.' }[tab];
   const { wide } = useLayout();
   const header = (
     <>
@@ -29,12 +30,13 @@ export default function Connections({ route, navigation }: any) {
         </View>
         {!wide ? <IconButton icon="notifications-outline" label="Notifications" onPress={() => navigation.navigate('Notifications')} /> : null}
       </View>
-      <Segmented value={tab} onChange={setTab} options={[{ key: 'discover', label: 'Discover' }, { key: 'requests', label: 'Requests' }, { key: 'active', label: 'Active' }]} style={{ marginVertical: space.lg, maxWidth: wide ? 520 : undefined }} />
+      <Segmented value={tab} onChange={setTab} options={[{ key: 'discover', label: 'Discover' }, { key: 'requests', label: 'Requests' }, { key: 'active', label: 'Active' }, { key: 'saved', label: 'Saved' }]} style={{ marginVertical: space.lg, maxWidth: wide ? 620 : undefined }} />
     </>
   );
   if (tab === 'discover') return <Discover header={header} navigation={navigation} q={route.params?.q} />;
 
   if (tab === 'requests') return <RequestsTab header={header} navigation={navigation} />;
+  if (tab === 'saved') return <SavedTab header={header} navigation={navigation} list={route.params?.list} />;
   return <ActiveTab header={header} navigation={navigation} />;
 }
 
@@ -59,7 +61,81 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
   useEffect(() => { if (initialQ !== undefined) { setQ(initialQ); setQuery((s) => ({ ...s, q: initialQ, page: 1 })); } }, [initialQ]);
   useEffect(() => { if (wide && data?.items.length && !data.items.find((p) => p.id === selected)) setSelected(data.items[0].id); }, [data, wide]);
 
-  const updatePerson = (id: string, patch: Partial<Person>) => setData((d) => d && { ...d, items: d.items.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+  // Phones: "Show more" adds the next page below. Wide screens: the pager.
+  const [more, setMore] = useState<Person[]>([]);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const queryKey = JSON.stringify(query);
+  useEffect(() => { setMore([]); setMoreError(null); }, [queryKey, wide]);
+  const shown = useMemo(() => {
+    if (!data) return [];
+    if (wide) return data.items;
+    const seen = new Set(data.items.map((p) => p.id));
+    return [...data.items, ...more.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))];
+  }, [data, more, wide]);
+  const showMore = async () => {
+    if (!data) return;
+    setMoreBusy(true);
+    setMoreError(null);
+    try {
+      // Counted from what is on screen, so a skip on an earlier page never hides anyone.
+      let next = data.page + Math.floor(shown.length / (data.pageSize || 10));
+      const have = new Set(shown.map((p) => p.id));
+      for (let tries = 0; tries < 3 && next <= data.totalPages; tries += 1, next += 1) {
+        const r = await People.discover({ ...query, page: next });
+        const fresh = r.items.filter((p) => !have.has(p.id));
+        if (fresh.length || r.page < next) { setMore((m) => [...m, ...fresh]); break; }
+      }
+    } catch (e) { setMoreError(errorMessage(e)); } finally { setMoreBusy(false); }
+  };
+  const canShowMore = !wide && !!data && shown.length < data.total;
+
+  // Wide screens: after choosing a page, bring the top of the list into view (web).
+  const listTop = useRef<any>(null);
+  const scrollOnLoad = useRef(false);
+  useEffect(() => {
+    if (!scrollOnLoad.current || !data) return;
+    scrollOnLoad.current = false;
+    if (Platform.OS === 'web') (listTop.current as any)?.scrollIntoView?.({ block: 'start' });
+  }, [data?.page]);
+  const goToPage = (n: number) => { scrollOnLoad.current = true; setQuery((s) => ({ ...s, page: n })); };
+
+  // "Not interested" with Undo. Nobody is told; the list keeps the place.
+  const [skipped, setSkipped] = useState<{ id: string; name: string } | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const dropPerson = (id: string) => {
+    setData((d) => d && { ...d, items: d.items.filter((p) => p.id !== id), newProfiles: d.newProfiles.filter((p) => p.id !== id), total: Math.max(0, d.total - 1) });
+    setMore((m) => m.filter((p) => p.id !== id));
+  };
+  const skip = async (p: Person) => {
+    const before = data;
+    dropPerson(p.id);
+    try {
+      await People.skip(p.id);
+      setSkipped({ id: p.id, name: p.name });
+      reload();
+    } catch (e) {
+      if (before) setData(before);
+      toast.show(errorMessage(e), 'error');
+    }
+  };
+  const undoSkip = async () => {
+    if (!skipped) return;
+    setUndoing(true);
+    try {
+      await People.unskip(skipped.id);
+      toast.show(`${skipped.name} can appear in your Discover again`, 'info');
+      setSkipped(null);
+      setMore([]);
+      reload();
+    } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setUndoing(false); }
+  };
+
+  const updatePerson = (id: string, patch: Partial<Person>) => {
+    setData((d) => d && { ...d, items: d.items.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+    setMore((m) => m.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  };
   const interest = async (p: Person) => {
     setSent((s) => ({ ...s, [p.id]: true }));
     try { await Requests.send(p.id); toast.show(`Interest sent to ${p.name}`); } catch (e) { setSent((s) => ({ ...s, [p.id]: false })); toast.show(errorMessage(e), 'error'); }
@@ -87,10 +163,16 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
     </View>
   );
 
-  const list = loading && !data ? <SkeletonList rows={3} /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? (
-    <Card><EmptyState icon="compass-outline" tint="blue" title={query.q || activeFilters ? 'No profiles match your search' : 'No new profiles right now'} text={query.q || activeFilters ? 'Try a different search or fewer filters.' : 'New members join every day. Check back soon, or widen your partner preferences.'} action={query.q || activeFilters ? 'Clear search & filters' : 'Edit preferences'} onAction={() => (query.q || activeFilters ? (setQ(''), setQuery({ page: 1, sort: query.sort })) : navigation.navigate('PreferencesReview'))} /></Card>
+  const notice = skipped ? (
+    <View style={{ marginBottom: space.lg }}>
+      <SkippedNotice name={skipped.name} onUndo={undoSkip} busy={undoing} onDismiss={() => setSkipped(null)} onOpenList={() => navigation.setParams({ tab: 'saved', list: 'skipped' })} />
+    </View>
+  ) : null;
+
+  const list = loading && !data ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? (
+    <Card><EmptyState icon="compass-outline" tint="blue" title={query.q || activeFilters ? 'No profiles match your search' : 'No new profiles right now'} text={query.q || activeFilters ? 'Try a different search or fewer filters.' : 'New members join every day. Check back soon, widen your partner preferences, or look again at profiles you skipped (Saved, then Not interested).'} action={query.q || activeFilters ? 'Clear search & filters' : 'Edit preferences'} onAction={() => (query.q || activeFilters ? (setQ(''), setQuery({ page: 1, sort: query.sort })) : navigation.navigate('PreferencesReview'))} /></Card>
   ) : (
-    <View style={{ gap: space.lg }}>
+    <View style={{ gap: space.lg }} ref={listTop}>
       {!wide && data.newProfiles.length ? (
         <View>
           <Text style={styles.h}>Recommended for you</Text>
@@ -103,22 +185,29 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
               </Pressable>
             ))}
           </ScrollView>
+          <TextLink title="How suggestions work" icon="information-circle-outline" size={13} onPress={() => setInfoOpen(true)} style={{ alignSelf: 'flex-start' }} />
         </View>
-      ) : wide ? <View><Text style={styles.h}>Recommended for you</Text><Text style={styles.sub}>Profiles based on your preferences and interests.</Text></View> : null}
-      {data.items.map((p) => wide ? (
-        <DiscoverRow key={p.id} p={p} selected={selected === p.id} sent={sent[p.id]} onSelect={() => setSelected(p.id)} onView={() => view(p)} onInterest={() => interest(p)} onBookmark={() => bookmark(p, (on) => updatePerson(p.id, { bookmarked: on }))} />
+      ) : wide ? (
+        <View>
+          <Text style={styles.h} accessibilityRole="header">Recommended for you</Text>
+          <Text style={styles.sub}>Profiles based on your preferences and what you have in common. Page {data.page} of {data.totalPages}, {data.total} {data.total === 1 ? 'profile' : 'profiles'}.</Text>
+          <TextLink title="How suggestions work" icon="information-circle-outline" size={13} onPress={() => setInfoOpen(true)} style={{ marginTop: 4, alignSelf: 'flex-start' }} />
+        </View>
       ) : (
-        <DiscoverCard key={p.id} p={p} sent={sent[p.id]} onView={() => view(p)} onInterest={() => interest(p)} onBookmark={() => bookmark(p, (on) => updatePerson(p.id, { bookmarked: on }))} />
+        <TextLink title="How suggestions work" icon="information-circle-outline" size={13} onPress={() => setInfoOpen(true)} style={{ alignSelf: 'flex-start' }} />
+      )}
+      {shown.map((p) => wide ? (
+        <DiscoverRow key={p.id} p={p} selected={selected === p.id} sent={sent[p.id]} onSelect={() => setSelected(p.id)} onView={() => view(p)} onInterest={() => interest(p)} onBookmark={() => bookmark(p, (on) => updatePerson(p.id, { bookmarked: on }))} onSkip={() => skip(p)} />
+      ) : (
+        <DiscoverCard key={p.id} p={p} sent={sent[p.id]} onView={() => view(p)} onInterest={() => interest(p)} onBookmark={() => bookmark(p, (on) => updatePerson(p.id, { bookmarked: on }))} onSkip={() => skip(p)} />
       ))}
-      {data.totalPages > 1 ? (
-        <View style={styles.pager}>
-          <IconButton icon="chevron-back" label="Previous page" size={36} onPress={() => setQuery((s) => ({ ...s, page: Math.max(1, (s.page || 1) - 1) }))} />
-          {Array.from({ length: Math.min(5, data.totalPages) }, (_, i) => i + 1).map((n) => (
-            <Pressable key={n} onPress={() => setQuery((s) => ({ ...s, page: n }))} style={[styles.page, data.page === n && styles.pageOn]} accessibilityRole="button" accessibilityLabel={`Page ${n}`}><Text style={[styles.pageText, data.page === n && { color: '#fff' }]}>{n}</Text></Pressable>
-          ))}
-          <IconButton icon="chevron-forward" label="Next page" size={36} onPress={() => setQuery((s) => ({ ...s, page: Math.min(data.totalPages, (s.page || 1) + 1) }))} />
+      {wide ? <Pager page={data.page} totalPages={data.totalPages} onChange={goToPage} label="Discover pages" /> : (
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <Text style={styles.sub} accessibilityLiveRegion="polite">Showing {shown.length} of {data.total} {data.total === 1 ? 'profile' : 'profiles'}</Text>
+          {moreError ? <Text style={[styles.sub, { color: colors.danger }]} accessibilityLiveRegion="polite">{moreError}</Text> : null}
+          {canShowMore ? <Button title={moreError ? 'Try again' : 'Show more profiles'} variant="outline" size="sm" full={false} loading={moreBusy} onPress={showMore} /> : null}
         </View>
-      ) : null}
+      )}
       {!wide && data.newProfiles.length ? (
         <View>
           <Text style={styles.h}>New Profiles</Text>
@@ -137,22 +226,24 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
 
   return (
     <Screen variant="none" tab refreshing={refreshing} onRefresh={refresh} maxWidth={wide ? 560 : undefined} asideWidth={440}
-      aside={wide && selected ? <PreviewPanel userId={selected} navigation={navigation} onChanged={reload} /> : undefined}>
+      aside={wide && selected ? <PreviewPanel userId={selected} navigation={navigation} onChanged={reload} onSkipped={(p) => setSkipped({ id: p.id, name: p.name })} /> : undefined}>
       {header}
       {searchBar}
+      {notice}
       {list}
       <FiltersSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} query={query} onApply={(f) => { setQuery((s) => ({ ...s, ...f, page: 1 })); setFiltersOpen(false); }} />
+      <SuggestionsInfo visible={infoOpen} onClose={() => setInfoOpen(false)} />
     </Screen>
   );
 }
 
-function PreviewPanel({ userId, navigation, onChanged }: { userId: string; navigation: any; onChanged: () => void }) {
+function PreviewPanel({ userId, navigation, onChanged, onSkipped }: { userId: string; navigation: any; onChanged: () => void; onSkipped: (p: Person) => void }) {
   const { data, error, loading, reload } = useLoad(() => People.get(userId), [userId], { onFocus: false });
-  const { bar, menu, dialog } = usePersonActions(data, () => { reload(); onChanged(); }, navigation);
+  const { bar, menu, dialog } = usePersonActions(data, () => { reload(); onChanged(); }, navigation, { onSkipped });
   return (
     <View>
       <Card>
-        {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} /> : data ? (
+        {loading && !data ? <Loading label="Loading profile" /> : error && !data ? <ErrorState title="This profile is not available" message={error} onRetry={reload} /> : data ? (
           <>
             <ProfileDetail p={data} compact headerRight={menu} />
             <View style={{ marginTop: space.lg }}>{bar}</View>
@@ -374,17 +465,76 @@ function ActiveTab({ header, navigation }: { header: React.ReactNode; navigation
             </View>
           )}
           <Pressable onPress={() => setShowClosed((s) => !s)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xl, minHeight: 44 }} accessibilityRole="button" accessibilityState={{ expanded: showClosed }}>
-            <View><Text style={styles.h}>Completed / Closed</Text><Text style={styles.sub}>Past connections that you have closed.</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.h}>Completed / Closed</Text><Text style={styles.sub}>Connections that you or they closed. Their chats have ended for both of you.</Text></View>
             <Text style={styles.link}>{showClosed ? 'Hide' : `View (${data.closed.length})`}</Text>
           </Pressable>
-          {showClosed ? <View style={{ gap: 12, marginTop: space.md }}>{data.closed.map((c) => <PersonLine key={c.id} p={c.person} extra={<Text style={styles.time}>Closed on {formatDate(c.closedAt)}</Text>} right={<StatePill state="closed" />} />)}</View> : null}
+          {showClosed ? (
+            <View style={{ gap: 12, marginTop: space.md }}>
+              {!data.closed.length ? <Text style={styles.sub}>No closed connections.</Text> : null}
+              {data.closed.map((c) => <PersonLine key={c.id} p={c.person} onPress={() => navigation.navigate('PersonProfile', { userId: c.person.id })} extra={<Text style={styles.time}>Closed on {formatDate(c.closedAt)}</Text>} right={<StatePill state="closed" />} />)}
+            </View>
+          ) : null}
         </>
       ) : null}
       <ConfirmDialog visible={!!confirm} title={confirm?.kind === 'pause' ? `Pause your connection with ${confirm?.c.person.name}?` : `Close your connection with ${confirm?.c.person.name}?`}
-        message={confirm?.kind === 'pause' ? 'You can resume at any time. They will see that the connection is paused, not why.' : 'Your chat and journey will end. This is a respectful exit; they will not see a reason.'}
+        message={confirm?.kind === 'pause' ? 'You can resume at any time. They will see that the connection is paused, not why.' : CLOSE_CONNECTION_MESSAGE}
         confirmLabel={confirm?.kind === 'pause' ? 'Pause' : 'Close connection'} destructive={confirm?.kind === 'close'} icon={confirm?.kind === 'pause' ? 'pause' : 'close'} tint={confirm?.kind === 'pause' ? 'amber' : undefined}
         onCancel={() => setConfirm(null)} onConfirm={() => confirm && act(confirm.c, confirm.kind)} />
       {block.dialog}
+    </Screen>
+  );
+}
+
+// ---------------- Saved and Not interested ----------------
+
+type SavedList = 'saved' | 'skipped';
+
+/** The member's own private lists: profiles saved for later, and profiles marked Not interested (with "Show again"). */
+function SavedTab({ header, navigation, list: listParam }: { header: React.ReactNode; navigation: any; list?: string }) {
+  const { wide } = useLayout();
+  const toast = useToast();
+  const list: SavedList = listParam === 'skipped' ? 'skipped' : 'saved';
+  const [pages, setPages] = useState<Record<SavedList, number>>({ saved: 1, skipped: 1 });
+  const page = pages[list];
+  const { data, setData, error, loading, reload, refreshing, refresh } = useLoad(() => (list === 'saved' ? People.bookmarks(page) : People.skips(page)), [list, page]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const saved = list === 'saved';
+
+  const remove = async (p: Person) => {
+    setBusy(p.id);
+    try {
+      if (saved) { await People.bookmark(p.id, false); toast.show(`${p.name} removed from Saved`, 'info'); }
+      else { await People.unskip(p.id); toast.show(`${p.name} can appear in your Discover again`, 'info'); }
+      setData((d) => d && { ...d, items: d.items.filter((x) => x.id !== p.id), total: Math.max(0, d.total - 1) });
+      reload();
+    } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(null); }
+  };
+
+  return (
+    <Screen variant="none" tab refreshing={refreshing} onRefresh={refresh} maxWidth={wide ? 720 : undefined}>
+      {header}
+      <UnderlineTabs value={list} onChange={(l) => navigation.setParams({ list: l })} options={[{ key: 'saved', label: 'Saved' }, { key: 'skipped', label: 'Not interested' }]} style={{ marginBottom: space.lg }} />
+      <Text style={styles.h} accessibilityRole="header">{saved ? 'Saved for later' : 'Not interested'}</Text>
+      <Text style={[styles.sub, { marginBottom: space.md }]}>{saved
+        ? 'Profiles you saved to look at again. Only you can see this list, and nobody is told when you save them.'
+        : 'Profiles you marked Not interested. They stay out of your Discover until you show them again. Only you can see this list, and nobody is told.'}</Text>
+      {loading && !data ? <View accessibilityLabel={saved ? 'Loading saved profiles' : 'Loading skipped profiles'}><SkeletonList rows={4} /></View> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? (
+        <Card>
+          <EmptyState icon={saved ? 'bookmark-outline' : 'eye-off-outline'} tint="blue" title={saved ? 'Nothing saved yet' : 'No skipped profiles'}
+            text={saved ? 'Use the bookmark on a profile to save it for later.' : 'When you mark a profile Not interested, it appears here so you can change your mind.'}
+            action="Explore Discover" onAction={() => navigation.setParams({ tab: 'discover' })} />
+        </Card>
+      ) : (
+        <View style={{ gap: 12 }}>
+          {data.items.map((p) => (
+            <PersonLine key={p.id} p={p} subtitle={p.profession} onPress={() => navigation.navigate('PersonProfile', { userId: p.id })}
+              extra={<Text style={styles.time}>{saved ? `Saved on ${formatDate(p.savedAt)}` : `Marked not interested on ${formatDate(p.skippedAt)}`}</Text>}
+              right={<Button title={saved ? 'Remove' : 'Show again'} variant="outline" size="sm" full={false} loading={busy === p.id} onPress={() => remove(p)}
+                accessibilityLabel={saved ? `Remove ${p.name} from Saved` : `Show ${p.name} in Discover again`} />} />
+          ))}
+          <Pager page={data.page} totalPages={data.totalPages} onChange={(n) => setPages((s) => ({ ...s, [list]: n }))} label={saved ? 'Saved pages' : 'Not interested pages'} />
+        </View>
+      )}
     </Screen>
   );
 }
@@ -401,10 +551,6 @@ const styles = StyleSheet.create({
   filterCountText: { fontFamily: fonts.bold, fontSize: 11, color: '#fff' },
   miniName: { fontFamily: fonts.medium, fontSize: 12, color: colors.text, marginTop: 4 },
   miniAge: { fontFamily: fonts.regular, fontSize: 11, color: colors.muted },
-  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 4 },
-  page: { width: 36, height: 36, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  pageOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  pageText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
   reqCard: { backgroundColor: '#fff', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 14 },
   name: { fontFamily: fonts.semibold, fontSize: 15.5, color: colors.text },
   time: { fontFamily: fonts.regular, fontSize: 12, color: colors.faint },

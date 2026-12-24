@@ -6,27 +6,40 @@ import { useLayout } from '../../hooks/useLayout';
 import { space } from '../../theme';
 import { Button, ButtonRow, Card, ErrorState, IconButton, InfoNote, Loading, Screen, Txt, useToast } from '../../ui';
 import { ProfileDetail } from '../../components/ProfileDetail';
-import { ActionMenu, useBlock } from '../../components/People';
-import { nameAge } from '../../utils/format';
+import { ActionMenu, SkippedNotice, useBlock, useCloseConnection } from '../../components/People';
+import { formatDate, nameAge } from '../../utils/format';
 
-/** Actions for another member, depending on the relationship. */
-export function usePersonActions(p: P | null | undefined, after: () => void, navigation: any) {
+/**
+ * Actions for another member, depending on the relationship. "Not Interested" keeps the profile
+ * open with an Undo; `onSkipped` lets a list (Discover) show its own Undo as well.
+ */
+export function usePersonActions(p: P | null | undefined, after: () => void, navigation: any, { onSkipped }: { onSkipped?: (p: P) => void } = {}) {
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const run = async (key: string, fn: () => Promise<any>, msg?: string) => {
     setBusy(key);
-    try { await fn(); if (msg) toast.show(msg); after(); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(null); }
+    try { await fn(); if (msg) toast.show(msg); after(); return true; } catch (e) { toast.show(errorMessage(e), 'error'); return false; } finally { setBusy(null); }
   };
   const block = useBlock(() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Main'));
-  if (!p) return { bar: null, menu: null, dialog: block.dialog };
+  const close = useCloseConnection(after);
+  const dialog = <>{block.dialog}{close.dialog}</>;
+  if (!p) return { bar: null, menu: null, dialog };
 
   let bar: React.ReactNode = null;
   if (p.relation === 'none' || p.relation === 'closed') {
+    const skip = async () => { if (await run('skip', () => People.skip(p.id))) onSkipped?.(p); };
+    const undo = () => run('unskip', () => People.unskip(p.id), `${p.name} can appear in your Discover again`);
+    const blocked = p.canSendInterest === false;
     bar = (
-      <ButtonRow>
-        <Button title="Not Interested" variant="outline" icon="close" onPress={() => run('skip', () => People.skip(p.id), 'We won\'t show this profile again').then(() => navigation.canGoBack() && navigation.goBack())} loading={busy === 'skip'} />
-        <Button title="Interested" icon="heart" onPress={() => run('send', () => Requests.send(p.id), `Interest sent to ${p.name}`)} loading={busy === 'send'} />
-      </ButtonRow>
+      <View style={{ gap: 10 }}>
+        {p.relation === 'closed' ? <InfoNote icon="close-circle-outline" text={`Your connection with ${p.name} was closed${p.closedAt ? ` on ${formatDate(p.closedAt)}` : ''}. The chat has ended for both of you.`} /> : null}
+        {blocked && p.interestNote ? <InfoNote icon="information-circle-outline" text={p.interestNote} /> : null}
+        {p.skipped && !onSkipped ? <SkippedNotice name={p.name} onUndo={undo} busy={busy === 'unskip'} onOpenList={() => navigation.navigate('Main', { screen: 'Connections', params: { tab: 'saved', list: 'skipped' } })} /> : null}
+        <ButtonRow>
+          {!p.skipped ? <Button title="Not Interested" variant="outline" icon="eye-off-outline" onPress={skip} loading={busy === 'skip'} accessibilityLabel={`Not interested in ${p.name}. Hide from Discover`} /> : null}
+          {!blocked ? <Button title="Interested" icon="heart" onPress={() => run('send', () => Requests.send(p.id), `Interest sent to ${p.name}`)} loading={busy === 'send'} accessibilityLabel={`Express interest in ${p.name}`} /> : null}
+        </ButtonRow>
+      </View>
     );
   } else if (p.relation === 'request_received' && p.requestId) {
     bar = (
@@ -52,12 +65,13 @@ export function usePersonActions(p: P | null | undefined, after: () => void, nav
   }
   const menu = (
     <ActionMenu actions={[
-      { label: p.bookmarked ? 'Remove bookmark' : 'Bookmark', icon: p.bookmarked ? 'bookmark' : 'bookmark-outline', onPress: () => run('bm', () => People.bookmark(p.id, !p.bookmarked), p.bookmarked ? 'Removed from bookmarks' : 'Saved to bookmarks') },
+      { label: p.bookmarked ? 'Remove from Saved' : 'Save for later', icon: p.bookmarked ? 'bookmark' : 'bookmark-outline', onPress: () => run('bm', () => People.bookmark(p.id, !p.bookmarked), p.bookmarked ? 'Removed from Saved' : 'Saved for later. Only you can see your Saved list.') },
+      ...(p.relation === 'connected' && p.connectionId ? [{ label: 'Close connection', icon: 'close-circle-outline' as const, onPress: () => close.ask(p.connectionId!, p.name) }] : []),
       { label: 'Report', icon: 'flag-outline', onPress: () => navigation.navigate('ReportFlow', { userId: p.id, name: p.name }) },
       { label: 'Block', icon: 'ban-outline', danger: true, onPress: () => block.ask(p.id, p.name) },
     ]} />
   );
-  return { bar, menu, dialog: block.dialog };
+  return { bar, menu, dialog };
 }
 
 export default function PersonProfile({ route, navigation }: any) {

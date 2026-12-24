@@ -22,21 +22,64 @@ export const assetUrl = (u?: string | null) => (!u ? undefined : u.startsWith('h
 
 const TOKEN_KEY = 'setu.session';
 let memoryToken: string | null = null;
+/** "Remember me" for the current session: kept after the browser or app closes. */
+let remembered = true;
+/** Changes on every set/clear, so a storage read that finishes late cannot bring back an old token. */
+let generation = 0;
 
+/** Web only: sessionStorage holds a session that should end with the browser session. */
+const browserSession = (): { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void } | null => {
+  if (Platform.OS !== 'web') return null;
+  try { return (globalThis as any).sessionStorage ?? null; } catch { return null; }
+};
+
+/**
+ * Where the session token is kept:
+ *  - remember me on: on this device until sign-out (AsyncStorage; localStorage on the web);
+ *  - remember me off: on the web for this browser session only (sessionStorage), in the apps only
+ *    in memory, so closing the app signs the member out.
+ * Sign-out removes it from every place.
+ */
 export const tokenStore = {
   async get() {
     if (memoryToken) return memoryToken;
-    try { memoryToken = await AsyncStorage.getItem(TOKEN_KEY); } catch { memoryToken = null; }
+    const gen = generation;
+    let saved: string | null = null;
+    let persistent = true;
+    try { saved = await AsyncStorage.getItem(TOKEN_KEY); } catch { saved = null; }
+    if (!saved) {
+      persistent = false;
+      try { saved = browserSession()?.getItem(TOKEN_KEY) ?? null; } catch { saved = null; }
+    }
+    if (gen !== generation) return memoryToken;
+    if (saved) { memoryToken = saved; remembered = persistent; }
     return memoryToken;
   },
-  async set(token: string) {
+  /**
+   * Keeps a session token. Without `remember`, the current session's choice stays, so a new token
+   * (after a password change or email confirmation) is kept the same way as the one it replaces.
+   */
+  async set(token: string, remember: boolean = remembered) {
+    generation += 1;
     memoryToken = token;
-    try { await AsyncStorage.setItem(TOKEN_KEY, token); } catch { /* private mode: keep in memory */ }
+    remembered = remember;
+    if (remember) {
+      try { browserSession()?.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+      try { await AsyncStorage.setItem(TOKEN_KEY, token); } catch { /* private mode: keep in memory */ }
+    } else {
+      try { await AsyncStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+      try { browserSession()?.setItem(TOKEN_KEY, token); } catch { /* keep in memory */ }
+    }
   },
   async clear() {
+    generation += 1;
     memoryToken = null;
+    remembered = true;
+    try { browserSession()?.removeItem(TOKEN_KEY); } catch { /* ignore */ }
     try { await AsyncStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
   },
+  /** The token in use right now (no storage read). */
+  current: () => memoryToken,
 };
 
 export class ApiError extends Error {
@@ -55,7 +98,14 @@ export class ApiError extends Error {
 }
 
 let onUnauthorized: (() => void) | null = null;
+/** Called once when the server ends the session in use (401). Not called for an older token. */
 export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn; };
+
+/** 403 codes meaning the member must confirm their email or finish onboarding (18+) first. */
+export const MEMBER_BLOCK_CODES = ['EMAIL_VERIFICATION_REQUIRED', 'ONBOARDING_REQUIRED', 'AGE_REQUIREMENT'] as const;
+export type MemberBlockCode = (typeof MEMBER_BLOCK_CODES)[number];
+let onMemberBlock: ((code: MemberBlockCode, message: string) => void) | null = null;
+export const setMemberBlockHandler = (fn: (code: MemberBlockCode, message: string) => void) => { onMemberBlock = fn; };
 
 export async function request<T = any>(method: string, path: string, body?: unknown, { timeoutMs = 20000 } = {}): Promise<T> {
   const token = await tokenStore.get();
@@ -86,7 +136,13 @@ export async function request<T = any>(method: string, path: string, body?: unkn
   }
   if (!res.ok) {
     const err = json?.error || {};
-    if (res.status === 401 && token && onUnauthorized) onUnauthorized();
+    // Only for the session still in use: a late answer to a request sent with an older token (for
+    // example from before signing in again) must not sign the member out.
+    const sameSession = !!token && token === tokenStore.current();
+    if (res.status === 401 && sameSession && onUnauthorized) onUnauthorized();
+    if (res.status === 403 && sameSession && onMemberBlock && (MEMBER_BLOCK_CODES as readonly string[]).includes(err.code)) {
+      onMemberBlock(err.code as MemberBlockCode, err.message || '');
+    }
     throw new ApiError(res.status, err.code || 'ERROR', err.message || 'Something went wrong. Please try again.', err.details || []);
   }
   return (json && json.data !== undefined ? json.data : json) as T;

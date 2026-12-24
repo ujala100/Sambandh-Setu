@@ -27,13 +27,18 @@ const SECTION: Record<string, string> = {
 
 const webOnly: any = Platform.OS === 'web' ? { outlineStyle: 'none' } : null;
 
+/** Careers and the hiring console have their own header: the dating shell stays out of the way. */
+const OWN_FRAME = /^(Careers|Console)/;
+
 export function WebShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
+  // Same element tree either way, so the navigator inside never remounts.
+  const bare = OWN_FRAME.test(useCurrentRoute());
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar onMenu={() => setCollapsed((c) => !c)} />
+      {bare ? null : <TopBar onMenu={() => setCollapsed((c) => !c)} />}
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <SideNav collapsed={collapsed} />
+        {bare ? null : <SideNav collapsed={collapsed} />}
         <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
       </View>
     </View>
@@ -78,6 +83,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
               { label: 'My Profile', icon: 'person-outline', on: () => goTab('Profile') },
               { label: 'Settings', icon: 'settings-outline', on: () => go('Settings') },
               { label: 'Help & Support', icon: 'help-circle-outline', on: () => go('Help') },
+              { label: 'Careers at Sambandh', icon: 'briefcase-outline', on: () => go('CareersHome') },
               ...(staff ? [{ label: 'Team console', icon: 'shield-half-outline', on: () => go('Admin') }] : []),
               { label: 'Log out', icon: 'log-out-outline', on: () => go('Logout') },
             ].map((m) => (

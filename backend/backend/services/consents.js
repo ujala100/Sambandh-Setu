@@ -1,0 +1,56 @@
+/**
+ * Consent records: an append-only log of what a member agreed to (or withdrew), when, and which
+ * version of the wording they saw. Rows are never updated; a withdrawal is a new row with
+ * granted = 0. The log is part of "Download my data" and is deleted with the account.
+ *
+ * Versions are labels for the wording in force. Set TERMS_VERSION and PRIVACY_POLICY_VERSION
+ * whenever the published Terms of Service or Privacy Policy change; the other labels change in
+ * code together with the in-app wording they describe.
+ */
+const { getDb, generateId, nowIso } = require("../db");
+const { parseJson } = require("../utils/helpers");
+
+const KINDS = Object.freeze({
+    terms_of_service: "Terms of Service accepted at sign-up",
+    privacy_policy: "Privacy Policy accepted at sign-up",
+    family_access: "Sharing selected profile information with an invited family member",
+    verification_review: "Sambandh Setu team reviewing documents submitted for verification",
+    ai_guide_data: "Information Setu Guide may use and send to the AI service"
+});
+
+const versions = () => ({
+    terms_of_service: process.env.TERMS_VERSION || "2026-12-22",
+    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-22",
+    family_access: "family-access-2026-12",
+    verification_review: "verification-2026-12",
+    ai_guide_data: "ai-guide-2026-12"
+});
+
+/**
+ * Records one consent event. `db` may be a transaction handle.
+ * @param {string} userId
+ * @param {keyof typeof KINDS} kind
+ * @param {{ granted?: boolean, refId?: string|null, details?: object, db?: any }} [opts]
+ */
+const record = async (userId, kind, { granted = true, refId = null, details = {}, db = getDb() } = {}) => {
+    if (!KINDS[kind]) throw new Error(`Unknown consent kind: ${kind}`);
+    await db.prepare(`INSERT INTO consents (id, user_id, kind, version, granted, ref_id, details, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(generateId(), String(userId), kind, versions()[kind], granted ? 1 : 0, refId, JSON.stringify(details), nowIso());
+};
+
+/** Every consent event of a member, oldest first, in the shape used by exports. */
+const list = async (userId) => {
+    const rows = await getDb().prepare("SELECT * FROM consents WHERE user_id = ? ORDER BY created_at, id").all(String(userId));
+    return rows.map((r) => ({
+        kind: r.kind,
+        description: KINDS[r.kind] || r.kind,
+        version: r.version,
+        granted: Boolean(r.granted),
+        refId: r.ref_id || null,
+        details: parseJson(r.details, {}),
+        at: r.created_at
+    }));
+};
+
+module.exports = { KINDS, versions, record, list };

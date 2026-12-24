@@ -56,7 +56,8 @@ export function FAQDetail({ route, navigation }: any) {
   );
 }
 
-const SUPPORT = ['Account & Login', 'Profile & Verification', 'Connections & Chat', 'Setu Guide', 'Privacy & Safety', 'Payments & Billing', 'Other'];
+// Sambandh Setu has no payments, so "Payments & Billing" (still accepted by the API) is not offered.
+const SUPPORT = ['Account & Login', 'Profile & Verification', 'Connections & Chat', 'Setu Guide', 'Privacy & Safety', 'Other'];
 const PROBLEMS = ["Something isn't working", 'App is slow or crashing', 'Problem with my profile', 'Problem with chat or connections', 'Problem with verification', 'Other'];
 
 function TicketForm({ kind, navigation }: { kind: 'support' | 'problem'; navigation: any }) {
@@ -74,7 +75,7 @@ function TicketForm({ kind, navigation }: { kind: 'support' | 'problem'; navigat
     setBusy(true);
     try {
       const r = await Safety.ticket({ kind, category, subject, message: message.trim() });
-      navigation.navigate('Result', { kind, message: `${kind === 'support' ? "We've received your message" : "We've received your report"}. Reference ${r.reference}. We'll reply by email.` });
+      navigation.navigate('Result', { kind, message: `${kind === 'support' ? "We've received your message" : "We've received your report"}. Your reference is ${r.reference}. Replies from our team appear in your notifications in the app.` });
     } catch (e) { setError(errorMessage(e)); toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
   };
   return (
@@ -83,7 +84,7 @@ function TicketForm({ kind, navigation }: { kind: 'support' | 'problem'; navigat
       <SelectField label={kind === 'support' ? 'Support category' : 'Issue type'} required value={category} options={list} onChange={setCategory} placeholder="Select" />
       {kind === 'support' ? <TextField label="Subject" optional value={subject} onChangeText={setSubject} maxLength={120} /> : null}
       <TextField label="Message" required multiline value={message} onChangeText={(t) => setMessage(t.slice(0, 1000))} counter={1000} placeholder={kind === 'support' ? 'How can we help?' : 'What happened? What did you expect?'} />
-      <InfoNote icon="mail-outline" text="We'll reply to the email address on your account." />
+      <InfoNote icon="notifications-outline" text="Replies from our team appear in your notifications in the app, not by email. Never include your password or a one-time code." />
     </SettingsPage>
   );
 }

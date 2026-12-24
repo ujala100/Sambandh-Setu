@@ -25,15 +25,15 @@ const GROUPS: { label: string; icon: IconName; items: Item[] }[] = [
     { key: 'ai', route: 'AIPrivacy', icon: 'hardware-chip-outline', tint: 'blue', title: 'AI & Privacy', subtitle: 'Control what AI can access' },
   ] },
   { label: 'Preferences', icon: 'options-outline', items: [
-    { key: 'notifications', route: 'NotificationSettings', icon: 'notifications-outline', tint: 'amber', title: 'Notifications', subtitle: 'Manage your notification preferences', value: ({ settings }) => settings ? [settings.notifications.push && 'Push', settings.notifications.email && 'Email'].filter(Boolean).join(' + ') || 'Off' : undefined },
+    { key: 'notifications', route: 'NotificationSettings', icon: 'notifications-outline', tint: 'amber', title: 'Notifications', subtitle: 'Manage your notification preferences', value: ({ settings }) => (settings ? (settings.notifications.inApp ? 'In-app' : 'Off') : undefined) },
     { key: 'chat', route: 'ChatSettings', icon: 'chatbox-outline', tint: 'blue', title: 'Chat', subtitle: 'Chat settings and privacy', value: ({ settings }) => settings ? `Read receipts: ${settings.chat.readReceipts ? 'On' : 'Off'}` : undefined },
     { key: 'discovery', route: 'DiscoverySettings', icon: 'compass-outline', tint: 'purple', title: 'Discovery Settings', subtitle: 'Manage how you appear and who you can discover' },
-    { key: 'language', route: 'SettingOption', params: { key: 'language' }, icon: 'globe-outline', tint: 'purple', title: 'Language', subtitle: 'Choose your preferred language', value: () => 'English (India)' },
-    { key: 'appearance', route: 'SettingOption', params: { key: 'appearance' }, icon: 'moon-outline', tint: 'slate', title: 'Appearance', subtitle: 'Light or dark mode', value: ({ settings }) => (settings?.app.appearance === 'dark' ? 'Dark' : settings?.app.appearance === 'system' ? 'System' : 'Light') },
+    // Language and Appearance are not listed: the app is in English with a light theme only, so those choices changed nothing.
   ] },
   { label: 'Support & Legal', icon: 'help-circle-outline', items: [
     { key: 'help', route: 'Help', icon: 'help-circle-outline', tint: 'green', title: 'Help & Support', subtitle: 'FAQs, contact us, and support resources' },
     { key: 'about', route: 'About', icon: 'information-circle-outline', tint: 'purple', title: 'About Sambandh Setu', subtitle: 'Version, terms, privacy policy' },
+    { key: 'careers', route: 'CareersHome', icon: 'briefcase-outline', tint: 'amber', title: 'Careers at Sambandh', subtitle: 'Open roles on the team that builds Sambandh Setu' },
   ] },
 ];
 

@@ -6,9 +6,17 @@
  *  - verifying a code never changes an existing account's password;
  *  - phone numbers are stored as unverified until an SMS provider is configured;
  *  - password resets and "log out everywhere" revoke older sessions (token_version).
+ *  - failed password sign-ins are limited per typed address (services/loginAttempts.js), and an
+ *    unknown address takes as long to refuse as a wrong password;
+ *  - the public code endpoints give the same answer whether or not an account exists.
  */
+const crypto = require("crypto");
+const bcrypt = require("bcryptjs");
 const Users = require("../models/users");
 const Settings = require("../models/settings");
+const LoginAttempts = require("../services/loginAttempts");
+const Safety = require("../services/safety");
+const Consents = require("../services/consents");
 const { issueOtp, consumeOtp } = require("../services/otpService");
 const { isEmailConfigured } = require("../services/mailer");
 const { createToken } = require("../middleware/requireAuth");
@@ -16,7 +24,8 @@ const { meView } = require("../services/views");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 
-const suspended = () => new ApiError(403, "ACCOUNT_SUSPENDED", "This account has been suspended. Please contact Sambandh Setu support.");
+// 403 ACCOUNT_SUSPENDED with the guideline cited and the state of any request for review (services/safety.js).
+const suspended = (user) => Safety.suspendedError(user);
 
 const session = async (user) => {
     const profile = Users.expandProfile(await Users.getProfile(user.id));
@@ -24,8 +33,19 @@ const session = async (user) => {
     return { token: createToken(user), user: meView(user, profile, settings) };
 };
 
+/**
+ * How codes reach people: "email"; "console" (local development only: codes are printed in the API
+ * server log, never returned by the API, and the console provider is refused in production); or
+ * "off" (no email provider, so nothing that needs a code is offered).
+ */
+const emailDelivery = () => {
+    if (!isEmailConfigured()) return "off";
+    return String(process.env.EMAIL_PROVIDER || "").toLowerCase() === "console" ? "console" : "email";
+};
+
 const config = (req, res) => H.ok(res, {
     emailCodes: isEmailConfigured(),
+    emailDelivery: emailDelivery(),
     smsCodes: false,
     googleSignIn: Boolean(process.env.GOOGLE_CLIENT_ID),
     passwordRules: H.PASSWORD_RULES
@@ -42,6 +62,9 @@ const signup = async (req, res) => {
     if (phone && await Users.findByPhone(phone)) throw ApiError.conflict("This mobile number is already linked to another account.");
 
     const user = await Users.createUser({ email, displayName, phone, passwordHash: await Users.hashPassword(password) });
+    // The acceptance is recorded with its time and the version of each document (services/consents.js).
+    await Consents.record(user.id, "terms_of_service");
+    await Consents.record(user.id, "privacy_policy");
 
     // Email confirmation: required when email is configured, otherwise the account starts unconfirmed
     // and the Account page offers to confirm it later.
@@ -70,15 +93,33 @@ const resendEmailCode = async (req, res) => {
     H.ok(res, await issueOtp({ subject: req.user.id, purpose: "signup", target: req.user.email }));
 };
 
+// Checked when no account matches, so an unknown address takes as long to refuse as a wrong password.
+let dummyHash = null;
+const hashToCompare = (user) => {
+    if (user) return user.password_hash;
+    if (!dummyHash) dummyHash = Users.hashPassword(crypto.randomBytes(18).toString("base64url"));
+    return dummyHash;
+};
+
 const login = async (req, res) => {
-    const identifier = H.str(req.body?.identifier ?? req.body?.email, "identifier", { max: 254 });
-    const pass = H.str(req.body?.password, "password", { max: 128 });
-    const user = identifier.includes("@")
-        ? await Users.findByEmail(identifier)
-        : await Users.findByPhone(H.indianPhone(identifier, "identifier"));
-    const valid = user && user.status !== "deleted" && await Users.checkPassword(user, pass);
-    if (!valid) throw ApiError.unauthorized("Incorrect email, mobile number or password");
-    if (user.status === "suspended") throw suspended();
+    const typed = H.str(req.body?.identifier ?? req.body?.email, "identifier", { max: 254 });
+    // Not trimmed: passwords are stored exactly as they were chosen.
+    const pass = req.body?.password;
+    if (typeof pass !== "string" || !pass) throw ApiError.badRequest("Enter your password", [{ field: "password" }]);
+    if (pass.length > 128) throw ApiError.badRequest("password must be at most 128 characters", [{ field: "password" }]);
+    const byEmail = typed.includes("@");
+    const identifier = byEmail ? typed.toLowerCase() : H.indianPhone(typed, "identifier");
+    await LoginAttempts.assertNotLocked(identifier);
+    const found = byEmail ? await Users.findByEmail(identifier) : await Users.findByPhone(identifier);
+    // A mobile number is used to sign in only once it has been verified (SMS is not set up yet).
+    const user = found && found.status !== "deleted" && found.password_hash && (byEmail || found.phone_verified) ? found : null;
+    const matches = await bcrypt.compare(pass, await hashToCompare(user));
+    if (!user || !matches) {
+        await LoginAttempts.recordFailure(identifier);
+        throw ApiError.unauthorized("Incorrect email, mobile number or password");
+    }
+    await LoginAttempts.clearFailures(identifier);
+    if (user.status === "suspended") throw await suspended(user);
     let current = user;
     if (user.status === "deactivated") current = await Users.updateUser(user.id, { status: "active" });
     H.ok(res, { ...(await session(current)), reactivated: user.status === "deactivated" });
@@ -91,7 +132,9 @@ const requestLoginCode = async (req, res) => {
     // Same answer whether or not the account exists.
     if (!isEmailConfigured()) await issueOtp({ subject: "x", purpose: "login", target: email });
     if (user && user.status !== "deleted") {
-        try { await issueOtp({ subject: user.id, purpose: "login", target: email }); } catch (e) { if (e.code === "COOLDOWN_ACTIVE" || e.code === "OTP_LOCKED") throw e; }
+        // A wait between codes or a locked code gives the same answer as an unknown address, so this
+        // endpoint never reveals whether an account exists. An earlier code stays valid until it expires.
+        try { await issueOtp({ subject: user.id, purpose: "login", target: email }); } catch { /* same answer */ }
     }
     H.ok(res, { message: "If an account exists for this email, we have sent a 6-digit code.", resendAfterSeconds: 30 });
 };
@@ -101,19 +144,21 @@ const loginWithCode = async (req, res) => {
     const user = await Users.findByEmail(email);
     if (!user || user.status === "deleted") throw new ApiError(400, "INVALID_OTP", "The code is incorrect or has expired");
     await consumeOtp({ subject: user.id, purpose: "login", code: String(req.body?.code || "") });
-    if (user.status === "suspended") throw suspended();
+    if (user.status === "suspended") throw await suspended(user);
     const updated = await Users.updateUser(user.id, { email_verified: 1, status: user.status === "deactivated" ? "active" : user.status });
+    await LoginAttempts.clearFailures(email);
     H.ok(res, await session(updated));
 };
 
 const forgotPassword = async (req, res) => {
     const email = H.email(req.body?.email);
     if (!isEmailConfigured()) {
-        throw new ApiError(503, "EMAIL_UNAVAILABLE", "Password reset by email is not available yet. Please contact support from the Help page.");
+        throw new ApiError(503, "EMAIL_UNAVAILABLE", "Password reset by email is not available yet. If you are still signed in on another device, go to Settings > Help & Support > Contact Support.");
     }
     const user = await Users.findByEmail(email);
     if (user && user.status !== "deleted") {
-        try { await issueOtp({ subject: user.id, purpose: "reset", target: email }); } catch (e) { if (e.code === "COOLDOWN_ACTIVE" || e.code === "OTP_LOCKED") throw e; }
+        // Same answer whatever happens here (see requestLoginCode).
+        try { await issueOtp({ subject: user.id, purpose: "reset", target: email }); } catch { /* same answer */ }
     }
     H.ok(res, { message: "If an account exists for this email, we have sent a code to reset your password.", resendAfterSeconds: 30 });
 };
@@ -124,13 +169,17 @@ const resetPassword = async (req, res) => {
     const user = await Users.findByEmail(email);
     if (!user || user.status === "deleted") throw new ApiError(400, "INVALID_OTP", "The code is incorrect or has expired");
     await consumeOtp({ subject: user.id, purpose: "reset", code: String(req.body?.code || "") });
-    if (user.status === "suspended") throw suspended();
+    if (user.status === "suspended") throw await suspended(user);
+    // Every existing session stops working (token_version). Resetting signs the member in on this
+    // device, so a deactivated account is reactivated, as with any other sign-in.
     const updated = await Users.updateUser(user.id, {
         password_hash: await Users.hashPassword(newPassword),
         token_version: Number(user.token_version || 0) + 1,
-        email_verified: 1
+        email_verified: 1,
+        status: user.status === "deactivated" ? "active" : user.status
     });
-    H.ok(res, await session(updated));
+    await LoginAttempts.clearFailures(email, user.phone);
+    H.ok(res, { ...(await session(updated)), reactivated: user.status === "deactivated" });
 };
 
 const changePassword = async (req, res) => {

@@ -6,9 +6,14 @@ const { getDb, generateId, nowIso } = require("../db");
 const Users = require("../models/users");
 const Settings = require("../models/settings");
 const Photos = require("../services/photos");
+const Features = require("../services/features");
 const { issueOtp, consumeOtp } = require("../services/otpService");
 const { isEmailConfigured } = require("../services/mailer");
 const { meView } = require("../services/views");
+const Eligibility = require("../services/eligibility");
+const Consents = require("../services/consents");
+const Retention = require("../services/retention");
+const MemberExport = require("../services/memberExport");
 const { session } = require("./authController");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -42,12 +47,8 @@ const updateAccount = async (req, res) => {
     const profileFields = {};
     if (b.fullName !== undefined) userFields.display_name = H.str(b.fullName, "fullName", { min: 2, max: 80 });
     if (b.dateOfBirth !== undefined) {
-        const dob = H.str(b.dateOfBirth, "dateOfBirth", { max: 10 });
-        const age = H.ageFromDob(dob);
-        if (age === null) throw ApiError.badRequest("Enter your date of birth as DD/MM/YYYY", [{ field: "dateOfBirth" }]);
-        if (age < 18) throw ApiError.badRequest("You must be at least 18 years old to use Sambandh Setu", [{ field: "dateOfBirth" }]);
-        if (age > 100) throw ApiError.badRequest("Please check your date of birth", [{ field: "dateOfBirth" }]);
-        profileFields.date_of_birth = dob;
+        // A real date that makes the member 18 or over; it can never be removed or changed to under 18.
+        profileFields.date_of_birth = Eligibility.checkDateOfBirth(H.str(b.dateOfBirth, "dateOfBirth", { max: 10 }));
     }
     if (b.gender !== undefined) profileFields.gender = H.oneOf(b.gender, "gender", GENDERS);
     if (b.maritalStatus !== undefined) profileFields.marital_status = H.oneOf(b.maritalStatus, "maritalStatus", MARITAL);
@@ -102,25 +103,63 @@ const updateProfile = async (req, res) => {
     H.ok(res, { user: await buildMe(req.user) });
 };
 
+/**
+ * With photo pre-review on (feature 'photo_prereview'), a new photo waits for the team: only you
+ * see it, and your current photo stays on your profile until the new one is approved. With it off,
+ * the photo is live at once and is listed in the team's recent-photos queue (moderationController).
+ */
 const uploadPhoto = async (req, res) => {
     const current = await Users.getProfile(req.user.id);
-    const photoId = await Photos.savePhoto(req.user.id, "avatar", req.body?.dataUrl);
-    await Users.updateProfile(req.user.id, { avatar_photo_id: photoId });
+    const preReview = await Features.isEnabled("photo_prereview", req.user);
+    const photoId = await Photos.savePhoto(req.user.id, "avatar", req.body?.dataUrl, { moderationStatus: preReview ? "pending" : "approved" });
+    if (preReview) {
+        await getDb().prepare("UPDATE profiles SET pending_photo_id = ?, updated_at = ? WHERE user_id = ?").run(photoId, nowIso(), req.user.id);
+        if (current?.pending_photo_id) await Photos.deletePhoto(req.user.id, current.pending_photo_id);
+        return H.ok(res, {
+            photoUrl: Photos.signedUrl(photoId), pendingPhotoUrl: Photos.signedUrl(photoId), moderationStatus: "pending",
+            message: "Your new photo is waiting for review. Only you can see it until it is approved."
+        }, 201);
+    }
+    await getDb().prepare("UPDATE profiles SET avatar_photo_id = ?, pending_photo_id = NULL, updated_at = ? WHERE user_id = ?").run(photoId, nowIso(), req.user.id);
     if (current?.avatar_photo_id) await Photos.deletePhoto(req.user.id, current.avatar_photo_id);
-    H.ok(res, { photoUrl: Photos.signedUrl(photoId) }, 201);
+    if (current?.pending_photo_id) await Photos.deletePhoto(req.user.id, current.pending_photo_id);
+    H.ok(res, { photoUrl: Photos.signedUrl(photoId), pendingPhotoUrl: null, moderationStatus: "approved" }, 201);
 };
 
+/** DELETE /me/photo removes your photo and any photo waiting for review; ?pending=true withdraws only the waiting one. */
 const removePhoto = async (req, res) => {
     const current = await Users.getProfile(req.user.id);
-    if (current?.avatar_photo_id) {
+    const onlyPending = req.query?.pending === "true";
+    if (current?.pending_photo_id) {
+        await getDb().prepare("UPDATE profiles SET pending_photo_id = NULL, updated_at = ? WHERE user_id = ?").run(nowIso(), req.user.id);
+        await Photos.deletePhoto(req.user.id, current.pending_photo_id);
+    }
+    if (!onlyPending && current?.avatar_photo_id) {
         await Users.updateProfile(req.user.id, { avatar_photo_id: null });
         await Photos.deletePhoto(req.user.id, current.avatar_photo_id);
     }
-    H.ok(res, { photoUrl: null });
+    const photoId = onlyPending ? current?.avatar_photo_id : null;
+    H.ok(res, { photoUrl: photoId ? Photos.signedUrl(photoId) : null, pendingPhotoUrl: null });
 };
 
 const getSettings = async (req, res) => H.ok(res, { settings: await Settings.getSettings(req.user.id) });
-const updateSettings = async (req, res) => H.ok(res, { settings: await Settings.updateSettings(req.user.id, req.body || {}) });
+const GUIDE_DATA_KEYS = ["accessProfile", "accessPreferences"];
+
+const updateSettings = async (req, res) => {
+    const before = await Settings.getSettings(req.user.id);
+    const settings = await Settings.updateSettings(req.user.id, req.body || {});
+    // Allowing Setu Guide to use profile details is a consent: each change is recorded with its time and version.
+    const changed = GUIDE_DATA_KEYS.filter((k) => before.guide[k] !== settings.guide[k]);
+    if (changed.length) {
+        await Consents.record(req.user.id, "ai_guide_data", {
+            granted: changed.some((k) => settings.guide[k]),
+            details: Object.fromEntries(GUIDE_DATA_KEYS.map((k) => [k, settings.guide[k]]))
+        });
+    }
+    // A shorter Guide history period applies at once.
+    if (before.ai.retention !== settings.ai.retention) await Retention.purgeGuideHistory(req.user.id, settings);
+    H.ok(res, { settings });
+};
 
 const completeOnboarding = async (req, res) => {
     const profile = Users.expandProfile(await Users.getProfile(req.user.id));
@@ -128,6 +167,8 @@ const completeOnboarding = async (req, res) => {
     if (!profile.dateOfBirth) missing.push("date of birth");
     if (!profile.gender) missing.push("gender");
     if (missing.length) throw ApiError.badRequest(`Please add your ${missing.join(" and ")} first`);
+    // Sambandh Setu is for adults: onboarding never completes without a date of birth that makes the member 18 or over.
+    Eligibility.checkDateOfBirth(profile.dateOfBirth);
     const user = await Users.updateUser(req.user.id, { onboarding_completed: 1 });
     H.ok(res, { user: await buildMe(user) });
 };
@@ -166,29 +207,8 @@ const updatePhone = async (req, res) => {
 
 // ----- Data rights -----
 
-const exportData = async (userId) => {
-    const db = getDb();
-    const u = await Users.findById(userId);
-    const all = (sql) => db.prepare(sql).all(String(userId));
-    const strip = ({ data, ...rest }) => rest;
-    return {
-        exportedAt: nowIso(),
-        account: { id: u.id, name: u.display_name, email: u.email, phone: u.phone, createdAt: u.created_at, emailVerified: Boolean(u.email_verified) },
-        profile: Users.expandProfile(await Users.getProfile(userId)),
-        settings: await Settings.getSettings(userId),
-        photos: (await all("SELECT id, kind, mime, created_at FROM photos WHERE user_id = ?")).map(strip),
-        requests: await db.prepare("SELECT id, sender_id, recipient_id, status, message, created_at FROM connection_requests WHERE sender_id = ? OR recipient_id = ?").all(String(userId), String(userId)),
-        connections: await db.prepare("SELECT id, participant_a, participant_b, status, stage, created_at FROM connections WHERE participant_a = ? OR participant_b = ?").all(String(userId), String(userId)),
-        messagesSent: await all("SELECT chat_id, text, created_at FROM messages WHERE sender_id = ?"),
-        reflections: await all("SELECT connection_id, stage, question_key, value, other_text, sharing, updated_at FROM reflection_answers WHERE author_id = ?"),
-        family: (await all("SELECT id, relationship, method, contact, status, permissions, created_at FROM family_members WHERE owner_id = ?")).map((r) => ({ ...r, permissions: H.parseJson(r.permissions, {}) })),
-        verifications: await all("SELECT id, type, doc_type, status, created_at FROM verifications WHERE user_id = ?"),
-        reports: await all("SELECT id, content_type, reason, details, status, created_at FROM reports WHERE reporter_id = ?"),
-        supportTickets: await all("SELECT id, kind, category, subject, message, status, created_at FROM support_tickets WHERE user_id = ?"),
-        guideConversations: await all("SELECT id, title, topic, created_at FROM guide_conversations WHERE user_id = ?"),
-        blocks: await all("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?")
-    };
-};
+/** Everything kept about the member, one section per kind of data (services/memberExport.js). */
+const exportData = (userId) => MemberExport.buildExport(userId);
 
 const downloadData = async (req, res) => {
     await getDb().prepare("INSERT INTO data_requests (id, user_id, status, created_at) VALUES (?, ?, 'ready', ?)").run(generateId(), req.user.id, nowIso());

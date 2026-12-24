@@ -15,9 +15,39 @@ const TEXT = {
     connection_resumed: (n) => ({ title: `${n} resumed your connection`, body: "You can continue your journey together.", target: "connection" }),
     family_accepted: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} accepted your invitation`, body: "They can now view the information you selected.", target: "family" }),
     family_declined: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} declined the invitation`, body: "You can invite them again later.", target: "family" }),
-    report_reviewed: () => ({ title: "Your report has been reviewed", body: "Thank you for helping keep Sambandh Setu safe. Our team has taken appropriate action.", target: "safety" }),
+    report_reviewed: (n, p) => reportReviewed(p),
     support_reply: (n, p) => ({ title: `Support update on ${p.reference || "your request"}`, body: p.reply || "Your support request has been resolved.", target: "support" }),
-    verification_update: (n, p) => ({ title: p.status === "verified" ? "Your verification is complete" : "Your verification needs attention", body: p.status === "verified" ? "A verified badge now shows on your profile." : "Open Verification to see what to do next.", target: "verification" })
+    // Only identity verification shows a badge to other members.
+    verification_update: (n, p) => ({ title: p.status === "verified" ? "Your verification is complete" : "Your verification needs attention", body: p.status !== "verified" ? "Open Verification to see what to do next." : p.type === "identity" || !p.type ? "A person from our team checked your document. A verified badge now shows on your profile." : "A person from our team checked the document you sent.", target: "verification" }),
+    moderation_action: (n, p) => moderationText(p),
+    appeal_decided: (n, p) => appealText(p)
+};
+
+/** The reporter learns whether action was taken, never what it was. */
+const reportReviewed = (p) => {
+    if (p.result === "action_taken") return { title: "We reviewed your report", body: "We reviewed your report and took action under our Community Guidelines. Thank you for telling us.", target: "safety" };
+    if (p.result === "no_violation") return { title: "We reviewed your report", body: "We reviewed your report and didn't find a violation of our Community Guidelines. You can still block this person at any time.", target: "safety" };
+    return { title: "Your report has been reviewed", body: "Thank you for helping keep Sambandh Setu safe.", target: "safety" };
+};
+
+const REVIEW_HINT = "If you think this is a mistake, you can ask for a review.";
+const moderationText = (p) => {
+    const rule = p.guidelineTitle ? `${p.guidelineTitle}: ${p.guidelineText || ""} ` : "";
+    if (p.action === "warning") return { title: `Warning: ${p.guidelineTitle || "Community Guidelines"}`, body: `${p.guidelineText || "Please follow our Community Guidelines."} Breaking the guidelines again can lead to suspension. ${REVIEW_HINT}`, target: "appeal" };
+    const removed = Array.isArray(p.removed) ? p.removed : [];
+    if (p.pending) return { title: "Your new photo wasn't approved", body: `It doesn't follow our Community Guidelines. ${rule}Your profile is otherwise unchanged, and you can upload a different photo. ${REVIEW_HINT}`, target: "appeal" };
+    const what = removed.includes("photo") && removed.includes("bio") ? "your profile photo and introduction" : removed.includes("bio") ? "your profile introduction" : "your profile photo";
+    return { title: `We removed ${what}`, body: `It broke our Community Guidelines. ${rule}${REVIEW_HINT}`, target: "appeal" };
+};
+
+const appealText = (p) => {
+    const reply = p.reply ? ` ${p.reply}` : "";
+    if (p.decision === "overturned") {
+        if (p.type === "suspension") return { title: "Your account has been restored", body: `We reviewed your request and lifted the suspension.${reply}`, target: "appeal" };
+        if (p.type === "warning") return { title: "We removed the warning", body: `We reviewed your request and removed the warning from your account.${reply}`, target: "appeal" };
+        return { title: "We reversed our decision", body: `We reviewed your request and reversed the removal.${p.restored ? " Your photo is back on your profile." : ""}${reply}`, target: "appeal" };
+    }
+    return { title: "We reviewed your request", body: `We reviewed your request and the decision stays in place.${reply}`, target: "appeal" };
 };
 const stageTitle = (key) => J.STAGES.find((s) => s.key === key)?.title || "next";
 
@@ -38,8 +68,10 @@ const listNotifications = async (req, res) => {
 };
 
 const unreadCount = async (req, res) => {
-    const r = await getDb().prepare("SELECT COUNT(*) AS n FROM notifications WHERE recipient_id = ? AND read_at IS NULL").get(req.user.id);
-    H.ok(res, { unread: r.n });
+    // Counted like the list: nothing from a blocked person (either way).
+    const r = await getDb().prepare(`SELECT COUNT(*) AS n FROM notifications WHERE recipient_id = ? AND read_at IS NULL
+        AND (actor_id IS NULL OR (${Access.notBlockedSql("actor_id")}))`).get(req.user.id, req.user.id, req.user.id);
+    H.ok(res, { unread: Number(r.n) });
 };
 
 const markRead = async (req, res) => {

@@ -140,7 +140,16 @@ const createOtpRateLimiter = ({ keyType, windowMs, maxRequests }) => {
             const email = typeof req.body?.email === "string"
                 ? req.body.email.trim().toLowerCase()
                 : "";
-            key = crypto.createHash("sha256").update(email).digest("hex");
+            if (email) {
+                key = crypto.createHash("sha256").update(email).digest("hex");
+            } else if (req.user?.id) {
+                // Signed-in code routes (confirm email, resend, change email, delete) carry no email:
+                // count per member, not in one bucket shared by everyone.
+                key = `user:${req.user.id}`;
+            } else {
+                // Nothing to count by; the per-IP limit still applies.
+                return next();
+            }
         }
 
         for (const [storedKey, data] of requests.entries()) {

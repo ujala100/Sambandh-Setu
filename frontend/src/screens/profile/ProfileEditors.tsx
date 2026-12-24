@@ -26,9 +26,16 @@ export function EditAbout({ navigation }: any) {
   const [bioError, setBioError] = useState<string | null>(null);
   const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
   const photo = async () => {
-    try { const d = await pickImage(); if (!d) return; await MeApi.uploadPhoto(d); await refresh(); toast.show('Photo updated'); } catch (e) { toast.show(errorMessage(e), 'error'); }
+    try {
+      const d = await pickImage(); if (!d) return;
+      const r = await MeApi.uploadPhoto(d); await refresh();
+      toast.show(r.moderationStatus === 'pending' ? 'Photo sent for review' : 'Photo updated');
+    } catch (e) { toast.show(errorMessage(e), 'error'); }
   };
   const removePhoto = async () => { await MeApi.removePhoto(); await refresh(); toast.show('Photo removed', 'info'); };
+  // Photo pre-review: a new photo waits for the team; only you see it until it is approved.
+  const pendingPhoto = user!.pendingPhotoUrl || null;
+  const withdrawPending = async () => { await MeApi.removePhoto(true); await refresh(); toast.show('Photo withdrawn', 'info'); };
   const save = async () => {
     const bioProblem = f.bio.trim() ? validateBio(f.bio) : null;
 if (bioProblem) { setBioError(bioProblem); setError(bioProblem); return; }
@@ -44,7 +51,7 @@ setBusy(true); setError(null);
       <ProfileSection icon="camera-outline" title="Profile photo" subtitle="A clear photo helps people get to know you.">
         <View style={styles.photoRow}>
           <Pressable onPress={photo} accessibilityRole="button" accessibilityLabel="Change photo">
-            {user!.photoUrl ? <Image source={{ uri: assetUrl(user!.photoUrl) }} style={styles.photo} /> : <View style={[styles.photo, styles.noPhoto]}><Ionicons name="camera-outline" size={28} color={colors.primary} /></View>}
+            {pendingPhoto || user!.photoUrl ? <Image source={{ uri: assetUrl(pendingPhoto || user!.photoUrl) }} style={styles.photo} accessibilityLabel={pendingPhoto ? 'Your new photo, waiting for review' : 'Your profile photo'} /> : <View style={[styles.photo, styles.noPhoto]}><Ionicons name="camera-outline" size={28} color={colors.primary} /></View>}
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.h}>Make a good first impression</Text>
@@ -52,7 +59,9 @@ setBusy(true); setError(null);
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 8 }}>
               <TextLink title={user!.photoUrl ? 'Change photo' : 'Add photo'} onPress={photo} />
               {user!.photoUrl ? <TextLink title="Remove" color={colors.dangerStrong} onPress={removePhoto} /> : null}
+              {pendingPhoto ? <TextLink title="Withdraw new photo" color={colors.dangerStrong} onPress={withdrawPending} /> : null}
             </View>
+            {pendingPhoto ? <InfoNote tone="amber" icon="time-outline" title="Waiting for review" text={user!.photoUrl ? 'Only you can see your new photo until our team approves it. Other members still see your current photo.' : 'Only you can see this photo until our team approves it. Other members see no photo for now.'} style={{ marginTop: space.md }} /> : null}
           </View>
         </View>
       </ProfileSection>

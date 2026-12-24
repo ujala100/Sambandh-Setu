@@ -10,7 +10,7 @@ import { maskEmail } from '../../utils/format';
 
 /** "Email Verification Page" (web) / "Verify your number" (app, adapted to email). */
 export default function VerifyEmail() {
-  const { user, startSession, signOut } = useAuth();
+  const { user, startSession, signOut, config } = useAuth();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,11 +39,11 @@ export default function VerifyEmail() {
     <AuthLayout
       heading="One more step towards"
       highlight="meaningful connections."
-      intro="We've sent a verification code to confirm your details. This helps us keep your account safe and secure."
+      intro="We've sent a code to confirm your email address. With a confirmed address you can reset your password if you forget it."
       points={[
-        { icon: 'shield-checkmark', title: 'Safe & Secure', text: 'We verify your details to protect your privacy.' },
-        { icon: 'lock-closed', title: 'Your Information is Private', text: 'Your data is used only for your account and is never shared without your consent.' },
-        { icon: 'people', title: 'A Trusted Community', text: 'Helping individuals build meaningful connections with respect and trust.' },
+        { icon: 'shield-checkmark', title: 'Why We Ask', text: 'Dating features open once your email address is confirmed.' },
+        { icon: 'lock-closed', title: 'How We Use Your Email', text: 'We use it to send you sign-in and password reset codes.' },
+        { icon: 'people', title: 'You Stay in Control', text: 'You choose what other members can see on your profile.' },
       ]}
       mobileTitle="Verify your email"
       mobileSubtitle={`We've sent a 6-digit code to ${maskEmail(user?.email || '')}`}
@@ -58,6 +58,7 @@ export default function VerifyEmail() {
         <Text style={styles.sub}>Didn't receive the code? </Text>
         {cooldown > 0 ? <Text style={[styles.sub, { fontFamily: fonts.semibold }]}>Resend ({`00:${String(cooldown).padStart(2, '0')}`})</Text> : <TextLink title="Resend" size={13.5} onPress={resend} />}
       </View>
+      {config.emailDelivery === 'console' ? <InfoNote tone="amber" icon="code-slash-outline" text="Development mode: no email is sent. The code is printed in the API server log." style={{ marginBottom: space.lg }} /> : null}
       {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.lg }} /> : null}
       <Button title="Verify & Continue" arrow onPress={verify} loading={busy} disabled={code.length !== 6} />
       <TextLink title="Use a different email (sign out)" size={13} style={{ alignSelf: 'center', marginTop: space.lg }} onPress={() => signOut()} />

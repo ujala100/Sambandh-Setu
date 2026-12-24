@@ -1,6 +1,15 @@
 /**
  * One-to-one chats between connected members. A chat exists for every connection; messages can only
  * be sent while the connection is active and neither person has blocked the other.
+ *
+ * Consent: there is no chat without an accepted interest request (the chat is created on accept).
+ * A paused connection is read-only. A closed connection (unmatched) ends the chat for both people:
+ * every chat endpoint answers 410 CHAT_CLOSED. A block makes the chat answer 404, as if it never existed.
+ *
+ * Safety tips (services/safety.js): a message that matches a plain rule (asking for money, gift
+ * cards, crypto or bank details; or, in the sender's first messages, another app, a link or a phone
+ * number) is delivered as usual. The recipient sees a safety tip with it, and the team gets a
+ * low-priority signal naming the rule. Nothing is blocked and no extra message content is stored.
  */
 const { getDb, generateId, nowIso } = require("../db");
 const Users = require("../models/users");
@@ -8,6 +17,7 @@ const Settings = require("../models/settings");
 const Access = require("../services/access");
 const J = require("../services/journey");
 const { notify } = require("../services/notify");
+const Safety = require("../services/safety");
 const { cardFor, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -21,7 +31,32 @@ const loadChat = async (req) => {
     if (!conn || (conn.participant_a !== req.user.id && conn.participant_b !== req.user.id)) throw ApiError.notFound("Chat not found");
     const partnerId = otherId(conn, req.user.id);
     if (await Access.isBlockedEitherWay(req.user.id, partnerId)) throw ApiError.notFound("Chat not found");
+    if (conn.status === "closed") throw new ApiError(410, "CHAT_CLOSED", "This connection was closed, so this chat is no longer available.");
     return { chat, conn, partnerId };
+};
+
+const GENERAL_IDEAS = [
+    "What does a good weekend look like for you?",
+    "What is something you are looking forward to this month?",
+    "Which place would you love to visit one day?",
+    "What made you smile this week?"
+];
+
+/**
+ * Optional conversation ideas from what both people share. The app only shows them: a member can
+ * put one in the message box, edit it and send it themselves. Nothing is ever sent automatically.
+ */
+const conversationIdeas = (sharedInterests, sharedValues) => {
+    const ideas = [];
+    for (const i of sharedInterests.slice(0, 2)) ideas.push(`I see we both enjoy ${String(i).toLowerCase()}. What got you into it?`);
+    for (const v of sharedValues.slice(0, 1)) ideas.push(`We both chose "${v}" as a value. What does it mean to you?`);
+    for (const g of GENERAL_IDEAS) if (ideas.length < 4) ideas.push(g);
+    return ideas;
+};
+
+const sharedOf = (mine, theirs) => {
+    const lower = new Set((mine || []).map((x) => String(x).toLowerCase()));
+    return (theirs || []).filter((x) => lower.has(String(x).toLowerCase()));
 };
 
 const listChats = async (req, res) => {
@@ -66,10 +101,16 @@ const listMessages = async (req, res) => {
     const mySettings = await Settings.getSettings(req.user.id);
     // Read receipts are shown only when both people have them switched on.
     const showRead = partnerSettings.chat.readReceipts && mySettings.chat.readReceipts;
-    const items = rows.reverse().map((m) => ({
-        id: m.id, text: m.text, at: m.created_at, mine: m.sender_id === req.user.id,
-        read: showRead && m.sender_id === req.user.id ? Boolean(m.read_at) : undefined
-    }));
+    const items = rows.reverse().map((m) => {
+        const mine = m.sender_id === req.user.id;
+        // A safety tip for the recipient only; the sender is not told their message matched a rule.
+        const safetyNotice = mine ? null : Safety.noticeFor(m.safety_flags);
+        return {
+            id: m.id, text: m.text, at: m.created_at, mine,
+            read: showRead && mine ? Boolean(m.read_at) : undefined,
+            ...(safetyNotice ? { safetyNotice } : {})
+        };
+    });
     H.ok(res, { items, hasMore: rows.length === limit });
 };
 
@@ -80,8 +121,11 @@ const sendMessage = async (req, res) => {
     const now = nowIso();
     const id = generateId();
     const db = getDb();
-    await db.prepare("INSERT INTO messages (id, chat_id, sender_id, text, created_at) VALUES (?, ?, ?, ?, ?)").run(id, chat.id, req.user.id, text, now);
+    // Rule codes only (for example "money"); a failed check never stops the message.
+    const flags = await Safety.scanChatMessage({ chatId: chat.id, senderId: req.user.id, text }).catch(() => []);
+    await db.prepare("INSERT INTO messages (id, chat_id, sender_id, text, safety_flags, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, chat.id, req.user.id, text, flags.join(","), now);
     await db.prepare("UPDATE chats SET last_message_at = ? WHERE id = ?").run(now, chat.id);
+    if (flags.length) await Safety.recordChatSignal({ chatId: chat.id, senderId: req.user.id, rules: flags }).catch(() => {});
     if (!H.parseJson(chat.muted_by, []).includes(partnerId)) {
         await notify(partnerId, { actorId: req.user.id, type: "message", refId: chat.id });
     }
@@ -109,8 +153,8 @@ const chatProfile = async (req, res) => {
     const person = await cardFor(req.user, partnerId);
     const mine = Users.expandProfile(await Users.getProfile(req.user.id));
     const theirs = Users.expandProfile(await Users.getProfile(partnerId));
-    const lower = new Set((mine.interests || []).map((x) => x.toLowerCase()));
-    const shared = (theirs.interests || []).filter((x) => lower.has(x.toLowerCase()));
+    const shared = sharedOf(mine.interests, theirs.interests);
+    const sharedValues = sharedOf(mine.values, theirs.values);
     const partner = await Users.findById(partnerId);
     const partnerSettings = await Settings.getSettings(partnerId);
     H.ok(res, {
@@ -123,6 +167,9 @@ const chatProfile = async (req, res) => {
         connectedOn: conn.created_at,
         lastActive: partnerSettings.privacy.showOnlineStatus ? partner.last_active_at : null,
         sharedInterests: shared,
+        sharedValues,
+        // Suggestions only, shown while the connection is active; never sent by the app.
+        ideas: conn.status === "active" ? conversationIdeas(shared, sharedValues) : [],
         muted: H.parseJson(chat.muted_by, []).includes(req.user.id)
     });
 };

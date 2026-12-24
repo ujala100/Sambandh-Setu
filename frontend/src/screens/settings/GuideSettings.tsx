@@ -4,7 +4,7 @@ import { Guide, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
-import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Group, InfoNote, ListRow, Loading, ToggleRow, useToast } from '../../ui';
+import { Button, Card, CheckItem, ConfirmDialog, EmptyState, ErrorState, Group, InfoNote, ListRow, Loading, ToggleRow, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
 import { formatDate, formatTime, timeAgo } from '../../utils/format';
 
@@ -14,38 +14,56 @@ function useSetting() {
   return (patch: any) => updateSettings(patch).catch((e) => toast.show(errorMessage(e), 'error'));
 }
 
+/** Shown wherever Setu Guide's replies appear: what kind of answers they are. */
+export const GUIDE_AI_NOTE = 'Setu Guide is an automated (AI) assistant. Its replies are suggestions, not facts about you or anyone else. It never decides for you and never sends anything to anyone for you.';
+
+const RETENTION_LABEL: Record<string, string> = { strict: 'Until deleted', '30d': '30 days', '90d': '90 days' };
+
+const ACCESS = [
+  ['accessProfile', 'Profile information', 'Your interests, values and languages.', 'person-outline', 'blue'],
+  ['accessPreferences', 'Partner preferences', 'A short summary of your basic partner preferences: age range, location, education, profession and marital status.', 'heart-outline', 'amber'],
+] as const;
+
+const ALWAYS_USED = [
+  'What you type, or the topic you pick',
+  'When you ask about a connection: its journey stage, their name as you see it in the app, and the interests on their profile',
+];
+const NEVER_USED = [
+  'Your chats and messages',
+  "Reflect answers, yours or anyone else's",
+  'Photos and verification documents',
+  'Contact details',
+  'Family details, religion, caste, health or income',
+];
+
+// Only settings that change what Setu Guide does are shown. "Use chat context", "Use private
+// reflections", "Journey data", "Sensitive topics" and "Guide tone" were removed: Setu Guide never
+// reads chats or Reflect answers, and the others had no effect. Their stored values do nothing.
 export function GuideSettings({ navigation }: any) {
   const { settings } = useAuth();
   const set = useSetting();
   if (!settings) return null;
   const g = settings.guide;
+  const allowed = ACCESS.filter(([k]) => (g as any)[k]).map(([, t]) => t);
   return (
-    <SettingsPage active="guide" title="Setu Guide" subtitle="Manage your AI companion and get personalised guidance.">
-      <Image source={require('../../../assets/illustrations/guide-robot.png')} style={{ width: 110, height: 100, alignSelf: 'flex-end', marginTop: -70, marginBottom: 8 }} resizeMode="contain" />
+    <SettingsPage active="guide" title="Setu Guide" subtitle="Manage your AI guide and what it may use.">
+      <Image source={require('../../../assets/illustrations/guide-robot.png')} style={{ width: 110, height: 100, alignSelf: 'flex-end', marginTop: -70, marginBottom: 8 }} resizeMode="contain" accessibilityIgnoresInvertColors />
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        <ToggleRow icon="sparkles-outline" tint="purple" title="Setu Guide" description="Your personal guidance companion" value={g.enabled} onChange={(v) => set({ guide: { enabled: v } })} last />
+        <ToggleRow icon="sparkles-outline" tint="purple" title="Setu Guide" description="An AI assistant that suggests questions and next steps for your journey." value={g.enabled} onChange={(v) => set({ guide: { enabled: v } })} last />
       </Card>
       <Group style={{ marginTop: space.lg }}>
-        <ListRow icon="lock-open-outline" tint="blue" title="What Setu Guide can access" subtitle="Profile information, preferences, journey data" onPress={() => navigation.navigate('GuideAccess')} />
+        <ListRow icon="lock-open-outline" tint="blue" title="What Setu Guide can access" subtitle={allowed.length ? `Allowed: ${allowed.join(', ')}` : 'Only what you type. Nothing from your profile.'} onPress={() => navigation.navigate('GuideAccess')} />
         <View style={{ paddingHorizontal: 16 }}>
-          <ToggleRow icon="chatbox-ellipses-outline" tint="green" title="Use chat context" description="Allow Setu Guide to understand your chats for better suggestions" value={g.useChatContext} onChange={(v) => set({ guide: { useChatContext: v } })} />
-          <ToggleRow icon="flash-outline" tint="purple" title="Use private reflections" description="Allow Setu Guide to use your private reflections for guidance" value={g.usePrivateReflections} onChange={(v) => set({ guide: { usePrivateReflections: v } })} />
-          <ToggleRow icon="save-outline" tint="teal" title="Save conversation history" description="Keep your Setu Guide chats so you can read them again" value={g.saveHistory} onChange={(v) => set({ guide: { saveHistory: v } })} last />
+          <ToggleRow icon="save-outline" tint="teal" title="Save conversation history" description="Keep your Setu Guide chats so you can read them again. When off, nothing you ask is stored." value={g.saveHistory} onChange={(v) => set({ guide: { saveHistory: v } })} last />
         </View>
+        <ListRow icon="time-outline" tint="slate" title="History retention" value={RETENTION_LABEL[settings.ai.retention] || 'Until deleted'} onPress={() => navigation.navigate('SettingOption', { key: 'aiRetention' })} />
         <ListRow icon="list-outline" tint="blue" title="AI conversation history" subtitle="View or delete your Setu Guide chats" onPress={() => navigation.navigate('GuideHistory')} />
-        <ListRow icon="warning-outline" tint="purple" title="Sensitive topics" subtitle="Manage AI guidance for sensitive topics" value={g.sensitiveTopics ? 'On' : 'Off'} onPress={() => navigation.navigate('SensitiveTopics')} />
-        <ListRow icon="chatbubbles-outline" tint="amber" title="Guide tone" subtitle="How Setu Guide speaks with you" value={g.tone[0].toUpperCase() + g.tone.slice(1)} onPress={() => navigation.navigate('SettingOption', { key: 'guideTone' })} last />
+        <ListRow icon="warning-outline" tint="purple" title="Sensitive topics" subtitle="How Setu Guide handles religion, health, money and similar topics" onPress={() => navigation.navigate('SensitiveTopics')} last />
       </Group>
-      <InfoNote icon="shield-checkmark" title="Your privacy matters" text="Setu Guide only uses the information you allow. You can change these settings anytime." />
+      <InfoNote icon="sparkles" title="AI suggestions, not facts" text={GUIDE_AI_NOTE} />
     </SettingsPage>
   );
 }
-
-const ACCESS = [
-  ['accessProfile', 'Profile information', 'Basic profile details, interests, lifestyle preferences', 'person-outline', 'blue'],
-  ['accessPreferences', 'Partner preferences', 'Your match preferences', 'heart-outline', 'amber'],
-  ['accessJourney', 'Journey data', 'Onboarding progress, saved preferences, engagement patterns', 'home-outline', 'green'],
-] as const;
 
 export function GuideAccess() {
   const { settings } = useAuth();
@@ -53,16 +71,15 @@ export function GuideAccess() {
   if (!settings) return null;
   const g = settings.guide;
   return (
-    <SettingsPage active="guide" title="What Setu Guide can access" subtitle="By default, all optional access is turned off. You can choose what information to allow.">
+    <SettingsPage active="guide" title="What Setu Guide can access" subtitle="Both options are off until you turn them on. Each change is recorded with the date.">
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
         {ACCESS.map(([k, t, d, icon, tint], i) => <ToggleRow key={k} icon={icon as any} tint={tint as any} title={t} description={d} value={!!(g as any)[k]} onChange={(v) => set({ guide: { [k]: v } })} last={i === ACCESS.length - 1} />)}
       </Card>
-      <Text style={styles.over}>NOT INCLUDED BY DEFAULT</Text>
-      <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        <ToggleRow icon="chatbox-outline" tint="green" title="Chat context" description="Use chats to give better suggestions" value={g.useChatContext} onChange={(v) => set({ guide: { useChatContext: v } })} />
-        <ToggleRow icon="shield-half-outline" tint="purple" title="Private reflections" description="Use your private reflections for guidance" value={g.usePrivateReflections} onChange={(v) => set({ guide: { usePrivateReflections: v } })} last />
-      </Card>
-      <InfoNote text="You can turn each access option on anytime. Setu Guide only uses the information you allow." style={{ marginTop: space.lg }} />
+      <Text style={styles.over} accessibilityRole="header">ALWAYS USED TO ANSWER YOU</Text>
+      <Card>{ALWAYS_USED.map((x) => <CheckItem key={x} tone="blue" text={x} />)}</Card>
+      <Text style={styles.over} accessibilityRole="header">NEVER USED</Text>
+      <Card>{NEVER_USED.map((x) => <CheckItem key={x} tone="red" icon="close-circle-outline" text={x} />)}</Card>
+      <InfoNote text="The details you allow are sent with your message to the service that writes Setu Guide's replies, only to answer you. Setu Guide is told to use only these details and not to guess anything about you or anyone else." style={{ marginTop: space.lg }} />
     </SettingsPage>
   );
 }
@@ -104,11 +121,13 @@ export function GuideConversation({ route, navigation }: any) {
         <View style={{ gap: 12 }}>
           {data.messages.map((m) => (
             <View key={m.id} style={[styles.bubble, m.role === 'user' ? styles.user : styles.guide]}>
+              {m.role === 'guide' ? <Text style={styles.label}>{m.label || 'AI suggestion'}</Text> : null}
               <Text style={[styles.text, m.role === 'user' && { color: '#fff' }]}>{m.text}</Text>
               {m.questions?.length ? <View style={{ marginTop: 8, gap: 4 }}>{m.questions.map((q) => <Text key={q} style={styles.text}>• {q}</Text>)}</View> : null}
               <Text style={[styles.time, m.role === 'user' && { color: '#DCE7FB' }]}>{formatTime(m.at)}</Text>
             </View>
           ))}
+          <InfoNote icon="sparkles" text={data.notice || GUIDE_AI_NOTE} />
         </View>
       ) : null}
       <ConfirmDialog visible={del} destructive icon="trash-outline" title="Delete conversation?" message="This conversation will be permanently deleted." confirmLabel="Delete" onCancel={() => setDel(false)} onConfirm={async () => { await Guide.deleteConversation(id); setDel(false); navigation.navigate('GuideHistory'); }} />
@@ -116,38 +135,37 @@ export function GuideConversation({ route, navigation }: any) {
   );
 }
 
+/** How Setu Guide handles sensitive topics. There is no switch: the rules below always apply. */
 export function SensitiveTopics({ navigation }: any) {
-  const { settings, updateSettings } = useAuth();
-  const [confirm, setConfirm] = useState(false);
-  if (!settings) return null;
-  const on = settings.guide.sensitiveTopics;
   return (
-    <SettingsPage active="guide" title="Sensitive topics" subtitle="By default, guidance on sensitive topics is turned off.">
-      <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        <ToggleRow icon="sparkles-outline" tint="purple" title="Get guidance on sensitive topics" description={on ? 'On' : 'Off by default.'} value={on} onChange={(v) => (v ? setConfirm(true) : updateSettings({ guide: { sensitiveTopics: false } }))} last />
+    <SettingsPage active="guide" title="Sensitive topics" subtitle="Religion, caste, health, money, sexuality and family expectations.">
+      <Card>
+        <CheckItem tone="blue" text="You can ask about these topics. Setu Guide offers general conversation ideas and questions you could ask each other." />
+        <CheckItem tone="blue" text="It is never given anyone's religion, caste, health, sexuality or income, and it is told to use only the details shared with it, without guessing." />
+        <CheckItem tone="blue" text="It never says whether someone is right for you, predicts how a relationship will go, or decides for you." />
+        <CheckItem tone="blue" text="If you mention distress or abuse, it shows helplines first: 112 for emergencies, Tele-MANAS on 14416 and the Women Helpline on 181." />
       </Card>
       <Card padded={false} style={{ marginTop: space.lg }}>
         <ListRow icon="shield-outline" tint="purple" title="What are sensitive topics?" subtitle="Examples and how we handle them" onPress={() => navigation.navigate('Info', { slug: 'sensitive-what' })} />
         <ListRow icon="heart-outline" tint="pink" title="How it works" subtitle="How Setu Guide provides guidance on sensitive topics" onPress={() => navigation.navigate('Info', { slug: 'sensitive-how' })} />
         <ListRow icon="shield-half-outline" tint="amber" title="Safety & support" subtitle="Important information and support resources" onPress={() => navigation.navigate('SafetyResources')} last />
       </Card>
-      <InfoNote icon="shield-checkmark" title="Your privacy is always protected" text="You can choose whether to get guidance on sensitive topics. You can change this setting anytime." style={{ marginTop: space.lg }} />
-      <ConfirmDialog visible={confirm} icon="sparkles-outline" tint="purple" title="Enable guidance on sensitive topics?" message="Setu Guide will offer gentle suggestions when you ask about topics like religion, money, health or family expectations. It never judges or decides for you."
-        confirmLabel="Enable" onCancel={() => setConfirm(false)} onConfirm={async () => { await updateSettings({ guide: { sensitiveTopics: true } }); setConfirm(false); navigation.navigate('Result', { kind: 'sensitive' }); }} />
+      <InfoNote icon="sparkles" text={GUIDE_AI_NOTE} style={{ marginTop: space.lg }} />
     </SettingsPage>
   );
 }
 
+// "Personalised suggestions" and "Help improve Sambandh Setu" were removed: neither changed anything
+// (what Setu Guide may use is set in What Setu Guide can access, and no feedback signals are collected).
 export function AIPrivacy({ navigation }: any) {
   const { settings } = useAuth();
-  const set = useSetting();
   if (!settings) return null;
   return (
-    <SettingsPage active="ai" title="AI & Privacy" subtitle="Control what AI can access, how long it remembers, and how it learns.">
-      <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        <ToggleRow icon="person-outline" tint="blue" title="Personalised suggestions" description="Use the information you allow to tailor Setu Guide's suggestions." value={settings.ai.personalization} onChange={(v) => set({ ai: { personalization: v } })} />
-        <ToggleRow icon="analytics-outline" tint="purple" title="Help improve Sambandh Setu" description="Share anonymous feedback signals about Setu Guide answers. Off by default." value={settings.ai.improveService} onChange={(v) => set({ ai: { improveService: v } })} last />
+    <SettingsPage active="ai" title="AI & Privacy" subtitle="What Setu Guide may use and how long your history is kept.">
+      <Card padded={false}>
+        <ListRow icon="lock-open-outline" tint="blue" title="What Setu Guide can access" subtitle="Choose which profile details it may use" onPress={() => navigation.navigate('GuideAccess')} last />
       </Card>
+      <InfoNote icon="sparkles" title="AI suggestions, not facts" text={GUIDE_AI_NOTE} style={{ marginTop: space.lg }} />
       <Group label="Learn more" style={{ marginTop: space.lg }}>
         <ListRow icon="shield-checkmark-outline" tint="blue" title="Data Usage & Privacy" subtitle="Overview of how AI uses information" onPress={() => navigation.navigate('Info', { slug: 'ai-data-usage' })} />
         <ListRow icon="git-network-outline" tint="purple" title="How Your Data Is Used" onPress={() => navigation.navigate('Info', { slug: 'ai-how-used' })} />
@@ -157,7 +175,7 @@ export function AIPrivacy({ navigation }: any) {
         <ListRow icon="options-outline" tint="amber" title="Your Controls" onPress={() => navigation.navigate('Info', { slug: 'ai-controls' })} last />
       </Group>
       <Card padded={false}>
-        <ListRow icon="time-outline" tint="slate" title="History retention" value={settings.ai.retention === 'strict' ? 'Until deleted' : settings.ai.retention === '30d' ? '30 days' : '90 days'} onPress={() => navigation.navigate('SettingOption', { key: 'aiRetention' })} />
+        <ListRow icon="time-outline" tint="slate" title="History retention" subtitle="Older Setu Guide messages are deleted automatically" value={RETENTION_LABEL[settings.ai.retention] || 'Until deleted'} onPress={() => navigation.navigate('SettingOption', { key: 'aiRetention' })} />
         <ListRow icon="sparkles-outline" tint="purple" title="Setu Guide settings" onPress={() => navigation.navigate('GuideSettings')} last />
       </Card>
     </SettingsPage>
@@ -171,6 +189,7 @@ const styles = StyleSheet.create({
   guide: { alignSelf: 'flex-start', backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border },
   text: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text },
   time: { fontFamily: fonts.regular, fontSize: 11, color: colors.faint, marginTop: 4, alignSelf: 'flex-end' },
+  label: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.3, color: colors.muted, marginBottom: 4 },
 });
 
 export { radius };

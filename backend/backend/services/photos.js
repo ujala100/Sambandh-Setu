@@ -2,6 +2,11 @@
  * Photos are stored in the database (bounded size) and served through short-lived signed URLs,
  * because <img> tags cannot send the session header. A URL is only produced in responses where the
  * viewer is allowed to see the photo. Verification documents are never served.
+ *
+ * Profile photos carry a moderation status (approved / pending / rejected). Only approved photos
+ * become profiles.avatar_photo_id, which is what other members see; a pending photo is referenced
+ * by profiles.pending_photo_id and its link is given only to its owner. Rejected photos are never
+ * served here (the team console reads them directly for appeals).
  */
 const crypto = require("crypto");
 const { getDb, generateId, nowIso } = require("../db");
@@ -44,11 +49,12 @@ const parseDataUrl = (dataUrl) => {
     return { mime: m[1], base64: m[2] };
 };
 
-const savePhoto = async (userId, kind, dataUrl) => {
+/** `moderationStatus`: 'approved' (default; live at once) or 'pending' (waits for the team). */
+const savePhoto = async (userId, kind, dataUrl, { moderationStatus = "approved" } = {}) => {
     const { mime, base64 } = parseDataUrl(dataUrl);
     const id = generateId();
-    await getDb().prepare("INSERT INTO photos (id, user_id, kind, mime, data, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .run(id, String(userId), kind, mime, base64, nowIso());
+    await getDb().prepare("INSERT INTO photos (id, user_id, kind, mime, data, moderation_status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(id, String(userId), kind, mime, base64, moderationStatus === "pending" ? "pending" : "approved", nowIso());
     return id;
 };
 
@@ -60,8 +66,8 @@ const servePhoto = async (req, res) => {
     if (!/^[0-9a-f]{24}$/.test(id) || !verifySignature(id, req.query.exp, req.query.sig)) {
         return res.status(404).json({ error: { code: "NOT_FOUND", message: "Photo not found", details: [] } });
     }
-    const row = await getDb().prepare("SELECT mime, data, kind FROM photos WHERE id = ?").get(id);
-    if (!row || row.kind === "verification" || row.kind === "report") {
+    const row = await getDb().prepare("SELECT mime, data, kind, moderation_status FROM photos WHERE id = ?").get(id);
+    if (!row || row.kind === "verification" || row.kind === "report" || row.moderation_status === "rejected") {
         return res.status(404).json({ error: { code: "NOT_FOUND", message: "Photo not found", details: [] } });
     }
     res.set("Content-Type", row.mime);

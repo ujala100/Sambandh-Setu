@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Verification as V, VerificationApi, errorMessage } from '../../api';
+import { Verification as V, VerificationApi, VerificationRetention, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
-import { Button, Card, CheckItem, ErrorState, InfoNote, ListRow, Loading, RadioRow, ResultView, Screen, StatePill, StepBar, TextField, useToast } from '../../ui';
+import { Button, Card, CheckItem, CheckRow, ErrorState, InfoNote, ListRow, Loading, RadioRow, ResultView, Screen, StatePill, StepBar, TextField, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
 import { formatDate, formatTime } from '../../utils/format';
 import { pickImage } from '../../utils/image';
@@ -15,6 +15,22 @@ const TYPES = {
   professional: { title: 'Professional verification', text: 'Verify your professional information (e.g., education or employment).', icon: 'school-outline', tint: 'purple' },
   additional: { title: 'Additional verification', text: 'Optionally verify more information to build trust.', icon: 'checkmark-done-outline', tint: 'green' },
 } as const;
+
+const DEFAULT_DAYS = 30;
+const statusLabel = (status: string) => (status === 'expired' ? 'Not reviewed in time' : undefined);
+
+/** What is kept and for how long (services/retention.js on the server). */
+function RetentionNote({ retention, style }: { retention?: VerificationRetention; style?: any }) {
+  const days = retention?.photosDeletedAfterDays || DEFAULT_DAYS;
+  return (
+    <Card style={style} accessibilityLabel="What we keep and for how long">
+      <Text style={styles.h} accessibilityRole="header">What we keep and for how long</Text>
+      <CheckItem icon="trash-outline" tone="blue" text={`Document photos are deleted as soon as our team records a decision, and at the latest ${days} days after you upload them.`} />
+      <CheckItem icon="document-text-outline" tone="blue" text="Until you delete your account we keep: the type of check, the document type, the details you typed (such as your name and the last 4 digits of the ID number), the outcome, the reviewer's note and the dates." />
+      <CheckItem icon="eye-off-outline" tone="blue" text="Only team members who review verifications can open your documents. Other members never see them; they only see whether you are verified." />
+    </Card>
+  );
+}
 
 /** Verification (Main): status of each type and entry points. */
 export function Verification({ navigation }: any) {
@@ -29,13 +45,13 @@ export function Verification({ navigation }: any) {
               const v = data[k];
               return (
                 <ListRow key={k} icon={t.icon as any} tint={t.tint as any} title={t.title} subtitle={v ? `${v.docType} · submitted ${formatDate(v.createdAt)}` : t.text}
-                  badge={v ? <StatePill state={v.status} /> : 'recommended' in t ? <StatePill state="x" label="Recommended" /> : undefined}
+                  badge={v ? <StatePill state={v.status} label={statusLabel(v.status)} /> : 'recommended' in t ? <StatePill state="x" label="Recommended" /> : undefined}
                   onPress={() => navigation.navigate('VerificationFlow', { type: k })} last={i === 2} />
               );
             })}
           </Card>
-          <ListRow icon="information-circle-outline" tint="slate" title="About verification" subtitle="What verification means and how your documents are protected" onPress={() => navigation.navigate('Info', { slug: 'about-verification' })} />
-          <InfoNote icon="lock-closed" text="Your documents are encrypted in transit, reviewed only by our team, never shown to other members and deleted when you delete your account." style={{ marginTop: space.md }} />
+          <ListRow icon="information-circle-outline" tint="slate" title="About verification" subtitle="What verification means and how your documents are handled" onPress={() => navigation.navigate('Info', { slug: 'about-verification' })} />
+          <RetentionNote retention={data.retention} style={{ marginTop: space.md }} />
         </>
       ) : null}
     </SettingsPage>
@@ -50,7 +66,11 @@ export function VerificationFlow({ route, navigation }: any) {
   const { user } = useAuth();
   const toast = useToast();
   const { data, reload, loading } = useLoad(() => VerificationApi.status());
-  const existing: V | null = data?.[type] || null;
+  // An expired request (photos deleted before anyone reviewed them) can simply be submitted again.
+  const [restart, setRestart] = useState(false);
+  const existing: V | null = restart ? null : data?.[type] || null;
+  const days = data?.retention?.photosDeletedAfterDays || DEFAULT_DAYS;
+  const [consent, setConsent] = useState(false);
   const [step, setStep] = useState(0);
   const [docType, setDocType] = useState('');
   const [images, setImages] = useState<string[]>([]);
@@ -68,10 +88,22 @@ export function VerificationFlow({ route, navigation }: any) {
     if (existing.status === 'verified') {
       return (
         <Screen variant="none" title="Verified" maxWidth={560} centerContent>
-          <ResultView tone="green" title={type === 'identity' ? 'Identity verified!' : 'Verification complete!'} message="Your verification is complete. This helps build trust in the Sambandh Setu community." primary={{ label: 'Done', onPress: () => navigation.navigate('Verification') }}>
-            <Text style={styles.h}>What this unlocks</Text>
-            <CheckItem text="Verified badge on your profile" /><CheckItem text="More trust from other members" /><CheckItem text="People who only accept verified members can contact you" />
+          <ResultView tone="green" title={type === 'identity' ? 'Identity verified!' : 'Verification complete!'} message="Our team checked your document and verified this part of your profile." primary={{ label: 'Done', onPress: () => navigation.navigate('Verification') }}>
+            <Text style={styles.h}>{type === 'identity' ? 'What this unlocks' : 'What this means'}</Text>
+            {/* The badge and "verified members only" both come from identity verification alone (services/access.js isVerified). */}
+            {type === 'identity'
+              ? <><CheckItem text="Verified badge on your profile" /><CheckItem text="People who only accept verified members can contact you" /></>
+              : <CheckItem text="The outcome is recorded with your verification. The verified badge comes from identity verification only." />}
+            <Text style={[styles.small, { marginTop: 8 }]}>Your document photos have been deleted. We keep the outcome, the document type and the dates.</Text>
           </ResultView>
+        </Screen>
+      );
+    }
+    if (existing.status === 'expired') {
+      return (
+        <Screen variant="none" title="Not reviewed in time" maxWidth={560} centerContent>
+          <ResultView tone="amber" icon="time" title="Not reviewed in time" message={`Our team did not review this request within ${days} days, so its document photos were deleted. You can submit your documents again.`}
+            primary={{ label: 'Submit again', onPress: () => { setRestart(true); setStep(0); } }} secondary={{ label: 'Back to Verification', onPress: () => navigation.navigate('Verification') }} />
         </Screen>
       );
     }
@@ -84,6 +116,7 @@ export function VerificationFlow({ route, navigation }: any) {
               <Text style={[styles.h, { color: colors.danger }]}>{existing.reviewerNote ? 'Reviewer note' : 'Possible reasons'}</Text>
               {existing.reviewerNote ? <Text style={styles.body}>{existing.reviewerNote}</Text> : ['The image is unclear or blurry', 'The document is expired', 'The details do not match', 'The document type is not accepted'].map((r) => <CheckItem key={r} text={r} tone="red" />)}
             </Card>
+            <Text style={[styles.small, { marginTop: 8 }]}>The photos you sent have been deleted. Trying again asks you for new photos.</Text>
           </ResultView>
         </Screen>
       );
@@ -92,14 +125,14 @@ export function VerificationFlow({ route, navigation }: any) {
       <SettingsPage active="verification" title="Verification in progress" subtitle="We're reviewing your information.">
         <Image source={require('../../../assets/illustrations/id-card.png')} style={{ width: 220, height: 130, alignSelf: 'center', marginVertical: space.lg }} resizeMode="contain" />
         <Card>
-          {[['Document uploaded', `${formatDate(existing.createdAt)}, ${formatTime(existing.createdAt)}`, 'done'], ['Under review', 'Our team is verifying your information.', 'current'], ['Verification complete', '', 'todo']].map(([title, sub, state], i) => (
+          {[['Document uploaded', `${formatDate(existing.createdAt)}, ${formatTime(existing.createdAt)}`, 'done'], ['Under review', 'A person from our team will check your document and the details you typed. There is no automatic face or selfie check.', 'current'], ['Verification complete', '', 'todo']].map(([title, sub, state], i) => (
             <View key={title} style={{ flexDirection: 'row', gap: 12, marginBottom: i < 2 ? 16 : 0 }}>
               <Ionicons name={state === 'done' ? 'checkmark-circle' : state === 'current' ? 'radio-button-on' : 'ellipse-outline'} size={22} color={state === 'todo' ? colors.faint : state === 'done' ? colors.navy : colors.primary} />
               <View><Text style={styles.name}>{title}</Text>{sub ? <Text style={styles.small}>{sub}</Text> : null}</View>
             </View>
           ))}
         </Card>
-        <InfoNote text="You'll be notified once your verification is complete. You can continue using the app while we review." style={{ marginTop: space.lg }} />
+        <InfoNote text={`You'll be notified once a team member has reviewed it. You can keep using the app meanwhile. Your document photos are deleted as soon as the decision is made, or after ${days} days if nobody has reviewed them by then.`} style={{ marginTop: space.lg }} />
       </SettingsPage>
     );
   }
@@ -108,13 +141,14 @@ export function VerificationFlow({ route, navigation }: any) {
     try { const d = await pickImage({ square: false, maxSize: 1600 }); if (d) setImages((s) => [...s, d].slice(0, 2)); } catch (e) { toast.show(errorMessage(e), 'error'); }
   };
   const submit = async () => {
+    if (!consent) return setError('Please confirm that our team may review these documents.');
     setBusy(true); setError(null);
     try {
       const d: Record<string, string> = { fullName: details.fullName };
       if (type === 'identity') Object.assign(d, { dateOfBirth: details.dateOfBirth, idLast4: details.idLast4 });
       if (type === 'professional') Object.assign(d, { organisation: details.organisation, role: details.role });
       if (type === 'additional') Object.assign(d, { address: details.address });
-      await VerificationApi.submit({ type, docType, images, details: d });
+      await VerificationApi.submit({ type, docType, images, details: d, consent: true });
       navigation.navigate('Result', { kind: 'verificationSubmitted' });
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
@@ -130,7 +164,7 @@ export function VerificationFlow({ route, navigation }: any) {
   return (
     <SettingsPage active="verification" title={step === 0 ? t.title : steps[step - 1]} subtitle={step === 0 ? 'Verify your details to build trust and have a safer experience on Sambandh Setu.' : undefined}
       onBack={step ? () => setStep(step - 1) : undefined}
-      footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}{step < 3 ? <Button title="Continue" onPress={next} disabled={step === 2 && !images.length} /> : <Button title="Submit for verification" onPress={submit} loading={busy} />}</View>}>
+      footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}{step < 3 ? <Button title="Continue" onPress={next} disabled={step === 2 && !images.length} /> : <Button title="Submit for verification" onPress={submit} loading={busy} disabled={!consent} />}</View>}>
       {step > 0 ? <View style={{ marginBottom: space.lg }}><StepBar step={step} total={3} /></View> : null}
       {step === 0 ? (
         <>
@@ -139,9 +173,10 @@ export function VerificationFlow({ route, navigation }: any) {
           <Text style={[styles.small, { marginBottom: 10 }]}>{type === 'identity' ? 'A government-issued ID such as:' : type === 'professional' ? 'One of these documents:' : 'Any of these documents:'}</Text>
           {docs.map((d) => <CheckItem key={d} text={d} />)}
           <View style={{ marginTop: space.md, gap: 8 }}>
-            <View style={styles.row}><Ionicons name="lock-closed-outline" size={16} color={colors.muted} /><Text style={styles.small}>Your information is secure and will only be used for verification.</Text></View>
-            <View style={styles.row}><Ionicons name="eye-off-outline" size={16} color={colors.muted} /><Text style={styles.small}>It will not be shared with other users.</Text></View>
+            <View style={styles.row}><Ionicons name="person-outline" size={16} color={colors.muted} /><Text style={styles.small}>A member of our team looks at your document. Nothing is approved automatically.</Text></View>
+            <View style={styles.row}><Ionicons name="eye-off-outline" size={16} color={colors.muted} /><Text style={styles.small}>It is used only for this check and never shown to other members.</Text></View>
           </View>
+          <RetentionNote retention={data?.retention} style={{ marginTop: space.lg }} />
         </>
       ) : null}
       {step === 1 ? (
@@ -173,6 +208,9 @@ export function VerificationFlow({ route, navigation }: any) {
           {type === 'professional' ? <><TextField label="Organisation / institution" value={details.organisation} onChangeText={(v) => setDetails((s) => ({ ...s, organisation: v }))} /><TextField label="Role / degree" value={details.role} onChangeText={(v) => setDetails((s) => ({ ...s, role: v }))} /></> : null}
           {type === 'additional' ? <TextField label="City, State" value={details.address} onChangeText={(v) => setDetails((s) => ({ ...s, address: v }))} /> : null}
           <InfoNote text="Make sure the details match your document. Incorrect information may delay verification." />
+          <CheckRow checked={consent} onPress={() => setConsent((c) => !c)} style={{ marginTop: space.md }}
+            label="I agree that the Sambandh Setu team may review these documents to verify my profile."
+            description={`The photos are deleted as soon as a decision is made, and at the latest after ${days} days.`} />
         </>
       ) : null}
     </SettingsPage>

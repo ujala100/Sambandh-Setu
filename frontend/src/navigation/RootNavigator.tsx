@@ -1,10 +1,11 @@
 import React from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
-import { LinkingOptions, NavigationContainer } from '@react-navigation/native';
+import { getPathFromState, getStateFromPath, LinkingOptions, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import * as Linking from 'expo-linking';
 import { useAuth } from '../context/AuthContext';
+import { articlePathForSlug, articleSlugForPath } from '../content/articles';
 import { colors } from '../theme';
 import { useLayout } from '../hooks/useLayout';
 import { WebShell } from '../layout/WebShell';
@@ -16,6 +17,7 @@ import Admin from '../screens/admin/Admin';
 
 import Landing from '../screens/public/Landing';
 import { ForgotPassword, Login, SignUp } from '../screens/public/Auth';
+import AccountAppeal from '../screens/public/AccountAppeal';
 import FamilyInvite from '../screens/public/FamilyInvite';
 import VerifyEmail from '../screens/onboarding/VerifyEmail';
 import { Onboarding, OnboardingDone } from '../screens/onboarding/Onboarding';
@@ -37,9 +39,33 @@ import { Account, ChangeEmail, ChangePassword, ChangePhone, Deactivate, DeleteAc
 import { BlockedUsers, PrivacyVisibility, ProfileSharing, ReportFlow, ReportSafety } from '../screens/settings/Privacy';
 import { FamilyAccess, FamilyAdd, FamilyInviteForm, FamilyMember } from '../screens/settings/FamilyAccess';
 import { Verification, VerificationFlow } from '../screens/settings/Verification';
+import { Appeals } from '../screens/settings/Appeals';
 import { AIPrivacy, GuideAccess, GuideConversation, GuideHistory, GuideSettings, SensitiveTopics } from '../screens/settings/GuideSettings';
 import { ChatSettings, CustomChatPrefs, DiscoverySettings, NotificationSettings } from '../screens/settings/Preferences';
 import { About, ContactSupport, FAQDetail, FAQs, Help, ReportProblem, SafetyResources } from '../screens/settings/Help';
+import { CareersHome } from '../screens/careers/Home';
+import { CareersJobs } from '../screens/careers/Jobs';
+import { CareersRole } from '../screens/careers/Role';
+import { CareersApply } from '../screens/careers/Apply';
+import { CareersPrivacy } from '../screens/careers/Privacy';
+import { CareersForgot, CareersJoin, CareersSignIn, CareersVerify } from '../screens/careers/Auth';
+import { CareersDashboard } from '../screens/careers/Dashboard';
+import { CareersApplication } from '../screens/careers/Application';
+import { CareersInvite } from '../screens/careers/Invite';
+import { ConsoleHome } from '../screens/hiring/Home';
+import { ConsoleRoles } from '../screens/hiring/Roles';
+import { ConsoleRole } from '../screens/hiring/RoleEditor';
+import { ConsoleBoard } from '../screens/hiring/Board';
+import { ConsoleApplications } from '../screens/hiring/Applications';
+import { ConsoleApplication } from '../screens/hiring/Application';
+import { ConsoleInterviews } from '../screens/hiring/Interviews';
+import { ConsoleImports } from '../screens/hiring/Imports';
+import { ConsoleTeam } from '../screens/hiring/Team';
+import { ConsolePartners } from '../screens/hiring/Partners';
+import { ConsoleReports } from '../screens/hiring/Reports';
+import { ConsolePrivacy } from '../screens/hiring/Privacy';
+import { ConsoleAudit } from '../screens/hiring/Audit';
+import { ConsoleSettings } from '../screens/hiring/Settings';
 
 const Stack = createNativeStackNavigator();
 
@@ -56,6 +82,39 @@ const FamilyInviteG = gated(FamilyInvite, 'family_access');
 const VerificationFlowG = gated(VerificationFlow, 'verification');
 const Tab = createBottomTabNavigator();
 
+/**
+ * Careers and the hiring console. Registered outside the dating sign-in branches, so they open the
+ * same way signed in or out; they use their own careers account (src/careers/api.ts).
+ */
+const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path: string; title: string }[] = [
+  { name: 'CareersHome', component: CareersHome, path: 'careers', title: 'Careers · Sambandh Setu' },
+  { name: 'CareersJobs', component: CareersJobs, path: 'careers/jobs', title: 'Open roles · Careers · Sambandh Setu' },
+  { name: 'CareersApply', component: CareersApply, path: 'careers/roles/:slug/apply', title: 'Apply · Careers · Sambandh Setu' },
+  { name: 'CareersRole', component: CareersRole, path: 'careers/roles/:slug', title: 'Role · Careers · Sambandh Setu' },
+  { name: 'CareersPrivacy', component: CareersPrivacy, path: 'careers/privacy', title: 'Candidate privacy notice · Careers · Sambandh Setu' },
+  { name: 'CareersSignIn', component: CareersSignIn, path: 'careers/signin', title: 'Sign in · Careers · Sambandh Setu' },
+  { name: 'CareersJoin', component: CareersJoin, path: 'careers/join', title: 'Create your careers account · Sambandh Setu' },
+  { name: 'CareersForgot', component: CareersForgot, path: 'careers/forgot', title: 'Reset your password · Careers · Sambandh Setu' },
+  { name: 'CareersVerify', component: CareersVerify, path: 'careers/verify', title: 'Confirm your email · Careers · Sambandh Setu' },
+  { name: 'CareersApplication', component: CareersApplication, path: 'careers/me/applications/:id', title: 'Your application · Careers · Sambandh Setu' },
+  { name: 'CareersDashboard', component: CareersDashboard, path: 'careers/me/:tab?', title: 'Your applications · Careers · Sambandh Setu' },
+  { name: 'CareersInvite', component: CareersInvite, path: 'careers/invite/:token', title: 'Hiring team invitation · Sambandh Setu' },
+  { name: 'ConsoleHome', component: ConsoleHome, path: 'careers/console', title: 'Hiring console · Sambandh Setu' },
+  { name: 'ConsoleRoles', component: ConsoleRoles, path: 'careers/console/roles', title: 'Roles · Hiring console' },
+  { name: 'ConsoleRole', component: ConsoleRole, path: 'careers/console/roles/:id/:section?', title: 'Role · Hiring console' },
+  { name: 'ConsoleBoard', component: ConsoleBoard, path: 'careers/console/pipeline/:roleId', title: 'Pipeline · Hiring console' },
+  { name: 'ConsoleApplications', component: ConsoleApplications, path: 'careers/console/applications', title: 'Applications · Hiring console' },
+  { name: 'ConsoleApplication', component: ConsoleApplication, path: 'careers/console/applications/:id', title: 'Application · Hiring console' },
+  { name: 'ConsoleInterviews', component: ConsoleInterviews, path: 'careers/console/interviews', title: 'Interviews · Hiring console' },
+  { name: 'ConsoleImports', component: ConsoleImports, path: 'careers/console/imports/:id?', title: 'Imports · Hiring console' },
+  { name: 'ConsoleTeam', component: ConsoleTeam, path: 'careers/console/team', title: 'Team · Hiring console' },
+  { name: 'ConsolePartners', component: ConsolePartners, path: 'careers/console/partners', title: 'Partners · Hiring console' },
+  { name: 'ConsoleReports', component: ConsoleReports, path: 'careers/console/reports', title: 'Listing reports · Hiring console' },
+  { name: 'ConsolePrivacy', component: ConsolePrivacy, path: 'careers/console/privacy', title: 'Privacy · Hiring console' },
+  { name: 'ConsoleAudit', component: ConsoleAudit, path: 'careers/console/audit', title: 'Audit log · Hiring console' },
+  { name: 'ConsoleSettings', component: ConsoleSettings, path: 'careers/console/settings', title: 'Settings · Hiring console' },
+];
+
 function MainTabs() {
   return (
     <Tab.Navigator tabBar={(p) => <BottomTabBar {...p} />} screenOptions={{ headerShown: false }} backBehavior="history">
@@ -68,14 +127,30 @@ function MainTabs() {
   );
 }
 
+/**
+ * Help and policy pages have stable addresses (/terms, /privacy, /community-guidelines, /safety,
+ * /verification, /support, /help/delete-account, ...: ARTICLE_PATHS in content/articles.ts). They
+ * open the Info screen; the older /info/<slug> addresses keep working, and links show the stable one.
+ */
+const articleToInfoPath = (path: string) => {
+  const slug = articleSlugForPath(path);
+  if (!slug) return path;
+  const query = path.match(/\?[^#]*/)?.[0] || '';
+  return `/info/${slug}${query}`;
+};
+const infoToArticlePath = (path: string) => path.replace(/^\/info\/([^/?#]+)/, (whole, slug: string) => articlePathForSlug(decodeURIComponent(slug)) || whole);
+
 const linking: LinkingOptions<any> = {
-  prefixes: [Linking.createURL('/'), 'https://sambandh-setu-xi.vercel.app'],
+  prefixes: [Linking.createURL('/'), 'https://sambandh.online', 'https://www.sambandh.online', 'https://sambandh-setu-xi.vercel.app'],
+  getStateFromPath: (path, options) => getStateFromPath(articleToInfoPath(path), options),
+  getPathFromState: (state, options) => infoToArticlePath(getPathFromState(state, options)),
   config: {
     screens: {
       Landing: '',
       Login: 'login',
       SignUp: 'signup',
       ForgotPassword: 'forgot-password',
+      AccountAppeal: 'request-review',
       FamilyInvite: 'family/invite/:token',
       Info: 'info/:slug',
       VerifyEmail: 'verify-email',
@@ -120,6 +195,7 @@ const linking: LinkingOptions<any> = {
       BlockedUsers: 'settings/privacy/blocked',
       ReportSafety: 'settings/privacy/report',
       ReportFlow: 'report',
+      Appeals: 'settings/privacy/reviews',
       FamilyAccess: 'settings/family',
       FamilyAdd: 'settings/family/add',
       FamilyInviteForm: 'settings/family/invite/:method',
@@ -145,6 +221,7 @@ const linking: LinkingOptions<any> = {
       About: 'settings/about',
       Logout: 'logout',
       Admin: 'admin/:section?',
+      ...Object.fromEntries(CAREERS_SCREENS.map((s) => [s.name, s.path])),
     },
   },
 };
@@ -161,22 +238,28 @@ function Splash() {
 }
 
 export default function RootNavigator() {
-  const { ready, user, config } = useAuth();
+  const { ready, user, config, block, notice } = useAuth();
   const { wide } = useLayout();
   if (!ready) return <Splash />;
 
-  const needsEmail = !!user && config.emailCodes && !user.emailVerified;
-  const needsOnboarding = !!user && !user.onboardingCompleted;
+  // A 403 from a dating feature (block) also sends the member here, e.g. when the email-code
+  // setting could not be loaded. user.onboardingCompleted is false unless the member is 18 or over.
+  const needsEmail = !!user && !user.emailVerified && (config.emailCodes || block?.code === 'EMAIL_VERIFICATION_REQUIRED');
+  const needsOnboarding = !!user && (!user.onboardingCompleted || block?.code === 'ONBOARDING_REQUIRED' || block?.code === 'AGE_REQUIREMENT');
   const signedIn = !!user && !needsEmail && !needsOnboarding;
+  // After the server ends a session, the first public screen is Login (it shows why).
+  const landing = <Stack.Screen name="Landing" component={Landing} options={{ title: 'Sambandh Setu: Find with purpose. Connect with trust.' }} />;
 
   const stack = (
     <Stack.Navigator screenOptions={screen}>
       {!user ? (
         <>
-          <Stack.Screen name="Landing" component={Landing} options={{ title: 'Sambandh Setu: Find with purpose. Connect with trust.' }} />
+          {notice ? null : landing}
           <Stack.Screen name="Login" component={Login} options={{ title: 'Log in · Sambandh Setu' }} />
+          {notice ? landing : null}
           <Stack.Screen name="SignUp" component={SignUp} options={{ title: 'Create your account · Sambandh Setu' }} />
           <Stack.Screen name="ForgotPassword" component={ForgotPassword} options={{ title: 'Forgot password · Sambandh Setu' }} />
+          <Stack.Screen name="AccountAppeal" component={AccountAppeal} options={{ title: 'Request a review · Sambandh Setu' }} />
         </>
       ) : needsEmail ? (
         <Stack.Screen name="VerifyEmail" component={VerifyEmail} options={{ title: 'Verify your email · Sambandh Setu' }} />
@@ -224,6 +307,7 @@ export default function RootNavigator() {
           <Stack.Screen name="BlockedUsers" component={BlockedUsers} options={{ title: 'Blocked Users' }} />
           <Stack.Screen name="ReportSafety" component={ReportSafety} options={{ title: 'Report & Safety' }} />
           <Stack.Screen name="ReportFlow" component={ReportFlow} options={{ title: 'Report' }} />
+          <Stack.Screen name="Appeals" component={Appeals} options={{ title: 'Requests for review' }} />
           <Stack.Screen name="FamilyAccess" component={FamilyAccessG} options={{ title: 'Family Access' }} />
           <Stack.Screen name="FamilyAdd" component={FamilyAddG} options={{ title: 'Add Family Member' }} />
           <Stack.Screen name="FamilyInviteForm" component={FamilyInviteFormG} options={{ title: 'Invite Family Member' }} />
@@ -253,6 +337,7 @@ export default function RootNavigator() {
       )}
       <Stack.Screen name="FamilyInvite" component={FamilyInviteG} options={{ title: 'Family Access Invitation · Sambandh Setu' }} />
       <Stack.Screen name="Info" component={Info} options={{ title: 'Sambandh Setu' }} />
+      {CAREERS_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}
     </Stack.Navigator>
   );
 

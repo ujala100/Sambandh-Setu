@@ -2,15 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScrollViewInstance } from 'react-native';
-// import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
-import { colors, fonts, radius, shadow, space } from '../../theme';
+import { colors, fonts, radius, shadow } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
-import { Button, LogoMark, Logo, TextLink } from '../../ui';
-import { MarketingHeader } from '../../layout/AuthLayout';
+import { Button, Logo, TextLink } from '../../ui';
+import { MarketingFooter, MarketingHeader } from '../../layout/AuthLayout';
 
 const NATIVE_DRIVER = false;
+/** On the web, section titles are <h2> and card titles <h3> (the page title is the <h1>). */
+const H2: any = Platform.OS === 'web' ? { 'aria-level': 2 } : {};
+const H3: any = Platform.OS === 'web' ? { 'aria-level': 3 } : {};
+/** Decorative parts that screen readers skip. */
+const DECORATIVE: any = { 'aria-hidden': true, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' };
 
 const FEATURES = [
   { icon: 'heart-outline', title: 'Self-Reflection First', text: 'Understand your readiness, values and preferences.' },
@@ -33,36 +37,7 @@ export default function Landing({ navigation, route }: any) {
   return wide ? <WebLanding navigation={navigation} section={route?.params?.section} /> : <Welcome navigation={navigation} />;
 }
 
-// STEP 1: at the top of frontend/src/screens/public/Landing.tsx, change these two imports:
-//
-// import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-// import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-//
-// STEP 2: replace the whole `function Welcome(...) { ... }` block with the function below.
-// It starts at "function Welcome" and ends right before "function WelcomeBrand".
-
-// Needs these two imports at the top of frontend/src/screens/public/Landing.tsx
-// (skip if you already added them last time):
-//
-// import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-// import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-//
-// Replace the whole `function Welcome(...) { ... }` block with the function below.
-// It starts at "function Welcome" and ends right before "function WelcomeBrand".
-
-// Needs these two imports at the top of frontend/src/screens/public/Landing.tsx
-// (keep them if you already added them):
-//
-// import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-// import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-//
-// Replace the whole `function Welcome(...) { ... }` block with the function below.
-// It starts at "function Welcome" and ends right before "function WelcomeBrand".
-//
-// ROOT CAUSE FIXED HERE: the old page style used `flexBasis: width`. React Native Web wraps each
-// page of a paging ScrollView in a column flex View, where flex-basis means HEIGHT, so every page
-// was only about as tall as the screen is wide. pageStyle below has no flexBasis/flexGrow/flexShrink.
-
+/** Phone welcome: four swipeable pages, each ending in sign-up. */
 function Welcome({ navigation }: any) {
   const { width, height } = useLayout();
   const collageWidth = Math.min(350, width - 40);
@@ -73,7 +48,8 @@ function Welcome({ navigation }: any) {
   const { height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const fullH = Math.max(winH - insets.top - insets.bottom, 520);
-  // Width and height only. No flexBasis here.
+  // Width and height only. No flexBasis here: React Native Web wraps each page of a paging
+  // ScrollView in a column flex View, where flex-basis means height, so pages came out too short.
   const pageStyle = { width, height: fullH };
 
   const [showPromptPreview, setShowPromptPreview] = useState(false);
@@ -147,24 +123,29 @@ function Welcome({ navigation }: any) {
                   <Image source={require('../../../assets/illustrations/welcome-photo-right.png')} style={styles.mobilePhotoImage} resizeMode="cover" />
                 </View>
                 <View style={[styles.mobileBadge, styles.mobileBadgeFace]}>
-                  <Text style={styles.mobileBadgeText}>100% Face-Verified</Text>
-                  <Ionicons name="checkmark" size={10} color="#6C3D4A" />
+                  <Text style={styles.mobileBadgeText}>Adults 18+</Text>
                 </View>
                 <View style={[styles.mobileBadge, styles.mobileBadgeAnonymous]}>
-                  <Text style={styles.mobileBadgeText}>Anonymous-First</Text>
-                  <Ionicons name="lock-closed" size={9} color="#315546" />
+                  <Text style={styles.mobileBadgeText}>You choose what shows</Text>
+                  <Ionicons name="eye-off-outline" size={10} color="#315546" />
                 </View>
                 <View style={[styles.mobileBadge, styles.mobileBadgePressure]}>
                   <Text style={styles.mobileBadgeText}>Zero Pressure</Text>
                 </View>
                 <View style={[styles.mobileBadge, styles.mobileBadgePrivacy]}>
-                  <Text style={styles.mobileBadgeText}>DPDP Protected</Text>
+                  <Text style={styles.mobileBadgeText}>Private reflections</Text>
                 </View>
               </View>
               <SwipeToStart onComplete={() => goToPage(1)} />
               <View style={styles.mobileAuthLinks}>
                 <Text style={styles.mobileLogin}>Already have an account?</Text>
                 <TextLink title="Log in" color="#4B7857" size={14} onPress={() => navigation.navigate('Login')} />
+              </View>
+              <View style={styles.mobileLegal} role="navigation" accessibilityLabel="Help and policies">
+                {[['Privacy', 'privacy-policy'], ['Terms', 'terms'], ['Guidelines', 'community-guidelines'], ['Safety', 'safety']].map(([label, slug]) => (
+                  <TextLink key={slug} title={label} color="#3E6B4D" size={12.5} onPress={() => navigation.navigate('Info', { slug })} />
+                ))}
+                <TextLink title="Careers" color="#3E6B4D" size={12.5} onPress={() => navigation.navigate('CareersHome')} />
               </View>
             </View>
           </ScrollView>
@@ -181,36 +162,36 @@ function Welcome({ navigation }: any) {
               <View style={styles.journeyCards}>
                 <View style={[styles.journeyCard, styles.journeyCardMint]}>
                   <View style={styles.journeyCardHeader}>
-                    <Text style={styles.journeyCardTitle}>01 | Verify &amp;{'\n'}Declare Intent</Text>
-                    <View style={styles.journeyIconMint}><Ionicons name="shield-checkmark-outline" size={27} color="#477D68" /></View>
+                    <Text style={styles.journeyCardTitle}>01 | Share{'\n'}Your Intent</Text>
+                    <View style={styles.journeyIconMint}><Ionicons name="compass-outline" size={27} color="#477D68" /></View>
                   </View>
-                  <Text style={styles.journeyCardText}>Facial verification and real marriage intent required.</Text>
+                  <Text style={styles.journeyCardText}>Say what you are looking for. Document verification is optional.</Text>
                 </View>
                 <View style={[styles.journeyCard, styles.journeyCardCream]}>
                   <View style={styles.journeyCardHeader}>
-                    <Text style={styles.journeyCardTitle}>02 | Anonymous-First Chat</Text>
+                    <Text style={styles.journeyCardTitle}>02 | Share at Your Pace</Text>
                     <View style={styles.journeyIconColumn}>
-                      <Ionicons name="person-circle-outline" size={30} color="#AAB4B0" />
-                      <Text style={styles.concealedBadge}>Concealed</Text>
+                      <Ionicons name="person-circle-outline" size={30} color="#7F8C86" />
+                      <Text style={styles.concealedBadge}>Your choice</Text>
                     </View>
                   </View>
-                  <Text style={styles.journeyCardText}>Discuss core values before revealing names or photos.</Text>
+                  <Text style={styles.journeyCardText}>Choose what others see. You can show only your initial and keep photos for connections.</Text>
                 </View>
                 <View style={[styles.journeyCard, styles.journeyCardPink]}>
                   <View style={styles.journeyCardHeader}>
-                    <Text style={styles.journeyCardTitle}>03 | Two-Key{'\n'}Mutual Reveal</Text>
+                    <Text style={styles.journeyCardTitle}>03 | Both{'\n'}Say Yes</Text>
                     <View style={styles.journeyIconPink}><Ionicons name="key-outline" size={27} color={colors.primaryText} /></View>
                   </View>
-                  <Text style={styles.journeyCardText}>Both must turn their keys to reveal identities.</Text>
+                  <Text style={styles.journeyCardText}>A chat opens only when you have both accepted the connection.</Text>
                 </View>
               </View>
               <View style={styles.journeyCards}>
                 <View style={[styles.journeyCard, styles.journeyCardMint, styles.journeyCardTall]}>
                   <View style={styles.journeyCardHeader}>
-                    <Text style={styles.journeyCardTitle}>04 | Reflect with{'\n'}Setu Guide AI</Text>
+                    <Text style={styles.journeyCardTitle}>04 | Reflect, with{'\n'}Setu Guide Ideas</Text>
                     <View style={styles.journeyIconMint}><Ionicons name="leaf-outline" size={25} color="#477D68" /></View>
                   </View>
-                  <Text style={styles.journeyCardText}>Shared life vision &amp; expectations partner reflection.</Text>
+                  <Text style={styles.journeyCardText}>Reflect privately on your shared life vision. Setu Guide, an AI assistant, can suggest questions.</Text>
                   <Pressable
                     onPress={() => setShowPromptPreview((shown) => !shown)}
                     accessibilityRole="button"
@@ -233,15 +214,15 @@ function Welcome({ navigation }: any) {
                     <Text style={styles.journeyCardTitle}>05 | Optional{'\n'}Family Choice</Text>
                     <View style={styles.journeyIconPink}><Ionicons name="people-outline" size={27} color={colors.primaryText} /></View>
                   </View>
-                  <Text style={styles.journeyCardText}>Bring family in on your own terms, only when you both agree.</Text>
+                  <Text style={styles.journeyCardText}>Bring family in on your own terms. You choose what they can see.</Text>
                 </View>
               </View>
               <View style={styles.journeyActions}>
                 <Pressable onPress={signup} accessibilityRole="button" accessibilityLabel="Skip to create account" style={({ pressed }) => [styles.skipButton, pressed && styles.communityButtonPressed]}>
                   <Text style={styles.skipButtonText}>Skip</Text>
                 </Pressable>
-                <Pressable onPress={() => goToPage(2)} accessibilityRole="button" accessibilityLabel="Continue to the compatibility dial" style={({ pressed }) => [styles.communityButton, pressed && styles.communityButtonPressed]}>
-                  <Text style={styles.communityButtonText}>Compatibility Dial</Text>
+                <Pressable onPress={() => goToPage(2)} accessibilityRole="button" accessibilityLabel="Continue to what suggestions are based on" style={({ pressed }) => [styles.communityButton, pressed && styles.communityButtonPressed]}>
+                  <Text style={styles.communityButtonText}>What You Share</Text>
                   <Ionicons name="arrow-forward" size={17} color="#FFFFFF" />
                 </Pressable>
               </View>
@@ -331,8 +312,8 @@ function RotaryNatureScreen({ width, onContinue, onSkip }: { width: number; onCo
         <Circle cx="195" cy="480" r="248" fill="none" stroke="#9BB09A" strokeWidth="0.8" opacity="0.12" />
       </Svg>
       <View style={styles.dialHeading}>
-        <Text style={styles.dialTitle} accessibilityRole="header">The Rotary Nature Dial</Text>
-        <Text style={styles.dialSubtitle}>Explore Alignment · Rotate Dial</Text>
+        <Text style={styles.dialTitle} accessibilityRole="header">See What You Share</Text>
+        <Text style={styles.dialSubtitle}>Values · Family · Interests · Pace</Text>
       </View>
       <View style={styles.dialCanvas}>
         <View style={styles.dialDiagramGroup}>
@@ -376,17 +357,16 @@ function RotaryNatureScreen({ width, onContinue, onSkip }: { width: number; onCo
             <Pressable
               onPress={rotateDial}
               accessibilityRole="button"
-              accessibilityLabel="Rotate the compatibility dial"
+              accessibilityLabel="Rotate the dial"
               style={[styles.dialRotateTarget, { borderRadius: dialSize / 2 }]}
             />
-            <Text style={[styles.dialTag, styles.dialTagTopLeft]}>Deep Thinker</Text>
-            <Text style={[styles.dialTag, styles.dialTagTopRight]}>Family-First</Text>
-            <Text style={[styles.dialTag, styles.dialTagBottomLeft]}>Values Aligned</Text>
-            <Text style={[styles.dialTag, styles.dialTagBottomRight]}>Steady Rhythm</Text>
+            <Text style={[styles.dialTag, styles.dialTagTopLeft]}>Shared values</Text>
+            <Text style={[styles.dialTag, styles.dialTagTopRight]}>Family</Text>
+            <Text style={[styles.dialTag, styles.dialTagBottomLeft]}>Interests</Text>
+            <Text style={[styles.dialTag, styles.dialTagBottomRight]}>Your pace</Text>
           </View>
           <View style={styles.dialScoreRow}>
-            <Text style={styles.dialScoreValue}>94%</Text>
-            <Text style={styles.dialScoreLabel}>Compatibility</Text>
+            <Text style={styles.dialScoreLabel}>Each suggestion shows what you have in common. No scores, no predictions.</Text>
           </View>
         </View>
       </View>
@@ -402,10 +382,10 @@ function RotaryNatureScreen({ width, onContinue, onSkip }: { width: number; onCo
         <Pressable
           onPress={onContinue}
           accessibilityRole="button"
-          accessibilityLabel="Continue to the Two-Key Vault"
+          accessibilityLabel="Continue to how mutual consent works"
           style={({ pressed }) => [styles.dialContinueButton, pressed && styles.dialContinuePressed]}
         >
-          <Text style={styles.dialContinueText}>Continue to Vault</Text>
+          <Text style={styles.dialContinueText}>Continue</Text>
           <Ionicons name="arrow-forward" size={17} color="#315546" />
         </Pressable>
       </View>
@@ -420,11 +400,11 @@ function TwoKeyVaultScreen({ width, height, onContinue, onSkip }: { width: numbe
     <View style={styles.vaultScreen}>
       <ScrollView style={styles.vaultScroll} contentContainerStyle={styles.vaultContent} showsVerticalScrollIndicator={false}>
         <View style={styles.vaultSafetyBadge}>
-          <Ionicons name="shield-checkmark" size={13} color="#A44D5D" />
-          <Text style={styles.vaultSafetyText}>Safety Vault</Text>
+          <Ionicons name="key-outline" size={13} color="#A44D5D" />
+          <Text style={styles.vaultSafetyText}>Mutual consent</Text>
         </View>
         <View style={styles.vaultInstructionGroup}>
-          <Text style={styles.vaultInstruction}>Drag &amp; Turn Key to Reveal</Text>
+          <Text style={styles.vaultInstruction}>Drag your key to turn it</Text>
         </View>
         <View style={[styles.vaultArtwork, { width: artSize, height: artSize }]}>
           <Svg width={artSize} height={artSize} viewBox="0 0 300 300">
@@ -454,10 +434,10 @@ function TwoKeyVaultScreen({ width, height, onContinue, onSkip }: { width: numbe
             <VaultKey side="you" onTurn={() => setYourKeyTurned(true)} />
           </View>
         </View>
-        <Text style={styles.vaultTitle}>The Two-Key{'\n'}Mutual Reveal Vault</Text>
-        <Text style={styles.vaultSubtitle}>Turn Your Key · Mutual Consent Required</Text>
-        <Text style={styles.vaultSubtext}>Both keys must turn to reveal identities</Text>
-        <View style={styles.vaultStatusCard}>
+        <Text style={styles.vaultTitle} accessibilityRole="header">Two Keys,{'\n'}One Decision</Text>
+        <Text style={styles.vaultSubtitle}>Nothing moves forward until you both agree</Text>
+        <Text style={styles.vaultSubtext}>A chat opens only when you have both accepted, and each journey stage is complete only when you both complete it.</Text>
+        <View style={styles.vaultStatusCard} accessible accessibilityLabel={`Example: Aanya and Rohan. You: ${yourKeyTurned ? 'accepted' : 'waiting'}. Rohan: not yet.`}>
           <View style={styles.vaultAvatars}>
             <View style={[styles.vaultAvatar, styles.vaultAvatarOne]}>
               <Ionicons name="person" size={24} color="#AAB6AD" />
@@ -467,15 +447,15 @@ function TwoKeyVaultScreen({ width, height, onContinue, onSkip }: { width: numbe
             </View>
           </View>
           <View style={styles.vaultStatusDetails}>
-            <Text style={styles.vaultNames}>Aanya &amp; Rohan</Text>
+            <Text style={styles.vaultNames}>Example: Aanya &amp; Rohan</Text>
             <View style={styles.vaultStatusRow}>
-              <Ionicons name="lock-closed" size={10} color="#517B62" />
-              <Text style={styles.vaultStatusText}>Your Key: {yourKeyTurned ? 'Turned' : 'Waiting'}</Text>
+              <Ionicons name="key-outline" size={11} color="#517B62" />
+              <Text style={styles.vaultStatusText}>You: {yourKeyTurned ? 'Accepted' : 'Waiting'}</Text>
               {yourKeyTurned && <Ionicons name="checkmark" size={12} color="#517B62" />}
             </View>
             <View style={styles.vaultStatusRow}>
-              <Ionicons name="lock-closed" size={10} color="#A48A5C" />
-              <Text style={styles.vaultStatusText}>Rohan’s Key: Turning...</Text>
+              <Ionicons name="key-outline" size={11} color="#8A7148" />
+              <Text style={styles.vaultStatusText}>Rohan: Not yet</Text>
             </View>
           </View>
         </View>
@@ -542,7 +522,7 @@ function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => vo
     <Animated.View
       {...(side === 'you' ? panResponder.panHandlers : {})}
       accessibilityRole={side === 'you' ? 'button' : undefined}
-      accessibilityLabel={side === 'you' ? 'Drag to turn your key' : 'Rohan’s key'}
+      accessibilityLabel={side === 'you' ? 'Drag to turn your key' : 'Rohan’s key, not turned yet'}
       accessibilityHint={side === 'you' ? 'Drag the key to rotate it.' : undefined}
       style={[
         styles.vaultKey,
@@ -632,6 +612,7 @@ function WebLanding({ navigation, section }: any) {
     else if (section === 'top') scroller.current?.scrollTo({ y: 0, animated: true });
   }, [section]);
   const signup = () => navigation.navigate('SignUp');
+  const { width } = useLayout();
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <MarketingHeader />
@@ -643,13 +624,13 @@ function WebLanding({ navigation, section }: any) {
               <View style={{ flex: 1 }}>
                 <View style={styles.eyebrow}><View style={styles.eyebrowDot} /><Text style={styles.eyebrowText}>A more thoughtful way to find your person</Text></View>
                 <Text style={styles.h1} accessibilityRole="header">Sambandh Setu{'\n'}Find with purpose.{'\n'}Connect with <Text style={styles.h1Accent}>trust.</Text></Text>
-                <Text style={styles.lead}>Sambandh Setu is a relationship platform for individuals who are ready for meaningful, value-aligned connections. From self-reflection to conversations and next steps, we support you with tools, guidance and choices that respect your journey.</Text>
+                <Text style={styles.lead}>Sambandh Setu is a relationship platform for adults (18 and over) who are ready for meaningful, value-aligned connections. From self-reflection to conversations and next steps, we support you with tools, guidance and choices that respect your journey.</Text>
                 <View style={{ flexDirection: 'row', gap: 14, marginTop: 28 }}>
                   <Button title="Start Your Journey" arrow full={false} onPress={signup} style={{ minWidth: 200 }} />
-                  <Button title="Learn More" variant="ghost" icon="play" full={false} onPress={() => scroller.current?.scrollTo({ y: offsets.current.how || 700, animated: true })} style={{ minWidth: 150 }} />
+                  <Button title="Learn More" variant="ghost" icon="arrow-down" full={false} onPress={() => scroller.current?.scrollTo({ y: offsets.current.how || 700, animated: true })} style={{ minWidth: 150 }} />
                 </View>
                 <View style={styles.trust}>
-                  {[['shield-checkmark-outline', 'Safe & Private'], ['person-outline', 'Your Choices'], ['heart-outline', 'Meaningful Connections']].map(([i, t]) => (
+                  {[['eye-outline', 'You choose what others see'], ['people-outline', 'Chat only when you both agree'], ['heart-outline', 'Meaningful connections']].map(([i, t]) => (
                     <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name={i as any} size={16} color={colors.primary} /><Text style={styles.trustText}>{t}</Text></View>
                   ))}
                 </View>
@@ -662,7 +643,7 @@ function WebLanding({ navigation, section }: any) {
               {FEATURES.map((f) => (
                 <View key={f.title} style={styles.feature}>
                   <View style={styles.featureIcon}><Ionicons name={f.icon} size={22} color={colors.primary} /></View>
-                  <Text style={styles.featureTitle}>{f.title}</Text>
+                  <Text style={styles.featureTitle} accessibilityRole="header" {...H3}>{f.title}</Text>
                   <Text style={styles.featureText}>{f.text}</Text>
                 </View>
               ))}
@@ -676,16 +657,16 @@ function WebLanding({ navigation, section }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
               <View style={{ maxWidth: 560 }}>
                 <Text style={styles.kicker}>YOUR JOURNEY</Text>
-                <Text style={styles.h2}>A thoughtful path{'\n'}to meaningful connections</Text>
+                <Text style={styles.h2} accessibilityRole="header" {...H2}>A thoughtful path{'\n'}to meaningful connections</Text>
                 <Text style={styles.body}>From understanding yourself to building a real connection, Sambandh Setu supports you at every stage with the right tools and guidance.</Text>
               </View>
-              <Button title="Explore the journey" variant="outline" arrow full={false} onPress={signup} />
+              <Button title="Get started" variant="outline" arrow full={false} onPress={signup} />
             </View>
             <View style={{ flexDirection: 'row', marginTop: 48 }}>
               {PATH.map((p, i) => (
                 <View key={p.title} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 12 }}>
                   <View style={styles.num}><Text style={styles.numText}>{i + 1}</Text></View>
-                  <Text style={styles.pathTitle}>{p.title}</Text>
+                  <Text style={styles.pathTitle} accessibilityRole="header" {...H3}>{p.title}</Text>
                   <View style={styles.pathIcon}><Ionicons name={p.icon} size={24} color={colors.primary} /></View>
                   <Text style={styles.pathText}>{p.text}</Text>
                 </View>
@@ -697,7 +678,7 @@ function WebLanding({ navigation, section }: any) {
         {/* AI support */}
         <View style={[styles.section, { backgroundColor: colors.bgTint }]} onLayout={mark('approach')}>
           <View style={[styles.wrap, { flexDirection: 'row', gap: 56, alignItems: 'center' }]}>
-            <View style={styles.mock}>
+            <View style={[styles.mock, width < 1200 && { width: 440 }]} {...DECORATIVE}>
               <View style={styles.mockBar}><View style={[styles.mockDot, { backgroundColor: '#F87171' }]} /><View style={[styles.mockDot, { backgroundColor: '#FBBF24' }]} /><View style={[styles.mockDot, { backgroundColor: '#34D399' }]} /></View>
               <View style={{ flexDirection: 'row', flex: 1 }}>
                 <View style={styles.mockSide}>
@@ -715,9 +696,9 @@ function WebLanding({ navigation, section }: any) {
             </View>
             <View style={{ flex: 1 }}>
               <View style={styles.badge}><Text style={styles.badgeText}>AI SUPPORT</Text></View>
-              <Text style={styles.h2}>Guidance when you need it,{'\n'}choices always yours</Text>
-              <Text style={styles.body}>Setu Guide helps you with conversation ideas, an understanding of each stage, and next-step guidance. It does not make judgements or decide for you. You remain in control.</Text>
-              {['Conversation prompts for meaningful discussions', 'Suggestions based on the interests and values you share', 'Guidance on relationship readiness', 'Respects your privacy and personal boundaries'].map((t) => (
+              <Text style={styles.h2} accessibilityRole="header" {...H2}>Guidance when you need it,{'\n'}choices always yours</Text>
+              <Text style={styles.body}>Setu Guide is an AI assistant. It helps you with conversation ideas, an understanding of each stage, and next-step guidance. Its suggestions can be wrong, and it never judges people or decides for you. You remain in control.</Text>
+              {['Conversation prompts for meaningful discussions', 'Suggestions based on the interests and values you share', 'Ideas for the next step at each stage of your journey', 'Uses only the information you allow'].map((t) => (
                 <View key={t} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 14 }}><Ionicons name="checkmark" size={18} color={colors.primary} /><Text style={styles.check}>{t}</Text></View>
               ))}
             </View>
@@ -728,14 +709,14 @@ function WebLanding({ navigation, section }: any) {
         <View style={styles.section}>
           <View style={[styles.wrap, { flexDirection: 'row', gap: 24 }]}>
             {[
-              { img: require('../../../assets/illustrations/starts-with-you.png'), tag: 'READINESS', title: 'It starts with you', text: 'Before meeting others, take time to understand your own values, expectations and readiness. Private reflection helps you ask the right questions and feel more confident in your journey.', cta: 'Explore reflection tools' },
-              { img: require('../../../assets/illustrations/beyond-usual.png'), tag: 'CONVERSATIONS', title: 'Go beyond the usual', text: "Move past surface-level chats with guided conversation prompts designed to help you understand each other's values, perspectives and life goals.", cta: 'See example conversations' },
+              { img: require('../../../assets/illustrations/starts-with-you.png'), tag: 'READINESS', title: 'It starts with you', text: 'Before meeting others, take time to understand your own values, expectations and readiness. Private reflection helps you ask the right questions and feel more confident in your journey.', cta: 'Create your profile' },
+              { img: require('../../../assets/illustrations/beyond-usual.png'), tag: 'CONVERSATIONS', title: 'Go beyond the usual', text: "Move past surface-level chats with guided conversation prompts designed to help you understand each other's values, perspectives and life goals.", cta: 'Get started' },
             ].map((c) => (
               <View key={c.title} style={styles.bigCard}>
-                <Image source={c.img} style={{ width: 170, height: 170, borderRadius: 16 }} resizeMode="cover" accessibilityIgnoresInvertColors />
+                <Image source={c.img} style={{ width: 170, height: 170, borderRadius: 16 }} resizeMode="cover" accessibilityIgnoresInvertColors {...DECORATIVE} />
                 <View style={{ flex: 1 }}>
                   <View style={[styles.badge, { alignSelf: 'flex-start' }]}><Text style={styles.badgeText}>{c.tag}</Text></View>
-                  <Text style={styles.cardTitle}>{c.title}</Text>
+                  <Text style={styles.cardTitle} accessibilityRole="header" {...H3}>{c.title}</Text>
                   <Text style={styles.cardText}>{c.text}</Text>
                   <TextLink title={c.cta} arrow onPress={signup} style={{ marginTop: 8 }} />
                 </View>
@@ -748,16 +729,16 @@ function WebLanding({ navigation, section }: any) {
         <View style={[styles.section, { paddingTop: 0 }]} onLayout={mark('about')}>
           <View style={[styles.wrap, { flexDirection: 'row', gap: 24 }]}>
             {[
-              { icon: 'lock-closed-outline', tag: 'PRIVACY & SAFETY', title: 'Your privacy, our priority', text: 'You decide who sees your profile and what they see. Private reflections stay private. You can pause, hide or take a break anytime.', cta: 'Read our Privacy Policy', slug: 'privacy-policy' },
-              { icon: 'shield-checkmark-outline', tag: 'TRUST', title: 'Verified by people, not guesses', text: 'Identity and professional documents are checked by our team, never shown to other members, and deleted when you delete your account.', cta: 'About verification', slug: 'about-verification' },
-              { icon: 'people-outline', tag: 'COMMUNITY', title: 'Respect is the rule', text: 'Clear community guidelines, block and report on every profile, and a team that reviews every report.', cta: 'Community Guidelines', slug: 'community-guidelines' },
+              { icon: 'lock-closed-outline', tag: 'PRIVACY', title: 'You decide what others see', text: 'You choose who sees your profile and what they see. Private reflections stay private unless you share them. You can pause, hide or take a break anytime.', cta: 'Read our Privacy Policy', slug: 'privacy-policy' },
+              { icon: 'shield-checkmark-outline', tag: 'VERIFICATION', title: 'Verification, explained', text: 'Verification is optional. Our team looks at the document photos you upload. They are never shown to other members and are deleted once a decision is made.', cta: 'About verification', slug: 'about-verification' },
+              { icon: 'people-outline', tag: 'COMMUNITY', title: 'Respect is the rule', text: 'Clear community guidelines, and block and report on every profile. Reports go to our team with the most serious first, and a person decides what happens.', cta: 'Community Guidelines', slug: 'community-guidelines' },
             ].map((c) => (
               <View key={c.title} style={styles.principle}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={styles.featureIconSm}><Ionicons name={c.icon as any} size={18} color={colors.primary} /></View>
                   <Text style={styles.kickerSm}>{c.tag}</Text>
                 </View>
-                <Text style={[styles.cardTitle, { fontSize: 19 }]}>{c.title}</Text>
+                <Text style={[styles.cardTitle, { fontSize: 19 }]} accessibilityRole="header" {...H3}>{c.title}</Text>
                 <Text style={styles.cardText}>{c.text}</Text>
                 <TextLink title={c.cta} arrow size={13} onPress={() => navigation.navigate('Info', { slug: c.slug })} style={{ marginTop: 6 }} />
               </View>
@@ -769,29 +750,14 @@ function WebLanding({ navigation, section }: any) {
         <View style={[styles.section, { paddingTop: 0 }]}>
           <View style={[styles.wrap, styles.cta]}>
             <View>
-              <Text style={[styles.h2, { fontSize: 30, marginTop: 0 }]}>Ready to begin your journey?</Text>
+              <Text style={[styles.h2, { fontSize: 30, marginTop: 0 }]} accessibilityRole="header" {...H2}>Ready to begin your journey?</Text>
               <Text style={styles.body}>Take the first step towards a meaningful connection.</Text>
             </View>
             <Button title="Create your Profile" arrow full={false} onPress={signup} style={{ minWidth: 210 }} />
           </View>
         </View>
 
-        <View style={styles.footer}>
-          <View style={[styles.wrap, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <LogoMark size={30} />
-              <View>
-                <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.text }}>Sambandh Setu</Text>
-                <Text style={styles.muted}>© {new Date().getFullYear()} Sambandh Setu. Find with purpose. Connect with trust.</Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 24 }}>
-              {[['Privacy Policy', 'privacy-policy'], ['Terms of Service', 'terms'], ['Community Guidelines', 'community-guidelines'], ['About', 'about']].map(([t, slug]) => (
-                <Pressable key={t} onPress={() => navigation.navigate('Info', { slug })} accessibilityRole="link"><Text style={styles.footLink}>{t}</Text></Pressable>
-              ))}
-            </View>
-          </View>
-        </View>
+        <MarketingFooter />
       </ScrollView>
     </View>
   );
@@ -806,7 +772,7 @@ const styles = StyleSheet.create({
   mobileCollage: { width: '100%' as any, maxWidth: 350, alignSelf: 'center', position: 'relative', marginTop: 2 },
   journeyHeading: { alignItems: 'center', marginBottom: 14, marginTop: 8 },
   journeyTitle: { fontFamily: fonts.display, fontSize: 17, lineHeight: 23, color: '#253C32', textAlign: 'center' },
-  journeySubtitle: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 15, color: '#52635B', textAlign: 'center', marginTop: 2 },
+  journeySubtitle: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: '#52635B', textAlign: 'center', marginTop: 2 },
   journeyCards: { gap: 7, paddingHorizontal: 2 },
   journeyCard: { borderWidth: 1, borderColor: 'rgba(40, 76, 62, 0.13)', borderRadius: 14, padding: 12, shadowColor: '#28392F', shadowOpacity: 0.15, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   journeyCardMint: { backgroundColor: '#DCEDE3', transform: [{ rotate: '-1.8deg' }, { translateX: -1 }] },
@@ -816,33 +782,32 @@ const styles = StyleSheet.create({
   journeyCardFamily: { paddingVertical: 14, transform: [{ rotate: '1.5deg' }, { translateX: 1 }] },
   journeyCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   journeyCardTitle: { flex: 1, fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: '#26392F' },
-  journeyCardText: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, color: '#394A41', marginTop: 5 },
+  journeyCardText: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16, color: '#394A41', marginTop: 5 },
   journeyIconMint: { width: 38, height: 38, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.5)', alignItems: 'center', justifyContent: 'center' },
   journeyIconPink: { width: 38, height: 38, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.48)', alignItems: 'center', justifyContent: 'center' },
   journeyIconColumn: { alignItems: 'center', justifyContent: 'center', minWidth: 48, gap: 1 },
-  concealedBadge: { fontFamily: fonts.medium, fontSize: 7, color: '#FFFFFF', backgroundColor: '#335C4C', borderRadius: 5, paddingHorizontal: 5, paddingVertical: 2 },
-  previewButton: { height: 25, borderWidth: 1, borderColor: '#B7CBBE', borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 9, backgroundColor: 'rgba(255,255,255,0.25)' },
-  previewButtonText: { fontFamily: fonts.medium, fontSize: 9, color: '#425C4D' },
-  promptPreview: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 14, fontStyle: 'italic', color: '#3E584B', marginTop: 9 },
+  concealedBadge: { fontFamily: fonts.medium, fontSize: 9, color: '#FFFFFF', backgroundColor: '#335C4C', borderRadius: 5, paddingHorizontal: 5, paddingVertical: 2 },
+  previewButton: { minHeight: 32, borderWidth: 1, borderColor: '#B7CBBE', borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 9, backgroundColor: 'rgba(255,255,255,0.25)' },
+  previewButtonText: { fontFamily: fonts.medium, fontSize: 11, color: '#425C4D' },
+  promptPreview: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, fontStyle: 'italic', color: '#3E584B', marginTop: 9 },
   journeyActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
   communityButton: { flex: 1, height: 42, borderRadius: 22, backgroundColor: '#0E5944', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, ...shadow.card },
   communityButtonPressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
-  communityButtonText: { fontFamily: fonts.semibold, fontSize: 11, color: '#FFFFFF' },
+  communityButtonText: { fontFamily: fonts.semibold, fontSize: 12.5, color: '#FFFFFF' },
   skipButton: { width: 76, height: 42, borderRadius: 22, borderWidth: 1.5, borderColor: '#0E5944', backgroundColor: '#F8F5E9', alignItems: 'center', justifyContent: 'center' },
-  skipButtonText: { fontFamily: fonts.semibold, fontSize: 11, color: '#0E5944' },
+  skipButtonText: { fontFamily: fonts.semibold, fontSize: 12.5, color: '#0E5944' },
   dialScreen: { flex: 1, backgroundColor: '#0D4338', alignItems: 'center', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 42, overflow: 'hidden' },
   dialHeading: { alignItems: 'center', marginTop: 4 },
   dialTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 27, color: '#F6F1E5', textAlign: 'center' },
-  dialSubtitle: { fontFamily: fonts.regular, fontSize: 10, lineHeight: 15, color: '#D5DED3', textAlign: 'center', marginTop: 1 },
+  dialSubtitle: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: '#D5DED3', textAlign: 'center', marginTop: 1 },
   dialCanvas: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
   dialDiagramGroup: { alignItems: 'center' },
-  dialScoreRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6, marginTop: 8 },
-  dialScoreValue: { fontFamily: fonts.display, fontSize: 18, lineHeight: 22, color: '#F6F1E5' },
-  dialScoreLabel: { fontFamily: fonts.medium, fontSize: 12, color: '#D5DED3' },
+  dialScoreRow: { maxWidth: 300, marginTop: 14, paddingHorizontal: 8 },
+  dialScoreLabel: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: '#E3EAE1', textAlign: 'center' },
   dialOuter: { position: 'relative', alignItems: 'center', justifyContent: 'center', backgroundColor: '#174D41', borderWidth: 3, borderColor: '#C4B07D', shadowColor: '#031E19', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 8, overflow: 'visible' },
   dialTickLayer: { position: 'absolute', top: 0, left: 0 },
   dialRotateTarget: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  dialTag: { position: 'absolute', overflow: 'hidden', borderRadius: 12, backgroundColor: '#B65F70', paddingHorizontal: 8, paddingVertical: 4, color: '#FFF8F0', fontFamily: fonts.medium, fontSize: 8, lineHeight: 10, zIndex: 5 },
+  dialTag: { position: 'absolute', overflow: 'hidden', borderRadius: 12, backgroundColor: '#9C4859', paddingHorizontal: 8, paddingVertical: 4, color: '#FFF8F0', fontFamily: fonts.medium, fontSize: 10, lineHeight: 12, zIndex: 5 },
   dialTagTopLeft: { top: '18%' as any, left: '-3%' as any, transform: [{ rotate: '-27deg' }] },
   dialTagTopRight: { top: '18%' as any, right: '-3%' as any, transform: [{ rotate: '27deg' }] },
   dialTagBottomLeft: { bottom: '17%' as any, left: '-5%' as any, transform: [{ rotate: '20deg' }] },
@@ -857,24 +822,24 @@ const styles = StyleSheet.create({
   vaultScroll: { flex: 1, width: '100%' as any },
   vaultContent: { flexGrow: 1, width: '100%' as any, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 4, paddingBottom: 36 },
   vaultSafetyBadge: { alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, backgroundColor: '#FFFDF7', borderWidth: 1, borderColor: '#E8DDD0' },
-  vaultSafetyText: { fontFamily: fonts.medium, fontSize: 10, color: '#765F50' },
+  vaultSafetyText: { fontFamily: fonts.medium, fontSize: 11.5, color: '#765F50' },
   vaultInstructionGroup: { width: '100%' as any, alignItems: 'center', marginTop: 5 },
   vaultInstruction: { width: '100%' as any, fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: '#4E5A51', textAlign: 'center' },
   vaultArtwork: { position: 'relative', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginTop: -7, overflow: 'visible' },
   vaultKeyPosition: { position: 'absolute', justifyContent: 'center', alignItems: 'center', zIndex: 2 },
   vaultKey: { width: '100%' as any, height: '100%' as any },
   vaultTitle: { width: '100%' as any, fontFamily: fonts.display, fontSize: 22, lineHeight: 25, color: '#222B27', textAlign: 'center', marginTop: -3 },
-  vaultSubtitle: { width: '100%' as any, fontFamily: fonts.medium, fontSize: 11, lineHeight: 15, color: '#2E3933', textAlign: 'center', marginTop: 3 },
-  vaultSubtext: { width: '100%' as any, fontFamily: fonts.regular, fontSize: 10, lineHeight: 13, color: '#545F56', textAlign: 'center', marginTop: 2 },
+  vaultSubtitle: { width: '100%' as any, fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 17, color: '#2E3933', textAlign: 'center', marginTop: 3 },
+  vaultSubtext: { width: '100%' as any, maxWidth: 340, fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: '#545F56', textAlign: 'center', marginTop: 2 },
   vaultStatusCard: { width: '100%' as any, maxWidth: 360, minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11, paddingVertical: 8, marginTop: 10, borderRadius: 13, backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: '#E7E1D5', shadowColor: '#314138', shadowOpacity: 0.12, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   vaultAvatars: { width: 52, height: 42, position: 'relative' },
   vaultAvatar: { position: 'absolute', top: 0, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E5E5DC', borderWidth: 1, borderColor: '#F8F5E9' },
   vaultAvatarOne: { left: 0 },
   vaultAvatarTwo: { left: 14, backgroundColor: '#D9E1D9' },
   vaultStatusDetails: { flex: 1, gap: 1 },
-  vaultNames: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, color: '#2D3831' },
+  vaultNames: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: '#2D3831' },
   vaultStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  vaultStatusText: { fontFamily: fonts.regular, fontSize: 9, lineHeight: 12, color: '#435047' },
+  vaultStatusText: { fontFamily: fonts.regular, fontSize: 11, lineHeight: 15, color: '#435047' },
   vaultActions: { width: '100%' as any, maxWidth: 330, flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   vaultSkipButton: { height: 48 },
   vaultContinueButton: { flex: 1, height: 48, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#0E5944', borderWidth: 1.5, borderColor: '#C4B07D', shadowColor: '#314138', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
@@ -887,7 +852,7 @@ const styles = StyleSheet.create({
   mobilePhotoImage: { width: '100%' as any, height: '100%' as any, borderRadius: 10 },
   mobilePhotoOval: { width: '100%' as any, height: '100%' as any, borderRadius: 999 },
   mobileBadge: { position: 'absolute', zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: 2, borderWidth: 1, borderColor: 'rgba(36, 76, 62, 0.12)', paddingHorizontal: 7, paddingVertical: 4, borderRadius: 6 },
-  mobileBadgeText: { fontFamily: fonts.medium, fontSize: 8, color: '#28483C' },
+  mobileBadgeText: { fontFamily: fonts.medium, fontSize: 9.5, color: '#28483C' },
   mobileBadgeFace: { left: 0, top: '3%' as any, backgroundColor: '#F3D5DC', transform: [{ rotate: '-6deg' }] },
   mobileBadgeAnonymous: { right: 0, top: '28%' as any, backgroundColor: '#D8E9DB', transform: [{ rotate: '5deg' }] },
   mobileBadgePressure: { left: '3%' as any, bottom: '16%' as any, backgroundColor: '#F3D5DC', transform: [{ rotate: '-5deg' }] },
@@ -895,23 +860,11 @@ const styles = StyleSheet.create({
   slideButton: { height: 48, maxWidth: 350, width: '100%' as any, alignSelf: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: '#0E5944', borderWidth: 1, borderColor: '#80A995', marginTop: 2, overflow: 'hidden', ...shadow.card },
   slideTrackFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 26 },
   slideKnob: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#28775C', borderWidth: 1, borderColor: '#8AB59D', alignItems: 'center', justifyContent: 'center', position: 'absolute', left: 3, top: 2 },
-  slideText: { position: 'absolute', left: 0, right: 0, textAlign: 'center', paddingLeft: 34, paddingRight: 30, fontFamily: fonts.semibold, fontSize: 11, color: '#FFFFFF' },
+  slideText: { position: 'absolute', left: 0, right: 0, textAlign: 'center', paddingLeft: 34, paddingRight: 30, fontFamily: fonts.semibold, fontSize: 12.5, color: '#FFFFFF' },
   slidePulse: { position: 'absolute', right: 10 },
-  mobileLogin: { fontFamily: fonts.regular, fontSize: 12, color: '#273D34' },
+  mobileLogin: { fontFamily: fonts.regular, fontSize: 13, color: '#273D34' },
   mobileAuthLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 6 },
-  markCircle: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  serifBrand: { fontFamily: fonts.display, fontSize: 19, color: colors.navy },
-  brandSub: { fontFamily: fonts.medium, fontSize: 8.5, letterSpacing: 1, color: colors.muted },
-  lang: { borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, height: 32, justifyContent: 'center', backgroundColor: '#fff' },
-  langText: { fontFamily: fonts.medium, fontSize: 13, color: colors.textSoft },
-  hero: { width: '100%' as any, height: 360, borderRadius: 24, marginBottom: 22 },
-  welcomeTitle: { fontFamily: fonts.display, fontSize: 30, lineHeight: 38, color: colors.navy },
-  welcomeSub: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: colors.textSoft, marginTop: 10 },
-  trio: { flexDirection: 'row', marginVertical: 24 },
-  trioItem: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
-  trioIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  trioText: { fontFamily: fonts.regular, fontSize: 12, color: colors.muted, textAlign: 'center' },
-  muted: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.muted },
+  mobileLegal: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18, marginTop: 4 },
   heroBand: { backgroundColor: '#F1F6FE', paddingTop: 56, paddingBottom: 40 },
   wrap: { width: '100%' as any, maxWidth: 1200, alignSelf: 'center', paddingHorizontal: 32 },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: radius.pill, borderWidth: 1, borderColor: colors.primaryLine, paddingHorizontal: 12, height: 30, marginBottom: 20 },
@@ -930,8 +883,8 @@ const styles = StyleSheet.create({
   featureTitle: { fontFamily: fonts.semibold, fontSize: 16, color: colors.text, textAlign: 'center' },
   featureText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center', marginTop: 6 },
   section: { paddingVertical: 72, backgroundColor: '#fff' },
-  kicker: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: colors.primary, backgroundColor: colors.primarySoft, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
-  kickerSm: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: colors.primary },
+  kicker: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: colors.primaryText, backgroundColor: colors.primarySoft, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
+  kickerSm: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: colors.primaryText },
   h2: { fontFamily: fonts.bold, fontSize: 36, lineHeight: 44, color: colors.text, marginTop: 14, letterSpacing: -0.5 },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 26, color: colors.textSoft, marginTop: 12 },
   num: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
@@ -951,13 +904,11 @@ const styles = StyleSheet.create({
   mockRow: { flexDirection: 'row', gap: 8, alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 8 },
   mockRowText: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.textSoft },
   badge: { backgroundColor: colors.primarySoft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, alignSelf: 'flex-start' },
-  badgeText: { fontFamily: fonts.semibold, fontSize: 11.5, letterSpacing: 0.8, color: colors.primary },
+  badgeText: { fontFamily: fonts.semibold, fontSize: 11.5, letterSpacing: 0.8, color: colors.primaryText },
   check: { fontFamily: fonts.regular, fontSize: 16, color: colors.textSoft },
   bigCard: { flex: 1, flexDirection: 'row', gap: 24, alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 24, backgroundColor: '#fff', ...shadow.card },
   cardTitle: { fontFamily: fonts.bold, fontSize: 24, color: colors.text, marginTop: 10 },
   cardText: { fontFamily: fonts.regular, fontSize: 14.5, lineHeight: 22, color: colors.muted, marginTop: 8 },
   principle: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 24, backgroundColor: '#FBFCFE' },
   cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 40, backgroundColor: '#fff', ...shadow.card },
-  footer: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 28, backgroundColor: '#fff' },
-  footLink: { fontFamily: fonts.medium, fontSize: 13.5, color: colors.textSoft },
 });

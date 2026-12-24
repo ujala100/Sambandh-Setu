@@ -9,7 +9,7 @@ import { LIFESTYLE, LIFESTYLE_ORDER } from '../content/forms';
 import { INTENTS } from '../content/forms';
 import { summarise } from './SchemaForm';
 import { cmToFeet, formatDate, nameAge } from '../utils/format';
-import { VerifiedTick } from './People';
+import { Reasons, VerifiedTick } from './People';
 
 export type ProfileTab = 'overview' | 'about' | 'lifestyle' | 'family';
 
@@ -66,6 +66,7 @@ function Overview({ p, compact, headerRight }: { p: PersonProfile; compact?: boo
       </View>
       {p.values.length || p.interests.length ? <View style={styles.tags}>{[...p.values, ...p.interests].slice(0, 6).map((t) => <Tag key={t} label={t} />)}</View> : null}
       {p.bio ? <View style={styles.quote}><Text style={styles.quoteMark}>“</Text><Text style={styles.quoteText}>{p.bio}</Text></View> : null}
+      <Reasons reasons={p.reasons} title={p.relation === 'none' || p.relation === 'closed' ? 'Why this profile appears' : 'What you have in common'} />
       <Card style={{ marginTop: space.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}><Ionicons name="information-circle-outline" size={18} color={colors.primary} /><Text style={styles.h}>At a glance</Text></View>
         <View style={styles.glance}>

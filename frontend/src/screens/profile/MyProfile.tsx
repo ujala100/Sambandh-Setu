@@ -19,9 +19,9 @@ function usePhoto() {
     try {
       const d = await pickImage();
       if (!d) return;
-      await MeApi.uploadPhoto(d);
+      const r = await MeApi.uploadPhoto(d);
       await refresh();
-      toast.show('Profile photo updated');
+      toast.show(r.moderationStatus === 'pending' ? 'Photo sent for review. Only you can see it until it is approved.' : 'Profile photo updated');
     } catch (e) { toast.show(errorMessage(e), 'error'); }
   };
 }
@@ -92,7 +92,7 @@ const completeness = Math.max(0, Math.min(100, Number(user.completeness?.percent
       <Card>
         <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
           <Pressable onPress={changePhoto} accessibilityRole="button" accessibilityLabel={user.photoUrl ? 'Change profile photo' : 'Add profile photo'}>
-            <Avatar uri={user.photoUrl} name={user.name} size={wide ? 128 : 96} rounded />
+            <Avatar uri={user.pendingPhotoUrl || user.photoUrl} name={user.name} size={wide ? 128 : 96} rounded />
             <View style={styles.cam}><Ionicons name="camera" size={14} color={colors.primary} /></View>
           </Pressable>
           <View style={{ flex: 1 }}>

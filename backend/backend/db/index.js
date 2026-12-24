@@ -8,10 +8,12 @@
  * Every query goes through `db.prepare(sql).get|all|run(...params)` with `?` placeholders.
  * The Postgres adapter rewrites `?` to `$1..$n`, so SQL must never contain a literal `?`.
  * Always `await` the calls: they return promises on Postgres and plain values on SQLite.
+ * Changes that must succeed or fail together go through `db.transaction(async (tx) => ...)`.
  */
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
+const careers = require("./careersSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -30,26 +32,43 @@ const toPgSql = (sql) => {
 
 const clean = (params) => params.map((p) => (p === undefined ? null : typeof p === "boolean" ? (p ? 1 : 0) : p));
 
+/** prepare() over anything with a pg-style query(): the pool, or one client inside a transaction. */
+const pgPrepare = (runner) => (sql) => {
+    const pgSql = toPgSql(sql);
+    return {
+        async get(...params) {
+            const res = await runner.query(pgSql, clean(params));
+            return res.rows[0] || null;
+        },
+        async all(...params) {
+            const res = await runner.query(pgSql, clean(params));
+            return res.rows;
+        },
+        async run(...params) {
+            const res = await runner.query(pgSql, clean(params));
+            return { changes: res.rowCount };
+        }
+    };
+};
+
 function createPgAdapter(pool) {
     return {
         type: "postgres",
         isPostgres: true,
-        prepare(sql) {
-            const pgSql = toPgSql(sql);
-            return {
-                async get(...params) {
-                    const res = await pool.query(pgSql, clean(params));
-                    return res.rows[0] || null;
-                },
-                async all(...params) {
-                    const res = await pool.query(pgSql, clean(params));
-                    return res.rows;
-                },
-                async run(...params) {
-                    const res = await pool.query(pgSql, clean(params));
-                    return { changes: res.rowCount };
-                }
-            };
+        prepare: pgPrepare(pool),
+        async transaction(fn) {
+            const client = await pool.connect();
+            try {
+                await client.query("BEGIN");
+                const out = await fn({ type: "postgres", isPostgres: true, prepare: pgPrepare(client) });
+                await client.query("COMMIT");
+                return out;
+            } catch (error) {
+                await client.query("ROLLBACK").catch(() => {});
+                throw error;
+            } finally {
+                client.release();
+            }
         },
         exec(sql) {
             return pool.query(sql);
@@ -61,9 +80,31 @@ function createPgAdapter(pool) {
 }
 
 function createSqliteAdapter(sqliteDb) {
+    // One connection: transactions wait for each other.
+    let queue = Promise.resolve();
     return {
         type: "sqlite",
         isPostgres: false,
+        /**
+         * Runs fn(tx) in a transaction. Only database calls belong inside fn: with a single SQLite
+         * connection, waiting for the network there would let other requests join the transaction.
+         */
+        transaction(fn) {
+            const run = async () => {
+                sqliteDb.exec("BEGIN IMMEDIATE");
+                try {
+                    const out = await fn(this);
+                    sqliteDb.exec("COMMIT");
+                    return out;
+                } catch (error) {
+                    try { sqliteDb.exec("ROLLBACK"); } catch { /* already rolled back */ }
+                    throw error;
+                }
+            };
+            const result = queue.then(run, run);
+            queue = result.catch(() => {});
+            return result;
+        },
         prepare(sql) {
             const stmt = sqliteDb.prepare(sql);
             return {
@@ -83,10 +124,12 @@ function createSqliteAdapter(sqliteDb) {
 
 // Schema. Portable SQL: TEXT ids, ISO-8601 TEXT timestamps, INTEGER booleans, JSON stored as TEXT.
 const TABLES = [
-    "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "data_requests", "support_tickets",
+    ...careers.CAREERS_TABLES,
+    "safety_signals", "appeals", "moderation_actions", "report_notes",
+    "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
     "verifications", "family_members", "reports", "blocks", "skips", "bookmarks", "photos",
     "user_settings", "stage_completions", "reflection_answers", "notifications", "messages", "chats",
-    "connection_requests", "connections", "otps", "profiles", "users"
+    "connection_requests", "connections", "login_failures", "otps", "profiles", "users"
 ];
 
 const SCHEMA_DDL = `
@@ -160,6 +203,13 @@ CREATE TABLE IF NOT EXISTS otps (
     locked_until TEXT,
     created_at TEXT NOT NULL,
     UNIQUE (subject, purpose)
+);
+
+-- Failed password sign-ins per typed address (services/loginAttempts.js). The key is an HMAC; no address is stored.
+CREATE TABLE IF NOT EXISTS login_failures (
+    subject_hash TEXT PRIMARY KEY,
+    failures INTEGER NOT NULL DEFAULT 0,
+    window_started_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS connection_requests (
@@ -324,6 +374,19 @@ CREATE TABLE IF NOT EXISTS data_requests (
     created_at TEXT NOT NULL
 );
 
+-- Append-only consent log (services/consents.js): one row per grant or withdrawal.
+CREATE TABLE IF NOT EXISTS consents (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    version TEXT NOT NULL,
+    granted INTEGER NOT NULL DEFAULT 1,
+    ref_id TEXT,
+    details TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_consents_user ON consents(user_id, created_at);
+
 CREATE TABLE IF NOT EXISTS guide_conversations (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -391,16 +454,174 @@ CREATE TABLE IF NOT EXISTS admin_audit (
     note TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
-`;
+
+-- Trust and safety (services/safety.js). New columns on older tables are in MIGRATIONS.
+CREATE INDEX IF NOT EXISTS idx_reports_reported ON reports(reported_user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, created_at);
+
+CREATE TABLE IF NOT EXISTS report_notes (
+    id TEXT PRIMARY KEY,
+    report_id TEXT NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+    author_id TEXT,
+    note TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_report_notes_report ON report_notes(report_id, created_at);
+
+CREATE TABLE IF NOT EXISTS moderation_actions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    guideline TEXT NOT NULL DEFAULT '',
+    report_id TEXT REFERENCES reports(id) ON DELETE SET NULL,
+    photo_id TEXT,
+    actor_id TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_moderation_actions_user ON moderation_actions(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS appeals (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    action_id TEXT REFERENCES moderation_actions(id) ON DELETE SET NULL,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    decision_note TEXT NOT NULL DEFAULT '',
+    reply TEXT NOT NULL DEFAULT '',
+    decided_by TEXT,
+    decided_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_appeals_status ON appeals(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_appeals_user ON appeals(user_id, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_appeals_one_pending ON appeals(user_id) WHERE status = 'pending';
+
+CREATE TABLE IF NOT EXISTS safety_signals (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    chat_id TEXT REFERENCES chats(id) ON DELETE CASCADE,
+    subject_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    rules TEXT NOT NULL DEFAULT '[]',
+    hits INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'open',
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    review_note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_safety_signals_status ON safety_signals(status, updated_at);
+CREATE INDEX IF NOT EXISTS idx_safety_signals_chat ON safety_signals(chat_id, subject_id, created_at);
+${careers.CAREERS_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [
     { table: "users", column: "role", ddl: "TEXT NOT NULL DEFAULT 'member'" },
-    { table: "admin_audit", column: "actor_id", ddl: "TEXT" }
+    { table: "admin_audit", column: "actor_id", ddl: "TEXT" },
+    // Who closed (unmatched) a connection: only that person may send interest again.
+    { table: "connections", column: "closed_by", ddl: "TEXT" },
+    // When the document photos of a verification request were deleted (services/retention.js).
+    { table: "verifications", column: "images_deleted_at", ddl: "TEXT" },
+    // Trust and safety: report triage, photo moderation, the under-18 visibility hold, chat safety tips.
+    { table: "reports", column: "category", ddl: "TEXT NOT NULL DEFAULT ''" },
+    { table: "reports", column: "severity", ddl: "TEXT NOT NULL DEFAULT 'normal'" },
+    { table: "reports", column: "repeat_flag", ddl: "INTEGER NOT NULL DEFAULT 0" },
+    { table: "reports", column: "assigned_to", ddl: "TEXT" },
+    { table: "reports", column: "escalated_to", ddl: "TEXT" },
+    { table: "reports", column: "escalated_at", ddl: "TEXT" },
+    { table: "reports", column: "outcome", ddl: "TEXT" },
+    { table: "reports", column: "outcome_reason", ddl: "TEXT NOT NULL DEFAULT ''" },
+    { table: "reports", column: "guideline", ddl: "TEXT NOT NULL DEFAULT ''" },
+    { table: "reports", column: "closed_by", ddl: "TEXT" },
+    { table: "reports", column: "closed_at", ddl: "TEXT" },
+    { table: "reports", column: "updated_at", ddl: "TEXT" },
+    { table: "photos", column: "moderation_status", ddl: "TEXT NOT NULL DEFAULT 'approved'" },
+    { table: "photos", column: "moderation_reason", ddl: "TEXT NOT NULL DEFAULT ''" },
+    { table: "photos", column: "moderated_by", ddl: "TEXT" },
+    { table: "photos", column: "moderated_at", ddl: "TEXT" },
+    { table: "profiles", column: "pending_photo_id", ddl: "TEXT" },
+    { table: "profiles", column: "visibility_hold", ddl: "TEXT" },
+    { table: "profiles", column: "visibility_hold_at", ddl: "TEXT" },
+    { table: "messages", column: "safety_flags", ddl: "TEXT NOT NULL DEFAULT ''" }
 ];
 
-const migratePg = async (pool) => {
-    for (const m of MIGRATIONS) await pool.query(`ALTER TABLE ${m.table} ADD COLUMN IF NOT EXISTS ${m.column} ${m.ddl}`);
+/**
+ * Row level security on every Sambandh table that the app's own role owns. The API connects as that
+ * owner, which bypasses RLS, so the app itself is unaffected. On Supabase this stops the public Data
+ * API (the anon and authenticated roles) from reading or writing these tables. Only tables still
+ * without RLS are altered, so an up-to-date database takes no locks here.
+ */
+const RLS_SQL = `DO $$
+DECLARE t text;
+BEGIN
+    FOR t IN
+        SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = current_schema() AND c.relkind = 'r' AND NOT c.relrowsecurity
+           AND pg_get_userbyid(c.relowner) = current_user
+           AND c.relname = ANY (ARRAY[${TABLES.map((t) => `'${t}'`).join(", ")}]::text[])
+    LOOP
+        EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    END LOOP;
+END $$;`;
+
+/** Changes whenever the schema the code expects changes. Stored in app_config after a full set-up. */
+const SCHEMA_VERSION = crypto.createHash("sha256")
+    .update([SCHEMA_DDL, JSON.stringify(MIGRATIONS), careers.AUDIT_GUARD_PG, RLS_SQL].join("\n"))
+    .digest("hex").slice(0, 16);
+
+/**
+ * Refuses to touch a database that belongs to another application. Sambandh's users table has always
+ * had these columns. A schema that already has tables but no such users table belongs to someone else:
+ * creating Sambandh's tables there, or adding columns to another app's users or notifications table,
+ * would damage it. Set ALLOW_SHARED_DATABASE=true only to share a schema on purpose.
+ */
+const USERS_SIGNATURE = ["username", "display_name", "onboarding_completed"];
+const assertOwnDatabase = async (pool) => {
+    const { rows } = await pool.query(
+        `SELECT (SELECT count(*)::int FROM information_schema.tables WHERE table_schema = current_schema()) AS tables,
+                (SELECT array_agg(column_name::text) FROM information_schema.columns
+                  WHERE table_schema = current_schema() AND table_name = 'users') AS users_columns,
+                (SELECT count(*)::int FROM information_schema.tables
+                  WHERE table_schema = current_schema() AND table_name = ANY ($1::text[])) AS shared_names`,
+        [TABLES]
+    );
+    const info = rows[0];
+    if (!info.tables || process.env.ALLOW_SHARED_DATABASE === "true") return;
+    const users = info.users_columns || [];
+    if (USERS_SIGNATURE.every((c) => users.includes(c))) return;
+    const error = new Error(`DATABASE_URL points at a database that already holds ${info.tables} tables of another application`
+        + (info.shared_names ? `, ${info.shared_names} of them with names Sambandh uses` : "")
+        + ". Nothing was created or changed. Give Sambandh a database of its own.");
+    error.code = "DB_FOREIGN_SCHEMA";
+    throw error;
+};
+
+/**
+ * Creates or updates the Postgres schema. The DDL runs in one round trip as one implicit transaction,
+ * and the advisory lock makes several instances starting together take turns. When the stored schema
+ * version already matches, the DDL is skipped: a serverless cold start then costs two small reads.
+ */
+const SCHEMA_LOCK = 727001;
+const setUpPg = async (pool) => {
+    await assertOwnDatabase(pool);
+    try {
+        const { rows } = await pool.query("SELECT value FROM app_config WHERE key = 'schema.version'");
+        if (rows[0] && rows[0].value === SCHEMA_VERSION) return;
+    } catch { /* first set-up: app_config does not exist yet */ }
+    await pool.query([
+        `SELECT pg_advisory_xact_lock(${SCHEMA_LOCK});`,
+        SCHEMA_DDL,
+        ...MIGRATIONS.map((m) => `ALTER TABLE ${m.table} ADD COLUMN IF NOT EXISTS ${m.column} ${m.ddl};`),
+        careers.AUDIT_GUARD_PG,
+        RLS_SQL,
+        `INSERT INTO app_config (key, value, updated_by, updated_at) VALUES ('schema.version', '${SCHEMA_VERSION}', 'system', '${new Date().toISOString()}')
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;`
+    ].join("\n"));
 };
 
 const migrateSqlite = (sqlite) => {
@@ -453,11 +674,15 @@ const initDb = (target) => {
         });
         pool.on("error", (err) => console.error("Postgres idle client error: code=%s", err.code || "none"));
         dbInstance = createPgAdapter(pool);
-        readyPromise = pool.query(SCHEMA_DDL).then(() => migratePg(pool)).then(() => true);
-        readyPromise.catch((err) => {
-            console.error("Postgres schema init failed: code=%s", err.code || "none");
-            readyPromise = null;
-        });
+        dbInstance.setUp = () => {
+            readyPromise = setUpPg(pool).then(() => true);
+            readyPromise.catch((err) => {
+                console.error("Postgres schema init failed: code=%s", err.code || "none");
+                readyPromise = null;
+            });
+            return readyPromise;
+        };
+        dbInstance.setUp();
         return dbInstance;
     }
 
@@ -472,6 +697,7 @@ const initDb = (target) => {
     }
     sqlite.exec(SCHEMA_DDL);
     migrateSqlite(sqlite);
+    sqlite.exec(careers.AUDIT_GUARD_SQLITE);
     dbInstance = createSqliteAdapter(sqlite);
     readyPromise = Promise.resolve(true);
     return dbInstance;
@@ -482,11 +708,8 @@ const getDb = () => dbInstance || initDb();
 /** Resolves once the schema exists. Safe to call on every request. */
 const ensureReady = async () => {
     getDb();
-    if (!readyPromise) {
-        // A previous init failed: retry once by re-running the DDL.
-        const db = getDb();
-        readyPromise = Promise.resolve(db.exec(SCHEMA_DDL)).then(() => true);
-    }
+    // A previous start failed (only possible on Postgres): run the whole set-up again.
+    if (!readyPromise) return getDb().setUp();
     return readyPromise;
 };
 
@@ -509,9 +732,11 @@ const resetDb = async () => {
         await db.exec(`TRUNCATE ${TABLES.join(", ")} CASCADE;`);
     } else {
         db.exec("PRAGMA foreign_keys = OFF;");
+        db.exec(careers.DROP_AUDIT_GUARD_SQLITE);
         for (const table of TABLES) db.exec(`DELETE FROM ${table};`);
+        db.exec(careers.AUDIT_GUARD_SQLITE);
         db.exec("PRAGMA foreign_keys = ON;");
     }
 };
 
-module.exports = { initDb, getDb, ensureReady, closeDb, isReady, resetDb, generateId, nowIso, isPostgresUrl, SCHEMA_DDL };
+module.exports = { initDb, getDb, ensureReady, closeDb, isReady, resetDb, generateId, nowIso, isPostgresUrl, SCHEMA_DDL, SCHEMA_VERSION };

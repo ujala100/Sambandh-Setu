@@ -217,7 +217,16 @@ export function DownloadData({ navigation }: any) {
   return (
     <SettingsPage active="account" title="Download Your Data" subtitle="We'll prepare a copy of your data to download." footer={<Button title="Request Data" onPress={request} loading={busy} />}>
       <Text style={styles.over}>INCLUDED IN YOUR DATA:</Text>
-      {['Profile information', 'Your preferences and settings', 'Your connections and requests', 'Messages you have sent', 'Your Setu Journey reflections', 'Family access, verification and support records'].map((t) => <CheckItem key={t} text={t} />)}
+      {[
+        'Your account and profile, with details of your photos (not the images)',
+        'Your settings, partner preferences and what you agreed to, with dates',
+        'Interest requests, connections and journey progress',
+        'Your chats: your messages, and the other person\'s while you can still read them in the app',
+        'Your own Reflect answers and who you shared each one with',
+        'Family access, Setu Guide history, verification outcomes, reports you made, blocks, saved profiles and notifications',
+      ].map((t) => <CheckItem key={t} text={t} />)}
+      <Text style={[styles.over, { marginTop: space.md }]}>NOT INCLUDED:</Text>
+      {['Other people\'s private details, such as their Reflect answers or contact details', 'Reports other members made about you, and notes by our team'].map((t) => <CheckItem key={t} text={t} tone="red" icon="close-circle-outline" />)}
       <InfoNote icon="information-circle" text={Platform.OS === 'web' ? 'The file downloads straight to this device as JSON.' : 'You can save or share the file from your phone.'} style={{ marginTop: space.md }} />
     </SettingsPage>
   );
@@ -261,7 +270,6 @@ export function Deactivate({ navigation }: any) {
 export function DeleteAccount({ navigation }: any) {
   const { signOut } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [reason, setReason] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -284,10 +292,9 @@ export function DeleteAccount({ navigation }: any) {
         <>
           <Card>
             <Text style={styles.h}>Deleting your account will permanently remove:</Text>
-            {['Your profile, photos and preferences', 'Your connections, chats and journey reflections', 'Family access invitations and verification documents', 'Your Setu Guide history'].map((t) => <CheckItem key={t} text={t} tone="red" />)}
+            {['Your profile, photos, settings and preferences', 'Your interest requests and connections, and your chats for both people', 'Your journey progress and Reflect answers', 'Family access invitations, verification records and documents', 'Your Setu Guide history, saved and skipped profiles, blocks, notifications and support messages'].map((t) => <CheckItem key={t} text={t} tone="red" />)}
+            <Text style={[styles.small, { marginTop: 8 }]}>You are signed out everywhere. Reports other members made about you are kept for safety reviews, no longer linked to your account.</Text>
           </Card>
-          <Text style={[styles.h, { marginTop: space.lg, marginBottom: 8 }]}>Why are you leaving? (optional)</Text>
-          {['I found a partner', 'I need a break', 'I did not find relevant matches', 'Privacy concerns', 'Other'].map((r) => <RadioRow key={r} label={r} selected={reason === r} onPress={() => setReason(r)} />)}
           <TextLink title="Deactivate instead (keeps your data)" onPress={() => navigation.navigate('Deactivate')} style={{ marginTop: 8 }} />
         </>
       ) : (

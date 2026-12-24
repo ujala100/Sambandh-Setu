@@ -111,7 +111,8 @@ export function ReportSafety({ navigation }: any) {
       </Card>
       <Group label="Safety" style={{ marginTop: space.xl }}>
         <ListRow icon="ban-outline" tint="red" title="Block someone" subtitle="Prevent a user from contacting or interacting with you." onPress={() => navigation.navigate('ReportFlow', { contentType: 'user', blockOnly: true })} />
-        <ListRow icon="book-outline" tint="green" title="Safety resources" subtitle="Tips for meeting safely and spotting scams." onPress={() => navigation.navigate('SafetyResources')} last />
+        <ListRow icon="book-outline" tint="green" title="Safety resources" subtitle="Tips for meeting safely and spotting scams." onPress={() => navigation.navigate('SafetyResources')} />
+        <ListRow icon="scale-outline" tint="slate" title="Requests for review" subtitle="Ask us to look again at a warning or a removal." onPress={() => navigation.navigate('Appeals')} last />
       </Group>
       <InfoNote icon="shield-checkmark" title="Need urgent help?" text="If you feel unsafe or threatened, call 112. Tele-MANAS (14416) offers free 24x7 support. Women Helpline: 181.">
         <Button title="See all helplines" variant="text" size="sm" full={false} onPress={() => navigation.navigate('Info', { slug: 'safety-helplines' })} />
@@ -120,8 +121,10 @@ export function ReportSafety({ navigation }: any) {
   );
 }
 
-const USER_REASONS = ['Inappropriate behaviour', 'Harassment or unwanted contact', 'Fake or misleading profile', 'Scam or suspicious activity', 'Offensive or abusive content', 'Safety concern', 'Other'];
-const CONTENT_REASONS = ['Harassment or abuse', 'Inappropriate content', 'Spam', 'Scam or fraud', 'Misleading information', 'Safety concern', 'Other'];
+// The server sorts reports by these reasons (services/safety.js): someone under 18, threats and sexual
+// content involving a minor are handled first, then money requests, scams and harassment.
+const USER_REASONS = ['Someone under 18', 'Threats or violence', 'Asking for money', 'Scam or suspicious activity', 'Harassment or unwanted contact', 'Fake or misleading profile', 'Inappropriate behaviour', 'Offensive or abusive content', 'Safety concern', 'Other'];
+const CONTENT_REASONS = ['Sexual content involving a minor', 'Threats or violence', 'Asking for money', 'Harassment or abuse', 'Inappropriate content', 'Spam', 'Scam or fraud', 'Misleading information', 'Safety concern', 'Other'];
 
 /** Report a User / Report Content → Additional Details → Report Submitted. Also used for "Block someone". */
 export function ReportFlow({ route, navigation }: any) {
@@ -152,7 +155,8 @@ export function ReportFlow({ route, navigation }: any) {
     setBusy(true); setError(null);
     try {
       if (blockOnly && who) { await Safety.block(who.id); toast.show(`${who.name} has been blocked`); navigation.navigate('BlockedUsers'); return; }
-      await Safety.report({ userId: who?.id, contentType, reason, details, images, alsoBlock });
+      // contentRef: the message reported from a chat (the team can read that one message, never the chat).
+      await Safety.report({ userId: who?.id, contentType, contentRef: route.params?.contentRef, reason, details, images, alsoBlock });
       navigation.navigate('Result', { kind: 'report' });
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };

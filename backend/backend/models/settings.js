@@ -2,6 +2,15 @@
  * Per-user settings. Stored as one JSON document, merged over DEFAULTS on read.
  * Only keys that exist in DEFAULTS can be written, and each value must match the default's type
  * (or an allowed enum), so the client cannot store arbitrary data here.
+ *
+ * Every setting the app shows changes something. These keys are still accepted (older app versions
+ * send them) but nothing reads them, so the app no longer shows them: notifications.push,
+ * notifications.email and notifications.frequency (no push, email or digest notifications are
+ * sent), chat.typingIndicator and chat.mediaSharing (chat has neither), guide.useChatContext and
+ * guide.usePrivateReflections (Setu Guide never reads chats or Reflect answers), guide.accessJourney,
+ * guide.sensitiveTopics, guide.tone, ai.personalization, ai.improveService, app.language and
+ * app.appearance. discovery.distanceVisibility "50", "100" and "200" behave as "anywhere" (only the
+ * profile city is known). ai.retention is applied by services/retention.js.
  */
 const { getDb, nowIso } = require("../db");
 const { parseJson } = require("../utils/helpers");

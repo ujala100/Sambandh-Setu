@@ -12,13 +12,17 @@ import {
   ListRow, Loading, PasswordField, Screen, Sheet, StatePill, TextField, Toggle, Txt, useToast,
 } from '../../ui';
 import { formatDate, timeAgo } from '../../utils/format';
+import { Appeals, MemberSafety, Photos, Reports, Signals, SuspendSheet } from './Safety';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'support' | 'members' | 'roles' | 'features' | 'recommendations' | 'audit';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'members' | 'roles' | 'features' | 'recommendations' | 'audit';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
   { key: 'verifications', label: 'Verifications', icon: 'shield-checkmark-outline', perms: ['verifications.review'] },
   { key: 'reports', label: 'Reports', icon: 'flag-outline', perms: ['reports.review'] },
+  { key: 'appeals', label: 'Requests for review', icon: 'scale-outline', perms: ['reports.review', 'members.suspend'] },
+  { key: 'photos', label: 'Profile photos', icon: 'images-outline', perms: ['reports.review'] },
+  { key: 'signals', label: 'Chat safety signals', icon: 'chatbubbles-outline', perms: ['reports.review'] },
   { key: 'support', label: 'Support', icon: 'chatbubbles-outline', perms: ['tickets.handle'] },
   { key: 'members', label: 'Members', icon: 'people-outline', perms: ['members.view'] },
   { key: 'roles', label: 'Roles & access', icon: 'key-outline', perms: ['roles.manage'] },
@@ -29,7 +33,6 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
 
 const STATUS_LABEL: Record<string, string> = { active: 'Active', suspended: 'Suspended', deactivated: 'Deactivated' };
 const DETAIL_LABEL: Record<string, string> = { fullName: 'Full name', dateOfBirth: 'Date of birth', idLast4: 'Last 4 digits of ID', address: 'Address', organisation: 'Organisation', role: 'Role' };
-const CONTENT_LABEL: Record<string, string> = { user: 'About a member', message: 'A message', photo: 'A photo', profile: 'A profile', other: 'Other' };
 const cap = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 const roleName = (key: string) => key.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
@@ -55,13 +58,15 @@ export default function Admin({ route, navigation }: any) {
   const can = (p: string) => !!me?.permissions.includes(p);
 
   // Open queues next to their sections, refreshed when you move between sections.
-  const [queues, setQueues] = useState<{ verifications: number; reports: number; tickets: number } | null>(null);
+  const [queues, setQueues] = useState<{ verifications: number; reports: number; reportsUrgent?: number; appeals?: number; photos?: number; signals?: number; tickets: number } | null>(null);
   const canOverview = can('overview.view');
   useEffect(() => {
     if (canOverview) AdminApi.overview().then((d) => setQueues(d.queues)).catch(() => {});
   }, [canOverview, section]);
   const pending = (s: Section) => {
-    const n = s === 'verifications' ? queues?.verifications : s === 'reports' ? queues?.reports : s === 'support' ? queues?.tickets : 0;
+    if (s === 'reports' && queues?.reportsUrgent) return `${queues.reportsUrgent} urgent · ${queues.reports} open`;
+    if (s === 'photos') return queues?.photos ? `${queues.photos} waiting` : undefined;
+    const n = s === 'verifications' ? queues?.verifications : s === 'reports' ? queues?.reports : s === 'appeals' ? queues?.appeals : s === 'signals' ? queues?.signals : s === 'support' ? queues?.tickets : 0;
     return n ? `${n} open` : undefined;
   };
 
@@ -71,7 +76,8 @@ export default function Admin({ route, navigation }: any) {
 
   const sectionList = (
     <Group>
-      {allowed.map((s, i) => <ListRow key={s.key} icon={s.icon} title={s.label} value={pending(s.key)} selected={wide && s.key === section} onPress={() => go(s.key)} last={i === allowed.length - 1} />)}
+      {allowed.map((s, i) => <ListRow key={s.key} icon={s.icon} title={s.label} value={pending(s.key)} selected={wide && s.key === section} onPress={() => go(s.key)} last={i === allowed.length - 1 && !can('hiring.admin')} />)}
+      {can('hiring.admin') ? <ListRow icon="briefcase-outline" title="Hiring console" subtitle="Careers roles, applications and the hiring team" onPress={() => navigation.navigate('ConsoleHome')} last /> : null}
     </Group>
   );
 
@@ -98,8 +104,11 @@ export default function Admin({ route, navigation }: any) {
     analytics: <Analytics />,
     verifications: <Verifications />,
     reports: <Reports canSuspend={can('members.suspend')} />,
+    appeals: <Appeals canSuspend={can('members.suspend')} canReview={can('reports.review')} />,
+    photos: <Photos />,
+    signals: <Signals />,
     support: <Support />,
-    members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} />,
+    members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} canReview={can('reports.review')} />,
     roles: <Roles />,
     features: <Features />,
     recommendations: <Recommendations canEdit={can('recommendations.manage')} />,
@@ -152,7 +161,11 @@ function Overview({ go }: { go: (s: Section) => void }) {
     <View style={{ gap: space.lg }}>
       <Card padded={false}>
         <QueueRow label="Verifications waiting" count={q.verifications} onPress={() => go('verifications')} />
-        <QueueRow label="Open reports" count={q.reports} onPress={() => go('reports')} />
+        <QueueRow label="Urgent reports" count={q.reportsUrgent || 0} onPress={() => go('reports')} />
+        <QueueRow label="Reports not yet closed" count={q.reports} onPress={() => go('reports')} />
+        <QueueRow label="Requests for review" count={q.appeals || 0} onPress={() => go('appeals')} />
+        <QueueRow label="Photos waiting for approval" count={q.photos || 0} onPress={() => go('photos')} />
+        <QueueRow label="Chat safety signals" count={q.signals || 0} onPress={() => go('signals')} />
         <QueueRow label="Open support requests" count={q.tickets} onPress={() => go('support')} last />
       </Card>
       <View style={styles.cols}>
@@ -255,6 +268,7 @@ function Verifications() {
   };
   return (
     <View style={{ gap: space.lg }}>
+      <InfoNote icon="information-circle" text="There is no automatic check: your decision is the verification. Compare the document with the details the member entered (name, date of birth, last 4 digits). There is no selfie or face match, so an identity badge does not confirm that the profile photos show this person." />
       <FilterPills value={status} onChange={setStatus} options={[{ key: 'in_review', label: 'In review' }, { key: 'needs_action', label: 'Needs action' }, { key: 'verified', label: 'Verified' }, { key: 'all', label: 'All' }]} />
       {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? <Card><EmptyState icon="shield-checkmark-outline" tint="green" title="Nothing here" text="No verification requests in this list." /></Card> : data.items.map((v) => (
         <Card key={v.id}>
@@ -282,45 +296,7 @@ function Verifications() {
   );
 }
 
-// ---------------- Reports ----------------
-
-function Reports({ canSuspend }: { canSuspend: boolean }) {
-  const toast = useToast();
-  const [status, setStatus] = useState<'open' | 'closed' | 'all'>('open');
-  const { data, error, loading, reload } = useLoad(() => AdminApi.reports(status), [status]);
-  const [images, setImages] = useState<Record<string, string[]>>({});
-  const [suspendFor, setSuspendFor] = useState<any>(null);
-  const close = async (id: string, action: 'none' | 'suspend', note?: string) => {
-    try { await AdminApi.closeReport(id, action, note); toast.show(action === 'suspend' ? 'Closed and member suspended' : 'Report closed'); setSuspendFor(null); reload(); } catch (e) { toast.show(errorMessage(e), 'error'); }
-  };
-  const show = async (id: string) => {
-    if (images[id]) return setImages((d) => { const n = { ...d }; delete n[id]; return n; });
-    try { const r = await AdminApi.reportImages(id); setImages((d) => ({ ...d, [id]: r.images })); } catch (e) { toast.show(errorMessage(e), 'error'); }
-  };
-  return (
-    <View style={{ gap: space.lg }}>
-      <FilterPills value={status} onChange={setStatus} options={[{ key: 'open', label: 'Open' }, { key: 'closed', label: 'Closed' }, { key: 'all', label: 'All' }]} />
-      {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? <Card><EmptyState icon="flag-outline" tint="green" title="No reports" text="Nothing has been reported in this list." /></Card> : data.items.map((r) => (
-        <Card key={r.id}>
-          <View style={styles.rowHead}>
-            <View style={{ flex: 1 }}><Text style={styles.name}>{r.reason}</Text><Text style={styles.small}>{CONTENT_LABEL[r.contentType] || cap(r.contentType)} · {timeAgo(r.createdAt)}</Text></View>
-            <StatePill state={r.status === 'open' ? 'pending' : 'completed'} label={r.status === 'open' ? 'Open' : 'Closed'} />
-          </View>
-          <KeyValue label="Reported by" value={`${r.reporter.name} (${r.reporter.email})`} />
-          <KeyValue label="Member reported" value={r.reported ? `${r.reported.name} (${r.reported.email}) · ${STATUS_LABEL[r.reported.status] || r.reported.status} · ${r.reported.reportsAgainst} report${r.reported.reportsAgainst === 1 ? '' : 's'} in total` : 'Not about a member'} last={!r.details} />
-          {r.details ? <Text style={[styles.body, { marginTop: 8 }]}>“{r.details}”</Text> : null}
-          {images[r.id] ? <View style={styles.imgs}>{images[r.id].map((src, i) => <Image key={i} source={{ uri: src }} style={styles.doc} resizeMode="contain" accessibilityLabel={`Screenshot ${i + 1}`} />)}</View> : null}
-          <View style={styles.actions}>
-            {r.screenshots ? <Button title={images[r.id] ? 'Hide screenshots' : `Screenshots (${r.screenshots})`} variant="ghost" size="sm" full={false} onPress={() => show(r.id)} /> : null}
-            {r.status === 'open' ? <Button title="Close" variant="outline" size="sm" full={false} onPress={() => close(r.id, 'none')} /> : null}
-            {r.status === 'open' && canSuspend && r.reported && r.reported.status !== 'suspended' ? <Button title="Close and suspend" variant="danger" size="sm" full={false} onPress={() => setSuspendFor(r)} /> : null}
-          </View>
-        </Card>
-      ))}
-      <ConfirmDialog visible={!!suspendFor} destructive icon="ban-outline" title={`Suspend ${suspendFor?.reported?.name}?`} message="They are signed out everywhere and cannot sign in until reactivated. Their profile disappears from Discover." confirmLabel="Suspend" onCancel={() => setSuspendFor(null)} onConfirm={() => close(suspendFor.id, 'suspend', 'Suspended from report review')} />
-    </View>
-  );
-}
+// ---------------- Reports, requests for review, photos, chat signals: see ./Safety.tsx ----------------
 
 // ---------------- Support ----------------
 
@@ -359,7 +335,7 @@ function Support() {
 
 // ---------------- Members ----------------
 
-function Members({ canSuspend, canRoles }: { canSuspend: boolean; canRoles: boolean }) {
+function Members({ canSuspend, canRoles, canReview }: { canSuspend: boolean; canRoles: boolean; canReview: boolean }) {
   const toast = useToast();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
@@ -383,7 +359,7 @@ function Members({ canSuspend, canRoles }: { canSuspend: boolean; canRoles: bool
         <>
           <Text style={styles.small}>{data.total} member{data.total === 1 ? '' : 's'}</Text>
           {data.items.map((m) => (
-            <MemberRow key={m.id} m={m} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)} canSuspend={canSuspend} canRoles={canRoles}
+            <MemberRow key={m.id} m={m} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)} canSuspend={canSuspend} canRoles={canRoles} canReview={canReview}
               roles={roles?.roles.filter((r) => r.grantable) || []} onChanged={() => { reload(); toast.show('Saved'); }} />
           ))}
           {data.totalPages > 1 ? (
@@ -398,7 +374,7 @@ function Members({ canSuspend, canRoles }: { canSuspend: boolean; canRoles: bool
   );
 }
 
-function MemberRow({ m, open, onToggle, canSuspend, canRoles, roles, onChanged }: { m: AdminMember; open: boolean; onToggle: () => void; canSuspend: boolean; canRoles: boolean; roles: AdminRole[]; onChanged: () => void }) {
+function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, onChanged }: { m: AdminMember; open: boolean; onToggle: () => void; canSuspend: boolean; canRoles: boolean; canReview: boolean; roles: AdminRole[]; onChanged: () => void }) {
   const toast = useToast();
   const [detail, setDetail] = useState<any>(null);
   const [confirm, setConfirm] = useState(false);
@@ -428,6 +404,7 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, roles, onChanged }
               <KeyValue label="Reports against" value={String(detail.counts.reportsAgainst)} />
               <KeyValue label="Blocked by" value={`${detail.counts.blockedBy} member${detail.counts.blockedBy === 1 ? '' : 's'}`} />
               <KeyValue label="Verifications" value={detail.verifications.map((v: any) => `${v.type}: ${v.status.replace('_', ' ')}`).join(', ') || 'None'} last />
+              <MemberSafety memberId={m.id} name={m.name} detail={detail} canReview={canReview} onChanged={() => { setDetail(null); onChanged(); }} />
               {canRoles ? (
                 <View style={{ marginTop: space.md }}>
                   <Text style={styles.label}>Role</Text>
@@ -447,8 +424,7 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, roles, onChanged }
           )}
         </View>
       ) : null}
-      <ConfirmDialog visible={confirm} destructive icon="ban-outline" title={`Suspend ${m.name}?`} message="They are signed out everywhere and cannot sign in until reactivated." confirmLabel="Suspend"
-        onCancel={() => setConfirm(false)} onConfirm={() => act(() => AdminApi.suspend(m.id, 'Suspended from member review'))} />
+      <SuspendSheet visible={confirm} name={m.name} onClose={() => setConfirm(false)} onSuspend={(guideline, note) => act(() => AdminApi.suspend(m.id, note, guideline))} />
     </Card>
   );
 }
@@ -779,7 +755,24 @@ const ACTION: Record<string, string> = {
   verification_needs_action: 'Sent a verification back',
   view_verification_docs: 'Viewed verification documents',
   close_report: 'Closed a report',
+  view_report: 'Opened a report',
   view_report_images: 'Viewed report screenshots',
+  view_reported_message: 'Read a reported message',
+  assign_report: 'Assigned a report',
+  report_note: 'Added a note to a report',
+  escalate_report: 'Escalated a report',
+  warn_member: 'Warned a member',
+  remove_content: 'Removed profile content',
+  visibility_hold_on: 'Hid a profile from new people',
+  visibility_hold_off: 'Showed a hidden profile again',
+  flag_repeat_reports: 'Raised the priority of repeat reports',
+  appeal_submitted: 'Asked for a review',
+  appeal_upheld: 'Kept a decision on review',
+  appeal_overturned: 'Reversed a decision on review',
+  approve_photo: 'Approved a profile photo',
+  remove_photo: 'Removed a profile photo',
+  view_photo: 'Viewed a profile photo',
+  review_chat_signal: 'Reviewed a chat safety signal',
   close_ticket: 'Closed a support request',
   create_role: 'Created a role',
   update_role: 'Edited a role',

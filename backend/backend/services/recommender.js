@@ -92,8 +92,6 @@ const jaccard = (a, b) => {
     for (const x of a) if (b.has(x)) inter += 1;
     return inter / (a.size + b.size - inter);
 };
-const shared = (a, b) => [...a].filter((x) => b.has(x));
-const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 
 const hobbiesOf = (p) => p.lifestyle?.hobbies?.items || [];
 const dietOf = (p) => lc(p.lifestyle?.food?.diet || "");
@@ -238,6 +236,92 @@ const loadSignals = async (viewerId, candidateIds, profilesOf) => {
     return { taste, co, pending, historySize: events.length };
 };
 
+// ---------------- Explanations ----------------
+
+const INTENT_REASONS = {
+    marriage: "You are both looking for marriage",
+    serious: "You both want a serious relationship",
+    getting_to_know: "You both want to get to know someone first",
+    friendship: "You are both open to friendship first",
+    exploring: "You are both still exploring what you want"
+};
+
+/** The candidate's own spelling of the items both lists share ("Honesty", not "honesty"). */
+const sharedItems = (mine, theirs) => {
+    const m = set(mine);
+    const seen = new Set();
+    const out = [];
+    for (const x of theirs || []) {
+        const k = lc(x);
+        if (k && m.has(k) && !seen.has(k)) { seen.add(k); out.push(String(x).trim()); }
+    }
+    return out;
+};
+const listOf = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] || "");
+
+/**
+ * "Fits your partner preferences for age and location": the viewer's own preferences checked
+ * against fields the candidate shows on their profile. Hidden fields (age, location, education
+ * switched off in Profile information sharing) are never used, so a reason cannot reveal them.
+ * Null unless every preference that could be checked is met.
+ */
+const preferenceReason = (me, p, sharing) => {
+    const b = me.preferences?.basic || {};
+    const met = [];
+    let checked = 0;
+    if (sharing.age !== false && p.age && (Number.isInteger(b.ageMin) || Number.isInteger(b.ageMax))) {
+        checked += 1;
+        const lo = Number.isInteger(b.ageMin) ? b.ageMin : 18;
+        const hi = Number.isInteger(b.ageMax) ? b.ageMax : 80;
+        if (p.age >= lo && p.age <= hi) met.push("age");
+    }
+    const loc = lc(b.location);
+    if (sharing.location !== false && p.location && me.location && (loc.includes("same city") || loc.includes("same state"))) {
+        checked += 1;
+        const same = loc.includes("same city") ? cityOf(me.location) === cityOf(p.location) : Boolean(stateOf(me.location)) && stateOf(me.location) === stateOf(p.location);
+        if (same) met.push("location");
+    }
+    const edu = sharing.education === false ? null : eduLevelOk(b.education, p.education);
+    if (edu !== null) { checked += 1; if (edu) met.push("education"); }
+    if (b.maritalStatus && lc(b.maritalStatus) !== "any" && p.maritalStatus) {
+        checked += 1;
+        if (lc(b.maritalStatus) === lc(p.maritalStatus)) met.push("marital status");
+    }
+    return checked && met.length === checked ? `Fits your partner preferences for ${listOf(met)}` : null;
+};
+
+/**
+ * Plain reasons for showing candidate `c` ({ user, profile, settings }) to a viewer whose profile is
+ * `me`, most relevant first (at most three). Built only from what both people added and the
+ * candidate shows on their profile: values, interests, relationship intent, languages, food
+ * preference, and location, age or education only when the candidate shares them. Never a score,
+ * never the candidate's own partner preferences, last-active time or anything else private.
+ */
+const explain = (me, c, { weights = DEFAULT_WEIGHTS, freshDays = DEFAULT_TUNING.freshDays } = {}) => {
+    if (!me || !c?.profile) return [];
+    const p = c.profile;
+    const sharing = c.settings?.privacy?.sharing || {};
+    const out = [];
+    const sv = sharedItems(me.values, p.values);
+    if (sv.length) out.push([weights.values * (1 + sv.length), `You both value ${listOf(sv.slice(0, 2))}`]);
+    const ownValues = set(me.values);
+    const wanted = sharedItems(me.preferences?.values?.valueTags, p.values).filter((v) => !ownValues.has(lc(v)));
+    if (wanted.length) out.push([weights.values * wanted.length, `Values ${listOf(wanted.slice(0, 2))}, which you look for in a partner`]);
+    const si = sharedItems([...(me.interests || []), ...hobbiesOf(me)], [...(p.interests || []), ...hobbiesOf(p)]);
+    if (si.length) out.push([weights.interests * (1 + si.length), `You both enjoy ${listOf(si.slice(0, 2))}`]);
+    if (me.intent && me.intent === p.intent && INTENT_REASONS[p.intent]) out.push([weights.intent * 2, INTENT_REASONS[p.intent]]);
+    const fit = preferenceReason(me, p, sharing);
+    if (fit) out.push([weights.reciprocal, fit]);
+    if (sharing.location !== false && p.location && me.location && cityOf(p.location) && cityOf(p.location) === cityOf(me.location)) {
+        out.push([weights.location * 2, `You are both in ${String(p.location).split(",")[0].trim()}`]);
+    }
+    const sl = sharedItems(me.languages, p.languages);
+    if (sl.length) out.push([weights.language * (1 + sl.length), `You both speak ${listOf(sl.slice(0, 2))}`]);
+    if (dietOf(me) && dietOf(me) === dietOf(p)) out.push([weights.lifestyle, `You share a food preference: ${String(p.lifestyle.food.diet).trim()}`]);
+    if (c.user?.created_at && Date.now() - Date.parse(c.user.created_at) < freshDays * 864e5) out.push([0.001, "New on Sambandh Setu"]);
+    return out.sort((a, b) => b[0] - a[0]).map(([, text]) => text).slice(0, 3);
+};
+
 const tasteScore = (taste, toks) => {
     if (!taste.size) return 0.5;
     let sum = 0;
@@ -296,25 +380,11 @@ const rank = async (viewer, candidates, signals) => {
         if (isNew) score += bias === "new" ? tuning.freshBoost * 3 : tuning.freshBoost;
         score /= 1 + tuning.popularityDamping * (signals.pending.get(c.user.id) || 0);
 
-        // Reasons, most important first.
-        const reasons = [];
-        const sv = shared(myValues, theirValues);
-        const si = shared(myInterests, theirInterests);
-        const sl = shared(myLangs, theirLangs);
-        const candidatesReasons = [
-            [weights.reciprocal * f.reciprocal, fitA !== null && fitB !== null && fitA >= 0.99 && fitB >= 0.99 ? "You fit each other's partner preferences" : fitA !== null && fitA >= 0.99 ? "Fits your partner preferences" : null],
-            [weights.values * f.values, sv.length ? `You both value ${sv.slice(0, 2).map(title).join(" and ")}` : null],
-            [weights.interests * f.interests, si.length ? `You both enjoy ${si.slice(0, 2).map(title).join(" and ")}` : null],
-            [weights.location * f.location, f.location === 1 ? `Both in ${title(cityOf(p.location))}` : null],
-            [weights.intent * f.intent, f.intent === 1 && me.intent === "marriage" ? "Both looking for marriage" : f.intent === 1 && me.intent ? "Looking for the same kind of relationship" : null],
-            [weights.language * f.language, sl.length ? `Both speak ${title(sl[0])}` : null],
-            [weights.lifestyle * f.lifestyle, f.lifestyle >= 0.9 && dietOf(me) && dietOf(me) === dietOf(p) ? `Both ${dietOf(p)}` : null],
-            [weights.verified * f.verified, c.verified ? "Verified identity" : null],
-            [weights.activity * f.activity, f.activity > 0.93 ? "Active recently" : null],
-            [0.001, isNew ? "New on Sambandh Setu" : null]
-        ];
-        for (const [, text] of candidatesReasons.filter(([, t]) => t).sort((a, b) => b[0] - a[0])) reasons.push(text);
-        return { c, toks, isNew, score, features: f, reasons: reasons.slice(0, 3) };
+        // Reasons, most important first. Built by explain() from shared, visible data only: the
+        // score also uses private signals (their preferences, activity, your history) that a
+        // reason must never reveal.
+        const reasons = explain(me, c, { weights, freshDays: tuning.freshDays });
+        return { c, toks, isNew, score, features: f, reasons };
     });
 
     // Diversity re-rank (maximal marginal relevance) with exploration slots for new members.
@@ -364,5 +434,5 @@ const metrics = async (days = 30) => {
 
 module.exports = {
     DEFAULT_WEIGHTS, DEFAULT_TUNING, WEIGHT_LABELS, getConfig, setConfig, logEvent, logImpressions,
-    loadSignals, rank, metrics, prefFit, tokensOf, jaccard
+    loadSignals, rank, explain, metrics, prefFit, tokensOf, jaccard
 };

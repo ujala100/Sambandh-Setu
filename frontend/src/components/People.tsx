@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { AccessibilityInfo, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Person, People as PeopleApi, Safety, assetUrl, errorMessage } from '../api';
+import { Connections as ConnApi, Person, People as PeopleApi, Safety, assetUrl, errorMessage } from '../api';
 import { colors, fonts, radius, shadow, space } from '../theme';
 import { useLayout } from '../hooks/useLayout';
-import { Avatar, Button, ConfirmDialog, IconButton, IconName, Sheet, Tag, useToast } from '../ui';
+import { Avatar, Button, ConfirmDialog, IconButton, IconName, Sheet, Tag, TextLink, useToast } from '../ui';
 import { nameAge } from '../utils/format';
 
 export function VerifiedTick({ size = 16 }: { size?: number }) {
@@ -21,20 +21,26 @@ export function Meta({ icon, text }: { icon: IconName; text?: string }) {
   );
 }
 
-/** Why the recommender suggested this person ("You both value Honesty"). Never a score. */
-export function Reasons({ reasons, compact }: { reasons?: string[]; compact?: boolean }) {
+/** Spoken form of the reasons, for labels of whole cards and rows. */
+export const reasonsLabel = (reasons?: string[]) => (reasons && reasons.length ? `Why this profile appears: ${reasons.join('. ')}.` : '');
+
+/**
+ * "Why this profile appears": plain reasons from what both people show on their profiles
+ * ("You both value Honesty"). Never a score, a percentage or a prediction.
+ */
+export function Reasons({ reasons, compact, title = 'Why this profile appears' }: { reasons?: string[]; compact?: boolean; title?: string }) {
   if (!reasons || !reasons.length) return null;
   if (compact) {
     return (
-      <View style={styles.reasonLine} accessibilityLabel={`Why suggested: ${reasons.join('. ')}`}>
-        <Ionicons name="sparkles-outline" size={13} color={colors.primary} />
-        <Text style={styles.reasonText} numberOfLines={1}>{reasons.slice(0, 2).join(' · ')}</Text>
+      <View style={styles.reasonLine} accessibilityLabel={`${title}: ${reasons.join('. ')}`}>
+        <Ionicons name="information-circle-outline" size={14} color={colors.primary} />
+        <Text style={styles.reasonText} numberOfLines={2}>{reasons.slice(0, 2).join(' · ')}</Text>
       </View>
     );
   }
   return (
-    <View style={styles.reasonBox} accessibilityLabel={`Why suggested: ${reasons.join('. ')}`}>
-      <Text style={styles.reasonHead}>SHARED ALIGNMENT</Text>
+    <View style={styles.reasonBox} accessible accessibilityLabel={`${title}: ${reasons.join('. ')}`}>
+      <Text style={styles.reasonHead}>{title.toUpperCase()}</Text>
       {reasons.slice(0, 3).map((r) => (
         <View key={r} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
           <Ionicons name="checkmark-circle" size={14} color={colors.primary} />
@@ -45,8 +51,42 @@ export function Reasons({ reasons, compact }: { reasons?: string[]; compact?: bo
   );
 }
 
+/** How suggestions are ordered and explained, in plain words (opened from Discover). */
+export function SuggestionsInfo({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  return (
+    <Sheet visible={visible} onClose={onClose} title="How suggestions work" maxWidth={480}>
+      <ScrollView style={{ maxHeight: 420 }}>
+      <Text style={styles.infoText}>In Recommended order, people come first when you fit each other's partner preferences and share values, interests, lifestyle, languages, location or what you are looking for. Recent activity, a complete profile, a verified identity, the profiles you viewed, saved, skipped or showed interest in, and the choices of members who showed interest in the same people as you also count. Newer members and people with fewer waiting requests get a fair share of places, and similar profiles are spread out.</Text>
+      <Text style={styles.infoText}>The reasons on a profile only mention things you both show on your profiles. They describe what you have in common. They are not a compatibility score or a prediction, and only you can decide whether someone is right for you.</Text>
+      <Text style={styles.infoText}>Discover only shows adults who finished their profile and whose privacy settings include you. It leaves out people you blocked or who blocked you, people you already have a request or connection with, people who declined your interest, and people you marked Not interested. You can bring back anyone you skipped from Saved, under Not interested.</Text>
+      </ScrollView>
+      <Button title="Close" variant="ghost" onPress={onClose} style={{ marginTop: space.md }} />
+    </Sheet>
+  );
+}
+
+/** Shown right after "Not interested": what happened, with Undo and the full list. */
+export function SkippedNotice({ name, onUndo, busy, onDismiss, onOpenList }: { name: string; onUndo: () => void; busy?: boolean; onDismiss?: () => void; onOpenList?: () => void }) {
+  const message = `You marked ${name} as not interested. They won't appear in your Discover. Nobody is told.`;
+  // Android and web read the live region; iOS needs an announcement.
+  useEffect(() => { if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${message} Undo is available.`); }, [message]);
+  return (
+    <View style={styles.notice} accessibilityLiveRegion="polite">
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+        <Ionicons name="eye-off-outline" size={18} color={colors.textSoft} style={{ marginTop: 1 }} />
+        <Text style={styles.noticeText}>{message}</Text>
+        {onDismiss ? <IconButton icon="close" label="Dismiss this message" size={32} color={colors.muted} onPress={onDismiss} style={{ marginTop: -10, marginRight: -8 }} /> : null}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+        <Button title="Undo" icon="arrow-undo-outline" variant="outline" size="sm" full={false} onPress={onUndo} loading={busy} accessibilityLabel={`Undo. Show ${name} in Discover again`} />
+        {onOpenList ? <TextLink title="Profiles you skipped" onPress={onOpenList} size={13.5} /> : null}
+      </View>
+    </View>
+  );
+}
+
 /** Large Discover card (App "connection main - discover"). */
-export function DiscoverCard({ p, onView, onInterest, onBookmark, sent }: { p: Person; onView: () => void; onInterest: () => void; onBookmark: () => void; sent?: boolean }) {
+export function DiscoverCard({ p, onView, onInterest, onBookmark, onSkip, sent }: { p: Person; onView: () => void; onInterest: () => void; onBookmark: () => void; onSkip?: () => void; sent?: boolean }) {
   return (
     <View style={styles.big}>
       <Pressable onPress={onView} accessibilityRole="button" accessibilityLabel={`View ${p.name}'s profile`}>
@@ -54,7 +94,7 @@ export function DiscoverCard({ p, onView, onInterest, onBookmark, sent }: { p: P
           <View style={[styles.bigPhoto, styles.noPhoto]}><Text style={styles.initial}>{p.name.slice(0, 1)}</Text><Text style={styles.noPhotoText}>No photo shared yet</Text></View>
         )}
       </Pressable>
-      <IconButton icon={p.bookmarked ? 'bookmark' : 'bookmark-outline'} label={p.bookmarked ? 'Remove bookmark' : 'Bookmark'} color={colors.primary} bg="#fff" size={36} onPress={onBookmark} style={styles.bookmark} />
+      <IconButton icon={p.bookmarked ? 'bookmark' : 'bookmark-outline'} label={p.bookmarked ? `Remove ${p.name} from Saved` : `Save ${p.name} for later`} color={colors.primary} bg="#fff" size={36} onPress={onBookmark} style={styles.bookmark} />
       <View style={{ padding: space.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={styles.bigName}>{nameAge(p)}</Text>
@@ -68,18 +108,19 @@ export function DiscoverCard({ p, onView, onInterest, onBookmark, sent }: { p: P
         {p.interests.length ? <View style={styles.tags}>{p.interests.slice(0, 4).map((t) => <Tag key={t} label={t} />)}</View> : null}
         <Reasons reasons={p.reasons} />
         <View style={{ flexDirection: 'row', gap: 10, marginTop: space.md }}>
-          <View style={{ flex: 1 }}><Button title="View Profile" variant="outline" size="sm" onPress={onView} /></View>
-          <View style={{ flex: 1 }}><Button title={sent ? 'Interest Sent' : 'Express Interest'} icon={sent ? 'checkmark' : 'heart'} size="sm" onPress={onInterest} disabled={sent} /></View>
+          <View style={{ flex: 1 }}><Button title="View Profile" variant="outline" size="sm" onPress={onView} accessibilityLabel={`View ${p.name}'s profile`} /></View>
+          <View style={{ flex: 1 }}><Button title={sent ? 'Interest Sent' : 'Express Interest'} icon={sent ? 'checkmark' : 'heart'} size="sm" onPress={onInterest} disabled={sent} accessibilityLabel={sent ? `Interest sent to ${p.name}` : `Express interest in ${p.name}`} /></View>
         </View>
+        {onSkip ? <Button title="Not interested" icon="eye-off-outline" variant="text" size="sm" full={false} onPress={onSkip} accessibilityLabel={`Not interested in ${p.name}. Hide from Discover`} style={{ alignSelf: 'center', marginTop: 6 }} /> : null}
       </View>
     </View>
   );
 }
 
 /** Compact Discover row (Web "Connections - Discover" list). */
-export function DiscoverRow({ p, selected, onSelect, onView, onInterest, onBookmark, sent }: { p: Person; selected?: boolean; onSelect: () => void; onView: () => void; onInterest: () => void; onBookmark: () => void; sent?: boolean }) {
+export function DiscoverRow({ p, selected, onSelect, onView, onInterest, onBookmark, onSkip, sent }: { p: Person; selected?: boolean; onSelect: () => void; onView: () => void; onInterest: () => void; onBookmark: () => void; onSkip?: () => void; sent?: boolean }) {
   return (
-    <Pressable onPress={onSelect} accessibilityRole="button" accessibilityLabel={`${nameAge(p)}. Show details`} style={({ hovered }: any) => [styles.row, selected && styles.rowOn, hovered && !selected && { borderColor: colors.primaryLine }]}>
+    <Pressable onPress={onSelect} accessibilityRole="button" accessibilityLabel={`${nameAge(p)}. ${reasonsLabel(p.reasons)} Show details`} accessibilityState={{ selected: !!selected }} style={({ hovered }: any) => [styles.row, selected && styles.rowOn, hovered && !selected && { borderColor: colors.primaryLine }]}>
       <View style={{ flexDirection: 'row', gap: 14 }}>
         <Avatar uri={p.photoUrl} name={p.name} size={64} rounded online={p.online} />
         <View style={{ flex: 1 }}>
@@ -93,11 +134,12 @@ export function DiscoverRow({ p, selected, onSelect, onView, onInterest, onBookm
           {p.interests.length ? <View style={[styles.tags, { marginTop: 8 }]}>{p.interests.slice(0, 4).map((t) => <Tag key={t} label={t} />)}</View> : null}
           <Reasons reasons={p.reasons} compact />
         </View>
-        <IconButton icon={p.bookmarked ? 'bookmark' : 'bookmark-outline'} label={p.bookmarked ? 'Remove bookmark' : 'Bookmark'} color={colors.primary} size={34} onPress={onBookmark} />
+        <IconButton icon={p.bookmarked ? 'bookmark' : 'bookmark-outline'} label={p.bookmarked ? `Remove ${p.name} from Saved` : `Save ${p.name} for later`} color={colors.primary} size={34} onPress={onBookmark} />
       </View>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <View style={{ flex: 1 }}><Button title="View Profile" variant="outline" size="sm" onPress={onView} /></View>
-        <View style={{ flex: 1 }}><Button title={sent ? 'Interest Sent' : 'Express Interest'} icon={sent ? 'checkmark' : 'heart'} size="sm" onPress={onInterest} disabled={sent} /></View>
+        {onSkip ? <Button title="Not interested" icon="eye-off-outline" variant="text" size="sm" full={false} onPress={onSkip} accessibilityLabel={`Not interested in ${p.name}. Hide from Discover`} /> : null}
+        <View style={{ flex: 1 }}><Button title="View Profile" variant="outline" size="sm" onPress={onView} accessibilityLabel={`View ${p.name}'s profile`} /></View>
+        <View style={{ flex: 1 }}><Button title={sent ? 'Interest Sent' : 'Express Interest'} icon={sent ? 'checkmark' : 'heart'} size="sm" onPress={onInterest} disabled={sent} accessibilityLabel={sent ? `Interest sent to ${p.name}` : `Express interest in ${p.name}`} /></View>
       </View>
     </Pressable>
   );
@@ -147,8 +189,28 @@ export function useBookmark() {
   return async (p: Person, update: (on: boolean) => void) => {
     const on = !p.bookmarked;
     update(on);
-    try { await PeopleApi.bookmark(p.id, on); toast.show(on ? 'Saved to bookmarks' : 'Removed from bookmarks', 'info'); } catch (e) { update(!on); toast.show(errorMessage(e), 'error'); }
+    try { await PeopleApi.bookmark(p.id, on); toast.show(on ? 'Saved for later. Only you can see your Saved list.' : 'Removed from Saved', 'info'); } catch (e) { update(!on); toast.show(errorMessage(e), 'error'); }
   };
+}
+
+/** What closing a connection (unmatching) does, in the words every close dialog uses. */
+export const CLOSE_CONNECTION_MESSAGE = 'The chat and your journey end for both of you, and neither of you can read or send messages in it again. They are not notified and no reason is shown. Only you can send interest again later.';
+
+/** "Close connection" (unmatch) confirmation + call, shared by the chat and profile screens. */
+export function useCloseConnection(onDone?: () => void) {
+  const toast = useToast();
+  const [target, setTarget] = useState<{ connectionId: string; name: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const dialog = (
+    <ConfirmDialog visible={!!target} destructive icon="close-circle-outline" title={`Close your connection with ${target?.name}?`}
+      message={CLOSE_CONNECTION_MESSAGE} confirmLabel="Close connection" busy={busy} onCancel={() => setTarget(null)}
+      onConfirm={async () => {
+        if (!target) return;
+        setBusy(true);
+        try { await ConnApi.close(target.connectionId); toast.show(`Your connection with ${target.name} is closed`, 'info'); setTarget(null); onDone?.(); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
+      }} />
+  );
+  return { ask: (connectionId: string, name: string) => setTarget({ connectionId, name }), dialog };
 }
 
 export function PersonLine({ p, right, onPress, subtitle, extra }: { p: Person; right?: React.ReactNode; onPress?: () => void; subtitle?: string; extra?: React.ReactNode }) {
@@ -192,5 +254,8 @@ const styles = StyleSheet.create({
   reasonHead: { fontFamily: fonts.semibold, fontSize: 10.5, letterSpacing: 0.8, color: colors.muted },
   reasonLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   reasonText: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.textSoft, flexShrink: 1 },
+  infoText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.textSoft, marginBottom: 10 },
+  notice: { backgroundColor: colors.bgTint, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: 12 },
+  noticeText: { flex: 1, fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 19, color: colors.text },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 14, ...shadow.card },
 });

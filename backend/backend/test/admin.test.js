@@ -64,7 +64,7 @@ test("moderators review verifications; the member is notified; audit records it"
     const mod = await member(api.call);
     await api.call("POST", `/admin/members/${mod.id}/role`, { token: boss.token, body: { role: "moderator" } });
     const m = await member(api.call);
-    const sub = await api.call("POST", "/verification", { token: m.token, body: { type: "identity", docType: "Passport", images: [png], details: { fullName: "Member" } } });
+    const sub = await api.call("POST", "/verification", { token: m.token, body: { type: "identity", docType: "Passport", images: [png], details: { fullName: "Member" }, consent: true } });
     const item = (await api.call("GET", "/admin/verifications", { token: mod.token })).data.items.find((v) => v.id === sub.data.id);
     assert.ok(item);
     assert.equal((await api.call("GET", `/admin/verifications/${item.id}/docs`, { token: mod.token })).data.docs.length, 1);
@@ -179,8 +179,8 @@ test("recommendations: reciprocal fit ranks first, reasons are given, skips and 
     await api.call("PATCH", "/me/profile", { token: viewer.token, body: { values: ["Honesty", "Family Values"], interests: ["Travel", "Music"], intent: "marriage", preferences: { basic: { ageMin: 25, ageMax: 32 } } } });
     const good = await member(api.call, { name: "Good Fit", gender: "Man", dob: "1995-01-01", settings: { privacy: { whoCanSeeProfile: "everyone" } } });
     await api.call("PATCH", "/me/profile", { token: good.token, body: { profession: "Cartographer", values: ["Honesty", "Family Values"], interests: ["Travel", "Music"], intent: "marriage", preferences: { basic: { ageMin: 24, ageMax: 32 } } } });
-    // Visible to everyone (otherwise their own preferences would hide them from this viewer).
-    const poor = await member(api.call, { name: "Poor Fit", gender: "Man", dob: "1980-01-01", settings: { privacy: { whoCanSeeProfile: "everyone" }, discovery: { peopleWhoCanFindMe: "everyone" } } });
+    // Visible to everyone, at any age (otherwise their own preferences, 40-50, would hide them from this viewer).
+    const poor = await member(api.call, { name: "Poor Fit", gender: "Man", dob: "1980-01-01", settings: { privacy: { whoCanSeeProfile: "everyone" }, discovery: { peopleWhoCanFindMe: "everyone", ageRangeVisibility: "everyone" } } });
     await api.call("PATCH", "/me/profile", { token: poor.token, body: { profession: "Cartographer", values: ["Adventure"], interests: ["Gaming"], intent: "friendship", preferences: { basic: { ageMin: 40, ageMax: 50 } } } });
 
     const list = await api.call("GET", "/discover?q=Cartographer", { token: viewer.token });

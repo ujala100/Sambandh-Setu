@@ -5,19 +5,39 @@
  * member chose to share, accept or decline. The member can change permissions or remove access at
  * any time; a removed or declined link stops working immediately. Family members never get an
  * account and can never message anyone.
+ *
+ * Consent: creating an invitation needs the member's explicit consent (`consent: true`) to share
+ * what they selected. The consent, each change of what is shared and each removal are recorded with
+ * their time and the version of the wording (services/consents.js). SHARES lists exactly what an
+ * active family member sees for each permission; the app shows it before the member agrees.
  */
 const crypto = require("crypto");
 const { getDb, generateId, nowIso } = require("../db");
 const Users = require("../models/users");
+const Consents = require("../services/consents");
 const { isEmailConfigured, sendFamilyInviteEmail } = require("../services/mailer");
 const { notify } = require("../services/notify");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 
 const RELATIONSHIPS = ["Mother", "Father", "Elder Sister", "Younger Sister", "Elder Brother", "Younger Brother", "Grandparent", "Uncle", "Aunt", "Cousin", "Guardian", "Other"];
-const PERMISSION_KEYS = ["basicProfile", "photos", "partnerPreferences", "communicationSupport"];
-const DEFAULT_PERMISSIONS = { basicProfile: true, photos: true, partnerPreferences: true, communicationSupport: false };
+// "communicationSupport" (shown by older app versions) never shared anything; it is no longer stored.
+const PERMISSION_KEYS = ["basicProfile", "photos", "partnerPreferences"];
+const DEFAULT_PERMISSIONS = { basicProfile: true, photos: true, partnerPreferences: true };
 const MAX_MEMBERS = 10;
+
+/** Exactly what an active family member sees for each permission (keep in step with sharedView). */
+const SHARES = {
+    basicProfile: { title: "Basic profile details", fields: ["Full name", "Age", "City", "Education", "Profession", "Introduction", "Languages", "Values", "Interests"] },
+    photos: { title: "Profile photo", fields: ["Your current profile photo"] },
+    partnerPreferences: { title: "Partner preferences", fields: ["All the partner preferences you set"] }
+};
+/** Shown to anyone who opens the link, before they accept. */
+const ALWAYS_SHOWN = ["Your first name", "The relationship you chose", "Your personal message", "Which of the items above you share"];
+const NEVER_SHARED = ["Chats and messages", "Interest requests and connections", "Reflect answers", "Contact details", "Your family background, religion and caste details", "Verification documents", "Setu Guide conversations"];
+
+const consentRequired = () => new ApiError(400, "CONSENT_REQUIRED",
+    "Please confirm that you want to share the selected information with the person who opens this invitation.", [{ field: "consent" }]);
 
 const hashToken = (t) => crypto.createHash("sha256").update(String(t)).digest("hex");
 
@@ -29,14 +49,24 @@ const cleanPermissions = (input) => {
     return out;
 };
 
-const view = (r) => ({
-    id: r.id, relationship: r.relationship, method: r.method, contact: r.contact, status: r.status,
-    permissions: H.parseJson(r.permissions, DEFAULT_PERMISSIONS), acceptedAt: r.accepted_at, createdAt: r.created_at
-});
+/** Stored permissions limited to the ones that share something. */
+const storedPermissions = (json) => {
+    const stored = H.parseJson(json, DEFAULT_PERMISSIONS);
+    return Object.fromEntries(PERMISSION_KEYS.map((k) => [k, stored[k] === true]));
+};
+
+const view = (r) => {
+    const permissions = storedPermissions(r.permissions);
+    return {
+        id: r.id, relationship: r.relationship, method: r.method, contact: r.contact, status: r.status,
+        permissions, canSee: PERMISSION_KEYS.filter((k) => permissions[k]).map((k) => SHARES[k].title),
+        acceptedAt: r.accepted_at, createdAt: r.created_at
+    };
+};
 
 const list = async (req, res) => {
     const rows = await getDb().prepare("SELECT * FROM family_members WHERE owner_id = ? AND status IN ('pending', 'active') ORDER BY created_at").all(req.user.id);
-    H.ok(res, { items: rows.map(view), relationships: RELATIONSHIPS });
+    H.ok(res, { items: rows.map(view), relationships: RELATIONSHIPS, shares: SHARES, alwaysShown: ALWAYS_SHOWN, neverShared: NEVER_SHARED });
 };
 
 const invite = async (req, res) => {
@@ -49,13 +79,18 @@ const invite = async (req, res) => {
     if (method === "email") contact = H.email(b.contact, "contact");
     const count = (await getDb().prepare("SELECT COUNT(*) AS n FROM family_members WHERE owner_id = ? AND status IN ('pending', 'active')").get(req.user.id)).n;
     if (count >= MAX_MEMBERS) throw ApiError.badRequest(`You can add up to ${MAX_MEMBERS} family members`);
+    if (b.consent !== true) throw consentRequired();
 
     const token = crypto.randomBytes(24).toString("base64url");
     const id = generateId();
     const now = nowIso();
-    await getDb().prepare(`INSERT INTO family_members (id, owner_id, relationship, method, contact, message, token_hash, status, permissions, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`)
-        .run(id, req.user.id, relationship, method, contact, message, hashToken(token), JSON.stringify(cleanPermissions(b.permissions)), now, now);
+    const permissions = cleanPermissions(b.permissions);
+    await getDb().transaction(async (tx) => {
+        await tx.prepare(`INSERT INTO family_members (id, owner_id, relationship, method, contact, message, token_hash, status, permissions, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`)
+            .run(id, req.user.id, relationship, method, contact, message, hashToken(token), JSON.stringify(permissions), now, now);
+        await Consents.record(req.user.id, "family_access", { refId: id, details: { action: "invite", relationship, permissions }, db: tx });
+    });
     const link = `${appUrl(req)}/family/invite/${token}`;
 
     // Delivery: email is sent when configured. SMS is not available yet, so phone invitations
@@ -78,14 +113,26 @@ const ownMember = async (req) => {
 
 const updatePermissions = async (req, res) => {
     const r = await ownMember(req);
-    const permissions = cleanPermissions({ ...H.parseJson(r.permissions, {}), ...(req.body?.permissions || {}) });
-    await getDb().prepare("UPDATE family_members SET permissions = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(permissions), nowIso(), r.id);
+    const before = storedPermissions(r.permissions);
+    const permissions = cleanPermissions({ ...before, ...(req.body?.permissions || {}) });
+    const changed = PERMISSION_KEYS.some((k) => before[k] !== permissions[k]);
+    await getDb().transaction(async (tx) => {
+        await tx.prepare("UPDATE family_members SET permissions = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(permissions), nowIso(), r.id);
+        if (changed) {
+            await Consents.record(req.user.id, "family_access", {
+                granted: PERMISSION_KEYS.some((k) => permissions[k]), refId: r.id, details: { action: "change", relationship: r.relationship, permissions }, db: tx
+            });
+        }
+    });
     H.ok(res, { member: view({ ...r, permissions: JSON.stringify(permissions) }) });
 };
 
 const remove = async (req, res) => {
     const r = await ownMember(req);
-    await getDb().prepare("UPDATE family_members SET status = 'removed', updated_at = ? WHERE id = ?").run(nowIso(), r.id);
+    await getDb().transaction(async (tx) => {
+        await tx.prepare("UPDATE family_members SET status = 'removed', updated_at = ? WHERE id = ?").run(nowIso(), r.id);
+        await Consents.record(req.user.id, "family_access", { granted: false, refId: r.id, details: { action: "remove", relationship: r.relationship }, db: tx });
+    });
     H.ok(res, { removed: true });
 };
 
@@ -117,8 +164,11 @@ const sharedView = async (r) => {
     const owner = await Users.findById(r.owner_id);
     if (!owner || owner.status !== "active") return null;
     const p = Users.expandProfile(await Users.getProfile(owner.id));
-    const perms = H.parseJson(r.permissions, DEFAULT_PERMISSIONS);
-    const out = { ownerFirstName: Users.firstName(owner), relationship: r.relationship, status: r.status, permissions: perms, message: r.message };
+    const perms = storedPermissions(r.permissions);
+    const out = {
+        ownerFirstName: Users.firstName(owner), relationship: r.relationship, status: r.status, permissions: perms, message: r.message,
+        canSee: PERMISSION_KEYS.filter((k) => perms[k]).map((k) => SHARES[k].title)
+    };
     if (r.status !== "active") return out;
     if (perms.basicProfile) {
         out.profile = { name: owner.display_name, age: p.age, location: p.location, education: p.education, profession: p.profession, bio: p.bio, languages: p.languages, values: p.values, interests: p.interests };
@@ -146,4 +196,4 @@ const respond = (accept) => async (req, res) => {
     H.ok(res, accept ? await sharedView(fresh) : { status: "declined" });
 };
 
-module.exports = { list, invite, updatePermissions, remove, resend, invitation, accept: respond(true), decline: respond(false), RELATIONSHIPS };
+module.exports = { list, invite, updatePermissions, remove, resend, invitation, accept: respond(true), decline: respond(false), RELATIONSHIPS, SHARES };

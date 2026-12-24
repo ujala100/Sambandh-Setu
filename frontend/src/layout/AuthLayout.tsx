@@ -2,11 +2,12 @@ import React from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { Link, StackActions, useNavigation } from '@react-navigation/native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fonts, radius, shadow, space } from '../theme';
 import { useLayout } from '../hooks/useLayout';
-import { Button, IconName, Logo } from '../ui';
+import { articlePathForSlug } from '../content/articles';
+import { Button, IconName, Logo, LogoMark } from '../ui';
 
 export const AUTH_APP_PALETTE = {
   background: '#F8F5E9',
@@ -23,25 +24,72 @@ export const AUTH_APP_PALETTE = {
   gradient: { start: '#FBF8EE', middle: colors.bgTint, end: colors.primarySoft },
 };
 
+/** Public site header links: each opens a section of the home page. Add entries here. */
+export const HEADER_LINKS: { label: string; section: string }[] = [
+  { label: 'Home', section: 'top' },
+  { label: 'How it works', section: 'how' },
+  { label: 'Features', section: 'features' },
+  { label: 'Our Approach', section: 'approach' },
+  { label: 'About Us', section: 'about' },
+];
+
+/** Public site footer links (home page and public help pages): articles in content/articles.ts. Add entries here. */
+export const FOOTER_LINKS: { label: string; slug: string }[] = [
+  { label: 'About', slug: 'about' },
+  { label: 'Community Guidelines', slug: 'community-guidelines' },
+  { label: 'Safety', slug: 'safety' },
+  { label: 'Verification', slug: 'about-verification' },
+  { label: 'Contact support', slug: 'support' },
+  { label: 'Privacy Policy', slug: 'privacy-policy' },
+  { label: 'Terms of Service', slug: 'terms' },
+];
+
 export function MarketingHeader({ active = 'Home' }: { active?: string }) {
   const nav = useNavigation<any>();
   const { width } = useLayout();
-  const links = [['Home', 'top'], ['How it works', 'how'], ['Features', 'features'], ['Our Approach', 'approach'], ['About Us', 'about']];
   return (
-    <View style={styles.header}>
+    <View style={styles.header} role="banner">
       <Pressable onPress={() => nav.navigate('Landing')} accessibilityRole="link" accessibilityLabel="Sambandh Setu home"><Logo /></Pressable>
       {width >= 1100 ? (
-        <View style={styles.links} accessibilityRole="navigation">
-          {links.map(([label, section]) => (
-            <Pressable key={label} onPress={() => nav.navigate('Landing', { section })} accessibilityRole="link" style={[styles.link, active === label && styles.linkOn]}>
-              <Text style={[styles.linkText, active === label && { color: colors.primary, fontFamily: fonts.semibold }]}>{label}</Text>
+        <View style={styles.links} role="navigation" accessibilityLabel="Home page sections">
+          {HEADER_LINKS.map(({ label, section }) => (
+            <Pressable key={label} onPress={() => nav.navigate('Landing', { section })} accessibilityRole="link" accessibilityState={{ selected: active === label }}
+              style={({ hovered }: any) => [styles.link, active === label && styles.linkOn, hovered && active !== label && styles.linkHover]}>
+              <Text style={[styles.linkText, active === label && { color: colors.primaryText, fontFamily: fonts.semibold }]}>{label}</Text>
             </Pressable>
           ))}
+          <Link href="/careers" action={StackActions.push('CareersHome')} style={[styles.link, styles.linkText] as any}>Careers</Link>
         </View>
       ) : <View style={{ flex: 1 }} />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Button title="Login" variant="outline" full={false} size="sm" onPress={() => nav.navigate('Login')} style={{ minWidth: 110 }} />
         <Button title="Get started" full={false} size="sm" arrow onPress={() => nav.navigate('SignUp')} style={{ minWidth: 130 }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Public site footer. Links are real links on the web (href = the article's stable address, e.g.
+ * /terms) and open the page in the app.
+ */
+export function MarketingFooter() {
+  return (
+    <View style={styles.footer} role="contentinfo">
+      <View style={styles.footerWrap}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <LogoMark size={30} />
+          <View>
+            <Text style={styles.footerBrand}>Sambandh Setu</Text>
+            <Text style={styles.footerMuted}>© {new Date().getFullYear()} Sambandh Setu. Find with purpose. Connect with trust.</Text>
+          </View>
+        </View>
+        <View style={styles.footerLinks} role="navigation" accessibilityLabel="Help and policies">
+          {FOOTER_LINKS.map(({ label, slug }) => (
+            <Link key={slug} href={articlePathForSlug(slug) || `/info/${slug}`} action={StackActions.push('Info', { slug })} style={styles.footLink}>{label}</Link>
+          ))}
+          <Link href="/careers" action={StackActions.push('CareersHome')} style={styles.footLink}>Careers</Link>
+        </View>
       </View>
     </View>
   );
@@ -185,7 +233,14 @@ const styles = StyleSheet.create({
   links: { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 8 },
   link: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   linkOn: { borderBottomColor: colors.primary },
+  linkHover: { borderBottomColor: colors.primaryLine },
   linkText: { fontFamily: fonts.medium, fontSize: 15, color: colors.textSoft },
+  footer: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 28, backgroundColor: '#fff' },
+  footerWrap: { width: '100%' as any, maxWidth: 1200, alignSelf: 'center', paddingHorizontal: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 20 },
+  footerBrand: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+  footerMuted: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.muted },
+  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 8 },
+  footLink: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 28, color: colors.textSoft, textDecorationLine: 'underline', textDecorationColor: colors.border },
   split: { flex: 1, flexDirection: 'row', minHeight: 720 },
   panel: { flex: 1.15, overflow: 'hidden', backgroundColor: '#DCE9F8' },
   sky: { ...StyleSheet.absoluteFill, backgroundColor: '#E4EEFA' },

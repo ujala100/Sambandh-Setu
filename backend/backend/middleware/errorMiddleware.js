@@ -12,6 +12,8 @@ const errorHandler = (error, req, res, next) => {
     let apiError = error;
     if (error.type === "entity.parse.failed") {
         apiError = ApiError.badRequest("Request body must contain valid JSON");
+    } else if (error.type === "entity.too.large") {
+        apiError = new ApiError(413, "PAYLOAD_TOO_LARGE", "This upload is too large. Files must be under 2.5 MB.");
     } else if (error.name === "ValidationError") {
         apiError = ApiError.badRequest(
             "Request validation failed",

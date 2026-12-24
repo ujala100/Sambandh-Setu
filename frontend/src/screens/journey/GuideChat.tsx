@@ -8,6 +8,7 @@ import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, shadow, space } from '../../theme';
 import { Card, InfoNote, ListRow, Screen, useToast } from '../../ui';
 import { formatTime } from '../../utils/format';
+import { GUIDE_AI_NOTE } from '../settings/GuideSettings';
 
 type Msg = { id: string; role: 'user' | 'guide'; text: string; at: string; reply?: GuideReply; welcome?: boolean };
 const CHIPS = [
@@ -42,7 +43,7 @@ export default function GuideChat({ route, navigation }: any) {
         }
       } catch { /* general guidance */ }
       setPartner(name);
-      setMessages([{ id: 'welcome', role: 'guide', welcome: true, at: new Date().toISOString(), text: `Hi! I'm Setu Guide. I'm here to support you with guidance, conversation ideas and helpful insights${name ? ` as you get to know ${name} better` : ''}.` }]);
+      setMessages([{ id: 'welcome', role: 'guide', welcome: true, at: new Date().toISOString(), text: `Hi! I'm Setu Guide, an AI assistant. I can suggest conversation ideas, explain your journey stages and offer next steps${name ? ` as you get to know ${name} better` : ''}. My replies are suggestions, not facts, and every decision is yours.` }]);
       if (route.params?.intent && !started.current) { started.current = true; send(undefined, route.params.intent); }
     })();
   }, []);
@@ -76,7 +77,7 @@ export default function GuideChat({ route, navigation }: any) {
         <ListRow icon="document-text-outline" title="Reflect on your journey" subtitle="Understand your preferences and track your progress." onPress={() => (connectionId ? navigation.navigate('Journey', { connectionId }) : navigation.navigate('Main', { screen: 'Guide' }))} />
         <ListRow icon="shield-checkmark-outline" title="Manage privacy & safety" subtitle="Learn about safety tips and control your experience." onPress={() => navigation.navigate('GuideSettings')} last />
       </Card>
-      <InfoNote icon="lock-closed" text="You choose what to discuss and when. Setu Guide offers suggestions; you stay in control." />
+      <InfoNote icon="sparkles" title="AI suggestions, not facts" text={GUIDE_AI_NOTE} />
     </>
   );
 
@@ -114,7 +115,10 @@ export default function GuideChat({ route, navigation }: any) {
             <View key={m.id} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
               <View style={styles.bot}><Ionicons name="happy-outline" size={16} color={colors.primary} /></View>
               <View style={{ flex: 1, gap: 10 }}>
-                <View style={styles.guideBubble}><Text style={styles.guideText}>{m.text}</Text><Text style={styles.time}>{formatTime(m.at)}</Text></View>
+                <View style={styles.guideBubble}>
+                  {m.reply ? <Text style={styles.aiLabel} accessibilityLabel={`${m.reply.label || 'AI suggestion'} from Setu Guide`}>{m.reply.label || 'AI suggestion'}</Text> : null}
+                  <Text style={styles.guideText}>{m.text}</Text><Text style={styles.time}>{formatTime(m.at)}</Text>
+                </View>
                 {m.welcome ? (
                   <View style={styles.helpCard}>
                     <Text style={styles.h}>How can I help you today?</Text>
@@ -142,6 +146,7 @@ export default function GuideChat({ route, navigation }: any) {
           ))}
           {busy ? <View style={{ flexDirection: 'row', gap: 8 }}><View style={styles.bot}><Ionicons name="happy-outline" size={16} color={colors.primary} /></View><View style={styles.guideBubble}><Text style={styles.time}>Setu Guide is thinking…</Text></View></View> : null}
         </ScrollView>
+        {!wide ? <Text style={styles.aiNote}>AI suggestions, not facts. Setu Guide never decides or sends anything for you.</Text> : null}
         {composer}
       </View>
     </Screen>
@@ -168,6 +173,8 @@ const styles = StyleSheet.create({
   bot: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   guideBubble: { alignSelf: 'flex-start', maxWidth: '92%' as any, backgroundColor: '#fff', borderRadius: 14, borderTopLeftRadius: 4, borderWidth: 1, borderColor: colors.border, padding: 12, ...shadow.card },
   guideText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.text },
+  aiLabel: { fontFamily: fonts.semibold, fontSize: 11, letterSpacing: 0.3, color: colors.muted, marginBottom: 4 },
+  aiNote: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.muted, textAlign: 'center', paddingHorizontal: 16, paddingTop: 6 },
   time: { fontFamily: fonts.regular, fontSize: 11, color: colors.faint, marginTop: 4, alignSelf: 'flex-end' },
   userBubble: { alignSelf: 'flex-end', maxWidth: '82%' as any, backgroundColor: colors.primary, borderRadius: 14, borderTopRightRadius: 4, padding: 12 },
   userText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: '#fff' },

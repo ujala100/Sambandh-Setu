@@ -16,6 +16,10 @@ export type Profile = {
   bio: string;
   intent: string;
   avatarPhotoId: string | null;
+  /** A new photo waiting for the team's review (photo pre-review). Only you see it. */
+  pendingPhotoId?: string | null;
+  /** While the team reviews a report, the profile is hidden from people you are not connected with. */
+  visibilityHold?: { reason: string; since: string | null } | null;
   profileStatus: string;
   languages: string[];
   interests: string[];
@@ -26,7 +30,7 @@ export type Profile = {
   communication: Record<string, any>;
 };
 
-export type VerificationItem = { status: 'in_review' | 'verified' | 'needs_action'; docType: string; updatedAt: string };
+export type VerificationItem = { status: 'in_review' | 'verified' | 'needs_action' | 'expired'; docType: string; updatedAt: string };
 
 export type Me = {
   id: string;
@@ -42,6 +46,8 @@ export type Me = {
   hasPassword: boolean;
   createdAt: string;
   photoUrl: string | null;
+  /** Your new photo while it waits for review; other members still see `photoUrl`. */
+  pendingPhotoUrl?: string | null;
   profile: Profile;
   completeness: { percent: number; missing: { key: string; label: string }[] };
   verification: Partial<Record<'identity' | 'professional' | 'additional', VerificationItem>>;
@@ -57,7 +63,12 @@ export type Settings = {
   app: { language: string; appearance: string };
 };
 
-export type AuthConfig = { emailCodes: boolean; smsCodes: boolean; googleSignIn: boolean; passwordRules: string };
+/**
+ * emailDelivery: 'email' (codes are emailed), 'console' (local development: codes are printed in
+ * the API server log, never sent to the app) or 'off' (no email provider: nothing needing a code
+ * is offered). Missing until the config has loaded.
+ */
+export type AuthConfig = { emailCodes: boolean; emailDelivery?: 'email' | 'console' | 'off'; smsCodes: boolean; googleSignIn: boolean; passwordRules: string };
 
 export type Person = {
   id: string;
@@ -73,8 +84,12 @@ export type Person = {
   verified: boolean;
   online: boolean;
   bookmarked: boolean;
-  /** Why the recommender suggested this person (Discover only). */
+  /** Why this profile appears: plain reasons from what both people show on their profiles. Never a score. */
   reasons?: string[];
+  /** Saved list only: when the member saved this profile. */
+  savedAt?: string;
+  /** Not interested list only: when the member skipped this profile. */
+  skippedAt?: string;
 };
 
 export type PersonProfile = Person & {
@@ -96,7 +111,17 @@ export type PersonProfile = Person & {
   requestId: string | null;
   chatId: string | null;
   stage: string | null;
+  /** When a closed connection ended. */
+  closedAt?: string | null;
+  /** The viewer marked this profile "Not interested" (it stays out of their Discover until undone). */
+  skipped?: boolean;
+  /** Whether "Interested" can be sent now; `interestNote` says why not. */
+  canSendInterest?: boolean;
+  interestNote?: string | null;
 };
+
+/** One page of the member's own Saved or Not interested list. Only they can see it. */
+export type PersonPage = { items: Person[]; page: number; pageSize: number; total: number; totalPages: number };
 
 export type RequestItem = { id: string; person: Person; message: string; createdAt: string };
 
@@ -133,7 +158,9 @@ export type ChatItem = {
   id: string; connectionId: string; connectionStatus: string; stage: string; stageTitle: string; person: Person;
   lastMessage: { text: string; at: string; mine: boolean; read: boolean } | null; unread: number; muted: boolean; createdAt: string;
 };
-export type Message = { id: string; text: string; at: string; mine: boolean; read?: boolean };
+/** A safety tip shown with a message that matched a plain rule (asking for money, other apps, contact details). */
+export type SafetyNotice = { kind: 'money' | 'off_platform' | 'contact'; rules: string[]; title: string; text: string };
+export type Message = { id: string; text: string; at: string; mine: boolean; read?: boolean; safetyNotice?: SafetyNotice };
 
 export type NotificationItem = { id: string; type: string; refId: string | null; actorId: string | null; title: string; body: string; target: string; payload: any; createdAt: string; read: boolean };
 
@@ -145,11 +172,15 @@ export type HomeData = {
   stages: { key: string; title: string; short: string }[];
 };
 
-export type GuideReply = { intent: string; reply: string; title?: string; questions: string[]; chips: string[]; sources: string[]; safety: { status: string; flags: string[] }; fallback_used: boolean; conversationId: string | null; stage: string };
+export type GuideReply = { intent: string; reply: string; title?: string; questions: string[]; chips: string[]; sources: string[]; safety: { status: string; flags: string[] }; fallback_used: boolean; conversationId: string | null; stage: string; label?: string; notice?: string; historySaved?: boolean };
 
-export type FamilyMember = { id: string; relationship: string; method: 'link' | 'phone' | 'email'; contact: string; status: 'pending' | 'active'; permissions: Record<string, boolean>; acceptedAt: string | null; createdAt: string };
+export type FamilyMember = { id: string; relationship: string; method: 'link' | 'phone' | 'email'; contact: string; status: 'pending' | 'active'; permissions: Record<string, boolean>; canSee?: string[]; acceptedAt: string | null; createdAt: string };
+/** What an active family member sees for each permission (GET /family). */
+export type FamilyShares = Record<string, { title: string; fields: string[] }>;
 
-export type Verification = { id: string; type: string; docType: string; status: 'in_review' | 'verified' | 'needs_action'; details: any; reviewerNote: string; createdAt: string; updatedAt: string };
+export type Verification = { id: string; type: string; docType: string; status: 'in_review' | 'verified' | 'needs_action' | 'expired'; details: any; reviewerNote: string; createdAt: string; updatedAt: string; documentPhotosKept?: number; documentPhotosDeletedAt?: string | null };
+/** How long verification data is kept (GET /verification). */
+export type VerificationRetention = { photosDeletedAfterDecision: boolean; photosDeletedAfterDays: number; keptUntilAccountDeletion: string[] };
 
 // ---------- Endpoints ----------
 
@@ -174,8 +205,9 @@ export const MeApi = {
   get: () => api.get<{ user: Me; settings: Settings }>('/me'),
   updateAccount: (b: Record<string, any>) => api.patch<{ user: Me }>('/me/account', b),
   updateProfile: (b: Record<string, any>) => api.patch<{ user: Me }>('/me/profile', b),
-  uploadPhoto: (dataUrl: string) => api.post<{ photoUrl: string }>('/me/photo', { dataUrl }),
-  removePhoto: () => api.del('/me/photo'),
+  uploadPhoto: (dataUrl: string) => api.post<{ photoUrl: string | null; pendingPhotoUrl?: string | null; moderationStatus?: 'approved' | 'pending'; message?: string }>('/me/photo', { dataUrl }),
+  /** `pending`: withdraw only the photo waiting for review. */
+  removePhoto: (pending = false) => api.del(`/me/photo${pending ? '?pending=true' : ''}`),
   settings: () => api.get<{ settings: Settings }>('/me/settings'),
   updateSettings: (patch: Record<string, any>) => api.patch<{ settings: Settings }>('/me/settings', patch),
   completeOnboarding: () => api.post<{ user: Me }>('/me/onboarding/complete'),
@@ -192,11 +224,14 @@ export const Home = { get: () => api.get<HomeData>('/home') };
 
 export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?: number; ageMax?: number; location?: string; education?: string; profession?: string; verifiedOnly?: boolean };
 export const People = {
-  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; total: number; totalPages: number }>(`/discover${qs(query)}`),
+  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string }>(`/discover${qs(query)}`),
   get: (id: string) => api.get<PersonProfile>(`/people/${id}`),
   bookmark: (id: string, on: boolean) => (on ? api.post(`/people/${id}/bookmark`) : api.del(`/people/${id}/bookmark`)),
-  bookmarks: () => api.get<{ items: Person[] }>('/bookmarks'),
+  bookmarks: (page = 1) => api.get<PersonPage>(`/bookmarks${qs({ page })}`),
   skip: (id: string) => api.post(`/people/${id}/skip`),
+  /** Undo "Not interested": the person can appear in Discover again. */
+  unskip: (id: string) => api.del(`/people/${id}/skip`),
+  skips: (page = 1) => api.get<PersonPage>(`/skips${qs({ page })}`),
 };
 
 export const Requests = {
@@ -227,7 +262,7 @@ export const Chats = {
   send: (id: string, text: string) => api.post<Message>(`/chats/${id}/messages`, { text }),
   read: (id: string) => api.post(`/chats/${id}/read`),
   mute: (id: string, muted: boolean) => api.put(`/chats/${id}/mute`, { muted }),
-  profile: (id: string) => api.get<{ chatId: string; connectionId: string; connectionStatus: string; person: Person; stage: string; stageTitle: string; connectedOn: string; lastActive: string | null; sharedInterests: string[]; muted: boolean }>(`/chats/${id}/profile`),
+  profile: (id: string) => api.get<{ chatId: string; connectionId: string; connectionStatus: string; person: Person; stage: string; stageTitle: string; connectedOn: string; lastActive: string | null; sharedInterests: string[]; sharedValues?: string[]; ideas?: string[]; muted: boolean }>(`/chats/${id}/profile`),
 };
 
 export const Notifications = {
@@ -243,11 +278,26 @@ export const Safety = {
   unblock: (userId: string) => api.del(`/blocks/${userId}`),
   report: (b: { userId?: string; contentType?: string; contentRef?: string; reason: string; details?: string; images?: string[]; alsoBlock?: boolean }) => api.post<{ id: string }>('/reports', b),
   ticket: (b: { kind: 'support' | 'problem'; category: string; subject?: string; message: string }) => api.post<{ id: string; reference: string }>('/support/tickets', b),
+  /** Your requests for review, and the decisions about your account you can still ask us to review. */
+  appeals: () => api.get<{ items: AppealItem[]; appealable: ModerationDecision[] }>('/appeals'),
+  appeal: (actionId: string, message: string) => api.post<AppealItem>('/appeals', { actionId, message }),
+  /** For a suspended account (no session): the password proves the account is yours. */
+  appealSuspension: (email: string, password: string, message: string) => api.post<AppealItem>('/appeals/account', { email, password, message }),
+};
+
+export type Guideline = { code: string; title: string; text: string };
+export type ModerationDecision = { id: string; action: 'warning' | 'content_removed' | 'suspended' | 'banned'; guideline: Guideline | null; status: string; createdAt: string };
+export type AppealItem = { id: string; type: 'suspension' | 'warning' | 'content_removed'; actionId?: string | null; status: 'pending' | 'upheld' | 'overturned' | 'closed'; reply?: string; createdAt: string; decidedAt?: string | null };
+/** `details[0]` of a 403 ACCOUNT_SUSPENDED answer at sign-in. */
+export type SuspensionInfo = {
+  accountStatus: 'suspended' | 'closed'; guideline: Guideline | null;
+  appeal: { status: 'none' | 'pending' | 'declined'; canAppeal: boolean; submittedAt: string | null; decidedAt: string | null; nextAppealAt: string | null };
 };
 
 export const Family = {
-  list: () => api.get<{ items: FamilyMember[]; relationships: string[] }>('/family'),
-  invite: (b: { method: 'link' | 'phone' | 'email'; relationship: string; contact?: string; message?: string; permissions?: Record<string, boolean> }) =>
+  list: () => api.get<{ items: FamilyMember[]; relationships: string[]; shares?: FamilyShares; alwaysShown?: string[]; neverShared?: string[] }>('/family'),
+  /** `consent: true` is required: the member agrees to share the selected information. */
+  invite: (b: { method: 'link' | 'phone' | 'email'; relationship: string; contact?: string; message?: string; permissions?: Record<string, boolean>; consent: boolean }) =>
     api.post<{ member: FamilyMember; link: string; delivered: boolean }>('/family/invites', b),
   update: (id: string, permissions: Record<string, boolean>) => api.patch<{ member: FamilyMember }>(`/family/${id}`, { permissions }),
   remove: (id: string) => api.del(`/family/${id}`),
@@ -258,22 +308,23 @@ export const Family = {
 };
 
 export const VerificationApi = {
-  status: () => api.get<{ identity: Verification | null; professional: Verification | null; additional: Verification | null; history: Verification[]; docTypes: Record<string, string[]> }>('/verification'),
-  submit: (b: { type: string; docType: string; images: string[]; details?: Record<string, string> }) => api.post<Verification>('/verification', b),
+  status: () => api.get<{ identity: Verification | null; professional: Verification | null; additional: Verification | null; history: Verification[]; docTypes: Record<string, string[]>; retention?: VerificationRetention }>('/verification'),
+  /** `consent: true` is required: the member agrees that the team reviews the documents. */
+  submit: (b: { type: string; docType: string; images: string[]; details?: Record<string, string>; consent: boolean }) => api.post<Verification & { retention?: VerificationRetention }>('/verification', b),
   withdraw: (id: string) => api.del(`/verification/${id}`),
 };
 
 export const Guide = {
   chat: (b: { message?: string; intent?: string; connectionId?: string | null; conversationId?: string | null }) => api.post<GuideReply>('/guide/chat', b),
   conversations: () => api.get<{ items: { id: string; title: string; topic: string; connectionId: string | null; messageCount: number; createdAt: string; updatedAt: string }[] }>('/guide/conversations'),
-  conversation: (id: string) => api.get<{ id: string; title: string; topic: string; createdAt: string; messages: { id: string; role: 'user' | 'guide'; text: string; title?: string; questions?: string[]; at: string }[] }>(`/guide/conversations/${id}`),
+  conversation: (id: string) => api.get<{ id: string; title: string; topic: string; createdAt: string; notice?: string; messages: { id: string; role: 'user' | 'guide'; text: string; title?: string; questions?: string[]; at: string; label?: string }[] }>(`/guide/conversations/${id}`),
   deleteConversation: (id: string) => api.del(`/guide/conversations/${id}`),
   clearAll: () => api.del('/guide/conversations'),
 };
 
 // ---------- Live features & realtime ----------
 
-export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'realtime_stream' | 'maintenance' | 'announcement';
+export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'realtime_stream' | 'maintenance' | 'announcement';
 export type FeatureState = {
   features: Record<FeatureKey, boolean>;
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null;
@@ -312,14 +363,29 @@ export const AdminApi = {
   verifications: (status = 'in_review') => api.get<{ items: any[] }>(`/admin/verifications?status=${status}`),
   verificationDocs: (id: string) => api.get<{ docs: string[] }>(`/admin/verifications/${id}/docs`),
   decideVerification: (id: string, status: 'verified' | 'needs_action', note?: string) => api.post(`/admin/verifications/${id}/decision`, { status, note }),
-  reports: (status = 'open') => api.get<{ items: any[] }>(`/admin/reports?status=${status}`),
+  reports: (q: { status?: string; severity?: string; assigned?: string; userId?: string } = {}) => api.get<{ items: AdminReport[] }>(`/admin/reports${qs({ status: 'active', ...q })}`),
+  report: (id: string) => api.get<AdminReportDetail>(`/admin/reports/${id}`),
   reportImages: (id: string) => api.get<{ images: string[] }>(`/admin/reports/${id}/images`),
-  closeReport: (id: string, action: 'none' | 'suspend', note?: string) => api.post(`/admin/reports/${id}/close`, { action, note }),
+  reportMessage: (id: string) => api.get<{ id: string; text: string; at: string }>(`/admin/reports/${id}/message`),
+  assignReport: (id: string, userId?: string | null) => api.post<{ id: string; status: string }>(`/admin/reports/${id}/assign`, userId === undefined ? {} : { userId }),
+  addReportNote: (id: string, note: string) => api.post(`/admin/reports/${id}/notes`, { note }),
+  escalateReport: (id: string, role: string | undefined, note: string) => api.post(`/admin/reports/${id}/escalate`, { role, note }),
+  closeReport: (id: string, b: { outcome: string; reason: string; guideline?: string; removePhoto?: boolean; removeBio?: boolean }) => api.post(`/admin/reports/${id}/close`, b),
+  warnMember: (id: string, guideline: string, reason: string) => api.post(`/admin/members/${id}/warn`, { guideline, reason }),
+  setHold: (id: string, hold: boolean, note: string) => api.post(`/admin/members/${id}/hold`, { hold, note }),
+  appeals: (status = 'pending') => api.get<{ items: AdminAppeal[] }>(`/admin/appeals${qs({ status })}`),
+  decideAppeal: (id: string, decision: 'uphold' | 'overturn', note: string, reply?: string) => api.post(`/admin/appeals/${id}/decide`, { decision, note, reply }),
+  photos: (view = 'queue') => api.get<AdminPhotoQueue>(`/admin/photos${qs({ view })}`),
+  photoImage: (id: string) => api.get<{ id: string; image: string }>(`/admin/photos/${id}/image`),
+  approvePhoto: (id: string) => api.post(`/admin/photos/${id}/approve`),
+  removePhoto: (id: string, reason: string, note?: string) => api.post(`/admin/photos/${id}/remove`, { reason, note }),
+  signals: (status = 'open') => api.get<{ items: AdminSignal[] }>(`/admin/signals${qs({ status })}`),
+  reviewSignal: (id: string, outcome: 'dismissed' | 'actioned', note?: string) => api.post(`/admin/signals/${id}/review`, { outcome, note }),
   tickets: (status = 'open') => api.get<{ items: any[] }>(`/admin/tickets?status=${status}`),
   closeTicket: (id: string, reply?: string, note?: string) => api.post(`/admin/tickets/${id}/close`, { reply, note }),
   members: (q: { q?: string; status?: string; role?: string; page?: number }) => api.get<{ items: AdminMember[]; page: number; total: number; totalPages: number }>(`/admin/members${qs(q)}`),
   member: (id: string) => api.get<any>(`/admin/members/${id}`),
-  suspend: (id: string, note?: string) => api.post(`/admin/members/${id}/suspend`, { note }),
+  suspend: (id: string, note?: string, guideline?: string) => api.post(`/admin/members/${id}/suspend`, { note, guideline }),
   reactivate: (id: string) => api.post(`/admin/members/${id}/reactivate`),
   setRole: (id: string, role: string) => api.post(`/admin/members/${id}/role`, { role }),
   roles: () => api.get<{ roles: AdminRole[]; permissions: { key: string; label: string }[] }>('/admin/roles'),
@@ -331,4 +397,48 @@ export const AdminApi = {
   recommender: () => api.get<{ weights: Record<string, number>; tuning: Record<string, number>; defaults: { weights: Record<string, number>; tuning: Record<string, number> }; labels: Record<string, string>; metrics: RecMetrics }>('/admin/recommendations'),
   updateRecommender: (b: { weights?: Record<string, number>; tuning?: Record<string, number>; reset?: boolean }) => api.patch('/admin/recommendations', b),
   audit: () => api.get<{ items: { id: string; action: string; refId: string | null; target: string | null; note: string; actor: string; createdAt: string }[] }>('/admin/audit'),
+};
+
+// ---------- Team console: trust and safety ----------
+
+export type Severity = 'urgent' | 'high' | 'normal' | 'low';
+/** Report history of a member: distinct reporters in 7/30/90 days, decisions not overturned, visibility hold. */
+export type MemberSignals = { reports: number; reporters7d: number; reporters30d: number; reporters90d: number; upheld: number; repeat: boolean; onHold: boolean };
+export type AdminReport = {
+  id: string; reason: string; details: string; contentType: string; status: 'open' | 'in_review' | 'escalated' | 'closed'; createdAt: string; updatedAt: string;
+  screenshots: number; category: string; categoryLabel: string; severity: Severity; repeat: boolean; hasMessage: boolean;
+  assignedTo: { id: string; name: string } | null; escalatedTo: { key: string; name: string } | null; escalatedAt: string | null;
+  outcome: string | null; outcomeLabel: string | null; outcomeReason: string; guideline: Guideline | null; closedAt: string | null;
+  reporter: { id: string; name: string; email: string };
+  reported: { id: string; name: string; email: string; status: string; reportsAgainst: number; signals: MemberSignals | null } | null;
+};
+export type AdminReportDetail = AdminReport & {
+  notes: { id: string; note: string; author: string; createdAt: string }[];
+  history: { action: string; actor: string; note: string; createdAt: string }[];
+  related: { id: string; reason: string; severity: Severity; status: string; outcome: string | null; createdAt: string }[];
+  memberActions: { id: string; action: string; guideline: Guideline | null; status: string; createdAt: string }[];
+  hold: { reason: string; since: string } | null;
+  canHandle: boolean; canSuspend: boolean;
+  escalationRoles: { key: string; name: string }[];
+  assignees: { id: string; name: string; role: string }[];
+  outcomes: { key: string; label: string; action: boolean }[];
+  guidelines: { key: string; title: string; text: string }[];
+  suggestedGuideline: string;
+};
+export type AdminAppeal = {
+  id: string; type: 'suspension' | 'warning' | 'content_removed'; status: string; message: string; reply: string; decisionNote: string;
+  createdAt: string; decidedAt: string | null; decidedBy: string | null;
+  member: { id: string; name: string; email: string; status: string };
+  decision: { id: string; action: string; guideline: Guideline | null; reason: string; status: string; at: string; reportId: string | null; photoId: string | null } | null;
+  signals: MemberSignals | null; needsSuspendPermission: boolean;
+};
+export type AdminPhoto = { id: string; queue: 'pending' | 'recent' | 'removed'; status: string; url: string | null; reason: string; createdAt: string; moderatedAt: string | null; moderatedBy: string | null; member: { id: string; name: string; email: string; status: string } };
+export type AdminPhotoQueue = {
+  preReview: boolean; preReviewRollout: number; recentDays: number; removedKeptDays: number;
+  reasons: { key: string; label: string; guideline: Guideline | null }[]; counts?: { pending: number; recent: number }; items: AdminPhoto[];
+};
+export type AdminSignal = {
+  id: string; kind: 'chat'; status: 'open' | 'dismissed' | 'actioned'; hits: number; createdAt: string; updatedAt: string;
+  rules: { code: string; label: string }[]; member: { id: string; name: string; email: string; status: string }; signals: MemberSignals | null;
+  reviewedBy: string | null; reviewedAt: string | null; reviewNote: string;
 };

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Auth, errorMessage } from '../../api';
+import { ApiError, Auth, SuspensionInfo, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { AUTH_APP_PALETTE, AuthLayout } from '../../layout/AuthLayout';
 import { colors, fonts, radius, space } from '../../theme';
@@ -10,6 +10,15 @@ import { useLayout } from '../../hooks/useLayout';
 import { useLive } from '../../context/LiveContext';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** What "Remember me" off does (client.ts tokenStore). */
+const REMEMBER_OFF = Platform.OS === 'web'
+  ? 'You will be logged out when you close this browser.'
+  : 'You will be logged out when you close the app.';
+/** Local development only (EMAIL_PROVIDER=console): codes are never sent to the app. */
+const CONSOLE_CODES = 'Development mode: no email is sent. The code is printed in the API server log.';
+/** No email provider: what to do instead of a reset code (matches the API's EMAIL_UNAVAILABLE message). */
+const NO_EMAIL_RECOVERY = "We can't send password reset codes yet, because email isn't set up for this service. If you're still logged in on another device or browser, go to Settings > Help & Support > Contact Support there and tell us you can't log in. If you're not logged in anywhere, your password can't be reset online yet.";
 
 function CardTitle({ title, subtitle, icon }: { title: string; subtitle?: string; icon?: any }) {
   const { wide } = useLayout();
@@ -46,7 +55,7 @@ function AuthCornerHearts() {
 export function Login({ navigation }: any) {
   const { wide } = useLayout();
   const appTheme = !wide;
-  const { startSession, config } = useAuth();
+  const { startSession, config, notice } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
@@ -54,26 +63,32 @@ export function Login({ navigation }: any) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The server's error code (e.g. ACCOUNT_SUSPENDED, LOGIN_LOCKED), for actions shown with the error.
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const fail = (message: string | null, codeName: string | null = null) => { setError(message); setErrorCode(codeName); };
+  // ACCOUNT_SUSPENDED details: the guideline and whether a request for review can be sent (services/safety.js).
+  const [suspension, setSuspension] = useState<SuspensionInfo | null>(null);
 
   const submit = async () => {
-    setError(null);
-    if (!identifier.trim()) return setError('Enter your email address or mobile number');
+    fail(null);
+    if (!identifier.trim()) return fail('Enter your email address or mobile number');
     setBusy(true);
     try {
       if (mode === 'password') {
-        if (!password) { setBusy(false); return setError('Enter your password'); }
+        if (!password) { setBusy(false); return fail('Enter your password'); }
         const r = await Auth.login(identifier.trim(), password);
-        await startSession(r.token, r.user);
+        await startSession(r.token, r.user, { remember });
       } else if (mode === 'code') {
-        if (!EMAIL_RE.test(identifier.trim())) { setBusy(false); return setError('Enter the email address on your account'); }
+        if (!EMAIL_RE.test(identifier.trim())) { setBusy(false); return fail('Enter the email address on your account'); }
         await Auth.requestLoginCode(identifier.trim());
         setMode('code-sent');
       } else {
         const r = await Auth.loginWithCode(identifier.trim(), code);
-        await startSession(r.token, r.user);
+        await startSession(r.token, r.user, { remember });
       }
     } catch (e) {
-      setError(errorMessage(e));
+      fail(errorMessage(e), e instanceof ApiError ? e.code : null);
+      setSuspension(e instanceof ApiError && e.code === 'ACCOUNT_SUSPENDED' ? (e.details?.[0] as SuspensionInfo) || null : null);
     } finally {
       setBusy(false);
     }
@@ -87,7 +102,7 @@ export function Login({ navigation }: any) {
       intro="Log in to your Sambandh Setu account and pick up where you left off. Your reflections, preferences and conversations are right here."
       points={[
         { icon: 'heart', title: 'Your Progress', text: 'Continue your journey anytime.' },
-        { icon: 'shield-checkmark', title: 'Your Privacy', text: 'Your information stays safe and secure.' },
+        { icon: 'shield-checkmark', title: 'Your Privacy', text: 'You choose what other members can see on your profile.' },
         { icon: 'people', title: 'A More Thoughtful Experience', text: 'Personalised guidance for meaningful connections.' },
       ]}
       mobileTitle="Welcome back"
@@ -105,6 +120,7 @@ export function Login({ navigation }: any) {
           </View>
         ) : null}
         <CardTitle title="Log in to Sambandh Setu" subtitle="Continue your journey towards meaningful connections." />
+        {notice ? <InfoNote tone="amber" icon="time-outline" text={notice} style={{ marginBottom: space.lg }} /> : null}
         <TextField label={mode === 'password' ? 'Email address or mobile number' : 'Email address'} required icon="mail-outline" value={identifier} onChangeText={setIdentifier}
           placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="username" textContentType="username" editable={mode !== 'code-sent'} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
         {mode === 'password' ? (
@@ -114,25 +130,38 @@ export function Login({ navigation }: any) {
               <CheckRow label="Remember me" checked={remember} onPress={() => setRemember((r) => !r)} boxed={false} style={{ paddingVertical: 0, minHeight: 36 }} />
               <TextLink title="Forgot password?" size={13} color={appTheme ? '#4B7857' : undefined} onPress={() => navigation.navigate('ForgotPassword', { email: identifier.includes('@') ? identifier.trim() : undefined })} />
             </View>
+            {!remember ? <Text style={[styles.hint, appTheme && styles.authBodyApp, { marginTop: -space.md }]}>{REMEMBER_OFF}</Text> : null}
           </>
         ) : mode === 'code-sent' ? (
           <View style={{ marginBottom: space.lg }}>
             <Text style={[styles.cardSub, appTheme && styles.authBodyApp, { marginBottom: 12 }]}>If an account exists for {identifier.trim()}, we've sent a 6-digit code.</Text>
             <OtpInput value={code} onChange={setCode} error={!!error} />
+            <CheckRow label="Remember me" checked={remember} onPress={() => setRemember((r) => !r)} boxed={false} style={{ paddingVertical: 0, minHeight: 36, marginTop: space.md }} />
+            {!remember ? <Text style={[styles.hint, appTheme && styles.authBodyApp, { marginBottom: 0 }]}>{REMEMBER_OFF}</Text> : null}
+            {config.emailDelivery === 'console' ? <Text style={[styles.hint, appTheme && styles.authBodyApp, { marginTop: 8, marginBottom: 0 }]}>{CONSOLE_CODES}</Text> : null}
           </View>
         ) : null}
         {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.lg }} /> : null}
+        {/* Actions that depend on errorCode. */}
+        {errorCode === 'ACCOUNT_SUSPENDED' && (suspension?.appeal?.canAppeal ?? true) ? (
+          <TextLink title="Request a review" size={13} color={appTheme ? '#4B7857' : undefined} style={{ alignSelf: 'flex-start', marginTop: -8, marginBottom: space.md }}
+            onPress={() => navigation.navigate('AccountAppeal', { email: identifier.includes('@') ? identifier.trim() : undefined })} />
+        ) : null}
+        {errorCode === 'LOGIN_LOCKED' && mode === 'password' ? (
+          <TextLink title="Reset your password" size={13} color={appTheme ? '#4B7857' : undefined} style={{ alignSelf: 'flex-start', marginTop: -8, marginBottom: space.md }}
+            onPress={() => navigation.navigate('ForgotPassword', { email: identifier.includes('@') ? identifier.trim() : undefined })} />
+        ) : null}
         <Button title={mode === 'password' ? 'Log in' : mode === 'code' ? 'Send code' : 'Verify & Log in'} arrow onPress={submit} loading={busy} disabled={mode === 'code-sent' && code.length !== 6} style={appTheme && styles.authButtonApp} />
         {config?.emailCodes ? (
           <TextLink title={mode === 'password' ? 'Log in with an email code instead' : 'Use my password instead'} size={13} color={appTheme ? '#4B7857' : undefined} style={{ alignSelf: 'center', marginTop: 10 }}
-            onPress={() => { setError(null); setCode(''); setMode(mode === 'password' ? 'code' : 'password'); }} />
+            onPress={() => { fail(null); setCode(''); setMode(mode === 'password' ? 'code' : 'password'); }} />
         ) : null}
         <OrDivider />
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
           <Text style={[styles.muted, appTheme && styles.authBodyApp]}>Don't have an account? </Text>
           <TextLink title="Create one" color={appTheme ? '#4B7857' : undefined} onPress={() => navigation.navigate('SignUp')} />
         </View>
-        <InfoNote tone={appTheme ? 'pink' : undefined} icon="shield-checkmark" text="We respect your privacy. Your information is secure and will never be shared without your consent." style={{ marginTop: space.lg }} />
+        <InfoNote tone={appTheme ? 'pink' : undefined} icon="shield-checkmark" text="Other members see your profile only as your privacy settings allow." style={{ marginTop: space.lg }} />
       </View>
     </AuthLayout>
   );
@@ -208,6 +237,7 @@ export function SignUp({ navigation }: any) {
         ) : null}
         <CardTitle title="Create your account" subtitle="Take the first step towards a more meaningful journey." />
         {!signupsOn ? <InfoNote tone="amber" icon="pause-circle" title="New sign-ups are paused" text="We are not accepting new accounts for a short while. Please check back soon. Existing members can log in as usual." style={{ marginBottom: space.lg }} /> : null}
+        <Text style={[styles.hint, appTheme && styles.authBodyApp]}>Sambandh Setu is for adults aged 18 and over. You will add your date of birth when you set up your profile.</Text>
         <TextField label="Full name" required value={f.fullName} onChangeText={set('fullName')} placeholder="Enter your name" autoComplete="name" textContentType="name" error={errors.fullName} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
         <TextField label="Email address" required value={f.email} onChangeText={set('email')} placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" error={errors.email} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
         <PhoneField label="Mobile number" optional value={f.phone} onChangeText={set('phone')} error={errors.phone} helper="Saved to your account. Mobile sign-in is not available yet." palette={appTheme ? AUTH_APP_PALETTE : undefined} />
@@ -258,6 +288,8 @@ export function ForgotPassword({ navigation, route }: any) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // Known only once the config has loaded; until then the server answers EMAIL_UNAVAILABLE if needed.
+  const emailOff = config.emailDelivery === 'off';
 
   const send = async () => {
     setError(null);
@@ -268,7 +300,7 @@ export function ForgotPassword({ navigation, route }: any) {
       setInfo(r?.message || 'Check your email for a 6-digit code.');
       setStep('reset');
     } catch (e) {
-      setError(errorMessage(e));
+      setError(e instanceof ApiError && e.code === 'EMAIL_UNAVAILABLE' ? NO_EMAIL_RECOVERY : errorMessage(e));
     } finally { setBusy(false); }
   };
   const reset = async () => {
@@ -293,9 +325,9 @@ export function ForgotPassword({ navigation, route }: any) {
       highlight="back in."
       intro="Enter your registered email address and we'll send you a code to reset your password."
       points={[
-        { icon: 'lock-closed', title: 'Secure Process', text: 'Your information stays safe and protected.' },
-        { icon: 'mail', title: 'Quick and Easy', text: 'Get a reset code in just a few seconds.' },
-        { icon: 'shield-checkmark', title: 'Need Help?', text: 'Contact our support team if you cannot access your account.' },
+        { icon: 'lock-closed', title: 'One-time Codes', text: 'Each reset code works once and expires after 10 minutes.' },
+        { icon: 'mail', title: 'Sent to Your Email', text: 'We send the code to the email address on your account.' },
+        { icon: 'shield-checkmark', title: 'No Code Yet?', text: 'Check your spam folder. You can ask for a new code after 30 seconds.' },
       ]}
       onBack={back}
       mobileTitle={step === 'request' ? 'Forgot password?' : 'Set a new password'}
@@ -315,15 +347,15 @@ export function ForgotPassword({ navigation, route }: any) {
           <>
             <CardTitle icon="lock-closed" title="Forgot Password?" subtitle="No worries! Enter your registered email address and we'll send you a code to reset your password." />
             <TextField label="Email address" required icon="mail-outline" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" helper="Enter the email address linked to your account." palette={appTheme ? AUTH_APP_PALETTE : undefined} />
-            {!config.emailCodes ? <InfoNote tone="amber" icon="information-circle" text="Password reset by email is not switched on for this service yet. If you can't log in, please contact the Sambandh Setu team for help." style={{ marginBottom: space.lg }} /> : null}
+            {emailOff ? <InfoNote tone="amber" icon="information-circle" title="Password reset by email isn't available" text={NO_EMAIL_RECOVERY} style={{ marginBottom: space.lg }} /> : null}
             {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.lg }} /> : null}
-            <Button title="Send reset code" arrow onPress={send} loading={busy} disabled={!config.emailCodes} style={appTheme && styles.authButtonApp} />
+            <Button title="Send reset code" arrow onPress={send} loading={busy} disabled={emailOff} style={appTheme && styles.authButtonApp} />
             <InfoNote tone={appTheme ? 'pink' : undefined} icon="shield-checkmark" text="The code expires in 10 minutes. For your security we never say whether an email is registered." style={{ marginTop: space.lg }} />
           </>
         ) : (
           <>
             <CardTitle icon="key" title="Set a New Password" subtitle={`Enter the 6-digit code sent to ${email.trim()} and choose a new password.`} />
-            {info ? <InfoNote tone={appTheme ? 'pink' : undefined} text={info} style={{ marginBottom: space.lg }} /> : null}
+            {info ? <InfoNote tone={appTheme ? 'pink' : undefined} text={config.emailDelivery === 'console' ? `${info} ${CONSOLE_CODES}` : info} style={{ marginBottom: space.lg }} /> : null}
             <View style={{ marginBottom: space.lg }}><OtpInput value={code} onChange={setCode} /></View>
             <PasswordField label="New password" required value={password} onChangeText={setPassword} placeholder="Create a new password" autoComplete="new-password" palette={appTheme ? AUTH_APP_PALETTE : undefined} />
             <PasswordField label="Confirm new password" required value={confirm} onChangeText={setConfirm} placeholder="Confirm your new password" autoComplete="new-password" palette={appTheme ? AUTH_APP_PALETTE : undefined} />
@@ -372,4 +404,5 @@ const styles = StyleSheet.create({
   authButtonApp: { backgroundColor: '#0E5944', borderWidth: 1.5, borderColor: '#C4B07D' },
   signupButtonDisabledApp: { backgroundColor: '#A7BDB0', borderColor: '#C9D7CC' },
   err: { fontFamily: fonts.medium, fontSize: 12, color: colors.danger, marginBottom: 12 },
+  hint: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.muted, marginBottom: space.lg },
 });

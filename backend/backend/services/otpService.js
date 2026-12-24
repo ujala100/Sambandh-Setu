@@ -15,7 +15,8 @@ const OTP_EXPIRY_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 30 * 1000;
 const OTP_LOCK_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
-const PURPOSES = ["signup", "login", "reset", "change_email", "delete_account"];
+// careers_* codes belong to careers accounts (subject = careers account id), never to dating accounts.
+const PURPOSES = ["signup", "login", "reset", "change_email", "delete_account", "careers_verify", "careers_login", "careers_reset"];
 
 const secret = () => {
     const s = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET;

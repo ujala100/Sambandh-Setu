@@ -23,7 +23,11 @@ const startServer = async () => {
 if (require.main === module) {
     startServer()
         .then((server) => {
-            const stop = () => server.close(() => closeDb().finally(() => process.exit(0)));
+            // Guide history retention and verification photo deletion (services/retention.js).
+            const retentionTimer = require("./services/retention").startRetentionTimer();
+            // Hiring jobs: role expiry and candidate data retention (Vercel runs them through routes/cron.js instead).
+            const stopHiringTimers = require("./services/hiring/jobs").startHiringTimers();
+            const stop = () => { clearInterval(retentionTimer); stopHiringTimers(); server.close(() => closeDb().finally(() => process.exit(0))); };
             process.on("SIGINT", stop);
             process.on("SIGTERM", stop);
         })

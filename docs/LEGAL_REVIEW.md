@@ -1,0 +1,28 @@
+# Legal and qualified review
+
+Last updated: 2026-12-22
+
+The public help and policy pages were rewritten on 2026-12-22 to describe only what the code does today. They are plain-language descriptions, not reviewed legal text. The items below need a qualified person (a lawyer, or the owner for business facts) before the pages are relied on as legal documents. Article text lives in `frontend/src/content/articles.ts` (ARTICLE_LIST); the stable URLs are listed in ARTICLE_PATHS in the same file.
+
+## Items
+
+| # | File | Section | Why qualified review is needed |
+|---|------|---------|--------------------------------|
+| 1 | frontend/src/content/articles.ts | `terms`, `privacy-policy`, `support` | No operator identity is given: legal entity name, registered address, and a grievance officer with contact details and response times (IT Rules 2021, DPDP Act 2023). The only contact route is Contact Support inside the app, so people who are not signed in (including someone reported by a member, or someone who cannot log in) have no way to reach the operator. |
+| 2 | frontend/src/content/articles.ts | `privacy-policy` > Who can see your information; `ai-how-used`; `ai-storage` | Service providers are described by role, not named. The code uses Brevo for email and an outside AI model provider for Setu Guide (the setu_ai service uses Gemini when its mock mode is off, and caches responses for 10 minutes). Hosting and database providers and their region are not stated (an older runbook mentions Singapore). Naming processors, contracts and cross-border transfer wording need review. |
+| 3 | frontend/src/content/articles.ts | `privacy-policy` > How long we keep it; `delete-account` | Backup retention after deletion is not stated (it depends on the hosting provider). The team audit log is kept after deletion and can include the text of support replies. Reports about a deleted member are kept with the member's id removed. Whether these periods are acceptable and how to word them needs review. |
+| 4 | frontend/src/content/articles.ts | `about-verification`, `privacy-policy` | The page says document photos are deleted when a decision is made, or after 30 days if no one has reviewed the request. That matches backend/backend/services/retention.js only if VERIFICATION_RETENTION_DAYS is 30 in production, and it depends on the privacy and retention work (consents, retention sweep, export) still in progress passing its tests. Typed details (name, date of birth, last 4 digits of the ID number, organisation, role), the outcome and the reviewer's note are kept until account deletion; confirm that period is lawful and proportionate. The page also says verification is a document look-over only, with no check against the issuer or any government database; confirm no stronger claim is wanted. |
+| 5 | frontend/src/content/articles.ts | `terms` > Who can use Sambandh Setu | Liability limits, governing law, jurisdiction and dispute resolution are not drafted. Eligibility says adults 18 and over; the earlier "legally able to marry" wording was removed because nothing in the product checks it. Whether a marriage-eligibility clause is needed (and the ages under Indian law) needs review. |
+| 6 | frontend/src/content/articles.ts | `terms` > Changes to these terms; `privacy-policy` > Changes to this policy | The pages say only that the "Last updated" date changes. Consent at sign-up records TERMS_VERSION and PRIVACY_POLICY_VERSION (2026-12-22). There is no process for telling members about changes or asking for fresh consent; a commitment here needs review before it is written. |
+| 7 | frontend/src/content/articles.ts | `privacy-policy`, `about` | The statements "we don't sell your information" and "no ads" are true of the code (no payments, ads or analytics SDKs), but they are business commitments. The owner should confirm them. The HTTPS statement depends on the hosting configuration, not the code. |
+| 8 | frontend/src/content/articles.ts | `privacy-policy` > Your choices | Only rights the product supports are described: see and change, download (GET /me/export), delete, withdraw consent. DPDP rights such as grievance redressal and nomination are not claimed. Wording of rights and response times needs review. |
+| 9 | frontend/src/content/articles.ts | `community-guidelines`, `safety`, `safety-scams` | Enforcement wording (warnings, removals, appeals, the hold on a profile reported as under 18) follows the safety work in progress. The appeal screens are still being built by that work. Re-check the wording once it lands. |
+| 10 | frontend/src/content/articles.ts | `safety-helplines`; SAFETY_RESOURCES | Helpline numbers should be re-checked against official sources on a regular schedule. |
+| 11 | backend/backend/services/notify.js (owned by the safety work) | support_reply, report_reviewed | Support replies and report outcomes are not "essential" notifications, so a member who turns off In-app or Safety & verification notifications never sees them. The support page now tells members to keep both on. Suggest marking them essential: that is a product decision for the safety owner. |
+| 12 | frontend/src/screens/settings/Help.tsx | Support categories | "Payments & Billing" was removed from the in-app list because the product takes no payments. The API still accepts the category; no backend change was made. |
+
+## Wording rules used
+
+- No claims of "verified by people", "every report reviewed", "secure", "safe", guarantees or percentages unless the code does it.
+- Verification is described as a person looking at uploaded documents, never as proof of identity, character or safety.
+- Support and report outcomes are described as in-app notifications, never email.

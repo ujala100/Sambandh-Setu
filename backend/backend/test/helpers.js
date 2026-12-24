@@ -22,8 +22,31 @@ const NEW_PW = secretLike("B");
 const WRONG_PW = secretLike("C");
 const app = require("../app");
 
+/**
+ * The database for one test process: in-memory SQLite by default. With TEST_DATABASE_URL set to a
+ * Postgres server URL, each process gets its own new database (dropped when the server stops), so the
+ * suite can run on the production engine with files in parallel.
+ */
+const freshDatabase = async () => {
+    const url = process.env.TEST_DATABASE_URL;
+    if (!url) return { target: ":memory:", drop: async () => {} };
+    const { Client } = require("pg");
+    const ssl = { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== "false" };
+    const name = `t_${process.pid}_${crypto.randomBytes(4).toString("hex")}`;
+    const admin = async (sql) => {
+        const client = new Client({ connectionString: url, ssl });
+        await client.connect();
+        try { await client.query(sql); } finally { await client.end(); }
+    };
+    await admin(`CREATE DATABASE ${name}`);
+    const target = new URL(url);
+    target.pathname = `/${name}`;
+    return { target: target.toString(), drop: () => admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`) };
+};
+
 const start = async () => {
-    initDb(":memory:");
+    const database = await freshDatabase();
+    initDb(database.target);
     await resetDb();
     const server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
@@ -40,6 +63,7 @@ const start = async () => {
     const stop = async () => {
         await new Promise((resolve) => server.close(resolve));
         await closeDb();
+        await database.drop();
     };
     return { call, stop, base };
 };

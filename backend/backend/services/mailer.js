@@ -51,7 +51,10 @@ const PURPOSE_TEXT = {
     login: "sign in",
     reset: "reset your password",
     change_email: "confirm your new email address",
-    delete_account: "confirm that you want to delete your account"
+    delete_account: "confirm that you want to delete your account",
+    careers_verify: "confirm the email address of your careers account",
+    careers_login: "sign in to your careers account",
+    careers_reset: "reset the password of your careers account"
 };
 
 const sendOtpEmail = (to, code, purpose = "signup") => {

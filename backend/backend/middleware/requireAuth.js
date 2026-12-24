@@ -71,3 +71,4 @@ module.exports.optionalAuth = optionalAuth;
 module.exports.createToken = createToken;
 module.exports.userFromToken = userFromToken;
 module.exports.bearer = bearer;
+module.exports.jwtSecret = jwtSecret;

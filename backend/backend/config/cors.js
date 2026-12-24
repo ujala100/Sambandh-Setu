@@ -22,7 +22,8 @@ const corsOptions = {
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
-    exposedHeaders: ["X-Request-Id"],
+    // Content-Disposition carries the file name of CSV and data exports to the web app.
+    exposedHeaders: ["X-Request-Id", "Content-Disposition"],
     credentials: false,
     maxAge: 86400,
     optionsSuccessStatus: 204

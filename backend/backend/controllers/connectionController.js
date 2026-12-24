@@ -36,15 +36,19 @@ const myConnection = async (req) => {
 const listRequests = async (req, res) => {
     const db = getDb();
     const blocked = await Access.blockedIdsFor(req.user.id);
+    const receivedRows = await db.prepare("SELECT * FROM connection_requests WHERE recipient_id = ? AND status = 'pending' ORDER BY created_at DESC").all(req.user.id);
+    const sentRows = await db.prepare("SELECT * FROM connection_requests WHERE sender_id = ? AND status = 'pending' ORDER BY created_at DESC").all(req.user.id);
+    // Requests with someone who hid their profile or left (deactivated, suspended) wait until they return.
+    const away = await Access.unavailableAmong([...receivedRows.map((r) => r.sender_id), ...sentRows.map((r) => r.recipient_id)]);
     const received = [];
-    for (const r of await db.prepare("SELECT * FROM connection_requests WHERE recipient_id = ? AND status = 'pending' ORDER BY created_at DESC").all(req.user.id)) {
-        if (blocked.has(r.sender_id)) continue;
+    for (const r of receivedRows) {
+        if (blocked.has(r.sender_id) || away.has(r.sender_id)) continue;
         const person = await cardFor(req.user, r.sender_id);
         if (person) received.push({ id: r.id, person, message: r.message, createdAt: r.created_at });
     }
     const sent = [];
-    for (const r of await db.prepare("SELECT * FROM connection_requests WHERE sender_id = ? AND status = 'pending' ORDER BY created_at DESC").all(req.user.id)) {
-        if (blocked.has(r.recipient_id)) continue;
+    for (const r of sentRows) {
+        if (blocked.has(r.recipient_id) || away.has(r.recipient_id)) continue;
         const person = await cardFor(req.user, r.recipient_id);
         if (person) sent.push({ id: r.id, person, message: r.message, createdAt: r.created_at });
     }
@@ -58,6 +62,11 @@ const sendRequest = async (req, res) => {
     const message = H.str(req.body?.message, "message", { max: 300, optional: true }) || "";
     const myProfile = Users.expandProfile(await Users.getProfile(me.id));
     if (!me.onboarding_completed) throw ApiError.badRequest("Please complete your profile before sending interest");
+    if ((await Access.unavailableAmong([me.id])).size) {
+        // Visibility hold (services/safety.js): no new interest until the team has reviewed a report.
+        if (myProfile.visibilityHold) throw ApiError.conflict("You can't send interest right now because our team is reviewing a report about your profile. You can still talk with your connections.");
+        throw ApiError.conflict("Your profile is hidden. Show your profile again in Discovery Settings to send interest.");
+    }
     const t = await Access.loadTarget(me, recipientId);
     if (!t || !(await Access.canViewProfile(me, myProfile, t))) throw ApiError.notFound("This profile is not available");
     const check = await Access.canSendRequest(me, myProfile, t, { verifiedSender: await Access.isVerified(me.id) });
@@ -82,6 +91,7 @@ const pendingRequest = async (req, role) => {
 const acceptRequest = async (req, res) => {
     const r = await pendingRequest(req, "recipient");
     if (await Access.isBlockedEitherWay(r.sender_id, r.recipient_id)) throw ApiError.notFound("Request not found");
+    if ((await Access.unavailableAmong([r.sender_id])).size) throw ApiError.notFound("Request not found");
     const db = getDb();
     const now = nowIso();
     const updated = await db.prepare("UPDATE connection_requests SET status = 'accepted', updated_at = ? WHERE id = ? AND status = 'pending'").run(now, r.id);
@@ -89,7 +99,7 @@ const acceptRequest = async (req, res) => {
     let conn = await db.prepare("SELECT * FROM connections WHERE pair_key = ?").get(r.pair_key);
     if (conn) {
         // A previously closed connection starts again from the beginning.
-        await db.prepare("UPDATE connections SET status = 'active', stage = 'connect', paused_by = NULL, paused_at = NULL, closed_at = NULL, updated_at = ? WHERE id = ?").run(now, conn.id);
+        await db.prepare("UPDATE connections SET status = 'active', stage = 'connect', paused_by = NULL, paused_at = NULL, closed_at = NULL, closed_by = NULL, updated_at = ? WHERE id = ?").run(now, conn.id);
         await db.prepare("DELETE FROM stage_completions WHERE connection_id = ?").run(conn.id);
         await db.prepare("DELETE FROM reflection_answers WHERE connection_id = ?").run(conn.id);
     } else {
@@ -117,6 +127,8 @@ const declineRequest = async (req, res) => {
 const withdrawRequest = async (req, res) => {
     const r = await pendingRequest(req, "sender");
     await getDb().prepare("UPDATE connection_requests SET status = 'withdrawn', updated_at = ? WHERE id = ?").run(nowIso(), r.id);
+    // A withdrawn request disappears for the other person too, including its notification.
+    await getDb().prepare("DELETE FROM notifications WHERE recipient_id = ? AND type = 'request_received' AND ref_id = ?").run(r.recipient_id, r.id);
     H.ok(res, { status: "withdrawn" });
 };
 
@@ -173,10 +185,17 @@ const resumeConnection = async (req, res) => {
     H.ok(res, { status: "active" });
 };
 
+/**
+ * Close (unmatch). Either person may close at any time, without giving a reason and without a
+ * notification. The chat ends for both people (chatController answers 410 CHAT_CLOSED), and only
+ * the person who closed can send interest again (Access.canSendRequest).
+ */
 const closeConnection = async (req, res) => {
     const conn = await myConnection(req);
     if (conn.status === "closed") return H.ok(res, { status: "closed" });
-    await getDb().prepare("UPDATE connections SET status = 'closed', closed_at = ?, updated_at = ? WHERE id = ?").run(nowIso(), nowIso(), conn.id);
+    const now = nowIso();
+    await getDb().prepare("UPDATE connections SET status = 'closed', closed_at = ?, closed_by = ?, paused_by = NULL, paused_at = NULL, updated_at = ? WHERE id = ?")
+        .run(now, req.user.id, now, conn.id);
     H.ok(res, { status: "closed" });
 };
 

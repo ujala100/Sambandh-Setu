@@ -6,6 +6,7 @@ const { getDb } = require("../db");
 const Users = require("../models/users");
 const Settings = require("../models/settings");
 const { pairKey } = require("../utils/helpers");
+const { canBeShown } = require("./eligibility");
 
 const isBlockedEitherWay = async (a, b) => Boolean(await getDb()
     .prepare("SELECT 1 AS x FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)")
@@ -15,6 +16,33 @@ const blockedIdsFor = async (userId) => {
     const rows = await getDb().prepare("SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?")
         .all(String(userId), String(userId));
     return new Set(rows.map((r) => r.id));
+};
+
+/**
+ * SQL condition: `column` holds nobody the member blocked or was blocked by. Bind the member's id
+ * twice, in order. Used for counts, so badges never reveal activity from a blocked person.
+ */
+const notBlockedSql = (column) =>
+    `${column} NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?) AND ${column} NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?)`;
+
+/** A block ends saved-for-later entries between the two people, in both directions. */
+const forgetSavedBetween = async (a, b) => {
+    await getDb().prepare("DELETE FROM bookmarks WHERE (user_id = ? AND target_id = ?) OR (user_id = ? AND target_id = ?)")
+        .run(String(a), String(b), String(b), String(a));
+};
+
+/**
+ * Did `recipientId` decline an interest request from `senderId`, without reaching out themselves
+ * since? Then the sender cannot send interest again and stops seeing them in Discover.
+ */
+const hasDeclined = async (recipientId, senderId) => {
+    const db = getDb();
+    const declined = await db.prepare("SELECT MAX(updated_at) AS at FROM connection_requests WHERE sender_id = ? AND recipient_id = ? AND status = 'declined'")
+        .get(String(senderId), String(recipientId));
+    if (!declined?.at) return false;
+    const reached = await db.prepare("SELECT MAX(created_at) AS at FROM connection_requests WHERE sender_id = ? AND recipient_id = ?")
+        .get(String(recipientId), String(senderId));
+    return !reached?.at || reached.at < declined.at;
 };
 
 const connectionBetween = (a, b) => getDb().prepare("SELECT * FROM connections WHERE pair_key = ?").get(pairKey(a, b));
@@ -48,6 +76,26 @@ const fitsPreferences = (targetProfile, viewerProfile) => {
 const isVerified = async (userId) => Boolean(await getDb()
     .prepare("SELECT 1 AS x FROM verifications WHERE user_id = ? AND type = 'identity' AND status = 'verified'").get(String(userId)));
 
+/** Has the member hidden their profile ("Hide profile temporarily")? Settings already clears an expired hide. */
+const isHidden = (settings) => Boolean(settings?.discovery?.hideProfile);
+
+/**
+ * Of `ids`, the members nobody should see in interest requests right now: accounts that are not
+ * active (deactivated, suspended, deleted), members who hid their profile, and profiles on a
+ * visibility hold (services/safety.js). Their requests come back when they return. Connected people
+ * keep seeing each other.
+ */
+const unavailableAmong = async (ids) => {
+    const list = [...new Set(ids.map(String))];
+    const out = new Set();
+    if (!list.length) return out;
+    const active = new Set((await getDb().prepare(`SELECT id FROM users WHERE status = 'active' AND id IN (${list.map(() => "?").join(", ")})`).all(...list)).map((r) => r.id));
+    const held = new Set((await getDb().prepare(`SELECT user_id AS id FROM profiles WHERE visibility_hold IS NOT NULL AND user_id IN (${list.map(() => "?").join(", ")})`).all(...list)).map((r) => r.id));
+    const settings = await Settings.getMany(list);
+    for (const id of list) if (!active.has(id) || held.has(id) || isHidden(settings[id])) out.add(id);
+    return out;
+};
+
 /**
  * Loads everything needed to decide visibility of `targetId` for `viewer`.
  * Returns null when the target must be treated as not existing (blocked, deleted, deactivated).
@@ -57,6 +105,8 @@ const loadTarget = async (viewer, targetId) => {
     if (!target || target.status !== "active") return null;
     if (await isBlockedEitherWay(viewer.id, target.id)) return null;
     const profile = Users.expandProfile(await Users.getProfile(target.id));
+    // Only members who finished onboarding and are 18 or over are shown to others (services/eligibility.js).
+    if (!canBeShown(target, profile?.dateOfBirth)) return null;
     const settings = await Settings.getSettings(target.id);
     const relation = await relationOf(viewer.id, target.id);
     return { user: target, profile, settings, relation };
@@ -65,7 +115,13 @@ const loadTarget = async (viewer, targetId) => {
 /** May the viewer open the target's full profile page? Connected people always may. */
 const canViewProfile = async (viewer, viewerProfile, t) => {
     if (!t) return false;
-    if (["self", "connected", "request_received", "request_sent"].includes(t.relation)) return true;
+    if (["self", "connected"].includes(t.relation)) return true;
+    // Visibility hold (services/safety.js): while a moderator reviews an under-18 report, only
+    // existing connections see the profile. Reversible; not a suspension.
+    if (t.profile?.visibilityHold) return false;
+    // A hidden profile is seen only by the member's connections until they show it again.
+    if (isHidden(t.settings)) return false;
+    if (["request_received", "request_sent"].includes(t.relation)) return true;
     if (t.profile.profileStatus !== "active") return false;
     const who = t.settings.privacy.whoCanSeeProfile;
     if (who === "everyone") return true;
@@ -76,7 +132,9 @@ const canViewProfile = async (viewer, viewerProfile, t) => {
 /** May the target appear in the viewer's Discover? */
 const canAppearInDiscover = async (viewer, viewerProfile, t, { verifiedViewer }) => {
     if (!t || t.relation !== "none") return false;
+    if (t.profile?.visibilityHold) return false;
     if (!t.user.onboarding_completed || t.profile.profileStatus !== "active") return false;
+    if (!canBeShown(t.user, t.profile.dateOfBirth)) return false;
     const { privacy, discovery } = t.settings;
     if (!privacy.showInDiscover || discovery.hideProfile) return false;
     switch (discovery.peopleWhoCanFindMe) {
@@ -88,13 +146,31 @@ const canAppearInDiscover = async (viewer, viewerProfile, t, { verifiedViewer })
     if (discovery.ageRangeVisibility === "custom" && viewerProfile?.age) {
         if (viewerProfile.age < discovery.ageMin || viewerProfile.age > discovery.ageMax) return false;
     }
+    // "Use my partner preferences": only people inside the age range of the member's partner preferences.
+    if (discovery.ageRangeVisibility === "preferences" && viewerProfile?.age) {
+        const basic = t.profile.preferences?.basic || {};
+        if (Number.isInteger(basic.ageMin) && viewerProfile.age < basic.ageMin) return false;
+        if (Number.isInteger(basic.ageMax) && viewerProfile.age > basic.ageMax) return false;
+    }
     return privacy.whoCanSeeProfile === "everyone" || privacy.whoCanSeeProfile === "matching";
 };
 
-/** May `sender` start a conversation request with the target? */
+const NOT_ACCEPTING = "This member is not accepting new requests right now.";
+
+/**
+ * May `sender` start a conversation request with the target? Consent rules: a member who declined
+ * the sender, or who closed a connection with them, is not asked again by that sender. Only the
+ * person who said no (or closed the connection) can reach out again. The reason shown is the same
+ * as for "not accepting requests", so a decline is never announced.
+ */
 const canSendRequest = async (sender, senderProfile, t, { verifiedSender }) => {
     if (!t || t.relation !== "none" && t.relation !== "closed") return { ok: false, reason: "You already have a connection or request with this person." };
-    if (!t.settings.privacy.allowConnectionRequests) return { ok: false, reason: "This member is not accepting new requests right now." };
+    if (!t.settings.privacy.allowConnectionRequests || isHidden(t.settings) || t.profile?.visibilityHold) return { ok: false, reason: NOT_ACCEPTING };
+    if (t.relation === "closed") {
+        const conn = await connectionBetween(sender.id, t.user.id);
+        if (conn?.closed_by && conn.closed_by !== String(sender.id)) return { ok: false, reason: NOT_ACCEPTING };
+    }
+    if (await hasDeclined(t.user.id, sender.id)) return { ok: false, reason: NOT_ACCEPTING };
     const rule = t.settings.chat.allowMessagesFrom;
     if (rule === "verified" && !verifiedSender) return { ok: false, reason: "This member only accepts requests from verified members." };
     if (rule === "custom") {
@@ -107,5 +183,6 @@ const canSendRequest = async (sender, senderProfile, t, { verifiedSender }) => {
 
 module.exports = {
     isBlockedEitherWay, blockedIdsFor, connectionBetween, pendingRequestBetween, relationOf, fitsPreferences,
-    isVerified, loadTarget, canViewProfile, canAppearInDiscover, canSendRequest
+    isVerified, loadTarget, canViewProfile, canAppearInDiscover, canSendRequest,
+    notBlockedSql, forgetSavedBetween, hasDeclined, isHidden, unavailableAmong
 };

@@ -62,6 +62,10 @@ const expandProfile = (row) => {
         bio: row.bio || "",
         intent: row.intent || "",
         avatarPhotoId: row.avatar_photo_id || null,
+        // A new photo waiting for the team's review (only its owner sees it).
+        pendingPhotoId: row.pending_photo_id || null,
+        // Hidden from people who are not connected while the team reviews an under-18 report.
+        visibilityHold: row.visibility_hold ? { reason: row.visibility_hold, since: row.visibility_hold_at || null } : null,
         profileStatus: row.profile_status || "active",
         languages: parseJson(row.languages, []),
         interests: parseJson(row.interests, []),
@@ -82,7 +86,7 @@ const firstName = (user) => String(user?.display_name || "").trim().split(/\s+/)
 const completeness = (user, profile, extra = {}) => {
     const p = profile || {};
     const checks = [
-        ["Add a profile photo", Boolean(p.avatarPhotoId), "photo"],
+        ["Add a profile photo", Boolean(p.avatarPhotoId || p.pendingPhotoId), "photo"],
         ["Add your basic details", Boolean(p.dateOfBirth && p.gender && p.location), "basics"],
         ["Add education and profession", Boolean(p.education && p.profession), "career"],
         ["Write a short introduction", Boolean(p.bio && p.bio.length >= 30), "about"],
@@ -100,10 +104,26 @@ const completeness = (user, profile, extra = {}) => {
     };
 };
 
+/**
+ * Deletes an account and everything kept about it; every session ends because the account no
+ * longer exists. Foreign keys cascade from users to: profile, all photos (profile, verification
+ * documents, report evidence), settings, consents, interest requests, connections with their chats,
+ * messages, journey stages and Reflect answers (for both people), notifications to or from the
+ * member, saved, skipped and blocked lists, reports the member made, family invitations,
+ * verifications, support tickets, data requests, Setu Guide history, Discover activity, moderation
+ * decisions, appeals and chat safety signals. One-time codes have no foreign key and are deleted
+ * here. Kept: reports other members made about this member (the reported member is cleared), and
+ * the team's audit log, which holds ids only.
+ */
 const deleteUserCompletely = async (userId) => {
-    // Foreign keys cascade: profile, photos, settings, requests, connections, chats, messages,
-    // reflections, notifications, family invites, verifications, tickets and guide history.
-    await getDb().prepare("DELETE FROM users WHERE id = ?").run(String(userId));
+    const user = await findById(userId);
+    if (!user) return;
+    const keys = [String(user.id), user.email, user.phone].filter(Boolean).map(String);
+    const ph = keys.map(() => "?").join(", ");
+    await getDb().transaction(async (tx) => {
+        await tx.prepare(`DELETE FROM otps WHERE subject IN (${ph}) OR target IN (${ph})`).run(...keys, ...keys);
+        await tx.prepare("DELETE FROM users WHERE id = ?").run(String(user.id));
+    });
 };
 
 module.exports = {

@@ -9,6 +9,7 @@
  */
 const { getDb } = require("../db");
 const Features = require("./features");
+const Access = require("./access");
 
 const STREAM_MS = Number(process.env.REALTIME_STREAM_MS || 25000);
 const TICK_MS = Number(process.env.REALTIME_TICK_MS || 2000);
@@ -16,13 +17,19 @@ const TICK_MS = Number(process.env.REALTIME_TICK_MS || 2000);
 /** Small, cheap snapshot of what can change for a member. */
 const snapshot = async (user) => {
     const db = getDb();
-    const notif = await db.prepare("SELECT COUNT(*) AS n, MAX(created_at) AS latest FROM notifications WHERE recipient_id = ? AND read_at IS NULL").get(user.id);
+    // Badges never count anything from a blocked person, or messages in a closed (unmatched) chat.
+    const notif = await db.prepare(`SELECT COUNT(*) AS n, MAX(created_at) AS latest FROM notifications WHERE recipient_id = ? AND read_at IS NULL
+        AND (actor_id IS NULL OR (${Access.notBlockedSql("actor_id")}))`).get(user.id, user.id, user.id);
     const chats = await db.prepare(`SELECT COUNT(*) AS n, MAX(m.created_at) AS latest FROM messages m JOIN chats ch ON ch.id = m.chat_id
         JOIN connections c ON c.id = ch.connection_id
-        WHERE (c.participant_a = ? OR c.participant_b = ?) AND m.sender_id <> ? AND m.read_at IS NULL`).get(user.id, user.id, user.id);
+        WHERE (c.participant_a = ? OR c.participant_b = ?) AND c.status <> 'closed' AND m.sender_id <> ? AND m.read_at IS NULL
+        AND ${Access.notBlockedSql("m.sender_id")}`).get(user.id, user.id, user.id, user.id, user.id);
     const lastMsg = await db.prepare(`SELECT MAX(ch.last_message_at) AS latest FROM chats ch JOIN connections c ON c.id = ch.connection_id
         WHERE c.participant_a = ? OR c.participant_b = ?`).get(user.id, user.id);
-    const reqs = await db.prepare("SELECT COUNT(*) AS n FROM connection_requests WHERE recipient_id = ? AND status = 'pending'").get(user.id);
+    // Counted like the Requests list: not from blocked people, or people who hid their profile or left.
+    const senders = (await db.prepare("SELECT sender_id FROM connection_requests WHERE recipient_id = ? AND status = 'pending'").all(user.id)).map((r) => r.sender_id);
+    const hiddenFrom = senders.length ? new Set([...(await Access.blockedIdsFor(user.id)), ...(await Access.unavailableAmong(senders))]) : new Set();
+    const reqs = { n: senders.filter((id) => !hiddenFrom.has(id)).length };
     const ev = await Features.evaluate(user);
     return {
         notifications: { unread: Number(notif?.n || 0), latest: notif?.latest || null },

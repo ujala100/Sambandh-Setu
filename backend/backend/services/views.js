@@ -3,6 +3,7 @@
  * Privacy & Visibility ("Profile information sharing") are honoured everywhere.
  */
 const Users = require("../models/users");
+const { isAdult } = require("./eligibility");
 
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
@@ -73,12 +74,16 @@ const meView = (user, profile, settings, { verification = {}, photoCount = 0 } =
         phone: user.phone || "",
         emailVerified: Boolean(user.email_verified),
         phoneVerified: Boolean(user.phone_verified),
-        onboardingCompleted: Boolean(user.onboarding_completed),
+        // True only once onboarding is finished and the date of birth on file makes the member 18 or
+        // over (the rule middleware/requireMember.js enforces), so the app sends anyone else to onboarding.
+        onboardingCompleted: Boolean(user.onboarding_completed) && isAdult(profile?.dateOfBirth),
         status: user.status,
         role: user.role || "member",
         hasPassword: Boolean(user.password_hash),
         createdAt: user.created_at,
         photoUrl: Users.photoUrl(profile?.avatarPhotoId),
+        // A new photo waiting for the team's review (photo pre-review). Only its owner gets this link.
+        pendingPhotoUrl: profile?.pendingPhotoId ? Users.photoUrl(profile.pendingPhotoId) : null,
         profile,
         completeness: comp,
         verification,

@@ -3,13 +3,16 @@ import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { Chats as Api, Message, errorMessage } from '../../api';
+import { ApiError, Chats as Api, Message, errorMessage } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { useLiveRefresh } from '../../context/LiveContext';
 import { colors, fonts, radius, shadow, space } from '../../theme';
-import { Avatar, Button, Card, ErrorState, IconButton, InfoNote, ListRow, Loading, Screen, StatePill, Tag, Txt, useGoBack, useToast } from '../../ui';
-import { ActionMenu, useBlock } from '../../components/People';
+import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, InfoNote, ListRow, Loading, Screen, StatePill, Tag, Txt, useGoBack, useToast } from '../../ui';
+import { ActionMenu, useBlock, useCloseConnection } from '../../components/People';
+
+/** The server answers 410 CHAT_CLOSED once a connection is closed: the chat has ended for both people. */
+const isClosedChat = (e: unknown) => e instanceof ApiError && e.code === 'CHAT_CLOSED';
 import { dayLabel, formatDate, formatTime, timeAgo } from '../../utils/format';
 
 /** Fallback interval; new messages normally arrive through the realtime stream. */
@@ -32,7 +35,13 @@ export function ChatThread({ route, navigation }: any) {
 const [cardTop, setCardTop] = useState(0);
 const cardRef = useRef<any>(null);
   const scroller = useRef<any>(null);
+  const input = useRef<any>(null);
   const block = useBlock(() => navigation.navigate('Main', { screen: 'Chats' }));
+  const close = useCloseConnection(() => navigation.navigate('Main', { screen: 'Chats' }));
+  const [closed, setClosed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  // Conversation ideas: null = open by itself while the chat is empty; the member can open or hide them.
+  const [ideasOpen, setIdeasOpen] = useState<boolean | null>(null);
 
   const fetchLatest = useCallback(async () => {
     try {
@@ -43,8 +52,12 @@ const cardRef = useRef<any>(null);
       });
       setHasMore((h) => h || r.hasMore);
       setError(null);
+      setLoaded(true);
       Api.read(chatId).catch(() => {});
-    } catch (e) { setError(errorMessage(e)); }
+    } catch (e) {
+      if (isClosedChat(e)) setClosed(true);
+      else setError(errorMessage(e));
+    }
   }, [chatId]);
 
   useFocusEffect(useCallback(() => {
@@ -91,6 +104,7 @@ const cardRef = useRef<any>(null);
 );
     } catch (e) {
       setMessages((m) => m.filter((x) => x.id !== tmp.id));
+      if (isClosedChat(e)) { setClosed(true); return; }
       setText(body);
       toast.show(errorMessage(e), 'error');
     } finally { setSending(false); }
@@ -98,12 +112,21 @@ const cardRef = useRef<any>(null);
 
   const p = info?.person;
   const paused = info?.connectionStatus === 'paused';
+  const ideas = info?.connectionStatus === 'active' ? info?.ideas || [] : [];
+  const showIdeas = !paused && ideas.length > 0 && (ideasOpen ?? (loaded && !messages.length));
+  useEffect(() => { if (ideasOpen) setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 60); }, [ideasOpen]);
+  const pickIdea = (idea: string) => {
+    setText(idea);
+    setIdeasOpen(false);
+    setTimeout(() => input.current?.focus(), 50);
+  };
   const menu = p ? (
     <ActionMenu actions={[
       { label: 'View profile', icon: 'person-outline', onPress: () => navigation.navigate('PersonProfile', { userId: p.id }) },
       { label: 'Chat profile', icon: 'information-circle-outline', onPress: () => navigation.navigate('ChatProfile', { chatId }) },
       { label: info?.muted ? 'Unmute notifications' : 'Mute notifications', icon: info?.muted ? 'notifications-outline' : 'notifications-off-outline', onPress: async () => { await Api.mute(chatId, !info?.muted); reloadInfo(); toast.show(info?.muted ? 'Notifications on' : 'Chat muted', 'info'); } },
       { label: 'Report', icon: 'flag-outline', onPress: () => navigation.navigate('ReportFlow', { userId: p.id, name: p.name, contentType: 'message' }) },
+      ...(info?.connectionId ? [{ label: 'Close connection', icon: 'close-circle-outline' as const, onPress: () => close.ask(info.connectionId, p.name) }] : []),
       { label: 'Block', icon: 'ban-outline', danger: true, onPress: () => block.ask(p.id, p.name) },
     ]} />
   ) : null;
@@ -147,30 +170,74 @@ for (const m of messages) {
           <View key={g.day} style={{ gap: 8 }}>
             <View style={styles.day}><Text style={styles.dayText}>{g.day}</Text></View>
             {g.items.map((m) => (
-              <View key={m.id} style={[styles.msgRow, m.mine && { justifyContent: 'flex-end' }]}>
-                {!m.mine ? <Avatar uri={p?.photoUrl} name={p?.name} size={28} /> : null}
-                <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
-                  <Text style={[styles.msg, m.mine && { color: '#fff' }]}>{m.text}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginTop: 4 }}>
-                    <Text style={[styles.time, m.mine && { color: '#DCE7FB' }]}>{formatTime(m.at)}</Text>
-                    {m.mine ? <Ionicons name={m.id.startsWith('tmp') ? 'time-outline' : m.read ? 'checkmark-done' : 'checkmark'} size={13} color="#DCE7FB" /> : null}
+              <View key={m.id} style={{ gap: 6 }}>
+                <View style={[styles.msgRow, m.mine && { justifyContent: 'flex-end' }]}>
+                  {!m.mine ? <Avatar uri={p?.photoUrl} name={p?.name} size={28} /> : null}
+                  <View style={[styles.bubble, m.mine ? styles.mine : styles.theirs]}>
+                    <Text style={[styles.msg, m.mine && { color: '#fff' }]}>{m.text}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginTop: 4 }}>
+                      <Text style={[styles.time, m.mine && { color: '#DCE7FB' }]}>{formatTime(m.at)}</Text>
+                      {m.mine ? <Ionicons name={m.id.startsWith('tmp') ? 'time-outline' : m.read ? 'checkmark-done' : 'checkmark'} size={13} color="#DCE7FB" /> : null}
+                    </View>
                   </View>
                 </View>
+                {/* Safety tip from a plain rule on this message (services/safety.js). The message itself is delivered as usual. */}
+                {!m.mine && m.safetyNotice ? (
+                  <View style={styles.safety} accessibilityRole="alert" accessibilityLabel={`Safety tip: ${m.safetyNotice.title}. ${m.safetyNotice.text}`}>
+                    <Ionicons name="shield-outline" size={18} color={colors.warning} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.safetyTitle}>{m.safetyNotice.title}</Text>
+                      <Text style={styles.safetyText}>{m.safetyNotice.text}</Text>
+                      {p ? <Pressable onPress={() => navigation.navigate('ReportFlow', { userId: p.id, name: p.name, contentType: 'message', contentRef: m.id })} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+                        <Text style={styles.link}>Report this message</Text>
+                      </Pressable> : null}
+                    </View>
+                  </View>
+                ) : null}
               </View>
             ))}
           </View>
         ))}
+        {showIdeas ? (
+          <View style={styles.ideas}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.connT, { flex: 1 }]} accessibilityRole="header">Conversation ideas</Text>
+              <IconButton icon="close" label="Hide conversation ideas" size={32} color={colors.muted} onPress={() => setIdeasOpen(false)} />
+            </View>
+            <Text style={[styles.connS, { marginBottom: 4 }]}>Optional. Choose one to put it in the message box, change it if you like, and send it yourself. Nothing is sent for you.</Text>
+            {ideas.map((idea) => (
+              <Pressable key={idea} onPress={() => pickIdea(idea)} accessibilityRole="button" accessibilityLabel={`Put this in the message box: ${idea}`}
+                style={({ hovered }: any) => [styles.idea, hovered && { borderColor: colors.primaryLine }]}>
+                <Text style={styles.ideaText}>{idea}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
       <View style={styles.composer}>
+        {ideas.length > 0 && !paused ? (
+          <IconButton icon={showIdeas ? 'bulb' : 'bulb-outline'} label={showIdeas ? 'Hide conversation ideas' : 'Show conversation ideas'} size={40} color={colors.primary} onPress={() => setIdeasOpen(!showIdeas)} />
+        ) : null}
         <View style={styles.inputWrap}>
-          <TextInput value={text} onChangeText={setText} placeholder={paused ? 'This connection is paused' : 'Type a message...'} placeholderTextColor={colors.faint} editable={!paused}
+          <TextInput ref={input} value={text} onChangeText={setText} placeholder={paused ? 'This connection is paused' : 'Type a message...'} placeholderTextColor={colors.faint} editable={!paused}
             style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} onSubmitEditing={send} accessibilityLabel="Message" maxLength={2000} returnKeyType="send" blurOnSubmit={false} />
         </View>
-        <Pressable onPress={send} disabled={!text.trim() || paused} style={[styles.send, (!text.trim() || paused) && { opacity: 0.5 }]} accessibilityRole="button" accessibilityLabel="Send message"><Ionicons name="send" size={18} color="#fff" /></Pressable>
+        <Pressable onPress={send} disabled={!text.trim() || paused} style={[styles.send, (!text.trim() || paused) && { opacity: 0.5 }]} accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{ disabled: !text.trim() || paused }}><Ionicons name="send" size={18} color="#fff" /></Pressable>
       </View>
       {block.dialog}
+      {close.dialog}
     </View>
   );
+
+  if (closed) {
+    return (
+      <Screen title="Chat" back="Main" variant="center" maxWidth={720}>
+        <Card>
+          <EmptyState icon="close-circle-outline" title="This chat has ended" text="The connection was closed, so neither of you can read or send messages here any more." action="Back to chats" onAction={() => navigation.navigate('Main', { screen: 'Chats' })} />
+        </Card>
+      </Screen>
+    );
+  }
 
 if (wide) {
   const webHeight = Math.max(360, winH - (cardTop || 200) - 16);
@@ -230,6 +297,7 @@ export function ChatProfile({ route, navigation }: any) {
   const toast = useToast();
   const { data, error, loading, reload } = useLoad(() => Api.profile(chatId), [chatId]);
   const block = useBlock(() => navigation.navigate('Main', { screen: 'Chats' }));
+  const close = useCloseConnection(() => navigation.navigate('Main', { screen: 'Chats' }));
   const toggleMute = async () => { if (!data) return; await Api.mute(chatId, !data.muted); toast.show(data.muted ? 'Notifications on' : 'Chat muted', 'info'); reload(); };
   return (
     <Screen title="Chat profile" back="Main" variant="center" maxWidth={720}>
@@ -255,12 +323,14 @@ export function ChatProfile({ route, navigation }: any) {
             <ListRow icon="infinite" title="Setu Journey" value={data.stageTitle} onPress={() => navigation.navigate('Journey', { connectionId: data.connectionId })} />
             <ListRow icon="heart-outline" title="Shared Interests" value={data.sharedInterests.slice(0, 3).join(', ') || 'None yet'} />
             <ListRow icon="settings-outline" title="Chat Settings" onPress={() => navigation.navigate('ChatSettings')} />
+            <ListRow icon="close-circle-outline" title="Close connection" onPress={() => close.ask(data.connectionId, data.person.name)} />
             <ListRow icon="ban-outline" title="Block" danger onPress={() => block.ask(data.person.id, data.person.name)} last />
           </Card>
           <InfoNote icon="lock-closed" text="Chats are private between the two of you. Setu Guide only reads them if you turn on 'Use chat context' in Settings." />
         </View>
       ) : null}
       {block.dialog}
+      {close.dialog}
     </Screen>
   );
 }
@@ -282,10 +352,16 @@ const styles = StyleSheet.create({
   theirs: { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 4 },
   msg: { fontFamily: fonts.regular, fontSize: 14.5, lineHeight: 21, color: colors.text },
   time: { fontFamily: fonts.regular, fontSize: 10.5, color: colors.faint },
+  safety: { flexDirection: 'row', gap: 10, marginLeft: 36, maxWidth: 520, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: '#EED9B4', backgroundColor: colors.warningSoft },
+  safetyTitle: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.text },
+  safetyText: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: colors.textSoft, marginTop: 2 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: '#fff' },
   inputWrap: { flex: 1, backgroundColor: colors.bgTint, borderRadius: 24, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
   input: { fontFamily: fonts.regular, fontSize: 14.5, color: colors.text, paddingVertical: 10 },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  ideas: { marginTop: 8, padding: 12, gap: 8, backgroundColor: '#fff', borderRadius: radius.card, borderWidth: 1, borderColor: colors.border },
+  idea: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgTint },
+  ideaText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: colors.text },
   h: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
   greenDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.mint },
   connBox: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', marginTop: space.lg, padding: 14, borderRadius: radius.card, borderWidth: 1, borderColor: colors.primaryLine, backgroundColor: colors.primarySoft },

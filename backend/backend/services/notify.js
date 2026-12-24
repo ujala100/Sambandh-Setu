@@ -15,16 +15,22 @@ const CATEGORY = {
     verification_update: "safety",
     report_received: "safety",
     report_reviewed: "safety",
-    support_reply: "safety"
+    support_reply: "safety",
+    moderation_action: "safety",
+    appeal_decided: "safety"
 };
 
-/** Creates an in-app notification if the recipient allows that category. Never throws. */
-const notify = async (recipientId, { actorId = null, type, refId = null, payload = {} }) => {
+/**
+ * Creates an in-app notification if the recipient allows that category. Never throws.
+ * `essential`: a decision about the member's own account or content (a warning, a removal, an
+ * appeal result). It is always delivered, whatever their notification settings.
+ */
+const notify = async (recipientId, { actorId = null, type, refId = null, payload = {}, essential = false }) => {
     try {
         const settings = await Settings.getSettings(recipientId);
         const category = CATEGORY[type];
-        if (settings.notifications.inApp === false) return;
-        if (category && settings.notifications[category] === false) return;
+        if (!essential && settings.notifications.inApp === false) return;
+        if (!essential && category && settings.notifications[category] === false) return;
         await getDb().prepare(`INSERT INTO notifications (id, recipient_id, actor_id, type, ref_id, payload, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)`)
             .run(generateId(), String(recipientId), actorId ? String(actorId) : null, type, refId, JSON.stringify(payload), nowIso());

@@ -4,11 +4,11 @@ import { Family, errorMessage, assetUrl } from '../../api';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button, Card, ErrorState, IconTile, KeyValue, Loading, Screen, Tag, Txt, ResultView } from '../../ui';
 
+// Exactly what an active family member sees (familyController SHARES on the server).
 const PERMS = [
-  { key: 'basicProfile', title: 'Basic profile details', text: 'Name, age, education, location', icon: 'person-circle-outline' },
-  { key: 'photos', title: 'Photos', text: 'Selected photos', icon: 'image-outline' },
-  { key: 'partnerPreferences', title: 'Partner preferences', text: 'Preference criteria', icon: 'shield-outline' },
-  { key: 'communicationSupport', title: 'Communication support', text: 'Help with managing interest requests (optional)', icon: 'chatbox-outline' },
+  { key: 'basicProfile', title: 'Basic profile details', text: 'Full name, age, city, education, profession, introduction, languages, values and interests', icon: 'person-circle-outline' },
+  { key: 'photos', title: 'Profile photo', text: 'Their current profile photo', icon: 'image-outline' },
+  { key: 'partnerPreferences', title: 'Partner preferences', text: 'The partner preferences they set', icon: 'shield-outline' },
 ] as const;
 
 /**
