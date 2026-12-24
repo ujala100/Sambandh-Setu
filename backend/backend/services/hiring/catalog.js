@@ -22,7 +22,28 @@ const FAMILIES = [
     { key: "people", name: "People and recruiting", description: "Recruiting, people operations, learning and development.", teams: ["Recruiting", "People operations", "Learning and development"] },
     { key: "finance_ops", name: "Finance and operations", description: "Finance, administration and regional operations.", teams: ["Finance", "Administration", "Regional operations"] },
     { key: "marketing", name: "Marketing and communications", description: "Brand, growth, content and communications.", teams: ["Marketing", "Communications"] },
-    { key: "leadership", name: "Executive leadership", description: "Company-wide leadership, including C-level posts.", teams: ["Executive team"] }
+    { key: "leadership", name: "Executive leadership", description: "Company-wide leadership, including C-level posts.", teams: ["Executive team"] },
+    // Departments of the Sambandh organisation plan (hiring list of 24 Dec 2026), with their teams.
+    {
+        key: "facilities", name: "Facilities, infrastructure and administration", description: "Offices and sites, facilities operations, physical security, health and safety, travel and business continuity.",
+        teams: ["Corporate Real Estate", "Campus Development", "Facilities Operations", "Physical Security", "Workplace Experience", "Administration", "Travel & Mobility", "Health, Safety & Environment", "Business Continuity", "Smart Infrastructure", "Hospitality Services", "Smart Campus Research Lab"]
+    },
+    {
+        key: "global_operations", name: "Global operations and shared services", description: "Shared business services, process excellence, service delivery, vendor operations, analytics and automation.",
+        teams: ["Shared Business Services", "Business Operations", "Process Excellence", "Enterprise Service Delivery", "Global Capability Centers", "Vendor Operations", "Enterprise Documentation", "Operational Analytics", "Intelligent Automation", "Service Governance", "Business Continuity Operations", "Operations Research", "Enterprise Automation Lab"]
+    },
+    {
+        key: "international", name: "International expansion and regional operations", description: "Market entry, regional operations, localisation, international partnerships and regional compliance.",
+        teams: ["Global Expansion Strategy", "Regional Operations", "Country Programs", "Localization", "International Partnerships", "Regional Compliance Coordination", "Cross-Border Programs", "International Market Intelligence", "Global Mobility", "Regional Communications", "International PMO", "Emerging Markets", "Global Expansion Research Center"]
+    },
+    {
+        key: "corporate_affairs", name: "Corporate communications and executive affairs", description: "Corporate, internal and crisis communications, media and analyst relations, executive affairs and reputation.",
+        teams: ["Corporate Communications", "Executive Affairs", "Media Relations", "Internal Communications", "Reputation Management", "Crisis Communications", "Analyst Relations", "Public Affairs Communications", "Corporate Publications", "Executive Events", "Thought Leadership", "Communications Strategy", "Corporate Storytelling & Archives", "Communications Research Lab"]
+    },
+    {
+        key: "sustainability", name: "Sustainability, ESG and social impact", description: "Environmental sustainability, ESG reporting, responsible innovation, accessibility, inclusion and social impact.",
+        teams: ["Environmental Sustainability", "ESG Strategy & Reporting", "Responsible Innovation", "Social Impact Programs", "Education & Digital Inclusion", "Accessibility", "Climate & Energy", "Corporate Philanthropy", "Employee Volunteering", "Impact Measurement", "Sustainability Research Institute"]
+    }
 ];
 
 const LEVELS = [

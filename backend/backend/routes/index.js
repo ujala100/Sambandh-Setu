@@ -100,6 +100,7 @@ router.post("/admin/members/:userId/suspend", P("members.suspend"), a(admin.susp
 router.post("/admin/members/:userId/reactivate", P("members.suspend"), a(admin.reactivateMember));
 router.post("/admin/members/:userId/role", P("members.roles"), a(admin.setRole));
 router.post("/admin/members/:userId/confirm-email", P("members.suspend"), a(admin.confirmEmail));
+router.post("/admin/hiring/owner", P("hiring.admin"), a(admin.hiringOwner));
 router.get("/admin/roles", P("roles.manage", "members.roles"), a(admin.listRoles));
 router.post("/admin/roles", P("roles.manage"), a(admin.createRole));
 router.patch("/admin/roles/:key", P("roles.manage"), a(admin.updateRole));

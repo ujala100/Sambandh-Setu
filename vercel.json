@@ -24,7 +24,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/(robots\\.txt|\\.well-known/.*)",
+      "source": "/(robots\\.txt|sitemap\\.xml|pages-sitemap\\.xml|careers/sitemap\\.xml|google[0-9a-f]+\\.html|BingSiteAuth\\.xml|indexnow/.*|\\.well-known/.*)",
       "destination": "/api/index"
     },
     {

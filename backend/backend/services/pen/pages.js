@@ -346,7 +346,9 @@ const robots = (req, res) => {
     res.set("Content-Type", "text/plain; charset=utf-8");
     res.set("Cache-Control", "public, max-age=3600");
     if (/\.vercel\.app$/i.test(host) || /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return res.send("User-agent: *\nDisallow: /\n");
-    res.send(`User-agent: *\nDisallow: /api/\nDisallow: /settings\nDisallow: /admin\nDisallow: /careers/console\nAllow: /\n\nSitemap: ${origin(req)}/pen/sitemap.xml\n`);
+    const o = origin(req);
+    res.send(`User-agent: *\nDisallow: /api/\nDisallow: /settings\nDisallow: /admin\nDisallow: /careers/console\nDisallow: /careers/me\nAllow: /\n\n` +
+        `Sitemap: ${o}/sitemap.xml\nSitemap: ${o}/pages-sitemap.xml\nSitemap: ${o}/careers/sitemap.xml\nSitemap: ${o}/pen/sitemap.xml\n`);
 };
 
 /**

@@ -22,7 +22,7 @@ const ApiError = require("../../utils/ApiError");
 const H = require("../../utils/helpers");
 const C = require("./catalog");
 const Roles = require("./roles");
-const { PERMISSIONS, HIRING_ROLE_DEFS, GRANTABLE, memberById, can, need, roleScope } = require("./access");
+const { PERMISSIONS, HIRING_ROLE_DEFS, GRANTABLE, memberById, accountByEmail, can, need, roleScope } = require("./access");
 const { audit, notify, notifyStaff, staffWithRole, DEFAULT_SETTINGS, getSettings, updateSettings, today, addDays, likeEscape, marks, pageOf, paged, cleanLinks } = require("./common");
 const { toCsv } = require("./csv");
 
@@ -259,6 +259,32 @@ const acceptInvite = async (account, token) => {
     }
     const partner = m.partner_id ? await db.prepare("SELECT name, status FROM hiring_partners WHERE id = ?").get(m.partner_id) : null;
     return { member: await memberView(m.id), notice: partnerWaiting(partner) };
+};
+
+/**
+ * The setup key (ADMIN_API_KEY, through /api/admin/hiring/owner) makes an existing careers account a
+ * hiring owner. It starts the hiring team before anyone is there to send invitations. The account
+ * must have confirmed its email address while email codes are on. Audited as a system action.
+ */
+const grantOwnerWithSetupKey = async (email, note) => {
+    const address = H.email(email, "email");
+    const account = await accountByEmail(address);
+    if (!account || account.status !== "active") throw ApiError.notFound("There is no careers account with this email address. Create it on the careers site first.");
+    if (Mailer.isEmailConfigured() && !account.email_verified) throw new ApiError(403, "EMAIL_NOT_VERIFIED", "This careers account has not confirmed its email address yet.");
+    const db = getDb();
+    const existing = await db.prepare("SELECT * FROM hiring_members WHERE (account_id = ? OR (LOWER(email) = ? AND platform_user_id IS NULL)) AND status <> 'removed'").get(account.id, address);
+    if (existing) {
+        if (existing.account_id === account.id && existing.role === "owner" && existing.status === "active") return { member: await memberView(existing.id), created: false };
+        throw alreadyOnTeam(existing);
+    }
+    const id = generateId();
+    const now = nowIso();
+    await db.transaction(async (tx) => {
+        await tx.prepare(`INSERT INTO hiring_members (id, account_id, full_name, email, role, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 'owner', 'active', ?, ?)`).run(id, account.id, account.full_name || address, account.email, now, now);
+        await audit("system", "team.owner_by_setup_key", { type: "member", id, detail: { role: "owner", note: String(note || "").slice(0, 300) } }, tx);
+    });
+    return { member: await memberView(id), created: true };
 };
 
 const assertCanManage = (actor, m) => {
@@ -1054,7 +1080,7 @@ const saveSettings = async (actor, input) => {
 
 module.exports = {
     INVITE_DAYS, VIEW_FILTERS, REPORT_ACTIONS, AUDIT_EXPORT_MAX, HOLD_WINDOW_DAYS, HOLD_REPORTERS, HOLD_MONEY_REPORTERS,
-    roleOptions, listMembers, inviteMember, invitationInfo, acceptInvite, resendInvite, updateMember, removeMember,
+    roleOptions, listMembers, inviteMember, invitationInfo, acceptInvite, resendInvite, updateMember, removeMember, grantOwnerWithSetupKey,
     listPartners, getPartner, createPartner, updatePartner, setPartnerStatus,
     reportListing, listReports, resolveReport,
     listViews, saveView, deleteView,

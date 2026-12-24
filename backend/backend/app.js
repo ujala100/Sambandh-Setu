@@ -64,6 +64,14 @@ app.use("/api", apiRoutes);
 const penPages = require("./services/pen/pages");
 app.use("/pen", globalLimiter, require("./routes/penPages"));
 app.get("/robots.txt", penPages.robots);
+// Sitemaps for search engines and the Search Console / Bing ownership files (services/seo.js).
+const Seo = require("./services/seo");
+app.get("/sitemap.xml", Seo.sitemapIndex);
+app.get("/pages-sitemap.xml", Seo.pagesSitemap);
+app.get("/careers/sitemap.xml", globalLimiter, require("./controllers/careersController").sitemap);
+app.get(/^\/google[0-9a-f]{8,32}\.html$/, Seo.googleFile);
+app.get("/BingSiteAuth.xml", Seo.bingFile);
+app.get(/^\/indexnow\/([A-Za-z0-9-]{8,128})\.txt$/, Seo.indexNowKey);
 app.get("/.well-known/assetlinks.json", penPages.assetLinks);
 app.get("/.well-known/apple-app-site-association", penPages.appleAssociation);
 

@@ -337,6 +337,18 @@ const confirmEmail = async (req, res) => {
     H.ok(res, { id: user.id, emailVerified: true });
 };
 
+/**
+ * POST /admin/hiring/owner { email, note } — makes an existing careers account (email confirmed) a
+ * hiring owner, so the hiring team can start before anyone can send invitations. Needs hiring.admin
+ * (the setup key has every permission). Written to this audit log and to the hiring audit log.
+ */
+const hiringOwner = async (req, res) => {
+    const note = H.str(req.body?.note, "note", { max: 300, min: 3 });
+    const result = await require("../services/hiring/staff").grantOwnerWithSetupKey(req.body?.email, note);
+    if (result.created) await audit(req, "hiring_owner", result.member.id, `${String(req.body?.email || "").toLowerCase()} · ${note}`);
+    H.ok(res, result, result.created ? 201 : 200);
+};
+
 const setRole = async (req, res) => {
     const user = await Users.findById(H.id(req.params.userId, "userId"));
     if (!user) throw ApiError.notFound("Member not found");
@@ -423,7 +435,7 @@ const listAudit = async (req, res) => {
 };
 
 module.exports = {
-    perm, claim, me, overview, analytics,
+    perm, claim, me, overview, analytics, hiringOwner,
     listVerifications, verificationDocs, decideVerification,
     reportImages, suspendUser,
     listTickets, closeTicket,

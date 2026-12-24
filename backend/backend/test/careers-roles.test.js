@@ -46,7 +46,8 @@ test("readiness lists what is missing and blocks fee, gender and placeholder wor
     });
     const err = refused(await call("POST", `/hiring/roles/${role.id}/transition`, { token, body: { action: "submit" } }), 409, "ROLE_NOT_READY", "submit");
     const fields = err.details.map((d) => d.field).filter(Boolean);
-    for (const f of ["responsibilities", "requirements", "pay"]) assert.ok(fields.includes(f), `missing ${f}: ${JSON.stringify(err.details)}`);
+    for (const f of ["responsibilities", "requirements"]) assert.ok(fields.includes(f), `missing ${f}: ${JSON.stringify(err.details)}`);
+    assert.ok(!fields.includes("pay"), "a pay range is optional: the listing then says pay is shared during the hiring process");
     const blockers = err.details.filter((d) => !d.field).map((d) => d.message).join(" ");
     assert.match(blockers, /square brackets/);
     assert.match(blockers, /fee or deposit/);
