@@ -8,17 +8,23 @@ Status words: **todo**, **doing**, **built** (code exists and its own checks pas
 
 - Branch `feat/careers-and-hiring`. It started from `karan/frontend` @ `ad29293`, which is what www.sambandh.online serves today.
 - Remotes: `origin` = ujala100/Sambandh-Setu (we can push), `karan` = karanpandeyklk/Sambandh-Setu (read only). A pull request should target `frontend`, not `main`, which has unrelated history.
-- Nothing from 21–24 Dec is committed, pushed or deployed yet.
+- 24 Dec: the work is committed locally (`9728694` careers, hiring, dating fixes and the database guard; `54d2224` careers design). Nothing is pushed. It is on Vercel **preview** deployments only (see "Deployments" below); www.sambandh.online is unchanged.
 - Older platform: the earlier Sambandh codebase (a separate repository, vanilla JS + Supabase Postgres in Tokyo). It served sambandh.online until the Setu app replaced it. Its member data must be accounted for in Phase 2.
 
 ## Production today (as observed 23 Dec 2026)
 
 | Piece | Where | Notes |
 |---|---|---|
-| Website / web app | Vercel (`Server: Vercel`, edge bom1), www.sambandh.online | Expo web build of karan/frontend. The Vercel account available to the developer has no access to the domain. Account owner unknown. |
+| Website / web app | Vercel project **setu-app** (team edurankai-s-projects, Hobby; functions region iad1), www.sambandh.online and setu-app-xi.vercel.app | Built from connectedurankai-dev/setu-app (one commit, = ad29293 plus env examples). Production env has EXPO_PUBLIC_API_URL (pointing at Render), expo_url and BACKEND_URL; **no DATABASE_URL**. The Vercel CLI on the deploying machine is signed in to this team (24 Dec). |
 | API | Render, https://setu-app-3396.onrender.com/api | Health: `{status: ok, database: ready}`. Which database it uses is unknown: there's no Render access. If DATABASE_URL is unset there, the code falls back to a SQLite file on Render's ephemeral disk, so data would be lost on restart. **Must be confirmed before migration.** |
 | Native app builds | eas.json | Point at https://sambandh-setu-xi.vercel.app/api |
 | AI guide | Separate service (setu_ai, Gemini) | Called by the API through GUIDE_SERVICE_URL |
+
+## Deployments (24 Dec)
+
+- Preview `setu-cus0pykax-edurankai-s-projects.vercel.app` (commit 54d2224), protected by Vercel login. Checked with `vercel curl`: /api/health ok, /, /careers, /careers/jobs, /careers/signin 200; the web bundle calls its own /api (no onrender address); no "Report a suspicious listing" text.
+- The preview has **no lasting database**: it runs with `ALLOW_EPHEMERAL_DB=true` (SQLite in /tmp per function instance). Sign-ups and roles disappear when the request reaches another instance (seen: an account created, then "incorrect password" two requests later). It is for looking at pages only. Production needs X-3 / X-2.
+- Screens checked in a local build (Playwright, 1440 px and 390 px): home header, careers home, jobs, careers sign-in.
 
 ## Target architecture (decision D-01, 23 Dec)
 
@@ -112,14 +118,16 @@ See the directive §§11–25: discovery and communication, privacy centre and m
 | D-02 | 23 Dec | Keep app-managed identities during migration; add passkeys and TOTP in-app | Preserves every existing login; directive §02 "preserve authentication identities" |
 | D-04 | 23 Dec | Verification and family invites require explicit consent (`consent: true`). Older installed app versions get 400 CONSENT_REQUIRED and must update | Processing ID images or sharing with family without consent is not acceptable; old clients never showed consent text |
 | D-03 | 23 Dec | `discovery.ageRangeVisibility: "preferences"` is enforced (members outside a person's stated age range don't see them by default); admin.test.js adjusted | The member's own privacy setting must take effect |
+| D-05 | 24 Dec | The API refuses to set up on a database that already holds another application's tables (`DB_FOREIGN_SCHEMA`, nothing created or changed) unless `ALLOW_SHARED_DATABASE=true`; schema DDL runs only when the stored schema version changes; RLS is enabled on every Sambandh table | The connection string supplied on 24 Dec belonged to another platform (507 tables, its own `users`); running Sambandh's schema there would have mixed or damaged two products' data |
+| D-06 | 24 Dec | Owner: careers pages use the site's own header, footer and look (white page, light blue hero band, Inter headings); the "Report a suspicious listing" section is removed. A role page keeps one small "Report a problem with this listing" link (the console's listing reports depend on it) | Owner feedback on the preview, 24 Dec |
 
 ## External dependency and configuration checklist (owner action)
 
 | # | Needed | Why | Status |
 |---|---|---|---|
-| X-1 | Access to the Vercel account that owns www.sambandh.online (`npx vercel login` on the deploying machine), or name that account | Deploying the web app and API | open |
+| X-1 | Access to the Vercel account that owns www.sambandh.online (`npx vercel login` on the deploying machine), or name that account | Deploying the web app and API | done 24 Dec (team edurankai-s-projects) |
 | X-2 | Supabase: the company project to use (or approval to create one in ap-south-1) plus its pooler connection string, set in Vercel env, never pasted in chat | Target database | open |
-| X-3 | Read access to the Render service setu-app-3396: its DATABASE_URL, or a database export | Migrating existing members without loss | open |
+| X-3 | The DATABASE_URL of the Render **Node** service setu-app (setu-app-3396.onrender.com), or confirmation that it has none. Best added straight to Vercel → setu-app → Settings → Environment Variables (Production only). If it is a Render database, its External Database URL | Migrating existing members without loss; production cutover; open roles that persist | open. The URL pasted on 24 Dec was another platform's database: refused, nothing written, not added to Vercel; its password should be rotated |
 | X-4 | Which GoDaddy email product is used for the sambandh.online mailbox, plus an SMTP app password, set as env | Verification and recovery email | open |
 | X-5 | Payment gateway choice and merchant account (CHF), with webhook secret | Membership billing | open |
 | X-6 | Support or grievance contact channel and the legal entity details for the legal pages | Legal pages and account recovery | open |
