@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AdminApi, AdminFeature, AdminMe, AdminMember, AdminRole, ApiError, errorMessage } from '../../api';
+import { AdminApi, AdminFeature, AdminMe, AdminMember, AdminRole, ApiError, ClientErrorItem, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLive } from '../../context/LiveContext';
 import { useLoad } from '../../hooks/useAsync';
@@ -16,7 +16,7 @@ import { Appeals, MemberSafety, Photos, Reports, Signals, SuspendSheet } from '.
 import { MembershipAdmin } from './Membership';
 import { MailAdmin } from './Mail';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'roles' | 'features' | 'recommendations' | 'audit';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'roles' | 'features' | 'recommendations' | 'audit' | 'health';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -33,6 +33,7 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'features', label: 'Live features', icon: 'toggle-outline', perms: ['features.manage'] },
   { key: 'recommendations', label: 'Recommendations', icon: 'sparkles-outline', perms: ['recommendations.manage', 'analytics.view'] },
   { key: 'audit', label: 'Audit log', icon: 'document-text-outline', perms: ['audit.view'] },
+  { key: 'health', label: 'App health', icon: 'pulse-outline', perms: ['audit.view', 'analytics.view'] },
 ];
 
 const STATUS_LABEL: Record<string, string> = { active: 'Active', suspended: 'Suspended', deactivated: 'Deactivated' };
@@ -119,6 +120,7 @@ export default function Admin({ route, navigation }: any) {
     features: <Features />,
     recommendations: <Recommendations canEdit={can('recommendations.manage')} />,
     audit: <Audit />,
+    health: <Health />,
   }[section];
 
   return (
@@ -823,6 +825,82 @@ function Audit() {
   );
 }
 
+// ---------------- App health ----------------
+
+const KIND_LABEL: Record<ClientErrorItem['kind'], string> = {
+  error: 'Script error',
+  rejection: 'Unhandled promise rejection',
+  render: 'Screen failed to render',
+  navigation: 'Navigation failed',
+  boot: 'App did not start',
+  resource: 'File failed to load',
+};
+const seen = (iso: string) => `${formatDate(iso)} (${timeAgo(iso)})`;
+
+/** Problems people's browsers reported (POST /client-errors), grouped by kind of problem. */
+function Health() {
+  const [days, setDays] = useState<'1' | '7' | '30'>('7');
+  const { data, error, loading, reload } = useLoad(() => AdminApi.clientErrors(Number(days)), [days]);
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <View style={{ gap: space.lg }}>
+      <InfoNote icon="lock-closed-outline" text="Reports come from people's browsers when something fails. They hold no names, messages or profile content." />
+      <FilterPills value={days} onChange={setDays} options={[{ key: '1', label: '1 day' }, { key: '7', label: '7 days' }, { key: '30', label: '30 days' }]} />
+      {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : data ? (
+        <>
+          <Card>
+            <KeyValue label="Reports" value={String(data.totals.reports)} />
+            <KeyValue label="Distinct problems" value={String(data.totals.distinct)} last />
+          </Card>
+          {!data.items.length ? <Card><EmptyState icon="pulse-outline" tint="green" title="No problems were reported in this period." /></Card> : (
+            <>
+              {data.totals.distinct > data.items.length ? <Text style={styles.small}>Showing the {data.items.length} problems seen most recently.</Text> : null}
+              {data.items.map((item) => {
+                const k = item.fingerprint || item.id;
+                return <HealthItem key={k} item={item} open={open === k} onToggle={() => setOpen(open === k ? null : k)} />;
+              })}
+            </>
+          )}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function HealthItem({ item, open, onToggle }: { item: ClientErrorItem; open: boolean; onToggle: () => void }) {
+  const kind = KIND_LABEL[item.kind] || item.kind;
+  const device = [item.browser, item.os].filter(Boolean).join(' on ');
+  const times = item.count === 1 ? '1 report' : `${item.count} reports`;
+  return (
+    <Card padded={false}>
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${item.message}. ${kind}. ${times}.`} style={styles.memberHead}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.name} numberOfLines={open ? undefined : 2}>{item.message}</Text>
+          <Text style={styles.small}>{[kind, item.screen || 'Screen not known', device].filter(Boolean).join(' · ')}</Text>
+          <Text style={styles.small}>{[`Last seen ${seen(item.lastSeen)}`, item.build ? `Build ${item.build}` : ''].filter(Boolean).join(' · ')}</Text>
+        </View>
+        <Text style={styles.reportCount}>{times}</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />
+      </Pressable>
+      {open ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+          <KeyValue label="Kind" value={kind} />
+          <KeyValue label="Screen" value={item.screen || 'Not known'} />
+          <KeyValue label="Browser" value={item.browser || 'Not known'} />
+          <KeyValue label="System" value={item.os || 'Not known'} />
+          <KeyValue label="Platform" value={item.platform || 'web'} />
+          <KeyValue label="Build" value={item.build || 'Not known'} />
+          <KeyValue label="Signed in" value={item.signedIn ? 'Yes, in at least one report' : 'No'} />
+          <KeyValue label="First seen" value={seen(item.firstSeen)} />
+          <KeyValue label="Last seen" value={seen(item.lastSeen)} last />
+          <Text style={styles.label}>Stack</Text>
+          {item.stack ? <Text selectable style={styles.stack}>{item.stack}</Text> : <Text style={styles.small}>No stack was sent with this report.</Text>}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   cols: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
   col: { flexGrow: 1, flexBasis: 320 },
@@ -870,4 +948,6 @@ const styles = StyleSheet.create({
   link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
   rollout: { marginTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
   auditTime: { width: 104, fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
+  reportCount: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+  stack: { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }), fontSize: 12, lineHeight: 18, color: colors.textSoft, backgroundColor: colors.bg, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, padding: 12 },
 });

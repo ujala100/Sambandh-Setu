@@ -2,7 +2,7 @@ import React from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useLinkProps, useNavigation } from '@react-navigation/native';
 import { colors, fonts, space } from '../theme';
 import { useLayout } from '../hooks/useLayout';
 
@@ -37,12 +37,36 @@ type Props = {
   centerContent?: boolean;
 };
 
-export function useGoBack(fallback?: string) {
+/**
+ * Back that always goes somewhere: the previous page when there is one, otherwise `fallback` (with
+ * `params`). After a page refresh or on a link opened directly there is no history to go back to.
+ */
+export function useGoBack(fallback?: string, params?: object) {
   const nav = useNavigation<any>();
   return () => {
     if (nav.canGoBack()) nav.goBack();
-    else nav.navigate(fallback || 'Main');
+    else nav.navigate(fallback || 'Main', params);
   };
+}
+
+/** Where a link leads: a screen of the linking config (RootNavigator.tsx) and its params. */
+export type LinkTarget = { screen: string; params?: object };
+
+/**
+ * A Pressable that is a real link on the web: an <a href> whose address comes from the linking
+ * config. A plain click or tap opens the page inside the app; ctrl, cmd, shift or middle click is
+ * left to the browser (a new tab or window). In the phone apps it is an ordinary Pressable.
+ */
+export function LinkPressable({ to, ...rest }: Omit<React.ComponentProps<typeof Pressable>, 'onPress'> & { to: LinkTarget }) {
+  const link = useLinkProps<any>({ screen: to.screen, params: to.params } as any);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      {...rest}
+      {...(Platform.OS === 'web' && link.href ? ({ href: link.href } as any) : null)}
+      onPress={(e) => link.onPress(e as any)}
+    />
+  );
 }
 export function Screen({ title, subtitle, back, onBack, variant = 'large', headerRight, children, footer, aside, asideOnMobile, asideWidth, sidebar, scroll = true, padded = true, maxWidth, bg = colors.bg, tab, refreshing, onRefresh, breadcrumb, centerContent, fill = false }: Props) {
   const { wide, gutter } = useLayout();

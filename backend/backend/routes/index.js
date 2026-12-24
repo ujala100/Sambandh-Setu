@@ -41,6 +41,17 @@ const appealLimiters = [
     RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_APPEAL_EMAIL_MAX", 5), keyGenerator: RateLimit.emailKeyGenerator })
 ];
 
+// ----- Error reports from the apps (public) -----
+// No sign-in and never linked to a member (controllers/clientErrorsController.js); 30 reports per
+// 10 minutes per IP. Mounted before the maintenance guard: reports matter most while something is
+// wrong. navigator.sendBeacon sends its JSON as text/plain.
+const clientErrors = require("../controllers/clientErrorsController");
+const clientErrorLimiter = RateLimit.createRateLimiter({
+    windowMs: 10 * 60 * 1000,
+    limit: Math.max(1, Number.parseInt(process.env.RATE_LIMIT_CLIENT_ERRORS_MAX, 10) || 30)
+});
+router.post("/client-errors", clientErrorLimiter, express.text({ type: "text/plain" }), a(clientErrors.report));
+
 router.use(maintenanceGuard);
 
 // ----- Public -----
@@ -110,6 +121,7 @@ router.patch("/admin/features/:key", P("features.manage"), a(admin.updateFeature
 router.get("/admin/recommendations", P("recommendations.manage", "analytics.view"), a(admin.getRecommender));
 router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.updateRecommender));
 router.get("/admin/audit", P("audit.view"), a(admin.listAudit));
+router.get("/admin/client-errors", P("audit.view", "analytics.view"), a(clientErrors.list));
 
 // Team mail (controllers/mailController.js): each route also checks access to that mailbox.
 const mail = require("../controllers/mailController");

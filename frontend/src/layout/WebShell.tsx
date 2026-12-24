@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, radius, shadow } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { useLive } from '../context/LiveContext';
-import { Avatar, Logo } from '../ui';
+import { Avatar, LinkPressable, LinkTarget, Logo } from '../ui';
 import { go, goTab, useCurrentRoute } from '../navigation/navRef';
 import { greeting } from '../utils/format';
 import { FeatherIcon } from '../pen/FeatherIcon';
@@ -63,7 +63,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   return (
     <View style={styles.top}>
       <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel="Toggle navigation" style={styles.iconBtn}><Ionicons name="menu" size={24} color={colors.text} /></Pressable>
-      <Pressable onPress={() => goTab('Home')} accessibilityRole="link" accessibilityLabel="Sambandh Setu home" style={{ marginLeft: 8, marginRight: 32 }}><Logo /></Pressable>
+      <LinkPressable to={{ screen: 'Main', params: { screen: 'Home' } }} accessibilityLabel="Sambandh Setu home" style={{ marginLeft: 8, marginRight: 32 }}><Logo /></LinkPressable>
       <View style={styles.search}>
         <Ionicons name="search" size={18} color={colors.faint} />
         <TextInput value={q} onChangeText={setQ} onSubmitEditing={search} placeholder="Search by name, interests or location..." placeholderTextColor={colors.faint} style={[styles.searchInput, webOnly]} accessibilityLabel="Search people" returnKeyType="search" />
@@ -118,23 +118,25 @@ function SideNav({ collapsed }: { collapsed: boolean }) {
       <View style={{ gap: 6 }}>
         {items.map((n) => {
           const on = section === n.key;
+          // Real links on the web (/home, /connections, /guide, /chats, /pen, /profile).
+          const to: LinkTarget = n.key === 'Pen' ? { screen: 'PenHome' } : { screen: 'Main', params: { screen: n.key } };
           return (
-            <Pressable key={n.key} onPress={() => (n.key === 'Pen' ? go('PenHome') : goTab(n.key as any))} accessibilityRole="link" accessibilityLabel={n.label} accessibilityState={{ selected: on }}
+            <LinkPressable key={n.key} to={to} accessibilityLabel={n.label} accessibilityState={{ selected: on }}
               style={({ hovered }: any) => [styles.navItem, on && styles.navOn, hovered && !on && { backgroundColor: colors.primarySoft }, collapsed && { justifyContent: 'center', paddingHorizontal: 0 }]}>
               {n.key === 'Pen'
                 ? <FeatherIcon size={22} color={on ? '#fff' : colors.text} filled={on} cutColor={colors.primary} />
                 : <Ionicons name={(on ? n.active : n.icon) as any} size={n.key === 'Guide' ? 24 : 21} color={on ? '#fff' : n.key === 'Guide' ? colors.primary : colors.text} />}
               {!collapsed ? <Text style={[styles.navText, on && { color: '#fff' }]}>{n.label}</Text> : null}
               {badge[n.key] ? <View style={[styles.count, on && { backgroundColor: '#fff' }]}><Text style={[styles.countText, on && { color: colors.primary }]}>{badge[n.key] > 99 ? '99+' : badge[n.key]}</Text></View> : null}
-            </Pressable>
+            </LinkPressable>
           );
         })}
         {staff ? (
-          <Pressable onPress={() => go('Admin')} accessibilityRole="link" accessibilityLabel="Team console" accessibilityState={{ selected: route === 'Admin' }}
+          <LinkPressable to={{ screen: 'Admin' }} accessibilityLabel="Team console" accessibilityState={{ selected: route === 'Admin' }}
             style={({ hovered }: any) => [styles.navItem, { marginTop: 12, borderTopWidth: 1, borderTopColor: colors.border, borderRadius: 0 }, route === 'Admin' && styles.navOn, hovered && route !== 'Admin' && { backgroundColor: colors.primarySoft }, collapsed && { justifyContent: 'center', paddingHorizontal: 0 }]}>
             <Ionicons name="shield-half-outline" size={21} color={route === 'Admin' ? '#fff' : colors.text} />
             {!collapsed ? <Text style={[styles.navText, route === 'Admin' && { color: '#fff' }]}>Team console</Text> : null}
-          </Pressable>
+          </LinkPressable>
         ) : null}
       </View>
       <View style={{ flex: 1 }} />

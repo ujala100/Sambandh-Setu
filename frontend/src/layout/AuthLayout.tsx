@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Link, StackActions, useNavigation } from '@react-navigation/native';
@@ -8,7 +8,7 @@ import { colors, fonts, radius, shadow, space } from '../theme';
 import { useLayout } from '../hooks/useLayout';
 import { useLive } from '../context/LiveContext';
 import { articlePathForSlug } from '../content/articles';
-import { Button, IconName, Logo, LogoMark } from '../ui';
+import { IconName, LinkPressable, LinkTarget, Logo, LogoMark } from '../ui';
 
 export const AUTH_APP_PALETTE = {
   background: '#F8F5E9',
@@ -48,48 +48,72 @@ export const FOOTER_LINKS: { label: string; slug: string }[] = [
 /**
  * Public site header. `active` underlines one link ('Careers' on the careers pages). `actions`
  * replaces the Login and Get started buttons (the careers pages show their own sign-in there).
+ * Every item is a real link on the web (<a href>), so it works with a new tab and a plain click
+ * still opens the page inside the app.
  */
 export function MarketingHeader({ active = 'Home', actions }: { active?: string; actions?: React.ReactNode }) {
   const nav = useNavigation<any>();
   const { width } = useLayout();
   // Pen is listed while the team has it switched on.
-  const pen = useLive().on('pen') ? [{ label: 'Pen', go: () => nav.navigate('PenHome') }] : [];
+  const pen: { label: string; to: LinkTarget }[] = useLive().on('pen') ? [{ label: 'Pen', to: { screen: 'PenHome' } }] : [];
   // Signed-in members have no home page route (the careers pages are open to them): their header
   // leads back to the app instead of to sections of the home page.
   const names: string[] = (nav.getState?.()?.routeNames as string[] | undefined) || [];
   const publicSite = names.length === 0 || names.includes('Landing');
-  const items: { label: string; go: () => void }[] = publicSite ? [
-    ...HEADER_LINKS.map(({ label, section }) => ({ label, go: () => nav.navigate('Landing', { section }) })),
+  const careers = { label: 'Careers', to: { screen: 'CareersHome' } };
+  const items: { label: string; to: LinkTarget }[] = publicSite ? [
+    ...HEADER_LINKS.map(({ label, section }) => ({ label, to: { screen: 'Landing', params: { section } } })),
     ...pen,
-    { label: 'Careers', go: () => nav.navigate('CareersHome') },
+    careers,
   ] : [
-    ...(names.includes('Main') ? [{ label: 'Back to Sambandh', go: () => nav.navigate('Main') }] : []),
+    ...(names.includes('Main') ? [{ label: 'Back to Sambandh', to: { screen: 'Main' } }] : []),
     ...pen,
-    { label: 'Careers', go: () => nav.navigate('CareersHome') },
+    careers,
   ];
-  const home = () => nav.navigate(publicSite ? 'Landing' : names.includes('Main') ? 'Main' : 'CareersHome');
+  // On the home page the logo scrolls back to the top, like the Home item.
+  const home: LinkTarget = publicSite ? { screen: 'Landing', params: { section: 'top' } } : { screen: names.includes('Main') ? 'Main' : 'CareersHome' };
   return (
     <View style={styles.header} role="banner">
-      <Pressable onPress={home} accessibilityRole="link" accessibilityLabel="Sambandh Setu home"><Logo /></Pressable>
+      <LinkPressable to={home} accessibilityLabel="Sambandh Setu home"><Logo /></LinkPressable>
       {width >= 1100 ? (
         <View style={styles.links} role="navigation" accessibilityLabel="Site">
-          {items.map(({ label, go }) => (
-            <Pressable key={label} onPress={go} accessibilityRole="link" accessibilityState={{ selected: active === label }}
+          {items.map(({ label, to }) => (
+            <LinkPressable key={label} to={to} accessibilityState={{ selected: active === label }}
               style={({ hovered }: any) => [styles.link, active === label && styles.linkOn, hovered && active !== label && styles.linkHover]}>
               <Text style={[styles.linkText, active === label && { color: colors.primaryText, fontFamily: fonts.semibold }]}>{label}</Text>
-            </Pressable>
+            </LinkPressable>
           ))}
         </View>
       ) : <View style={{ flex: 1 }} />}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {actions ?? (
           <>
-            <Button title="Login" variant="outline" full={false} size="sm" onPress={() => nav.navigate('Login')} style={{ minWidth: 110 }} />
-            <Button title="Get started" full={false} size="sm" arrow onPress={() => nav.navigate('SignUp')} style={{ minWidth: 130 }} />
+            <HeaderButtonLink title="Login" to={{ screen: 'Login' }} variant="outline" style={{ minWidth: 110 }} />
+            <HeaderButtonLink title="Get started" to={{ screen: 'SignUp' }} arrow style={{ minWidth: 130 }} />
           </>
         )}
       </View>
     </View>
+  );
+}
+
+/** Login and Get started: they look like the small outline and primary Buttons, and are links. */
+function HeaderButtonLink({ title, to, variant = 'primary', arrow, style }: { title: string; to: LinkTarget; variant?: 'primary' | 'outline'; arrow?: boolean; style?: StyleProp<ViewStyle> }) {
+  const { wide } = useLayout();
+  const outline = variant === 'outline';
+  const text = outline ? colors.primary : '#FFFFFF';
+  return (
+    <LinkPressable to={to} accessibilityLabel={title}
+      style={({ hovered, pressed }: any) => [
+        styles.headerButton,
+        { borderRadius: wide ? radius.input : radius.pill },
+        outline ? styles.headerButtonOutline : styles.headerButtonPrimary,
+        (hovered || pressed) && (outline ? { backgroundColor: colors.primarySoft } : { backgroundColor: colors.primaryHover }),
+        style,
+      ]}>
+      <Text style={[styles.headerButtonText, { color: text }]} numberOfLines={1}>{title}</Text>
+      {arrow ? <Ionicons name="arrow-forward" size={17} color={text} style={{ marginLeft: 8 }} /> : null}
+    </LinkPressable>
   );
 }
 
@@ -265,6 +289,11 @@ const styles = StyleSheet.create({
   linkOn: { borderBottomColor: colors.primary },
   linkHover: { borderBottomColor: colors.primaryLine },
   linkText: { fontFamily: fonts.medium, fontSize: 15, color: colors.textSoft },
+  // The same box as Button size "sm" (ui/Button.tsx).
+  headerButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14 },
+  headerButtonOutline: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.primary },
+  headerButtonPrimary: { backgroundColor: colors.primary },
+  headerButtonText: { fontFamily: fonts.semibold, fontSize: 13 },
   footer: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 28, backgroundColor: '#fff' },
   footerWrap: { width: '100%' as any, maxWidth: 1200, alignSelf: 'center', paddingHorizontal: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 20 },
   footerBrand: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },

@@ -1,8 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useLinkBuilder } from '@react-navigation/native';
 import { colors, shadow } from '../theme';
 import { useLayout } from '../hooks/useLayout';
 import { useLive } from '../context/LiveContext';
@@ -23,14 +24,20 @@ const TAB_COLORS = {
   roseSoft: '#FBE5ED',
 } as const;
 
+/** A plain left click or tap, which the app handles; modified and middle clicks are left to the browser. */
+const isPlainClick = (e: any) =>
+  !(e?.metaKey || e?.altKey || e?.ctrlKey || e?.shiftKey) && (e?.button == null || e.button === 0);
+
 /**
  * Floating 5-slot footer: equal-width slots with a theme-colored active circle
  * circle, Setu Guide as the horizontal 8 in the middle. Hidden on desktop (left navigation instead).
+ * On the web each tab is a real link (/home, /connections, /guide, /chats, /profile).
  */
 export default function BottomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { wide } = useLayout();
   const { snapshot } = useLive();
+  const { buildHref } = useLinkBuilder();
   if (wide) return null;
   const dots: Record<string, boolean> = { Chats: (snapshot?.messages.unread || 0) > 0, Connections: (snapshot?.requests.pending || 0) > 0 };
   return (
@@ -40,13 +47,19 @@ export default function BottomTabBar({ state, navigation }: BottomTabBarProps) {
           const focused = state.index === i;
           const meta = ICONS[route.name];
           const guide = route.name === 'Guide';
+          const href = Platform.OS === 'web' ? buildHref(route.name, route.params) : undefined;
           return (
             <Pressable
               key={route.key}
+              {...(href ? ({ href } as any) : null)}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={meta.label}
-              onPress={() => {
+              onPress={(event: any) => {
+                if (href) {
+                  if (!isPlainClick(event)) return;
+                  event?.preventDefault?.();
+                }
                 const e = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                 if (!focused && !e.defaultPrevented) navigation.navigate(route.name as never);
               }}

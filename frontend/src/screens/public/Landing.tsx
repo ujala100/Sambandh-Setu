@@ -35,7 +35,9 @@ const PATH = [
 /** Signed-out home. Desktop: the "Introduction screen" design. Phone: the App "Welcome Screen". */
 export default function Landing({ navigation, route }: any) {
   const { wide } = useLayout();
-  return wide ? <WebLanding navigation={navigation} section={route?.params?.section} /> : <Welcome navigation={navigation} />;
+  // The whole params object, not only the section: each header click navigates with new params, so
+  // the same section (or the top, from the logo) can be asked for again after scrolling away.
+  return wide ? <WebLanding navigation={navigation} request={route?.params} /> : <Welcome navigation={navigation} />;
 }
 
 /** Phone welcome: four swipeable pages, each ending in sign-up. */
@@ -397,7 +399,8 @@ function RotaryNatureScreen({ width, onContinue, onSkip }: { width: number; onCo
 }
 
 function TwoKeyVaultScreen({ width, height, onContinue, onSkip }: { width: number; height: number; onContinue: () => void; onSkip: () => void }) {
-  const [yourKeyTurned, setYourKeyTurned] = useState(true);
+  // The example starts with your key not turned: turning it (drag or tap) shows "You: Accepted".
+  const [yourKeyTurned, setYourKeyTurned] = useState(false);
   const artSize = Math.min(width - 32, Math.max(190, height * 0.5));
   return (
     <View style={styles.vaultScreen}>
@@ -502,6 +505,9 @@ function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => vo
     return () => motion.stop();
   }, [initialAngle, rotation, side]);
 
+  // A drag of more than 28 px turns the key that way. A tap (released within 6 px of where it
+  // started) turns it as a drag to the right does. A swipe of the welcome pages scrolls the pager,
+  // which ends this gesture without a release, so the key stays as it was.
   const panResponder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => side === 'you',
     onMoveShouldSetPanResponder: (_, gesture) => side === 'you' && (Math.abs(gesture.dx) > 4 || Math.abs(gesture.dy) > 4),
@@ -510,9 +516,11 @@ function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => vo
     },
     onPanResponderRelease: (_, gesture) => {
       if (side !== 'you') return;
-      const target = Math.abs(gesture.dx) > 28 ? initialAngle + (gesture.dx > 0 ? 52 : -52) : initialAngle;
+      const tap = Math.hypot(gesture.dx, gesture.dy) < 6;
+      const turned = tap || Math.abs(gesture.dx) > 28;
+      const target = turned ? initialAngle + (tap || gesture.dx > 0 ? 52 : -52) : initialAngle;
       Animated.spring(rotation, { toValue: target, useNativeDriver: NATIVE_DRIVER, speed: 14, bounciness: 5 })
-        .start(({ finished }) => { if (finished && Math.abs(gesture.dx) > 28) onTurn?.(); });
+        .start(({ finished }) => { if (finished && turned) onTurn?.(); });
     },
     onPanResponderTerminate: () => {
       if (side === 'you') Animated.spring(rotation, { toValue: initialAngle, useNativeDriver: NATIVE_DRIVER }).start();
@@ -524,9 +532,16 @@ function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => vo
   return (
     <Animated.View
       {...(side === 'you' ? panResponder.panHandlers : {})}
+      // On the web the key is a <button>: Enter, Space or a screen reader press it with a click that
+      // has no pointer (detail 0), and that turns it too. Pointer taps are handled above.
+      {...(side === 'you' && Platform.OS === 'web' ? { onClick: (e: any) => {
+        if (e?.detail !== 0) return;
+        Animated.spring(rotation, { toValue: initialAngle + 52, useNativeDriver: NATIVE_DRIVER, speed: 14, bounciness: 5 })
+          .start(({ finished }) => { if (finished) onTurn?.(); });
+      } } as any : {})}
       accessibilityRole={side === 'you' ? 'button' : undefined}
       accessibilityLabel={side === 'you' ? 'Drag to turn your key' : 'Rohan’s key, not turned yet'}
-      accessibilityHint={side === 'you' ? 'Drag the key to rotate it.' : undefined}
+      accessibilityHint={side === 'you' ? 'Drag or tap the key to turn it.' : undefined}
       style={[
         styles.vaultKey,
         { transform: [{ rotate: angle }] },
@@ -606,14 +621,26 @@ function SwipeToStart({ onComplete }: { onComplete: () => void }) {
   );
 }
 
-function WebLanding({ navigation, section }: any) {
+function WebLanding({ navigation, request }: any) {
   const scroller = useRef<any>(null);
   const offsets = useRef<Record<string, number>>({});
   const mark = (key: string) => (e: any) => { offsets.current[key] = e.nativeEvent.layout.y; };
   React.useEffect(() => {
-    if (section && offsets.current[section] !== undefined) scroller.current?.scrollTo({ y: offsets.current[section] - 10, animated: true });
-    else if (section === 'top') scroller.current?.scrollTo({ y: 0, animated: true });
-  }, [section]);
+    const section: string | undefined = request?.section;
+    if (!section) return;
+    // A page opened at /?section=how (or from another page's header) is not laid out yet: try again
+    // for up to 3 seconds until the section's position is known.
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const scroll = () => {
+      if (section === 'top') return scroller.current?.scrollTo({ y: 0, animated: true });
+      const y = offsets.current[section];
+      if (y !== undefined) return scroller.current?.scrollTo({ y: y - 10, animated: true });
+      if (++tries < 30) timer = setTimeout(scroll, 100);
+    };
+    scroll();
+    return () => clearTimeout(timer);
+  }, [request]);
   const signup = () => navigation.navigate('SignUp');
   const { width } = useLayout();
   return (
