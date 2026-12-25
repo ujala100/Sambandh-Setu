@@ -74,7 +74,11 @@ Tested end to end on a local copy (in-memory database, the exported app): role p
 
 ## 7. Administration
 
-Existing: requisitions, approvals, bulk actions, CSV import and export, draft/publish/pause/archive, candidates and pipeline, interviews, scorecards, team and permissions, audit log, retention. To check: workforce planning, offer approvals, analytics. **open**
+Existing: requisitions, approvals, bulk actions, CSV import and export, draft/publish/pause/archive, candidates and pipeline, interviews, scorecards, team and permissions, audit log, retention.
+
+Offer approvals: **done, live 25 Dec** (bc4f4bc, setu-3tfx4g2vo). Prepared at the Offer stage, pay checked against the approved ranges (a reason needed outside them), approved by a second person (the owner may approve their own, recorded in the audit log), sent only while a seat is free, waitlist when full, accepted or declined by the candidate or recorded by the team, lapsed after the reply date, "Hired" only with an accepted offer. Tested: careers-offers.test.js 9 tests, full suite 217/217 on SQLite and Postgres; the browser journey 27/27 in Chromium 1440, Edge 1440, Firefox 1440, WebKit 390 touch, Chromium 390 and 360 touch on a local copy; on production read-only only (no offer created).
+
+Still to check: workforce planning, analytics. **open**
 
 ## 8. Search engines
 
@@ -104,7 +108,7 @@ The owner's "Hiring.md" ([DIRECTIVE_2026-12-25_UNIVERSAL_RECRUITMENT.md](DIRECTI
 
 | Phase | Work | Status |
 | --- | --- | --- |
-| U1 | Seats: total, joined, reserved, available per role; offers reserve a seat in a transaction, release on expiry or withdrawal, no overbooking, waitlist when full; close only by headcount joined or a logged admin reason; pause, resume, resize, cohorts, replacement, reopen; counts in sync on pages, API, JobPosting and sitemaps | open (offer approvals are being built with this in mind) |
+| U1 | Seats: total, joined, reserved, available per role; offers reserve a seat in a transaction, release on expiry or withdrawal, no overbooking, waitlist when full; close only by headcount joined or a logged admin reason; pause, resume, resize, cohorts, replacement, reopen; counts in sync on pages, API, JobPosting and sitemaps | partly, live 25 Dec (bc4f4bc): seats per role (total, filled, held by offers, free, waiting), offers hold a seat in a transaction with the role locked, released on decline, withdrawal, lapse or closing; no overbooking (sending refused, openings cannot go below filled plus held); waitlist with positions. Still open: close only by headcount joined or a logged admin reason (the deadline job still closes roles), pause and resume rules, cohorts, replacement, reopen, seat counts on public pages, JobPosting and sitemaps |
 | U2 | Engagements and levels: intern, employee, part-time, contractor, freelancer, consultant, partner; structured levels; Assistant 18 months preferred, Associate and above 24 verified relevant months; overlapping dates merged, hours shown apart, doubtful cases to review | open |
 | U3 | Internships: one listing per specialisation with 8 seats (17 HR specialisations = 136 seats) as drafts with their blockers (work, supervisor, budget, compliance) until the owner confirms; 3–6 months, 40 hours a week with training; unpaid only where lawful (legal review); mentorship, goals, reviews, completion record, withdrawal, grievances | open; publishing needs the owner |
 | U4 | Pay: approved ranges shown before Apply; research store with sources, dates, currency, period, confidence, review date; stale bands flagged; fixed, variable (can be zero), commission, benefits, target, maximum; unpaid shown clearly | open; figures need the owner's approval |
