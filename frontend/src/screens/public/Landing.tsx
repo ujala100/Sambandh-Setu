@@ -41,7 +41,11 @@ export default function Landing({ navigation, route }: any) {
   return wide ? <WebLanding navigation={navigation} request={route?.params} /> : <Welcome navigation={navigation} />;
 }
 
-/** Phone welcome: four swipeable pages, each ending in sign-up. */
+/**
+ * Phone welcome. The first page invites the visitor in; "Get started" opens the explore pages (the
+ * journey, what suggestions are based on, the two keys), which can then be swiped and each end in
+ * sign-up. Before "Get started" there is nothing to swipe to (owner request, 25 Dec 2026).
+ */
 function Welcome({ navigation }: any) {
   const { width, height } = useLayout();
   const penOn = useLive().on('pen');
@@ -96,6 +100,14 @@ function Welcome({ navigation }: any) {
     pager.current?.scrollTo({ x: width * nextPage, animated: true });
   };
   const signup = () => navigation.navigate('SignUp');
+  // The explore pages are added on "Get started"; once they are laid out, the pager moves to the first.
+  const [started, setStarted] = useState(false);
+  const startPending = useRef(false);
+  const start = () => {
+    if (started) return goToPage(1);
+    startPending.current = true;
+    setStarted(true);
+  };
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: page === 2 ? '#0D4338' : '#F8F5E9' }} edges={['top', 'left', 'right', 'bottom']}>
       <Animated.ScrollView
@@ -108,6 +120,12 @@ function Welcome({ navigation }: any) {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: NATIVE_DRIVER })}
         scrollEventThrottle={16}
         onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / width))}
+        onContentSizeChange={(contentWidth) => {
+          if (startPending.current && contentWidth > width * 1.5) {
+            startPending.current = false;
+            goToPage(1);
+          }
+        }}
       >
         <Animated.View style={[pageStyle, pageMotion(0)]}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.mobileScroll}>
@@ -141,7 +159,11 @@ function Welcome({ navigation }: any) {
                   <Text style={styles.mobileBadgeText}>Private reflections</Text>
                 </View>
               </View>
-              <SwipeToStart onComplete={() => goToPage(1)} />
+              <Pressable onPress={start} accessibilityRole="button" accessibilityHint="Opens a short tour of how Sambandh works"
+                style={({ pressed }) => [styles.getStarted, pressed && styles.communityButtonPressed]}>
+                <Text style={styles.getStartedText}>Get started</Text>
+                <Ionicons name="arrow-forward" size={17} color="#FFFFFF" />
+              </Pressable>
               <View style={styles.mobileAuthLinks}>
                 <Text style={styles.mobileLogin}>Already have an account?</Text>
                 <TextLink title="Log in" color="#4B7857" size={14} onPress={() => navigation.navigate('Login')} />
@@ -161,6 +183,8 @@ function Welcome({ navigation }: any) {
           </ScrollView>
         </Animated.View>
 
+        {/* One condition per page: the pager wraps each child as a page, and a fragment would be one. */}
+        {started ? (
         <Animated.View style={[pageStyle, pageMotion(1)]}>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.mobileScroll}>
             <View style={styles.mobileContent}>
@@ -239,14 +263,19 @@ function Welcome({ navigation }: any) {
             </View>
           </ScrollView>
         </Animated.View>
+        ) : null}
 
+        {started ? (
         <Animated.View style={[pageStyle, pageMotion(2)]}>
           <RotaryNatureScreen width={width} onContinue={() => goToPage(3)} onSkip={signup} />
         </Animated.View>
+        ) : null}
 
+        {started ? (
         <Animated.View style={[pageStyle, pageMotion(3)]}>
           <TwoKeyVaultScreen width={width} height={fullH} onContinue={signup} onSkip={signup} />
         </Animated.View>
+        ) : null}
       </Animated.ScrollView>
     </SafeAreaView>
   );
@@ -567,65 +596,6 @@ function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => vo
   );
 }
 
-function SwipeToStart({ onComplete }: { onComplete: () => void }) {
-  const trackWidth = useRef(0);
-  const translateX = useRef(new Animated.Value(0)).current;
-  const swipeProgress = useRef(new Animated.Value(0)).current;
-  const onCompleteRef = useRef(onComplete);
-  onCompleteRef.current = onComplete;
-  const maxDrag = () => Math.max(0, trackWidth.current - 42 - 8);
-  const knobColor = swipeProgress.interpolate({ inputRange: [0, 1], outputRange: ['#28775C', colors.primary] });
-  const fillWidth = Animated.add(translateX, 50);
-  const fillColor = swipeProgress.interpolate({ inputRange: [0, 1], outputRange: ['#28775C', colors.primary] });
-  const fillOpacity = swipeProgress.interpolate({ inputRange: [0, 0.01], outputRange: [0, 1], extrapolate: 'clamp' });
-  const returnToStart = () => {
-    Animated.spring(translateX, { toValue: 0, useNativeDriver: false, speed: 24, bounciness: 5 }).start();
-    Animated.timing(swipeProgress, { toValue: 0, duration: 180, useNativeDriver: false }).start();
-  };
-  const panResponder = useRef(PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 2 && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-    onPanResponderMove: (_, gesture) => {
-      const limit = maxDrag();
-      const distance = Math.max(0, Math.min(gesture.dx, limit));
-      translateX.setValue(distance);
-      swipeProgress.setValue(limit > 0 ? distance / limit : 0);
-    },
-    onPanResponderRelease: (_, gesture) => {
-      const limit = maxDrag();
-      if (limit > 0 && gesture.dx >= limit * 0.8) {
-        Animated.parallel([
-          Animated.timing(translateX, { toValue: limit, duration: 140, useNativeDriver: false }),
-          Animated.timing(swipeProgress, { toValue: 1, duration: 140, useNativeDriver: false }),
-        ])
-          .start(({ finished }) => { if (finished) onCompleteRef.current(); });
-      } else {
-        returnToStart();
-      }
-    },
-    onPanResponderTerminate: returnToStart,
-    onPanResponderTerminationRequest: () => false,
-  })).current;
-
-  return (
-    <Pressable
-      onPress={onComplete}
-      accessibilityRole="button"
-      accessibilityLabel="Slide to explore Setu"
-      accessibilityHint="Swipe the handle to the right. It turns pink as you slide, or tap to get started."
-      onLayout={(event) => { trackWidth.current = event.nativeEvent.layout.width; }}
-      style={styles.slideButton}
-    >
-      <Animated.View pointerEvents="none" style={[styles.slideTrackFill, { width: fillWidth, backgroundColor: fillColor, opacity: fillOpacity }]} />
-      <Text pointerEvents="none" style={styles.slideText}>Slide to Explore Setu</Text>
-      <Ionicons pointerEvents="none" name="pulse" size={18} color="#A5D3BD" style={styles.slidePulse} />
-      <Animated.View {...panResponder.panHandlers} style={[styles.slideKnob, { backgroundColor: knobColor, transform: [{ translateX }] }]}>
-        <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
-      </Animated.View>
-    </Pressable>
-  );
-}
-
 function WebLanding({ navigation, request }: any) {
   const scroller = useRef<any>(null);
   const offsets = useRef<Record<string, number>>({});
@@ -892,11 +862,8 @@ const styles = StyleSheet.create({
   mobileBadgeAnonymous: { right: 0, top: '28%' as any, backgroundColor: '#D8E9DB', transform: [{ rotate: '5deg' }] },
   mobileBadgePressure: { left: '3%' as any, bottom: '16%' as any, backgroundColor: '#F3D5DC', transform: [{ rotate: '-5deg' }] },
   mobileBadgePrivacy: { right: '2%' as any, bottom: '5%' as any, backgroundColor: '#D8E9DB', transform: [{ rotate: '5deg' }] },
-  slideButton: { height: 48, maxWidth: 350, width: '100%' as any, alignSelf: 'center', justifyContent: 'center', borderRadius: 26, backgroundColor: '#0E5944', borderWidth: 1, borderColor: '#80A995', marginTop: 2, overflow: 'hidden', ...shadow.card },
-  slideTrackFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 26 },
-  slideKnob: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#28775C', borderWidth: 1, borderColor: '#8AB59D', alignItems: 'center', justifyContent: 'center', position: 'absolute', left: 3, top: 2 },
-  slideText: { position: 'absolute', left: 0, right: 0, textAlign: 'center', paddingLeft: 34, paddingRight: 30, fontFamily: fonts.semibold, fontSize: 12.5, color: '#FFFFFF' },
-  slidePulse: { position: 'absolute', right: 10 },
+  getStarted: { height: 48, maxWidth: 350, width: '100%' as any, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 26, backgroundColor: '#0E5944', borderWidth: 1, borderColor: '#80A995', marginTop: 2, ...shadow.card },
+  getStartedText: { fontFamily: fonts.semibold, fontSize: 14, color: '#FFFFFF' },
   mobileLogin: { fontFamily: fonts.regular, fontSize: 13, color: '#273D34' },
   mobileAuthLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 6 },
   mobileLegal: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18, marginTop: 4 },

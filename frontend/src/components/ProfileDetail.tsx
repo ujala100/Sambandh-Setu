@@ -37,9 +37,9 @@ export function ProfileDetail({ p, tab: initial = 'overview', compact, headerRig
   );
 }
 
-function Fact({ icon, label, value }: { icon: any; label: string; value?: string | null }) {
+function Fact({ icon, label, value, wide }: { icon: any; label: string; value?: string | null; wide?: boolean }) {
   return (
-    <View style={styles.fact}>
+    <View style={[styles.fact, wide && { flexBasis: 124 }]}>
       <View style={styles.factIcon}><Ionicons name={icon} size={16} color={colors.primary} /></View>
       <View style={{ flex: 1 }}>
         <Text style={styles.factValue} numberOfLines={2}>{value || 'Not specified'}</Text>
@@ -109,10 +109,11 @@ function Overview({ p, compact, headerRight, pen }: { p: PersonProfile; compact?
         </View>
         {headerRight}
       </View>
-      <View style={[styles.factRow, !wide && { flexWrap: 'wrap' }]}>
-        <Fact icon="briefcase-outline" label="Profession" value={p.profession} />
-        <Fact icon="school-outline" label="Education" value={p.education} />
-        <Fact icon="location-outline" label="Location" value={p.location?.split(',')[0]} />
+      {/* In a narrow side panel the third tile takes the next line rather than words breaking mid-way. */}
+      <View style={[styles.factRow, { flexWrap: 'wrap' }]}>
+        <Fact icon="briefcase-outline" label="Profession" value={p.profession} wide={wide} />
+        <Fact icon="school-outline" label="Education" value={p.education} wide={wide} />
+        <Fact icon="location-outline" label="Location" value={p.location?.split(',')[0]} wide={wide} />
       </View>
       {p.values.length || p.interests.length ? <View style={styles.tags}>{[...p.values, ...p.interests].slice(0, 6).map((t) => <Tag key={t} label={t} />)}</View> : null}
       {p.bio ? <View style={styles.quote}><Text style={styles.quoteMark}>“</Text><Text style={styles.quoteText}>{p.bio}</Text></View> : null}

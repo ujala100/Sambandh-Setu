@@ -79,7 +79,9 @@ export function Screen({ title, titleNode, subtitle, back, onBack, variant = 'la
   if (wide) {
     const main = (
       <View style={[
-  { flex: 1, minWidth: 0, maxWidth: maxWidth || (aside ? 900 : sidebar ? 760 : 1000) },
+  // With a side panel the two share any shortfall (narrow laptop windows, a phone's desktop site)
+  // rather than the main column alone collapsing. Where both fit, nothing changes.
+  { flexGrow: 1, flexShrink: 1, flexBasis: aside ? 440 : 0, minWidth: 0, maxWidth: maxWidth || (aside ? 900 : sidebar ? 760 : 1000) },
   fill && { minHeight: 0 },
 ]}>
         {breadcrumb ? <Text style={styles.crumbs}>{breadcrumb.join('  ›  ')}</Text> : null}
@@ -200,5 +202,5 @@ const styles = StyleSheet.create({
   wideTitle: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 34, color: colors.text },
   crumbs: { fontFamily: fonts.medium, fontSize: 12, color: colors.faint, marginBottom: 8 },
   sidebar: { width: 300 },
-  aside: { width: 320, gap: 16 },
+  aside: { width: 320, flexShrink: 1, minWidth: 260, gap: 16 },
 });

@@ -144,7 +144,7 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
   const activeFilters = ['ageMin', 'ageMax', 'location', 'education', 'profession', 'verifiedOnly'].filter((k) => (query as any)[k]).length;
 
   const searchBar = (
-    <View style={{ flexDirection: 'row', gap: 10, marginBottom: space.lg }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: space.lg }}>
       <View style={styles.search}>
         <Ionicons name="search" size={17} color={colors.faint} />
         <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setQuery((s) => ({ ...s, q: q.trim(), page: 1 }))} placeholder="Search by name, location, profession..." placeholderTextColor={colors.faint} style={[styles.searchInput, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} accessibilityLabel="Search" returnKeyType="search" />
@@ -156,7 +156,7 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
         {activeFilters ? <View style={styles.filterCount}><Text style={styles.filterCountText}>{activeFilters}</Text></View> : null}
       </Pressable>
       {wide ? (
-        <View style={{ width: 170 }}>
+        <View style={{ width: 210 }}>
           <SelectField value={query.sort || 'recommended'} options={[{ value: 'recommended', label: 'Sort: Recommended' }, { value: 'newest', label: 'Sort: Newest' }, { value: 'active', label: 'Sort: Recently active' }]} onChange={(v) => setQuery((s) => ({ ...s, sort: v, page: 1 }))} />
         </View>
       ) : null}
@@ -543,7 +543,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.bold, fontSize: 28, color: colors.text },
   sub: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted, marginTop: 2 },
   h: { fontFamily: fonts.semibold, fontSize: 16.5, color: colors.text },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, paddingHorizontal: 12, height: 46 },
+  // At least 200 wide: in a narrow column the sort menu moves to the next line instead.
+  search: { flexGrow: 1, flexShrink: 1, flexBasis: 200, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, paddingHorizontal: 12, height: 46 },
   searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text, height: 44 },
   filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, paddingHorizontal: 14, height: 46 },
   filterText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },

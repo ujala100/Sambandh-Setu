@@ -1,5 +1,7 @@
 import { registerRootComponent } from 'expo';
 
+// Before the app: the window size the app lays itself out for, right in "desktop site" mode on phones.
+import './src/web/viewport';
 import App from './App';
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);

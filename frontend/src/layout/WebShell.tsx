@@ -9,6 +9,8 @@ import { Avatar, LinkPressable, LinkTarget, Logo } from '../ui';
 import { go, goTab, useCurrentRoute } from '../navigation/navRef';
 import { greeting } from '../utils/format';
 import { FeatherIcon } from '../pen/FeatherIcon';
+import { useLayout } from '../hooks/useLayout';
+import { desktopSiteOnSmallScreen } from '../web/viewport';
 
 /** Pen is a page of the app (not a tab): it sits between Chat and Profile and opens /pen. */
 const NAV = [
@@ -37,7 +39,11 @@ const webOnly: any = Platform.OS === 'web' ? { outlineStyle: 'none' } : null;
 const OWN_FRAME = /^(Careers|Console)/;
 
 export function WebShell({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const { width } = useLayout();
+  // Below 1200 pixels (a laptop at 125% scaling is 1024 to 1100 wide) and in a phone's "desktop site"
+  // (a page about 980 wide), start with the narrow navigation so the page itself keeps its room.
+  // The menu button opens it as usual.
+  const [collapsed, setCollapsed] = useState(() => width < 1200 || desktopSiteOnSmallScreen(width));
   // Same element tree either way, so the navigator inside never remounts.
   const bare = OWN_FRAME.test(useCurrentRoute());
   return (
@@ -158,7 +164,8 @@ function SideNav({ collapsed }: { collapsed: boolean }) {
 const styles = StyleSheet.create({
   top: { height: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: colors.border, zIndex: 20 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  search: { width: 520, maxWidth: '38%' as any, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F1F4F9', borderRadius: radius.input, paddingHorizontal: 14, height: 42 },
+  // Shrinks rather than pushing the account menu and Settings off a narrow page (980-pixel desktop site on a phone).
+  search: { width: 520, maxWidth: '38%' as any, flexShrink: 1, minWidth: 140, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F1F4F9', borderRadius: radius.input, paddingHorizontal: 14, height: 42 },
   searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text, height: 40 },
   dot: { position: 'absolute', top: 9, right: 11, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.dangerStrong, borderWidth: 1.5, borderColor: '#fff' },
   me: { flexDirection: 'row', alignItems: 'center', marginLeft: 12, paddingHorizontal: 6, minHeight: 44 },

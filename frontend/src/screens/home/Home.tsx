@@ -56,6 +56,11 @@ export default function Home({ navigation }: any) {
   const { snapshot, on } = useLive();
   useLiveRefresh((s) => [s.requests.pending, s.messages.unread, s.notifications.latest], reload);
   const first = data?.firstName || user?.firstName || '';
+  // The greeting card follows its own width: in narrow desktop windows (and a phone's desktop site)
+  // a 300-pixel picture left too little room and the greeting broke mid-word.
+  const [bannerWidth, setBannerWidth] = React.useState(0);
+  const bannerRoomy = !bannerWidth || bannerWidth >= 640;
+  const bannerPicture = bannerRoomy ? 300 : bannerWidth >= 440 ? Math.round(bannerWidth * 0.4) : 0;
 
   const openAttention = (a: HomeData['attention'][number]) => {
     if (a.target === 'requests') navigation.navigate('Connections', { tab: 'requests' });
@@ -66,12 +71,14 @@ export default function Home({ navigation }: any) {
   };
 
   const greetingBlock = wide ? (
-    <View style={styles.banner}>
-      <View style={{ flex: 1, padding: 32, justifyContent: 'center' }}>
-        <Text style={styles.bannerTitle} accessibilityRole="header">{greeting()},{'\n'}<Text style={styles.bannerName}>{first}</Text></Text>
+    <View style={styles.banner} onLayout={(e) => setBannerWidth(Math.round(e.nativeEvent.layout.width))}>
+      <View style={{ flex: 1, padding: bannerRoomy ? 32 : 24, justifyContent: 'center' }}>
+        <Text style={[styles.bannerTitle, !bannerRoomy && styles.bannerTitleNarrow]} accessibilityRole="header">{greeting()},{'\n'}<Text style={styles.bannerName}>{first}</Text></Text>
         <Text style={styles.bannerSub}>Wishing you meaningful conversations and new possibilities today.</Text>
       </View>
-      <Image source={require('../../../assets/illustrations/home-banner.png')} style={{ width: 300, height: 220, alignSelf: 'flex-end' }} resizeMode="contain" accessibilityIgnoresInvertColors />
+      {bannerPicture ? (
+        <Image source={require('../../../assets/illustrations/home-banner.png')} style={{ width: bannerPicture, height: Math.round(bannerPicture * 220 / 300), alignSelf: 'flex-end' }} resizeMode="contain" accessibilityIgnoresInvertColors />
+      ) : null}
     </View>
   ) : (
     <View style={styles.mobileHead}>
@@ -391,6 +398,7 @@ const styles = StyleSheet.create({
   greetSub: { fontFamily: fonts.regular, fontSize: 12.5, color: HOME_COLORS.muted, marginTop: 4 },
   banner: { flexDirection: 'row', backgroundColor: HOME_COLORS.roseSoft, borderColor: HOME_COLORS.roseLine, borderWidth: 1, borderRadius: 20, overflow: 'hidden', marginBottom: space.xl, minHeight: 220 },
   bannerTitle: { fontFamily: fonts.display, fontSize: 34, lineHeight: 42, color: HOME_COLORS.heading },
+  bannerTitleNarrow: { fontSize: 29, lineHeight: 36 },
   bannerName: { color: HOME_COLORS.greenText },
   bannerSub: { fontFamily: fonts.regular, fontSize: 16, color: HOME_COLORS.muted, marginTop: 10 },
   homeCard: { backgroundColor: HOME_COLORS.surface, borderColor: HOME_COLORS.border, borderWidth: 1, shadowColor: '#536153', shadowOpacity: 0.06, shadowRadius: 7, shadowOffset: { width: 0, height: 2 }, elevation: 2 },

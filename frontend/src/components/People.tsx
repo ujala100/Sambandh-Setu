@@ -88,6 +88,11 @@ export function SkippedNotice({ name, onUndo, busy, onDismiss, onOpenList }: { n
 
 /** Large Discover card (App "connection main - discover"). */
 export function DiscoverCard({ p, onView, onInterest, onBookmark, onSkip, sent }: { p: Person; onView: () => void; onInterest: () => void; onBookmark: () => void; onSkip?: () => void; sent?: boolean }) {
+  // Equal halves where both labels fit (phones 390 wide and up). On 360-wide phones each button takes
+  // the room its label needs, so "Express Interest" is not cut short; below 280 they stack.
+  const [buttonsWidth, setButtonsWidth] = useState(0);
+  const fit = !buttonsWidth || buttonsWidth >= 324 ? 'equal' : buttonsWidth >= 280 ? 'label' : 'stack';
+  const cell = fit === 'equal' ? { flex: 1 } : fit === 'label' ? { flexGrow: 1, flexBasis: 'auto' as const } : undefined;
   return (
     <View style={styles.big}>
       <Pressable onPress={onView} accessibilityRole="button" accessibilityLabel={`View ${p.name}'s profile`}>
@@ -108,9 +113,9 @@ export function DiscoverCard({ p, onView, onInterest, onBookmark, onSkip, sent }
         {p.bio ? <Text style={styles.quote} numberOfLines={3}>“{p.bio}”</Text> : null}
         {p.interests.length ? <View style={styles.tags}>{p.interests.slice(0, 4).map((t) => <Tag key={t} label={t} />)}</View> : null}
         <Reasons reasons={p.reasons} />
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: space.md }}>
-          <View style={{ flex: 1 }}><Button title="View Profile" variant="outline" size="sm" onPress={onView} accessibilityLabel={`View ${p.name}'s profile`} /></View>
-          <View style={{ flex: 1 }}><Button title={sent ? 'Interest Sent' : 'Express Interest'} icon={sent ? 'checkmark' : 'heart'} size="sm" onPress={onInterest} disabled={sent} accessibilityLabel={sent ? `Interest sent to ${p.name}` : `Express interest in ${p.name}`} /></View>
+        <View onLayout={(e) => setButtonsWidth(Math.round(e.nativeEvent.layout.width))} style={{ flexDirection: fit === 'stack' ? 'column' : 'row', gap: 10, marginTop: space.md }}>
+          <View style={cell}><Button title="View Profile" variant="outline" size="sm" onPress={onView} accessibilityLabel={`View ${p.name}'s profile`} /></View>
+          <View style={cell}><Button title={sent ? 'Interest Sent' : 'Express Interest'} icon={sent ? 'checkmark' : 'heart'} size="sm" onPress={onInterest} disabled={sent} accessibilityLabel={sent ? `Interest sent to ${p.name}` : `Express interest in ${p.name}`} /></View>
         </View>
         {onSkip ? <Button title="Not interested" icon="eye-off-outline" variant="text" size="sm" full={false} onPress={onSkip} accessibilityLabel={`Not interested in ${p.name}. Hide from Discover`} style={{ alignSelf: 'center', marginTop: 6 }} /> : null}
       </View>
@@ -120,6 +125,10 @@ export function DiscoverCard({ p, onView, onInterest, onBookmark, onSkip, sent }
 
 /** Compact Discover row (Web "Connections - Discover" list). */
 export function DiscoverRow({ p, selected, onSelect, onView, onInterest, onBookmark, onSkip, sent }: { p: Person; selected?: boolean; onSelect: () => void; onView: () => void; onInterest: () => void; onBookmark: () => void; onSkip?: () => void; sent?: boolean }) {
+  // In a narrow column (small laptop windows, a phone's desktop site) "Not interested" goes under the
+  // two buttons, as on the large card, instead of the button labels being cut short.
+  const [narrow, setNarrow] = useState(false);
+  const skip = onSkip ? <Button title="Not interested" icon="eye-off-outline" variant="text" size="sm" full={false} onPress={onSkip} accessibilityLabel={`Not interested in ${p.name}. Hide from Discover`} style={narrow ? { alignSelf: 'center', marginTop: 6 } : undefined} /> : null;
   return (
     <Pressable onPress={onSelect} accessibilityRole="button" accessibilityLabel={`${nameAge(p)}. ${reasonsLabel(p.reasons)} Show details`} {...ariaCurrent(!!selected, 'true')} style={({ hovered }: any) => [styles.row, selected && styles.rowOn, hovered && !selected && { borderColor: colors.primaryLine }]}>
       <View style={{ flexDirection: 'row', gap: 14 }}>
@@ -137,11 +146,12 @@ export function DiscoverRow({ p, selected, onSelect, onView, onInterest, onBookm
         </View>
         <IconButton icon={p.bookmarked ? 'bookmark' : 'bookmark-outline'} label={p.bookmarked ? `Remove ${p.name} from Saved` : `Save ${p.name} for later`} color={colors.primary} size={34} onPress={onBookmark} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        {onSkip ? <Button title="Not interested" icon="eye-off-outline" variant="text" size="sm" full={false} onPress={onSkip} accessibilityLabel={`Not interested in ${p.name}. Hide from Discover`} /> : null}
+      <View onLayout={(e) => setNarrow(e.nativeEvent.layout.width < 480)} style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+        {narrow ? null : skip}
         <View style={{ flex: 1 }}><Button title="View Profile" variant="outline" size="sm" onPress={onView} accessibilityLabel={`View ${p.name}'s profile`} /></View>
         <View style={{ flex: 1 }}><Button title={sent ? 'Interest Sent' : 'Express Interest'} icon={sent ? 'checkmark' : 'heart'} size="sm" onPress={onInterest} disabled={sent} accessibilityLabel={sent ? `Interest sent to ${p.name}` : `Express interest in ${p.name}`} /></View>
       </View>
+      {narrow ? skip : null}
     </Pressable>
   );
 }
