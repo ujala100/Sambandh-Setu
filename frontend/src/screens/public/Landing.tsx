@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 import { colors, fonts, radius, shadow } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
+import { pageScale } from '../../web/viewport';
 import { useLive } from '../../context/LiveContext';
 import { Button, Logo, TextLink } from '../../ui';
 import { MarketingFooter, MarketingHeader } from '../../layout/AuthLayout';
@@ -541,18 +542,24 @@ function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => vo
 
   // A drag of more than 28 px turns the key that way. A tap (released within 6 px of where it
   // started) turns it as a drag to the right does. A swipe of the welcome pages scrolls the pager,
-  // which ends this gesture without a release, so the key stays as it was.
+  // which ends this gesture without a release, so the key stays as it was. Distances are in the
+  // app's pixels: on a phone showing the desktop site the page's pixels are pageScale() times smaller.
+  const moved = (gesture: { dx: number; dy: number }) => ({ dx: gesture.dx / pageScale(), dy: gesture.dy / pageScale() });
   const panResponder = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => side === 'you',
-    onMoveShouldSetPanResponder: (_, gesture) => side === 'you' && (Math.abs(gesture.dx) > 4 || Math.abs(gesture.dy) > 4),
+    onMoveShouldSetPanResponder: (_, gesture) => {
+      const { dx, dy } = moved(gesture);
+      return side === 'you' && (Math.abs(dx) > 4 || Math.abs(dy) > 4);
+    },
     onPanResponderMove: (_, gesture) => {
-      if (side === 'you') rotation.setValue(Math.max(-120, Math.min(30, initialAngle + gesture.dx * 0.55)));
+      if (side === 'you') rotation.setValue(Math.max(-120, Math.min(30, initialAngle + moved(gesture).dx * 0.55)));
     },
     onPanResponderRelease: (_, gesture) => {
       if (side !== 'you') return;
-      const tap = Math.hypot(gesture.dx, gesture.dy) < 6;
-      const turned = tap || Math.abs(gesture.dx) > 28;
-      const target = turned ? initialAngle + (tap || gesture.dx > 0 ? 52 : -52) : initialAngle;
+      const { dx, dy } = moved(gesture);
+      const tap = Math.hypot(dx, dy) < 6;
+      const turned = tap || Math.abs(dx) > 28;
+      const target = turned ? initialAngle + (tap || dx > 0 ? 52 : -52) : initialAngle;
       Animated.spring(rotation, { toValue: target, useNativeDriver: NATIVE_DRIVER, speed: 14, bounciness: 5 })
         .start(({ finished }) => { if (finished && turned) onTurn?.(); });
     },
