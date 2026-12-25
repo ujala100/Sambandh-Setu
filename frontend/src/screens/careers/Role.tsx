@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { colors, fonts, radius, space } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
-import { RadioRow, Sheet, useToast } from '../../ui';
+import { RadioRow, Sheet, TextLink, useToast } from '../../ui';
 import { ApiError, Careers, errorMessage } from '../../careers/api';
 import { COMPENSATION_MESSAGE, deadlineText, formatDate, formatLocations, formatRange, nameOf, timeAgo } from '../../careers/format';
 import { SITE, useDocumentMeta } from '../../careers/meta';
@@ -15,6 +15,7 @@ import {
   Section, Skeleton, StatusPill, TextField, careersStyles, fieldError, isPaused,
 } from '../../careers/ui';
 import { SavedRoles, signInTarget, usePublicMeta, useSavedRoles } from '../../careers/ui/public-kit';
+import { departmentSlug } from './Department';
 
 /** The public address of a role (canonical link, Copy link). */
 export const roleUrl = (slug: string) => `${SITE}/careers/roles/${slug}`;
@@ -184,6 +185,7 @@ function MailLink({ email, subject }: { email: string; subject?: string }) {
 function RoleBody({ role, onOpenRole, onLanguage, onReport, cta }: {
   role: PublicRole; onOpenRole: (slug: string) => void; onLanguage?: (language: string) => void; onReport: () => void; cta?: React.ReactNode;
 }) {
+  const nav = useNavigation<any>();
   const { meta } = usePublicMeta();
   const languages = [...new Set(role.languages || [])];
   const ranges = role.pay?.shown ? role.pay.ranges || [] : [];
@@ -302,6 +304,11 @@ function RoleBody({ role, onOpenRole, onLanguage, onReport, cta }: {
             {role.similar.map((s) => <RoleCard key={s.slug} role={s} compact onPress={() => onOpenRole(s.slug)} />)}
           </View>
         </Section>
+      ) : null}
+      {role.family?.key ? (
+        <View style={{ marginBottom: space.xl }}>
+          <TextLink title={`All open roles in ${role.family.name}`} arrow onPress={() => nav.navigate('CareersDepartment', { key: departmentSlug(role.family!.key) })} />
+        </View>
       ) : null}
     </View>
   );

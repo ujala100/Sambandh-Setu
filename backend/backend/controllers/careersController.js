@@ -77,8 +77,10 @@ const xml = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&g
 /** Public role pages for search engines: only roles that are open now (roles.js PUBLIC_WHERE). */
 const sitemap = async (req, res) => {
     const base = siteUrl();
-    const rows = await Roles.sitemapRoles();
-    const urls = [`<url><loc>${xml(`${base}/careers`)}</loc></url>`,
+    const [rows, departments] = await Promise.all([Roles.sitemapRoles(), require("../services/hiring/pages").departmentsWithRoles()]);
+    // Department pages only while they have open roles (no empty or doorway pages).
+    const urls = [`<url><loc>${xml(`${base}/careers`)}</loc></url>`, `<url><loc>${xml(`${base}/careers/jobs`)}</loc></url>`,
+        ...departments.filter((d) => d.openRoles > 0).map((d) => `<url><loc>${xml(`${base}/careers/departments/${d.key.replace(/_/g, "-")}`)}</loc></url>`),
         ...rows.map((r) => `<url><loc>${xml(`${base}/careers/roles/${r.slug}`)}</loc><lastmod>${xml(String(r.updated_at).slice(0, 10))}</lastmod></url>`)];
     res.set("Content-Type", "application/xml; charset=utf-8");
     res.set("Cache-Control", "public, max-age=300, s-maxage=300");

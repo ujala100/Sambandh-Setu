@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-export const SITE = 'https://sambandh.online';
+/** The site's canonical address: the bare domain redirects here (308), and the sitemaps use it. */
+export const SITE = 'https://www.sambandh.online';
 
 type Meta = { title?: string; description?: string; canonical?: string; jsonLd?: Record<string, unknown> | null; noindex?: boolean };
 
@@ -22,6 +23,9 @@ export function useDocumentMeta({ title, description, canonical, jsonLd, noindex
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
     const undo: (() => void)[] = [];
+    // Head tags the server put into a careers page it rendered (services/hiring/pages.js) are the app's
+    // to manage from here on: remove them so they are never doubled or left behind on another page.
+    document.head.querySelectorAll('[data-ssr="careers"]').forEach((el) => el.remove());
     if (title) {
       const before = document.title;
       // React Navigation sets the title from the screen options after render; set ours after that.

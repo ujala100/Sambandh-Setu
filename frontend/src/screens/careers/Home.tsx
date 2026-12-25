@@ -8,6 +8,7 @@ import { Careers, errorMessage } from '../../careers/api';
 import { SITE, useDocumentMeta } from '../../careers/meta';
 import { BAND_BG, CONTENT_MAX, CareersLayout, ErrorState, NavLink, Panel, Paused, RoleCard, SearchBar, Section, Skeleton, careersStyles, isPaused } from '../../careers/ui';
 import { CareersPage, careersOverview, useAnchors, useRemote } from '../../careers/ui/public-kit';
+import { departmentSlug } from './Department';
 
 /** What the product does, in the app's own terms (no claims beyond what it does). */
 const PRODUCT_AREAS: { icon: IconName; title: string; text: string }[] = [
@@ -122,9 +123,9 @@ export function CareersHome({ route, navigation }: any) {
 
   return (
     <CareersPage active="home" scrollRef={scrollRef} hero={hero}>
-      {/* Open roles by area (left out while nothing is open: the hero already says so) */}
+      {/* Open roles by department (left out while nothing is open: the hero already says so) */}
       {overview.loading || overview.error || families.length ? <View {...anchor('areas')}>
-        <Section title="Open roles by area">
+        <Section title="Open roles by department">
           {overview.loading ? (
             <View style={styles.grid}>
               {Array.from({ length: cols }).map((_, i) => <View key={i} style={[styles.card, width(cols)]}><Skeleton height={16} width="70%" /><Skeleton height={13} width="40%" /></View>)}
@@ -134,7 +135,7 @@ export function CareersHome({ route, navigation }: any) {
           ) : families.length ? (
             <View style={styles.grid}>
               {families.map((f) => (
-                <Pressable key={f.key} onPress={() => navigation.navigate('CareersJobs', { family: f.key })} accessibilityRole="link"
+                <Pressable key={f.key} onPress={() => navigation.navigate('CareersDepartment', { key: departmentSlug(f.key) })} accessibilityRole="link"
                   accessibilityLabel={`${f.name}: ${f.openRoles} open ${f.openRoles === 1 ? 'role' : 'roles'}`}
                   style={({ hovered, pressed }: any) => [styles.card, width(cols), (hovered || pressed) && styles.cardHover]}>
                   <Text style={styles.cardTitle}>{f.name}</Text>

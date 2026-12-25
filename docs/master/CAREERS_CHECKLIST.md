@@ -18,7 +18,7 @@ The persistent checklist for the directive of 24 Dec 2026 ([DIRECTIVE_2026-12-24
 | Publication status, filters, caching, API failures hiding jobs | done | Status was the cause (all archived) |
 | Published roles public without sign-in | done | `/api/careers/roles` and role pages need no session |
 | Never show zero when the API fails | done | Jobs page shows an error panel with Try again on failure (Jobs.tsx `ErrorState`); zero only on a successful empty answer |
-| Both domains | open | Verify after the release |
+| Both domains | done | 25 Dec: release ccc8551 (setu-1z2h9rmia); sambandh.online redirects to www.sambandh.online; both serve the same build and the 25 roles (browser check 24/24 on each) |
 
 ## 2. Departments
 
@@ -45,7 +45,7 @@ The persistent checklist for the directive of 24 Dec 2026 ([DIRECTIVE_2026-12-24
 | Responsibilities, minimum and preferred qualifications, skills, experience | done | Experience is stated in the essential qualifications |
 | Compensation where approved; benefits where confirmed | done | Not invented: shown only once approved / confirmed |
 | Working arrangements, reporting line, selection process, deadline, Apply | done | Remote within India, IST hours; reporting line; hiring steps; 31 Mar 2027 closing date; Apply |
-| The 25 owner roles live on production | open | `publish-owner-roles` run after the release |
+| The 25 owner roles live on production | done | 25 Dec: SR-RKMMKEV … SR-R2366DK published through the hiring API (submit, approve, publish, each audited with the owner's instruction); public count 25 across 16 departments |
 | Further proposed roles as drafts for approval | open | After the taxonomy |
 
 Defaults the owner should confirm (all editable in Hiring → Roles): work mode **Remote, India** (no office address was invented), closing date **31 March 2027**, **1 opening** each, contact **connect@sambandh.online**, CV link required.
@@ -56,12 +56,12 @@ Defaults the owner should confirm (all editable in Hiring → Roles): work mode 
 | --- | --- |
 | Search; department, team, location, work mode, employment type, level and pay filters; sort; pages; counts | done (existing) |
 | Saved roles (bookmark) for signed-in candidates | done (existing) |
-| Share a role | open |
-| Related roles | open |
+| Share a role | done (system share sheet, else copies the link) |
+| Related roles | done (similar roles on each role page, plus all open roles in its department) |
 | Recently published | partly (home page shows the newest roles) |
 | Job alerts | open |
 | Talent community | open |
-| Department pages | open |
+| Department pages | done (`/careers/departments/<key>`, server-rendered, only for departments hiring now) |
 | Experience filter | partly (level filter) |
 
 ## 6. Application system
@@ -76,10 +76,10 @@ Existing: requisitions, approvals, bulk actions, CSV import and export, draft/pu
 
 | Item | Status |
 | --- | --- |
-| JobPosting structured data | partly (added in the browser; remote roles use TELECOMMUTE and applicant country) |
-| Jobs sitemap | done (existing `/careers/sitemap.xml`) |
-| Server-rendered job and department pages, canonical URLs, social metadata | open |
-| Feeds for job boards | open |
+| JobPosting structured data | done (in the server-rendered page; remote roles use TELECOMMUTE and applicant country; pay only where approved; removed when a role closes or passes its deadline) |
+| Jobs sitemap | done (`/careers/sitemap.xml`: home, all roles, each open role, departments hiring now) |
+| Server-rendered job and department pages, canonical URLs, social metadata | done (`services/hiring/pages.js`: the real app page with the role's text, canonical www URL, Open Graph and Twitter tags; closed roles noindex; unknown roles 404) |
+| Feeds for job boards | done (`/careers/feed.xml` RSS and `/careers/jobs.json` JSON Feed with role fields) |
 | Google Indexing API, Search Console | owner (service account and property access) |
 
 ## 9. Website and app

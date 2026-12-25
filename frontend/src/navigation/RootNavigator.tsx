@@ -52,6 +52,7 @@ import { About, ContactSupport, FAQDetail, FAQs, Help, ReportProblem, SafetyReso
 import { CareersHome } from '../screens/careers/Home';
 import { CareersJobs } from '../screens/careers/Jobs';
 import { CareersRole } from '../screens/careers/Role';
+import { CareersDepartment } from '../screens/careers/Department';
 import { CareersApply } from '../screens/careers/Apply';
 import { CareersPrivacy } from '../screens/careers/Privacy';
 import { CareersForgot, CareersJoin, CareersSignIn, CareersVerify } from '../screens/careers/Auth';
@@ -103,6 +104,7 @@ const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path
   { name: 'CareersJobs', component: CareersJobs, path: 'careers/jobs', title: 'Open roles · Careers · Sambandh Setu' },
   { name: 'CareersApply', component: CareersApply, path: 'careers/roles/:slug/apply', title: 'Apply · Careers · Sambandh Setu' },
   { name: 'CareersRole', component: CareersRole, path: 'careers/roles/:slug', title: 'Role · Careers · Sambandh Setu' },
+  { name: 'CareersDepartment', component: CareersDepartment, path: 'careers/departments/:key', title: 'Department · Careers · Sambandh Setu' },
   { name: 'CareersPrivacy', component: CareersPrivacy, path: 'careers/privacy', title: 'Candidate privacy notice · Careers · Sambandh Setu' },
   { name: 'CareersSignIn', component: CareersSignIn, path: 'careers/signin', title: 'Sign in · Careers · Sambandh Setu' },
   { name: 'CareersJoin', component: CareersJoin, path: 'careers/join', title: 'Create your careers account · Sambandh Setu' },

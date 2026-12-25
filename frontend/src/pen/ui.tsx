@@ -256,7 +256,7 @@ export function PenSheet({ children, style }: { children: React.ReactNode; style
 // ---------------- Sharing ----------------
 
 const siteUrl = (path: string) => {
-  const origin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://sambandh.online';
+  const origin = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://www.sambandh.online';
   return `${origin}${path}`;
 };
 

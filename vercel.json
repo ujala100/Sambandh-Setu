@@ -7,7 +7,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 30,
-      "includeFiles": "backend/backend/data/guide_kb.json"
+      "includeFiles": "{backend/backend/data/guide_kb.json,dist/index.html}"
     }
   },
   "redirects": [
@@ -31,7 +31,23 @@
       "destination": "/api/index"
     },
     {
-      "source": "/(robots\\.txt|sitemap\\.xml|pages-sitemap\\.xml|careers/sitemap\\.xml|google[0-9a-f]+\\.html|BingSiteAuth\\.xml|indexnow/.*|\\.well-known/.*)",
+      "source": "/careers",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/careers/jobs",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/careers/roles/([^/]+)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/careers/departments/([^/]+)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(robots\\.txt|sitemap\\.xml|pages-sitemap\\.xml|careers/sitemap\\.xml|careers/feed\\.xml|careers/jobs\\.json|google[0-9a-f]+\\.html|BingSiteAuth\\.xml|indexnow/.*|\\.well-known/.*)",
       "destination": "/api/index"
     },
     {

@@ -69,6 +69,27 @@ const Seo = require("./services/seo");
 app.get("/sitemap.xml", Seo.sitemapIndex);
 app.get("/pages-sitemap.xml", Seo.pagesSitemap);
 app.get("/careers/sitemap.xml", globalLimiter, require("./controllers/careersController").sitemap);
+// Server-rendered careers pages and feeds (services/hiring/pages.js): the app's page with the role's
+// content and structured data in it. If anything fails, the plain app page is served instead.
+const careersPages = require("./services/hiring/pages");
+const careersPage = (fn) => async (req, res) => {
+    try {
+        await ensureReady();
+        await fn(req, res);
+    } catch (error) {
+        console.error("Careers page failed: code=%s", error.code || error.name || "none");
+        if (res.headersSent) return;
+        const html = await careersPages.appShell().catch(() => "");
+        if (html) return res.status(200).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).send(html);
+        res.status(503).set({ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }).send("Careers is not available right now. Please try again in a few minutes.");
+    }
+};
+app.get("/careers", globalLimiter, careersPage(careersPages.homePage));
+app.get("/careers/jobs", globalLimiter, careersPage(careersPages.jobsPage));
+app.get("/careers/roles/:slug", globalLimiter, careersPage(careersPages.rolePage));
+app.get("/careers/departments/:key", globalLimiter, careersPage(careersPages.departmentPage));
+app.get("/careers/feed.xml", globalLimiter, careersPage(careersPages.rss));
+app.get("/careers/jobs.json", globalLimiter, careersPage(careersPages.jsonFeed));
 app.get(/^\/google[0-9a-f]{8,32}\.html$/, Seo.googleFile);
 app.get("/BingSiteAuth.xml", Seo.bingFile);
 app.get(/^\/indexnow\/([A-Za-z0-9-]{8,128})\.txt$/, Seo.indexNowKey);
