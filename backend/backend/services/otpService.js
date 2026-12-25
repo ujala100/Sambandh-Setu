@@ -7,7 +7,11 @@
  * sign-in code cannot reset a password or delete an account.
  *
  * Also (owner requests of 25 Dec 2026):
- *  - at most DAILY_LIMIT code emails per (subject, purpose) in 24 hours, on top of the 30-second wait;
+ *  - at most DAILY_LIMIT code emails per (subject, purpose) in 24 hours, on top of the 30-second wait.
+ *    Codes that anyone who knows an address can ask for (OPEN_PURPOSES: log-in and reset codes) are
+ *    counted per network instead, so somebody else asking cannot use up a member's own codes, and
+ *    ACCOUNT_DAILY_LIMIT caps them per account whoever asks. Each count is one statement, so parallel
+ *    requests cannot all pass it;
  *  - the email that confirms a new account's address (purpose "signup") also carries a link that works
  *    for 24 hours and once. The link's token is 256 random bits; only its SHA-256 hash is stored, a new
  *    email replaces the old link, and using the code or the link uses up both.
@@ -22,6 +26,10 @@ const RESEND_COOLDOWN_MS = 30 * 1000;
 const OTP_LOCK_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const DAILY_LIMIT = 10;
+/** Log-in and reset codes one account can be sent in 24 hours, from all networks together. */
+const ACCOUNT_DAILY_LIMIT = 30;
+/** Codes anyone can ask for with an address alone (the answer is the same whether or not it has an account). */
+const OPEN_PURPOSES = new Set(["login", "reset", "careers_login", "careers_reset"]);
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LINK_EXPIRY_MS = DAY_MS;
 /** Purposes whose email also carries a 24-hour link. */
@@ -51,23 +59,26 @@ const linkHash = (token) => crypto.createHash("sha256").update(String(token)).di
 /** The address the link opens. The token sits after "#", so it never reaches a server or its logs. */
 const linkUrl = (token) => `${siteUrl()}/verify-email/link#t=${token}`;
 
+/** A short keyed hash of the network a request came from: counts per network without storing addresses. */
+const networkKey = (client) => crypto.createHmac("sha256", secret()).update(`network:${client}`).digest("base64url").slice(0, 16);
+
 /**
- * Counts one more email for (subject, purpose) in the current 24-hour window, or refuses with
- * DAILY_LIMIT when the window already has DAILY_LIMIT.
+ * Counts one more email for (subject, key) in its 24-hour window and refuses with DAILY_LIMIT when the
+ * window already had `limit`. One statement (insert, or start a new window, or add one), so parallel
+ * requests on several servers cannot all read a count under the limit. Refused requests are counted too;
+ * the window still ends 24 hours after it started.
  */
-const countSend = async (db, subject, purpose, now) => {
-    const row = await db.prepare("SELECT * FROM email_send_counts WHERE subject = ? AND purpose = ?").get(subject, purpose);
-    const fresh = !row || now - Date.parse(row.window_started_at) >= DAY_MS;
-    if (!fresh && row.sent >= DAILY_LIMIT) {
-        const wait = Math.ceil((Date.parse(row.window_started_at) + DAY_MS - now) / 1000);
-        throw new ApiError(429, "DAILY_LIMIT", `You have asked for ${DAILY_LIMIT} codes in 24 hours, which is the most we send. Please try again later, or contact support.`, [{ retryAfterSeconds: wait }]);
-    }
-    if (!row) {
-        await db.prepare("INSERT INTO email_send_counts (subject, purpose, window_started_at, sent) VALUES (?, ?, ?, 1)").run(subject, purpose, new Date(now).toISOString());
-    } else if (fresh) {
-        await db.prepare("UPDATE email_send_counts SET window_started_at = ?, sent = 1 WHERE subject = ? AND purpose = ?").run(new Date(now).toISOString(), subject, purpose);
-    } else {
-        await db.prepare("UPDATE email_send_counts SET sent = sent + 1 WHERE subject = ? AND purpose = ?").run(subject, purpose);
+const countSend = async (db, subject, key, now, limit) => {
+    const at = new Date(now).toISOString();
+    const dayAgo = new Date(now - DAY_MS).toISOString();
+    const row = await db.prepare(`INSERT INTO email_send_counts (subject, purpose, window_started_at, sent) VALUES (?, ?, ?, 1)
+        ON CONFLICT (subject, purpose) DO UPDATE SET
+            sent = CASE WHEN email_send_counts.window_started_at <= ? THEN 1 ELSE email_send_counts.sent + 1 END,
+            window_started_at = CASE WHEN email_send_counts.window_started_at <= ? THEN ? ELSE email_send_counts.window_started_at END
+        RETURNING sent, window_started_at`).get(subject, key, at, dayAgo, dayAgo, at);
+    if (row && Number(row.sent) > limit) {
+        const wait = Math.max(1, Math.ceil((Date.parse(row.window_started_at) + DAY_MS - now) / 1000));
+        throw new ApiError(429, "DAILY_LIMIT", `We have sent the most codes we send in 24 hours (${limit}). Please try again later, or contact support.`, [{ retryAfterSeconds: wait }]);
     }
 };
 
@@ -84,7 +95,11 @@ const newLink = async (db, subject, purpose, target, now) => {
  * Creates a code for (subject, purpose) and emails it to `target`.
  * @returns {{ expiresInSeconds:number, resendAfterSeconds:number }}
  */
-const issueOtp = async ({ subject, purpose, target }) => {
+/**
+ * Sends a code for (subject, purpose) to `target`. `client` is the requester's network address (req.ip);
+ * with it, codes anyone can ask for are counted per network and per account (see OPEN_PURPOSES).
+ */
+const issueOtp = async ({ subject, purpose, target, client }) => {
     if (!PURPOSES.includes(purpose)) throw ApiError.badRequest("Unknown verification purpose");
     if (!isEmailConfigured()) throw emailUnavailable();
     const db = getDb();
@@ -98,7 +113,12 @@ const issueOtp = async ({ subject, purpose, target }) => {
         const wait = Math.ceil((RESEND_COOLDOWN_MS - (now - Date.parse(existing.last_sent_at))) / 1000);
         throw new ApiError(429, "COOLDOWN_ACTIVE", `Please wait ${wait} seconds before requesting a new code.`, [{ retryAfterSeconds: wait }]);
     }
-    await countSend(db, subject, purpose, now);
+    if (OPEN_PURPOSES.has(purpose) && client) {
+        await countSend(db, subject, `${purpose}@${networkKey(client)}`, now, DAILY_LIMIT);
+        await countSend(db, subject, purpose, now, ACCOUNT_DAILY_LIMIT);
+    } else {
+        await countSend(db, subject, purpose, now, DAILY_LIMIT);
+    }
     const code = crypto.randomInt(100000, 1000000).toString();
     const row = [hashCode(subject, purpose, code), target, new Date(now).toISOString(), new Date(now + OTP_EXPIRY_MS).toISOString()];
     if (existing) {
@@ -170,4 +190,4 @@ const consumeOtp = async ({ subject, purpose, code }) => {
     return row;
 };
 
-module.exports = { issueOtp, consumeOtp, consumeLink, dropLink, PURPOSES, MAX_ATTEMPTS, DAILY_LIMIT, LINK_EXPIRY_MS };
+module.exports = { issueOtp, consumeOtp, consumeLink, dropLink, PURPOSES, MAX_ATTEMPTS, DAILY_LIMIT, ACCOUNT_DAILY_LIMIT, OPEN_PURPOSES, LINK_EXPIRY_MS };

@@ -17,6 +17,7 @@
  */
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const Users = require("../models/users");
 const Settings = require("../models/settings");
 const LoginAttempts = require("../services/loginAttempts");
@@ -112,13 +113,25 @@ const signup = async (req, res) => {
     H.ok(res, { ...(await session(user)), verification }, 201);
 };
 
+/**
+ * The sign-in time of the session this request carries (claim "at"; "iat" for tokens from before it).
+ * A token given to someone already signed in keeps it, so the one-year limit on renewal (meController
+ * refreshSession) cannot be reset by confirming an email address. Only a password or code starts a new one.
+ */
+const signedInAtOf = (req) => {
+    const claims = jwt.decode(bearer(req) || "") || {};
+    const at = Number(claims.at || claims.iat || 0);
+    return at > 0 ? at : undefined;
+};
+
 const verifyEmail = async (req, res) => {
     const user = req.user;
-    if (user.email_verified) return H.ok(res, await session(user));
+    const keep = { signedInAt: signedInAtOf(req) };
+    if (user.email_verified) return H.ok(res, await session(user, keep));
     await consumeOtp({ subject: user.id, purpose: "signup", code: String(req.body?.code || "") });
     await dropLink(user.id, "signup");
     const updated = await Users.updateUser(user.id, { email_verified: 1 });
-    H.ok(res, await session(updated));
+    H.ok(res, await session(updated, keep));
 };
 
 /**
@@ -138,7 +151,7 @@ const verifyEmailLink = async (req, res) => {
     const token = bearer(req);
     const viewer = token ? await userFromToken(token) : null;
     const signedIn = Boolean(viewer && viewer.id === user.id);
-    H.ok(res, { verified: true, ...(signedIn ? await session(updated) : {}) });
+    H.ok(res, { verified: true, ...(signedIn ? await session(updated, { signedInAt: signedInAtOf(req) }) : {}) });
 };
 
 const resendEmailCode = async (req, res) => {
@@ -220,7 +233,7 @@ const requestLoginCode = async (req, res) => {
     if (user && user.status !== "deleted") {
         // A wait between codes or a locked code gives the same answer as an unknown address, so this
         // endpoint never reveals whether an account exists. An earlier code stays valid until it expires.
-        try { await issueOtp({ subject: user.id, purpose: "login", target: email }); } catch { /* same answer */ }
+        try { await issueOtp({ subject: user.id, purpose: "login", target: email, client: req.ip }); } catch { /* same answer */ }
     }
     H.ok(res, { message: "If an account exists for this email, we have sent a 6-digit code.", resendAfterSeconds: 30 });
 };
@@ -244,7 +257,7 @@ const forgotPassword = async (req, res) => {
     const user = await Users.findByEmail(email);
     if (user && user.status !== "deleted") {
         // Same answer whatever happens here (see requestLoginCode).
-        try { await issueOtp({ subject: user.id, purpose: "reset", target: email }); } catch { /* same answer */ }
+        try { await issueOtp({ subject: user.id, purpose: "reset", target: email, client: req.ip }); } catch { /* same answer */ }
     }
     H.ok(res, { message: "If an account exists for this email, we have sent a code to reset your password.", resendAfterSeconds: 30 });
 };
@@ -281,7 +294,8 @@ const changePassword = async (req, res) => {
     });
     await TrustedDevices.forgetAll(req.user.id);
     // Other devices are signed out and asked for the second step again; this device gets a fresh token.
-    H.ok(res, await session(updated));
+    // Without a current password to check (an account that never had one) it keeps the sign-in time.
+    H.ok(res, await session(updated, req.user.password_hash ? {} : { signedInAt: signedInAtOf(req) }));
 };
 
 const logout = async (req, res) => {

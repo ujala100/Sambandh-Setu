@@ -86,3 +86,18 @@ test("a password change or logging out everywhere ends renewed sessions too", as
     assert.equal((await api.call("POST", "/auth/logout", { token: fresh, body: { everywhere: true } })).status, 200);
     assert.equal((await api.call("GET", "/me", { token: again })).status, 401, "logging out everywhere ends renewed sessions");
 });
+
+test("confirming an email address while signed in does not restart the year", async () => {
+    const m = await member(api.call, { email: "renew-confirmed@example.com" });
+    await require("../db").getDb().prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(m.id);
+    const now = Math.floor(Date.now() / 1000);
+    const old = forge(m.id, { at: now - 366 * DAY });
+
+    // An already confirmed address answers with a session: it keeps the original sign-in time.
+    const confirmed = await api.call("POST", "/auth/verify-email", { token: old, body: {} });
+    assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
+    assert.equal(claims(confirmed.data.token).at, now - 366 * DAY, "the sign-in time is kept");
+    const refused = await api.call("POST", "/auth/refresh", { token: confirmed.data.token });
+    assert.equal(refused.status, 409, "so it still cannot be renewed past the year");
+    assert.equal(refused.error.code, "RENEWAL_LIMIT");
+});

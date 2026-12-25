@@ -165,7 +165,7 @@ const requestCode = async (req, res) => {
     const account = await Access.accountByEmail(email);
     if (account && account.status === "active") {
         // A wait between codes or a locked code gives the same answer as an unknown address.
-        try { await issueOtp({ subject: account.id, purpose: "careers_login", target: email }); } catch { /* same answer */ }
+        try { await issueOtp({ subject: account.id, purpose: "careers_login", target: email, client: req.ip }); } catch { /* same answer */ }
     }
     H.ok(res, { message: "If a careers account exists for this email, we have sent a 6-digit code.", resendAfterSeconds: 30 });
 };
@@ -194,7 +194,7 @@ const forgotPassword = async (req, res) => {
     if (!Mailer.isEmailConfigured()) throw emailUnavailable("Password reset");
     const account = await Access.accountByEmail(email);
     if (account && account.status === "active") {
-        try { await issueOtp({ subject: account.id, purpose: "careers_reset", target: email }); } catch { /* same answer */ }
+        try { await issueOtp({ subject: account.id, purpose: "careers_reset", target: email, client: req.ip }); } catch { /* same answer */ }
     }
     H.ok(res, { message: "If a careers account exists for this email, we have sent a code to reset your password.", resendAfterSeconds: 30 });
 };
