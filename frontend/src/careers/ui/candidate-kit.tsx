@@ -146,7 +146,7 @@ export function CountryField({ label = 'Country', value, onChange, countries, re
   return (
     <View style={{ marginBottom: space.lg }}>
       <FieldLabel label={label} required={required} optional={optional} />
-      <Pressable onPress={() => (unavailable ? undefined : setOpen(true))} accessibilityRole="button" accessibilityState={{ disabled: unavailable }}
+      <Pressable onPress={() => (unavailable ? undefined : setOpen(true))} accessibilityRole="button" disabled={!!unavailable}
         accessibilityLabel={`${label}: ${current || 'not chosen'}. ${unavailable ? 'The list of countries is not available right now.' : 'Change'}`}
         style={({ hovered }: any) => [styles.box, hovered && !unavailable && { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }, !!error && { borderColor: colors.danger }]}>
         <Ionicons name="earth-outline" size={18} color={colors.faint} style={{ marginRight: 10 }} />
@@ -166,7 +166,7 @@ export function CountryField({ label = 'Country', value, onChange, countries, re
           {shown.map((c) => {
             const on = c.code === value;
             return (
-              <Pressable key={c.code} onPress={() => pick(c.code)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+              <Pressable key={c.code} onPress={() => pick(c.code)} accessibilityRole="radio" aria-checked={on}
                 style={({ hovered }: any) => [styles.option, (on || hovered) && { backgroundColor: colors.primarySoft }]}>
                 <Text style={[styles.optionText, on && { color: colors.primaryText, fontFamily: fonts.semibold }]}>{c.name}</Text>
                 {on ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}

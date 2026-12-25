@@ -349,7 +349,7 @@ function Settings({ cfg, form, set, errors, ed, disabled, onAudience }: { cfg: P
             {cfg.templates.map((t) => {
               const on = (form.template || 'paper') === t.key;
               return (
-                <Pressable key={t.key} onPress={disabled ? undefined : () => set({ template: t.key === 'paper' ? null : t.key })} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t.label}
+                <Pressable key={t.key} onPress={disabled ? undefined : () => set({ template: t.key === 'paper' ? null : t.key })} accessibilityRole="radio" aria-checked={on} disabled={!!disabled} accessibilityLabel={t.label}
                   style={styles.swatchItem}>
                   <Swatch design={t.key} on={on} />
                   <Text style={[styles.swatchLabel, on && { color: pen.ink, fontFamily: fonts.semibold }]}>{t.label}</Text>

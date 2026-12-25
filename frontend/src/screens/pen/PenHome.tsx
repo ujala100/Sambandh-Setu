@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ariaCurrent } from '../../ui/a11y';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -177,7 +178,7 @@ function PenTabs({ current, onPick }: { current: string; onPick: (key: string) =
         {items.map((t) => {
           const on = t.key === current;
           return (
-            <Pressable key={t.key} onPress={() => pick(t.key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            <Pressable key={t.key} onPress={() => pick(t.key)} accessibilityRole="tab" aria-selected={on}
               style={({ hovered }: any) => [styles.tab, on && styles.tabOn, hovered && !on && { backgroundColor: pen.roseSoft }]}>
               <Text style={[styles.tabText, on && styles.tabTextOn]}>{t.label}</Text>
             </Pressable>
@@ -192,7 +193,7 @@ function PenTabs({ current, onPick }: { current: string; onPick: (key: string) =
         <ScrollView style={{ maxHeight: 460 }}>
           <View style={styles.moreGrid}>
             {SECONDARY.map((c) => (
-              <Pressable key={c.key} onPress={() => { setMore(false); onPick(c.key); }} accessibilityRole="link" accessibilityState={{ selected: c.key === current }}
+              <Pressable key={c.key} onPress={() => { setMore(false); onPick(c.key); }} accessibilityRole="link" {...ariaCurrent(c.key === current)}
                 style={({ hovered }: any) => [styles.moreItem, (hovered || c.key === current) && { backgroundColor: pen.roseSoft }]}>
                 <Text style={[styles.moreText, c.key === current && { color: pen.roseInk, fontFamily: fonts.semibold }]}>{c.label}</Text>
               </Pressable>

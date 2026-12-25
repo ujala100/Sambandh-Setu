@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ariaPressed } from '../../ui/a11y';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -274,7 +275,7 @@ function RolesBody({ staff, sheet, setSheet }: { staff: StaffMe; sheet: SheetKin
             onAction={can('roles.edit') ? () => setSheet('create') : can('roles.request') ? () => setSheet('request') : undefined} />
         )
       ) : (
-        <View style={{ opacity: list.loading ? 0.55 : 1 }} accessibilityState={{ busy: list.loading }}>
+        <View style={{ opacity: list.loading ? 0.55 : 1 }} aria-busy={list.loading}>
           {list.error ? <Banner tone="warning" title="Could not refresh the list" text={list.error} action="Try again" onAction={list.reload} style={{ marginBottom: space.md }} /> : null}
           <View style={styles.list} accessibilityRole="list">
             {items.map((r, i) => (
@@ -317,7 +318,7 @@ function StatusTabs({ tabs, chosen, onChange, scroll }: { tabs: { key: string; l
       {tabs.map((t) => {
         const on = t.key ? chosen.includes(t.key) : !chosen.length;
         return (
-          <Pressable key={t.key || 'all'} onPress={() => onChange(t.key)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t.a11y}: ${number(t.count)}`}
+          <Pressable key={t.key || 'all'} onPress={() => onChange(t.key)} accessibilityRole="button" {...ariaPressed(on)} accessibilityLabel={`${t.a11y}: ${number(t.count)}`}
             style={({ hovered }: any) => [styles.tab, on && styles.tabOn, hovered && !on && { borderColor: colors.primaryLine }]}>
             <Text style={[styles.tabText, on && { color: '#fff' }]}>{t.label}</Text>
             <Text style={[styles.tabCount, on && { color: '#fff' }]}>{number(t.count)}</Text>
@@ -341,7 +342,7 @@ function SavedViews({ views, loading, error, filters, onApply, onDelete, onSave,
         const on = sameFilters(v.filters || {}, filters);
         return (
           <View key={v.id} style={[styles.viewChip, on && styles.viewChipOn]}>
-            <Pressable onPress={() => onApply(v)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Show saved view ${v.name}`} style={styles.viewName}>
+            <Pressable onPress={() => onApply(v)} accessibilityRole="button" {...ariaPressed(on)} accessibilityLabel={`Show saved view ${v.name}`} style={styles.viewName}>
               <Ionicons name={on ? 'bookmark' : 'bookmark-outline'} size={14} color={on ? '#fff' : colors.primaryText} />
               <Text style={[styles.viewText, on && { color: '#fff' }]} numberOfLines={1}>{v.name}</Text>
             </Pressable>
@@ -382,7 +383,7 @@ function SaveViewSheet({ visible, onClose, filters, onSaved }: { visible: boolea
 
 function Check({ checked, onPress, label }: { checked: boolean; onPress: () => void; label: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} hitSlop={4} style={styles.checkHit}>
+    <Pressable onPress={onPress} accessibilityRole="checkbox" aria-checked={checked} accessibilityLabel={label} hitSlop={4} style={styles.checkHit}>
       <View style={[styles.check, checked && styles.checkOn]}>{checked ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}</View>
     </Pressable>
   );
@@ -491,7 +492,7 @@ function BulkSheet({ visible, onClose, ids, meta, can, items, onDone }: {
                   const on = t.key === action;
                   const fits = t.from.some((s) => statuses.has(s));
                   return (
-                    <Pressable key={t.key} onPress={() => setAction(t.key)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                    <Pressable key={t.key} onPress={() => setAction(t.key)} accessibilityRole="radio" aria-checked={on}
                       accessibilityLabel={`${t.label}. From ${t.from.map((s) => names[s] || s).join(' or ')} to ${names[t.to] || t.to}`}
                       style={({ hovered }: any) => [styles.choice, on && styles.choiceOn, hovered && !on && { borderColor: colors.primaryLine }]}>
                       <View style={[styles.radio, on && styles.radioOn]}>{on ? <View style={styles.radioDot} /> : null}</View>

@@ -205,7 +205,7 @@ function Welcome({ navigation }: any) {
                   <Pressable
                     onPress={() => setShowPromptPreview((shown) => !shown)}
                     accessibilityRole="button"
-                    accessibilityState={{ expanded: showPromptPreview }}
+                    aria-expanded={showPromptPreview}
                     style={styles.previewButton}
                   >
                     <Text style={styles.previewButtonText}>{showPromptPreview ? 'Hide Prompt' : 'Preview Prompts'}</Text>

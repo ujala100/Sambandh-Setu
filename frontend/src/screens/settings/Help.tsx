@@ -32,7 +32,7 @@ export function FAQs({ navigation }: any) {
       <Card padded={false}>
         {FAQS.map((f, i) => (
           <View key={f.q} style={i > 0 ? styles.border : undefined}>
-            <Pressable onPress={() => setOpen(open === i ? null : i)} style={styles.q} accessibilityRole="button" accessibilityState={{ expanded: open === i }}>
+            <Pressable onPress={() => setOpen(open === i ? null : i)} style={styles.q} accessibilityRole="button" aria-expanded={open === i}>
               <Text style={styles.qText}>{f.q}</Text>
               <Ionicons name={open === i ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
             </Pressable>

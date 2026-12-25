@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ariaPressed } from '../../ui/a11y';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, usePreventRemove, useRoute } from '@react-navigation/native';
@@ -678,7 +679,7 @@ function SectionTabs({ sections, current, ctx }: { sections: typeof SECTIONS; cu
           const d = dirtyFor(ctx, s.key);
           const n = missingFor(ctx, s.key);
           return (
-            <Pressable key={s.key} onPress={() => ctx.go(s.key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            <Pressable key={s.key} onPress={() => ctx.go(s.key)} accessibilityRole="tab" aria-selected={on}
               accessibilityLabel={`${s.label}${d ? ', unsaved changes' : ''}${n ? `, ${n} to fix` : ''}`}
               style={({ hovered }: any) => [styles.tab, on && styles.tabOn, hovered && !on && { backgroundColor: colors.primarySoft }]}>
               <Text style={[styles.tabText, on && styles.tabTextOn]}>{s.label}</Text>
@@ -1549,7 +1550,7 @@ function PreviewSection({ ctx }: { ctx: Ctx }) {
       {langs.length > 1 ? (
         <View style={styles.buttonRow} accessibilityLabel="Language">
           {langs.map((l) => (
-            <Pressable key={l} onPress={() => setLang(l)} accessibilityRole="button" accessibilityState={{ selected: l === lang }} style={[styles.langChip, l === lang && styles.langChipOn]}>
+            <Pressable key={l} onPress={() => setLang(l)} accessibilityRole="button" {...ariaPressed(l === lang)} style={[styles.langChip, l === lang && styles.langChipOn]}>
               <Text style={[styles.langText, l === lang && { color: '#fff' }]}>{nameOf(ctx.meta?.languages, l, l)}</Text>
             </Pressable>
           ))}
@@ -1637,7 +1638,7 @@ function ActivitySection({ ctx }: { ctx: Ctx }) {
     <View style={{ gap: space.lg }}>
       <View style={styles.buttonRow} accessibilityLabel="Show">
         {KINDS.map((k) => (
-          <Pressable key={k.key || 'all'} onPress={() => { setKind(k.key); setPage(1); }} accessibilityRole="button" accessibilityState={{ selected: k.key === kind }}
+          <Pressable key={k.key || 'all'} onPress={() => { setKind(k.key); setPage(1); }} accessibilityRole="button" {...ariaPressed(k.key === kind)}
             style={[styles.langChip, k.key === kind && styles.langChipOn]}>
             <Text style={[styles.langText, k.key === kind && { color: '#fff' }]}>{k.label}</Text>
           </Pressable>

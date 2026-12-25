@@ -464,7 +464,7 @@ function ActiveTab({ header, navigation }: { header: React.ReactNode; navigation
               ))}
             </View>
           )}
-          <Pressable onPress={() => setShowClosed((s) => !s)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xl, minHeight: 44 }} accessibilityRole="button" accessibilityState={{ expanded: showClosed }}>
+          <Pressable onPress={() => setShowClosed((s) => !s)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.xl, minHeight: 44 }} accessibilityRole="button" aria-expanded={showClosed}>
             <View style={{ flex: 1 }}><Text style={styles.h}>Completed / Closed</Text><Text style={styles.sub}>Connections that you or they closed. Their chats have ended for both of you.</Text></View>
             <Text style={styles.link}>{showClosed ? 'Hide' : `View (${data.closed.length})`}</Text>
           </Pressable>

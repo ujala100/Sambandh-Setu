@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ariaCurrent } from '../../ui/a11y';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -92,7 +93,7 @@ export function CareersLayout({ children, scroll = true, active, maxWidth = CONT
           {[...links, { ...sambandh, icon: 'heart-outline' as IconName, match: [] }].map((l) => {
             const on = !!active && (l as NavItem).match.includes(active);
             return (
-              <Pressable key={l.label} onPress={() => { setMenu(false); nav.navigate(l.screen, (l as NavItem).params); }} accessibilityRole="link" accessibilityState={{ selected: on }}
+              <Pressable key={l.label} onPress={() => { setMenu(false); nav.navigate(l.screen, (l as NavItem).params); }} accessibilityRole="link" {...ariaCurrent(on)}
                 style={({ pressed }: any) => [styles.menuItem, (pressed || on) && { backgroundColor: colors.primarySoft }]}>
                 <Ionicons name={(l as NavItem).icon} size={20} color={colors.primary} />
                 <Text style={styles.menuText}>{l.label}</Text>
@@ -257,7 +258,7 @@ export function ConsoleLayout({ section, title, subtitle, actions, children, scr
         {who}
         <View style={{ gap: 2, paddingVertical: space.sm }}>
           {sections.map((s) => (
-            <Pressable key={s.key} onPress={() => open(s)} accessibilityRole="link" accessibilityState={{ selected: s.key === section }}
+            <Pressable key={s.key} onPress={() => open(s)} accessibilityRole="link" {...ariaCurrent(s.key === section)}
               style={({ pressed }: any) => [styles.menuItem, (pressed || s.key === section) && { backgroundColor: colors.primarySoft }]}>
               <Ionicons name={s.icon} size={20} color={colors.primary} />
               <Text style={styles.menuText}>{s.label}</Text>

@@ -1005,7 +1005,7 @@ function ScorecardForm({ app, meta, interviewId, card, onSaved }: { app: App; me
             {SCORES.map((v) => {
               const on = (scores[c.id] ?? null) === v;
               return (
-                <Pressable key={String(v)} onPress={() => { setScores((s) => ({ ...s, [c.id]: v })); edited(); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                <Pressable key={String(v)} onPress={() => { setScores((s) => ({ ...s, [c.id]: v })); edited(); }} accessibilityRole="radio" aria-checked={on}
                   accessibilityLabel={v ? `${v} of 4` : 'Not scored'} style={({ hovered }: any) => [styles.score, on && styles.scoreOn, hovered && !on && { borderColor: colors.primaryLine }]}>
                   <Text style={[styles.scoreText, on && { color: '#fff' }]}>{v ? String(v) : 'Not scored'}</Text>
                 </Pressable>

@@ -98,7 +98,7 @@ export function MailAdmin() {
       {data.mailboxes.length > 1 ? (
         <View style={styles.boxes} accessibilityRole="tablist" accessibilityLabel="Mailboxes">
           {data.mailboxes.map((m) => (
-            <Pressable key={m.id} onPress={() => setBoxId(m.id)} accessibilityRole="tab" accessibilityState={{ selected: m.id === boxId }}>
+            <Pressable key={m.id} onPress={() => setBoxId(m.id)} accessibilityRole="tab" aria-selected={m.id === boxId}>
               <Text style={[styles.boxLink, m.id === boxId && styles.boxLinkOn]}>{m.displayName ? `${m.displayName} · ` : ''}{m.address}</Text>
             </Pressable>
           ))}
@@ -171,7 +171,7 @@ function Mailbox({ box, onCompose, onManage }: { box: MailMailbox; onCompose: (d
 
       <View style={styles.folders} accessibilityRole="tablist" accessibilityLabel="Folders">
         {(folders || [{ path: 'INBOX', name: 'Inbox', specialUse: '\\Inbox', messages: null, unseen: null }]).map((f) => (
-          <Pressable key={f.path} onPress={() => { if (f.path !== folder) setList(null); setFolder(f.path); setPage(1); setQuery(''); setQ(''); }} accessibilityRole="tab" accessibilityState={{ selected: f.path === folder }} hitSlop={4}>
+          <Pressable key={f.path} onPress={() => { if (f.path !== folder) setList(null); setFolder(f.path); setPage(1); setQuery(''); setQ(''); }} accessibilityRole="tab" aria-selected={f.path === folder} hitSlop={4}>
             <Text style={[styles.folder, f.path === folder && styles.folderOn]}>{f.name}{f.unseen ? `  ${f.unseen}` : ''}</Text>
           </Pressable>
         ))}
@@ -485,8 +485,8 @@ function GrantSheet({ mailboxId, onClose }: { mailboxId: string; onClose: () => 
     <Sheet visible onClose={onClose} title="Give someone access" maxWidth={520}>
       <Txt variant="caption" style={{ marginBottom: space.sm }}>People on the team (a role with console access). Their role needs the “mail.use” permission, which Support and Admin have.</Txt>
       <View style={{ flexDirection: 'row', gap: 16, marginBottom: space.sm }}>
-        <Text style={[styles.folder, canSend && styles.folderOn]} onPress={() => setCanSend(true)} accessibilityRole="radio" accessibilityState={{ checked: canSend }}>Reads and sends</Text>
-        <Text style={[styles.folder, !canSend && styles.folderOn]} onPress={() => setCanSend(false)} accessibilityRole="radio" accessibilityState={{ checked: !canSend }}>Reads only</Text>
+        <Text style={[styles.folder, canSend && styles.folderOn]} onPress={() => setCanSend(true)} accessibilityRole="radio" aria-checked={canSend}>Reads and sends</Text>
+        <Text style={[styles.folder, !canSend && styles.folderOn]} onPress={() => setCanSend(false)} accessibilityRole="radio" aria-checked={!canSend}>Reads only</Text>
       </View>
       {error ? <InfoNote tone="red" text={error} style={{ marginBottom: space.sm }} /> : null}
       <ScrollView style={{ maxHeight: 380 }}>

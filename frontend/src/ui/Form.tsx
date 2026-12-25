@@ -206,7 +206,7 @@ export function RadioRow({ label, description, selected, onPress, icon, tint, st
   label: string; description?: string; selected: boolean; onPress: () => void; icon?: IconName; tint?: string; style?: any; boxed?: boolean; pink?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: selected }} accessibilityLabel={description ? `${label}. ${description}` : label}
+    <Pressable onPress={onPress} accessibilityRole="radio" aria-checked={selected} accessibilityLabel={description ? `${label}. ${description}` : label}
       style={({ hovered }: any) => [styles.choice, boxed && styles.choiceBoxed, selected && boxed && styles.choiceOn, selected && boxed && pink && styles.pinkChoiceOn, hovered && !selected && boxed && { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }, style]}>
       {icon ? <View style={[styles.choiceIcon, { backgroundColor: selected ? '#fff' : pink ? colors.primarySoft : colors.bgTint }]}><Ionicons name={icon} size={18} color={tint || (pink ? colors.primaryText : colors.primary)} /></View> : null}
       <View style={{ flex: 1 }}>
@@ -220,7 +220,7 @@ export function RadioRow({ label, description, selected, onPress, icon, tint, st
 
 export function CheckRow({ label, description, checked, onPress, icon, boxed = true, style, disabled, pink = false }: { label: string; description?: string; checked: boolean; onPress: () => void; icon?: IconName; boxed?: boolean; style?: any; disabled?: boolean; pink?: boolean }) {
   return (
-    <Pressable onPress={disabled ? undefined : onPress} accessibilityRole="checkbox" accessibilityState={{ checked, disabled }}
+    <Pressable onPress={disabled ? undefined : onPress} accessibilityRole="checkbox" aria-checked={checked} disabled={!!disabled}
       style={({ hovered }: any) => [styles.choice, boxed && styles.choiceBoxed, checked && boxed && styles.choiceOn, checked && boxed && pink && styles.pinkChoiceOn, hovered && !checked && boxed && { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }, disabled && { opacity: 0.5 }, style]}>
       <View style={[styles.check, checked && styles.checkOn, checked && pink && styles.pinkCheckOn]}>{checked ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}</View>
       {icon ? <Ionicons name={icon} size={18} color={pink ? colors.primaryText : colors.primary} style={{ marginRight: 2 }} /> : null}
@@ -235,7 +235,7 @@ export function CheckRow({ label, description, checked, onPress, icon, boxed = t
 /** Onboarding chip (radius/pill), selected = soft rose with a check. */
 export function Chip({ label, selected, onPress, icon, size = 'md', onRemove, pink = false }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName; size?: 'sm' | 'md'; onRemove?: () => void; pink?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress && !onRemove} accessibilityRole={onPress ? 'checkbox' : undefined} accessibilityState={onPress ? { checked: !!selected } : undefined}
+    <Pressable onPress={onPress} disabled={!onPress && !onRemove} accessibilityRole={onPress ? 'checkbox' : undefined} aria-checked={onPress ? !!selected : undefined}
       style={({ hovered }: any) => [styles.chip, size === 'sm' && styles.chipSm, selected && styles.chipOn, selected && pink && styles.pinkChipOn, hovered && onPress && !selected && { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
       {icon ? <Ionicons name={icon} size={size === 'sm' ? 13 : 15} color={selected ? (pink ? colors.primaryText : colors.primary) : colors.muted} style={{ marginRight: 6 }} /> : null}
       <Text style={[styles.chipText, size === 'sm' && { fontSize: 12 }, selected && { color: pink ? colors.primaryText : colors.primary, fontFamily: fonts.semibold }]}>{label}</Text>
@@ -294,7 +294,7 @@ export function ToggleRow({ title, description, value, onChange, icon, tint = 'b
 export function OptionTile({ label, sub, icon, selected, onPress, tint = 'blue', compact, pink = false }: { label: string; sub?: string; icon?: IconName; selected: boolean; onPress: () => void; tint?: keyof typeof colors.tint; compact?: boolean; pink?: boolean }) {
   const t = pink ? { fg: colors.primaryText, bg: colors.primarySoft } : colors.tint[tint];
   return (
-    <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: selected }} accessibilityLabel={sub ? `${label}, ${sub}` : label}
+    <Pressable onPress={onPress} accessibilityRole="checkbox" aria-checked={selected} accessibilityLabel={sub ? `${label}, ${sub}` : label}
       style={({ hovered }: any) => [styles.tile, compact && styles.tileCompact, selected && styles.tileOn, selected && pink && styles.pinkTileOn, hovered && !selected && styles.tileHover]}>
       {({ hovered }: any) => (
         <>
@@ -315,7 +315,7 @@ export function Scale({ value, onChange, min = 1, max = 5, minLabel, maxLabel }:
     <View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
         {nums.map((n) => (
-          <Pressable key={n} onPress={() => onChange(n)} accessibilityRole="radio" accessibilityState={{ checked: value === n }} accessibilityLabel={`${n}${n === min && minLabel ? `, ${minLabel}` : ''}${n === max && maxLabel ? `, ${maxLabel}` : ''}`}
+          <Pressable key={n} onPress={() => onChange(n)} accessibilityRole="radio" aria-checked={value === n} accessibilityLabel={`${n}${n === min && minLabel ? `, ${minLabel}` : ''}${n === max && maxLabel ? `, ${maxLabel}` : ''}`}
             style={[styles.scale, value === n && styles.scaleOn]}>
             <Text style={[styles.scaleText, value === n && { color: '#fff' }]}>{n}</Text>
           </Pressable>

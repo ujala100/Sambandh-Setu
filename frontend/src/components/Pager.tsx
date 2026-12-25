@@ -1,4 +1,5 @@
 import React from 'react';
+import { ariaCurrent } from '../ui/a11y';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, radius } from '../theme';
@@ -25,7 +26,7 @@ export function pageWindow(page: number, total: number, around = 1): (number | n
 function Step({ icon, text, onPress, disabled, showText }: { icon: 'chevron-back' | 'chevron-forward'; text: string; onPress: () => void; disabled: boolean; showText: boolean }) {
   const back = icon === 'chevron-back';
   return (
-    <Pressable onPress={disabled ? undefined : onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${text} page`} accessibilityState={{ disabled }}
+    <Pressable onPress={disabled ? undefined : onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${text} page`}
       style={({ hovered }: any) => [styles.step, hovered && !disabled && { borderColor: colors.primaryLine }, disabled && { opacity: 0.45 }]}>
       {back ? <Ionicons name={icon} size={16} color={colors.text} /> : null}
       {showText ? <Text style={styles.stepText}>{text}</Text> : null}
@@ -49,7 +50,7 @@ export function Pager({ page, totalPages, onChange, label = 'Pages' }: { page: n
       {wide ? pageWindow(current, totalPages).map((n, i) => (n === null ? (
         <Text key={`gap${i}`} style={styles.gap} accessibilityElementsHidden importantForAccessibility="no">…</Text>
       ) : (
-        <Pressable key={n} onPress={() => go(n)} accessibilityRole="button" accessibilityLabel={n === current ? `Page ${n}, current page` : `Page ${n}`} accessibilityState={{ selected: n === current }}
+        <Pressable key={n} onPress={() => go(n)} accessibilityRole="button" accessibilityLabel={`Page ${n}`} {...ariaCurrent(n === current)}
           style={({ hovered }: any) => [styles.page, n === current && styles.pageOn, hovered && n !== current && { borderColor: colors.primaryLine }]}>
           <Text style={[styles.pageText, n === current && { color: '#fff' }]}>{n}</Text>
         </Pressable>

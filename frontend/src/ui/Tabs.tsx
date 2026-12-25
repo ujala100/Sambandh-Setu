@@ -9,7 +9,7 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
       {options.map((o) => {
         const on = o.key === value;
         return (
-          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={({ hovered }: any) => [styles.segItem, on && styles.segOn, hovered && !on && styles.segHover]}>
+          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on} style={({ hovered }: any) => [styles.segItem, on && styles.segOn, hovered && !on && styles.segHover]}>
             {({ hovered }: any) => <Text style={[styles.segText, on && { color: '#fff' }, hovered && !on && { color: colors.primaryText }]}>{o.label}{o.count ? ` (${o.count})` : ''}</Text>}
           </Pressable>
         );
@@ -25,7 +25,7 @@ export function UnderlineTabs<T extends string>({ options, value, onChange, styl
       {options.map((o) => {
         const on = o.key === value;
         return (
-          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[styles.ulItem, on && styles.ulOn]}>
+          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on} style={[styles.ulItem, on && styles.ulOn]}>
             {({ hovered }: any) => <Text style={[styles.ulText, (on || hovered) && { color: colors.primary, fontFamily: fonts.semibold }]}>{o.label}</Text>}
           </Pressable>
         );
@@ -41,7 +41,7 @@ export function FilterPills<T extends string>({ options, value, onChange }: { op
       {options.map((o) => {
         const on = o.key === value;
         return (
-          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={({ hovered }: any) => [styles.pill, on && styles.pillOn, hovered && !on && styles.pillHover]}>
+          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on} style={({ hovered }: any) => [styles.pill, on && styles.pillOn, hovered && !on && styles.pillHover]}>
             {({ hovered }: any) => <Text style={[styles.pillText, on && { color: '#fff' }, hovered && !on && { color: colors.primaryText }]}>{o.label}</Text>}
           </Pressable>
         );

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ariaCurrent } from '../ui/a11y';
 import { Image, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -79,7 +80,7 @@ export function MarketingHeader({ active = 'Home', actions }: { active?: string;
       {width >= 1100 ? (
         <View style={styles.links} role="navigation" accessibilityLabel="Site">
           {items.map(({ label, to }) => (
-            <LinkPressable key={label} to={to} accessibilityLabel={label} accessibilityState={{ selected: active === label }}
+            <LinkPressable key={label} to={to} accessibilityLabel={label} {...ariaCurrent(active === label)}
               style={({ hovered }: any) => [styles.link, active === label && styles.linkOn, hovered && active !== label && styles.linkHover]}>
               {/* Pen is shown by its feather mark, not the word (owner, 24 Dec). */}
               {label === 'Pen' ? <FeatherIcon size={22} color={active === label ? colors.primaryText : colors.textSoft} />

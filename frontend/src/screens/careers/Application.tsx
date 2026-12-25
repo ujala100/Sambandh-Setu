@@ -591,7 +591,7 @@ function WhatYouSent({ app }: { app: CandidateApplication }) {
   ];
   return (
     <Section>
-      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" aria-expanded={open}
         accessibilityLabel={`What you sent. ${open ? 'Hide' : 'Show'} the details`} style={({ hovered }: any) => [styles.disclosure, hovered && { borderColor: colors.primaryLine }]}>
         <Text style={styles.disclosureTitle}>What you sent</Text>
         <Text style={careersStyles.link}>{open ? 'Hide' : 'Show'}</Text>

@@ -226,7 +226,7 @@ for (const m of messages) {
           <TextInput ref={input} value={text} onChangeText={setText} placeholder={paused ? 'This connection is paused' : 'Type a message...'} placeholderTextColor={colors.faint} editable={!paused}
             style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} onSubmitEditing={send} accessibilityLabel="Message" maxLength={2000} returnKeyType="send" blurOnSubmit={false} />
         </View>
-        <Pressable onPress={send} disabled={!text.trim() || paused} style={[styles.send, (!text.trim() || paused) && { opacity: 0.5 }]} accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{ disabled: !text.trim() || paused }}><Ionicons name="send" size={18} color="#fff" /></Pressable>
+        <Pressable onPress={send} disabled={!text.trim() || paused} style={[styles.send, (!text.trim() || paused) && { opacity: 0.5 }]} accessibilityRole="button" accessibilityLabel="Send message"><Ionicons name="send" size={18} color="#fff" /></Pressable>
       </View>
       {block.dialog}
       {close.dialog}

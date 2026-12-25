@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ariaCurrent } from '../ui/a11y';
 import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, radius, shadow } from '../theme';
@@ -121,7 +122,7 @@ function SideNav({ collapsed }: { collapsed: boolean }) {
           // Real links on the web (/home, /connections, /guide, /chats, /pen, /profile).
           const to: LinkTarget = n.key === 'Pen' ? { screen: 'PenHome' } : { screen: 'Main', params: { screen: n.key } };
           return (
-            <LinkPressable key={n.key} to={to} accessibilityLabel={n.label} accessibilityState={{ selected: on }}
+            <LinkPressable key={n.key} to={to} accessibilityLabel={n.label} {...ariaCurrent(on)}
               style={({ hovered }: any) => [styles.navItem, on && styles.navOn, hovered && !on && { backgroundColor: colors.primarySoft }, collapsed && { justifyContent: 'center', paddingHorizontal: 0 }]}>
               {n.key === 'Pen'
                 ? <FeatherIcon size={22} color={on ? '#fff' : colors.text} filled={on} cutColor={colors.primary} />
@@ -132,7 +133,7 @@ function SideNav({ collapsed }: { collapsed: boolean }) {
           );
         })}
         {staff ? (
-          <LinkPressable to={{ screen: 'Admin' }} accessibilityLabel="Team console" accessibilityState={{ selected: route === 'Admin' }}
+          <LinkPressable to={{ screen: 'Admin' }} accessibilityLabel="Team console" {...ariaCurrent(route === 'Admin')}
             style={({ hovered }: any) => [styles.navItem, { marginTop: 12, borderTopWidth: 1, borderTopColor: colors.border, borderRadius: 0 }, route === 'Admin' && styles.navOn, hovered && route !== 'Admin' && { backgroundColor: colors.primarySoft }, collapsed && { justifyContent: 'center', paddingHorizontal: 0 }]}>
             <Ionicons name="shield-half-outline" size={21} color={route === 'Admin' ? '#fff' : colors.text} />
             {!collapsed ? <Text style={[styles.navText, route === 'Admin' && { color: '#fff' }]}>Team console</Text> : null}

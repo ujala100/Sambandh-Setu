@@ -26,7 +26,8 @@ export function Button({ title, onPress, variant = 'primary', loading, disabled,
       onPress={isDisabled ? undefined : onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || title}
-      accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
+      disabled={!!isDisabled}
+      aria-busy={loading ? true : undefined}
       style={({ pressed, hovered }: any) => [
         styles.base,
         { minHeight: Math.max(44, h), borderRadius: wide ? radius.input : radius.pill, paddingHorizontal: size === 'sm' ? 14 : 20 },

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ariaCurrent } from '../../ui/a11y';
 import { Modal, Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from '@react-navigation/native';
@@ -67,7 +68,7 @@ export function RoleCard({ role, onPress, selected, saved, onToggleSave, compact
   role: RoleCardT; onPress?: () => void; selected?: boolean; saved?: boolean; onToggleSave?: () => void; compact?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={`${role.title}, ${role.family.name}, ${formatLocations(role.locations)}`} accessibilityState={{ selected: !!selected }}
+    <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={`${role.title}, ${role.family.name}, ${formatLocations(role.locations)}`} {...ariaCurrent(!!selected, 'true')}
       style={({ hovered, pressed }: any) => [styles.card, selected && styles.cardOn, (hovered || pressed) && !selected && styles.cardHover]}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -118,7 +119,7 @@ export function FilterChips({ options, value, onChange, multi, label }: { option
       {options.map((o) => {
         const on = selected.includes(o.key);
         return (
-          <Pressable key={o.key} onPress={() => toggle(o.key)} accessibilityRole={multi ? 'checkbox' : 'radio'} accessibilityState={multi ? { checked: on } : { selected: on }}
+          <Pressable key={o.key} onPress={() => toggle(o.key)} accessibilityRole={multi ? 'checkbox' : 'radio'} aria-checked={on}
             style={({ hovered }: any) => [styles.chip, on && styles.chipOn, hovered && !on && { borderColor: colors.primaryLine }]}>
             <Text style={[styles.chipText, on && { color: '#fff' }]}>{o.label}{o.count != null ? ` (${o.count})` : ''}</Text>
           </Pressable>

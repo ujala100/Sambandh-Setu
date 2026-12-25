@@ -13,6 +13,7 @@
  * not sent, and a failed save keeps everything that was typed and tries again.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ariaCurrent } from '../../ui/a11y';
 import { AppState, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -1119,8 +1120,8 @@ function StepNav({ steps, current, done, onGo }: { steps: StepKey[]; current: St
         const on = k === current;
         const ok = done(k);
         return (
-          <Pressable key={k} onPress={() => onGo(k)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            accessibilityLabel={`Step ${i + 1}: ${STEP_LABELS[k]}${ok ? ', complete' : ''}${on ? ', current step' : ''}`}
+          <Pressable key={k} onPress={() => onGo(k)} accessibilityRole="button" {...ariaCurrent(on, 'step')}
+            accessibilityLabel={`Step ${i + 1}: ${STEP_LABELS[k]}${ok ? ', complete' : ''}`}
             style={({ hovered }: any) => [styles.navItem, on && styles.navOn, hovered && !on && { backgroundColor: colors.primarySoft }]}>
             <View style={[styles.navNum, ok && !on && styles.navNumDone, on && styles.navNumOn]}>
               {ok && !on ? <Ionicons name="checkmark" size={13} color="#fff" /> : <Text style={[styles.navNumText, on && { color: '#fff' }]}>{i + 1}</Text>}

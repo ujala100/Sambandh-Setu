@@ -293,7 +293,7 @@ function GettingStartedCard({ hasPreferences, expanded, onToggle, onStart }: {
       <Pressable
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        aria-expanded={expanded}
         accessibilityLabel={expanded ? 'Hide how Sambandh Setu works' : 'See how Sambandh Setu works'}
         style={styles.howItWorks}
       >

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ariaCurrent } from '../ui/a11y';
 import { AccessibilityInfo, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Connections as ConnApi, Person, People as PeopleApi, Safety, assetUrl, errorMessage } from '../api';
@@ -120,7 +121,7 @@ export function DiscoverCard({ p, onView, onInterest, onBookmark, onSkip, sent }
 /** Compact Discover row (Web "Connections - Discover" list). */
 export function DiscoverRow({ p, selected, onSelect, onView, onInterest, onBookmark, onSkip, sent }: { p: Person; selected?: boolean; onSelect: () => void; onView: () => void; onInterest: () => void; onBookmark: () => void; onSkip?: () => void; sent?: boolean }) {
   return (
-    <Pressable onPress={onSelect} accessibilityRole="button" accessibilityLabel={`${nameAge(p)}. ${reasonsLabel(p.reasons)} Show details`} accessibilityState={{ selected: !!selected }} style={({ hovered }: any) => [styles.row, selected && styles.rowOn, hovered && !selected && { borderColor: colors.primaryLine }]}>
+    <Pressable onPress={onSelect} accessibilityRole="button" accessibilityLabel={`${nameAge(p)}. ${reasonsLabel(p.reasons)} Show details`} {...ariaCurrent(!!selected, 'true')} style={({ hovered }: any) => [styles.row, selected && styles.rowOn, hovered && !selected && { borderColor: colors.primaryLine }]}>
       <View style={{ flexDirection: 'row', gap: 14 }}>
         <Avatar uri={p.photoUrl} name={p.name} size={64} rounded online={p.online} />
         <View style={{ flex: 1 }}>

@@ -153,7 +153,7 @@ function HomeBody({ staff }: { staff: StaffMe }) {
             </View>
             <PeriodPicker value={days} onChange={setDays} />
           </View>
-          <View style={{ gap: space.lg, opacity: dash.loading ? 0.5 : 1 }} accessibilityState={{ busy: dash.loading }}>
+          <View style={{ gap: space.lg, opacity: dash.loading ? 0.5 : 1 }} aria-busy={dash.loading}>
             <ConversionCard data={d} />
             <TimeInStageCard data={d} />
             <SourcesCard data={d} />
@@ -206,7 +206,7 @@ function WhoPanel({ staff }: { staff: StaffMe }) {
         <Text style={styles.roleText}>{staff.actor.roleName}{staff.actor.platformAdmin ? ' · platform administrator' : ''}</Text>
       </View>
       {role?.scopeName ? <Text style={styles.meta}>Sees: {role.scopeName}</Text> : null}
-      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.disclose}>
+      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" aria-expanded={open} style={styles.disclose}>
         <Text style={styles.link}>{open ? 'Hide what your role allows' : 'What your role allows'}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primaryText} />
       </Pressable>
@@ -331,7 +331,7 @@ function PeriodPicker({ value, onChange }: { value: number; onChange: (days: num
       {PERIODS.map((p) => {
         const on = p.days === value;
         return (
-          <Pressable key={p.days} onPress={() => onChange(p.days)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`Show ${p.phrase}`}
+          <Pressable key={p.days} onPress={() => onChange(p.days)} accessibilityRole="tab" aria-selected={on} accessibilityLabel={`Show ${p.phrase}`}
             style={({ hovered }: any) => [styles.periodItem, on && styles.periodOn, hovered && !on && { backgroundColor: colors.primarySoft }]}>
             <Text style={[styles.periodText, on && { color: '#fff' }]}>{p.label}</Text>
           </Pressable>

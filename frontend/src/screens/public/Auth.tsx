@@ -326,7 +326,7 @@ export function SignUp({ navigation }: any) {
             );
           })}
         </View>
-        <Pressable onPress={() => { setTerms((t) => !t); setErrors((e) => ({ ...e, terms: '' })); }} accessibilityRole="checkbox" accessibilityState={{ checked: terms }} style={[styles.terms, appTheme && styles.termsApp]}>
+        <Pressable onPress={() => { setTerms((t) => !t); setErrors((e) => ({ ...e, terms: '' })); }} accessibilityRole="checkbox" aria-checked={terms} style={[styles.terms, appTheme && styles.termsApp]}>
           <View style={[styles.box, appTheme && styles.signupBox, terms && styles.boxOn, terms && appTheme && styles.signupBoxOn]}>{terms ? <Ionicons name="checkmark" size={13} color="#fff" /> : null}</View>
           <Text style={[styles.termsText, appTheme && styles.termsTextApp]}>
             I agree to the <Text style={[styles.link, appTheme && styles.signupLink]} onPress={() => navigation.navigate('Info', { slug: 'terms' })}>Terms of Service</Text> and <Text style={[styles.link, appTheme && styles.signupLink]} onPress={() => navigation.navigate('Info', { slug: 'privacy-policy' })}>Privacy Policy</Text> <Text style={{ color: colors.dangerStrong }}>*</Text>

@@ -70,7 +70,7 @@ export function SelectSheet({ visible, title, options, value, onSelect, onClose,
             {options.map((o) => {
               const on = o.value === value;
               return (
-                <Pressable key={o.value} onPress={() => onSelect(o.value)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                <Pressable key={o.value} onPress={() => onSelect(o.value)} accessibilityRole="radio" aria-checked={on}
                   style={({ hovered }: any) => [styles.option, on && { backgroundColor: colors.primarySoft }, hovered && !on && { backgroundColor: colors.primarySoft }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.optionText, on && { color: colors.primary, fontFamily: fonts.semibold }]}>{o.label}</Text>

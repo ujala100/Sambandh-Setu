@@ -53,7 +53,7 @@ export default function BottomTabBar({ state, navigation }: BottomTabBarProps) {
               key={route.key}
               {...(href ? ({ href } as any) : null)}
               accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
+              aria-selected={focused}
               accessibilityLabel={meta.label}
               onPress={(event: any) => {
                 if (href) {

@@ -5,6 +5,7 @@
  * card with its title and opening lines. Warm white, ink and a restrained rose (pen/theme.ts).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ariaPressed } from '../ui/a11y';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -351,7 +352,7 @@ export function PenCard({ item, onChange, onRemoved, onAuthorGone, context = 'fe
 
 function Action({ icon, label, count, active, onPress, showLabel, a11y }: { icon: IconName; label: string; count?: number | null; active?: boolean; onPress: () => void; showLabel: boolean; a11y?: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y || (count ? `${label}, ${count}` : label)} accessibilityState={{ selected: !!active }} hitSlop={4}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y || (count ? `${label}, ${count}` : label)} {...ariaPressed(!!active)} hitSlop={4}
       style={({ hovered, pressed }: any) => [styles.action, (hovered || pressed) && { backgroundColor: pen.roseSoft }]}>
       <Ionicons name={icon} size={19} color={active ? pen.rose : pen.soft} />
       {showLabel ? <Text style={[styles.actionText, active && { color: pen.roseInk }]}>{label}</Text> : null}
@@ -824,7 +825,7 @@ export function TextChoices<T extends string>({ options, value, onChange, label 
         return (
           <React.Fragment key={o.key}>
             {i > 0 ? <Text style={styles.dot}>·</Text> : null}
-            <Pressable onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} hitSlop={6}>
+            <Pressable onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on} hitSlop={6}>
               {({ hovered }: any) => <Text style={[styles.choice, on && styles.choiceOn, hovered && !on && { color: pen.roseInk }]}>{o.label}</Text>}
             </Pressable>
           </React.Fragment>

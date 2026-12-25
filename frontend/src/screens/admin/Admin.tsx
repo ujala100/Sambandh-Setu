@@ -391,7 +391,7 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, 
   const act = async (fn: () => Promise<any>) => { try { await fn(); setConfirm(false); setDetail(null); onChanged(); } catch (e) { toast.show(errorMessage(e), 'error'); } };
   return (
     <Card padded={false}>
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.memberHead}>
+      <Pressable onPress={onToggle} accessibilityRole="button" aria-expanded={open} style={styles.memberHead}>
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{m.name || '(no name)'} {m.verified ? <Ionicons name="checkmark-circle" size={14} color={colors.primary} /> : null}</Text>
           <Text style={styles.small}>{m.email} · joined {formatDate(m.createdAt)}{m.lastActiveAt ? ` · active ${timeAgo(m.lastActiveAt)}` : ''}</Text>
@@ -509,7 +509,7 @@ function Roles() {
                 const on = current(r).includes(p.key);
                 return (
                   <Pressable key={p.key} onPress={() => toggle(r, p.key)} style={[styles.permRow, i < perms.length - 1 && styles.border, on !== r.permissions.includes(p.key) && { backgroundColor: colors.primarySoft }]}
-                    accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${r.name}: ${p.label}`}>
+                    accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={`${r.name}: ${p.label}`}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.name}>{p.label}</Text>
                       <Text style={[styles.small, { fontSize: 11.5 }]}>{p.key}</Text>
@@ -546,7 +546,7 @@ function Roles() {
                   const changed = on !== r.permissions.includes(p.key);
                   return (
                     <Pressable key={r.key} onPress={() => toggle(r, p.key)} style={[styles.mCell, changed && { backgroundColor: colors.primarySoft }]}
-                      accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${r.name}: ${p.label}`}>
+                      accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={`${r.name}: ${p.label}`}>
                       <Box checked={on} />
                     </Pressable>
                   );
@@ -873,7 +873,7 @@ function HealthItem({ item, open, onToggle }: { item: ClientErrorItem; open: boo
   const times = item.count === 1 ? '1 report' : `${item.count} reports`;
   return (
     <Card padded={false}>
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${item.message}. ${kind}. ${times}.`} style={styles.memberHead}>
+      <Pressable onPress={onToggle} accessibilityRole="button" aria-expanded={open} accessibilityLabel={`${item.message}. ${kind}. ${times}.`} style={styles.memberHead}>
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={open ? undefined : 2}>{item.message}</Text>
           <Text style={styles.small}>{[kind, item.screen || 'Screen not known', device].filter(Boolean).join(' · ')}</Text>
