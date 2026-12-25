@@ -101,6 +101,10 @@ test("the general limit counts a signed-in member by account and others by addre
         assert.equal(memberOrNetworkKey(a), "member:member-a");
         assert.equal(a.rateLimitMember, true);
         assert.equal(memberOrNetworkKey(b), "member:member-b");
+        // A careers account (candidates, the hiring team) is counted by its own account, apart from members.
+        const c = req(sign("member-a", process.env.JWT_SECRET, { audience: "sambandh-setu-careers" }));
+        assert.equal(memberOrNetworkKey(c), "member:careers:member-a");
+        assert.equal(c.rateLimitMember, true);
         // No token, a token signed with another secret, an expired one or one for another audience: the address.
         for (const r of [req(null), req(sign("x", "o".repeat(40))), req(sign("x", process.env.JWT_SECRET, { expiresIn: -10 })), req(sign("x", process.env.JWT_SECRET, { audience: "other" })), req("not-a-token")]) {
             assert.match(memberOrNetworkKey(r), /^ip:/);

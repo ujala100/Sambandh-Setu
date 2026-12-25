@@ -70,9 +70,13 @@ const emailKeyGenerator = (req) => {
 const skipHealthChecks = (req) =>
     req.path === "/health" || req.path.startsWith("/health/");
 
+/** Careers accounts are separate from member accounts and have their own token audience (services/hiring/access.js). */
+const CAREERS_AUDIENCE = "sambandh-setu-careers";
+
 /**
- * The member a request is signed in as, from a session token this server signed (signature, issuer,
- * audience and expiry checked; no database lookup), or null. A made-up token gets null.
+ * The account a request is signed in as, from a session token this server signed (signature, issuer,
+ * audience and expiry checked; no database lookup), or null. A member's id comes back as is, a careers
+ * account's as "careers:<id>", so the two kinds of account never share a count. A made-up token gets null.
  */
 const sessionSubject = (req) => {
     const [scheme, token] = String(req.headers?.authorization || "").split(" ");
@@ -80,8 +84,10 @@ const sessionSubject = (req) => {
     if (scheme !== "Bearer" || !token || !secret || secret.length < 32) return null;
     try {
         const { ISSUER, AUDIENCE } = require("./requireAuth");
-        const claims = jwt.verify(token, secret, { algorithms: ["HS256"], issuer: ISSUER, audience: AUDIENCE });
-        return typeof claims.sub === "string" && claims.sub ? claims.sub : null;
+        const claims = jwt.verify(token, secret, { algorithms: ["HS256"], issuer: ISSUER, audience: [AUDIENCE, CAREERS_AUDIENCE] });
+        if (typeof claims.sub !== "string" || !claims.sub) return null;
+        const audiences = [].concat(claims.aud);
+        return audiences.includes(AUDIENCE) ? claims.sub : `careers:${claims.sub}`;
     } catch {
         return null;
     }
