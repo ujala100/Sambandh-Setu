@@ -129,7 +129,7 @@ const TABLES = [
     ...pen.PEN_TABLES,
     ...membership.MEMBERSHIP_TABLES,
     ...careers.CAREERS_TABLES,
-    "mail_log", "mail_access", "mail_mailboxes", "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
+    "client_errors", "mail_log", "mail_access", "mail_mailboxes", "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
     "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
     "verifications", "family_members", "reports", "blocks", "skips", "bookmarks", "photos",
     "user_settings", "stage_completions", "reflection_answers", "notifications", "messages", "chats",
@@ -438,6 +438,29 @@ CREATE TABLE IF NOT EXISTS mail_log (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_mail_log_window ON mail_log(mailbox, created_at);
+
+-- Error reports from the apps (services/clientErrors.js): one row per UTC day and fingerprint, with a
+-- count. Sanitized text only; nothing links a row to a member (no user id, IP address or User-Agent).
+-- Rows older than 30 days are deleted by the member retention sweep.
+CREATE TABLE IF NOT EXISTS client_errors (
+    id TEXT PRIMARY KEY,
+    day TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL,
+    stack TEXT NOT NULL DEFAULT '',
+    screen TEXT NOT NULL DEFAULT '',
+    build TEXT NOT NULL DEFAULT '',
+    browser TEXT NOT NULL DEFAULT '',
+    os TEXT NOT NULL DEFAULT '',
+    platform TEXT NOT NULL DEFAULT 'web',
+    signed_in INTEGER NOT NULL DEFAULT 0,
+    count INTEGER NOT NULL DEFAULT 1,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    UNIQUE (day, fingerprint)
+);
+CREATE INDEX IF NOT EXISTS idx_client_errors_day ON client_errors(day);
 
 CREATE TABLE IF NOT EXISTS guide_conversations (
     id TEXT PRIMARY KEY,

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+    <!--
+      Template for the web export (expo export -p web): Expo fills in the language and title, adds
+      the theme colour, description and favicon from app.json, and adds the app script at the end
+      of the body. #setu-shell is a plain start page with real links, shown while the app starts;
+      the app replaces it on its first render. It stays invisible for the first 0.6 seconds, so a
+      quick start shows nothing extra. setu-boot.js retires old service workers and adds a note
+      with a Reload link if the app has not started after 12 seconds.
+    -->
+    <style id="setu-shell-style">
+      #setu-shell{box-sizing:border-box;flex:1;display:flex;min-width:0;padding:40px 24px;overflow-y:auto;background:#fff;color:#1F1A1C;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%;animation:setu-shell-in .25s ease-out .6s both}
+      #setu-shell .setu-shell-inner{width:100%;max-width:440px;margin:auto}
+      #setu-shell p{margin:0}
+      #setu-shell .setu-brand{font:600 30px/1.2 Georgia,"Times New Roman",serif;letter-spacing:.01em}
+      #setu-shell .setu-loading,#setu-shell .setu-note{margin-top:8px;color:#5E5559}
+      #setu-shell nav{margin-top:28px}
+      #setu-shell nav+nav{margin-top:4px}
+      #setu-shell nav a{display:inline-block;margin:0 22px 10px 0;color:#C14778;text-decoration:underline;text-underline-offset:3px}
+      #setu-shell nav.setu-minor a{color:#5E5559;font-size:15px}
+      #setu-shell a:focus-visible{outline:2px solid #C14778;outline-offset:3px}
+      #setu-shell.setu-shell-stuck{animation:none}
+      #setu-shell.setu-shell-stuck .setu-loading{display:none}
+      #setu-slow{margin-top:20px;padding-top:16px;border-top:1px solid #EBDDE3}
+      #setu-slow .setu-slow-title{font-weight:600}
+      #setu-slow p+p{margin-top:6px}
+      #setu-slow a{color:#C14778;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+      @keyframes setu-shell-in{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
+      @media (prefers-reduced-motion:reduce){#setu-shell{animation-duration:1ms}}
+    </style>
+    <noscript><style>#setu-shell{animation:none}#setu-shell .setu-loading{display:none}</style></noscript>
+    <script src="/setu-boot.js"></script>
+  </head>
+
+  <body>
+    <div id="root"><div id="setu-shell"><div class="setu-shell-inner">
+      <p class="setu-brand">Sambandh Setu</p>
+      <p class="setu-loading">Loading…</p>
+      <noscript><p class="setu-note">JavaScript is turned off in this browser. Sambandh Setu needs it to run.</p></noscript>
+      <nav aria-label="Sambandh Setu">
+        <a href="/">Home</a>
+        <a href="/login">Log in</a>
+        <a href="/signup">Create account</a>
+        <a href="/careers">Careers</a>
+        <a href="/pen">Pen</a>
+      </nav>
+      <nav class="setu-minor" aria-label="Policies">
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/safety">Safety</a>
+      </nav>
+    </div></div></div>
+  </body>
+</html>

@@ -83,9 +83,11 @@ const cardRef = useRef<any>(null);
 
   const loadOlder = async () => {
     if (!messages.length) return;
-    const r = await Api.messages(chatId, messages[0].at);
-    setMessages((m) => [...r.items, ...m]);
-    setHasMore(r.hasMore);
+    try {
+      const r = await Api.messages(chatId, messages[0].at);
+      setMessages((m) => [...r.items, ...m]);
+      setHasMore(r.hasMore);
+    } catch (e) { toast.show(errorMessage(e), 'error'); }
   };
 
   const send = async () => {
@@ -124,7 +126,9 @@ const cardRef = useRef<any>(null);
     <ActionMenu actions={[
       { label: 'View profile', icon: 'person-outline', onPress: () => navigation.navigate('PersonProfile', { userId: p.id }) },
       { label: 'Chat profile', icon: 'information-circle-outline', onPress: () => navigation.navigate('ChatProfile', { chatId }) },
-      { label: info?.muted ? 'Unmute notifications' : 'Mute notifications', icon: info?.muted ? 'notifications-outline' : 'notifications-off-outline', onPress: async () => { await Api.mute(chatId, !info?.muted); reloadInfo(); toast.show(info?.muted ? 'Notifications on' : 'Chat muted', 'info'); } },
+      { label: info?.muted ? 'Unmute notifications' : 'Mute notifications', icon: info?.muted ? 'notifications-outline' : 'notifications-off-outline', onPress: async () => {
+        try { await Api.mute(chatId, !info?.muted); reloadInfo(); toast.show(info?.muted ? 'Notifications on' : 'Chat muted', 'info'); } catch (e) { toast.show(errorMessage(e), 'error'); }
+      } },
       { label: 'Report', icon: 'flag-outline', onPress: () => navigation.navigate('ReportFlow', { userId: p.id, name: p.name, contentType: 'message' }) },
       ...(info?.connectionId ? [{ label: 'Close connection', icon: 'close-circle-outline' as const, onPress: () => close.ask(info.connectionId, p.name) }] : []),
       { label: 'Block', icon: 'ban-outline', danger: true, onPress: () => block.ask(p.id, p.name) },
@@ -298,7 +302,18 @@ export function ChatProfile({ route, navigation }: any) {
   const { data, error, loading, reload } = useLoad(() => Api.profile(chatId), [chatId]);
   const block = useBlock(() => navigation.navigate('Main', { screen: 'Chats' }));
   const close = useCloseConnection(() => navigation.navigate('Main', { screen: 'Chats' }));
-  const toggleMute = async () => { if (!data) return; await Api.mute(chatId, !data.muted); toast.show(data.muted ? 'Notifications on' : 'Chat muted', 'info'); reload(); };
+  const toggleMute = async () => {
+    if (!data) return;
+    try {
+      await Api.mute(chatId, !data.muted);
+      toast.show(data.muted ? 'Notifications on' : 'Chat muted', 'info');
+      reload();
+    } catch (e) { toast.show(errorMessage(e), 'error'); }
+  };
+  const actions: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }[] = data ? [
+    { icon: data.muted ? 'notifications' : 'notifications-off-outline', label: data.muted ? 'Unmute' : 'Mute Notifications', onPress: toggleMute },
+    { icon: 'flag-outline', label: 'Report', onPress: () => navigation.navigate('ReportFlow', { userId: data.person.id, name: data.person.name, contentType: 'message' }) },
+  ] : [];
   return (
     <Screen title="Chat profile" back="Main" variant="center" maxWidth={720}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : data ? (
@@ -313,8 +328,8 @@ export function ChatProfile({ route, navigation }: any) {
               <Ionicons name="chevron-forward" size={18} color={colors.primary} />
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: space.md, alignSelf: 'stretch' }}>
-              {[['search', 'Search Chat', () => navigation.goBack()], [data.muted ? 'notifications' : 'notifications-off-outline', data.muted ? 'Unmute' : 'Mute Notifications', toggleMute], ['flag-outline', 'Report', () => navigation.navigate('ReportFlow', { userId: data.person.id, name: data.person.name, contentType: 'message' })]].map(([icon, label, fn]: any) => (
-                <Pressable key={label} onPress={fn} style={styles.action} accessibilityRole="button" accessibilityLabel={label}><Ionicons name={icon} size={20} color={colors.primary} /><Text style={styles.actionText}>{label}</Text></Pressable>
+              {actions.map(({ icon, label, onPress }) => (
+                <Pressable key={label} onPress={onPress} style={styles.action} accessibilityRole="button" accessibilityLabel={label}><Ionicons name={icon} size={20} color={colors.primary} /><Text style={styles.actionText}>{label}</Text></Pressable>
               ))}
             </View>
           </Card>

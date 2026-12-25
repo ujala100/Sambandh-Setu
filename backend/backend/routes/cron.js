@@ -41,7 +41,8 @@ const job = (name) => a(async (req, res) => {
 
 router.get("/roles-expire", job("roles-expire"));
 router.get("/hiring-retention", job("hiring-retention"));
-// Member retention rules: Setu Guide history and verification photos (services/retention.js).
+// Member retention rules: Setu Guide history, verification photos and the apps' error reports older
+// than 30 days (services/retention.js; result.clientErrors is the number of reports removed).
 router.get("/member-retention", a(async (req, res) => {
     const startedAt = new Date().toISOString();
     const result = await require("../services/retention").sweep();

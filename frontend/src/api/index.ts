@@ -419,6 +419,17 @@ export type AdminRole = { key: string; name: string; description: string; builtI
 export type AdminFeature = { key: FeatureKey; name: string; group: string; description: string; configFields: string[]; enabled: boolean; rollout: number; roles: string[]; config: Record<string, string>; updatedAt: string | null };
 export type AdminMember = { id: string; name: string; email: string; status: string; role: string; age: number | null; location: string; profession: string; onboardingCompleted: boolean; emailVerified: boolean; verified: boolean; createdAt: string; lastActiveAt: string | null };
 export type RecMetrics = { days: number; counts: Record<string, number>; rates: { viewRate: number | null; interestRate: number | null; skipRate: number | null; acceptanceRate: number | null } };
+/**
+ * App health (POST /client-errors reports, aggregated): one item per kind of problem across the
+ * chosen days. The server keeps only cleaned text (emails, numbers, tokens and ids replaced), never
+ * the IP address or the full browser User-Agent, and never links a report to a member.
+ */
+export type ClientErrorItem = {
+  id: string; fingerprint: string; kind: 'error' | 'rejection' | 'render' | 'navigation' | 'boot' | 'resource';
+  message: string; stack: string; screen: string; build: string; browser: string; os: string; platform: string;
+  signedIn: boolean; count: number; firstSeen: string; lastSeen: string;
+};
+export type ClientErrorsReport = { days: number; totals: { reports: number; distinct: number }; items: ClientErrorItem[] };
 
 export type MembershipPolicy = { version: number; weights: Record<MembershipStep['key'], number>; validityDays: { identity: number }; updatedAt?: string; updatedBy?: string | null };
 export type MembershipGrant = { id: string; group: string; reason: string; grantedBy: string | null; expiresAt: string | null; revokedAt: string | null; createdAt: string };
@@ -521,6 +532,8 @@ export const AdminApi = {
   recommender: () => api.get<{ weights: Record<string, number>; tuning: Record<string, number>; defaults: { weights: Record<string, number>; tuning: Record<string, number> }; labels: Record<string, string>; metrics: RecMetrics }>('/admin/recommendations'),
   updateRecommender: (b: { weights?: Record<string, number>; tuning?: Record<string, number>; reset?: boolean }) => api.patch('/admin/recommendations', b),
   audit: () => api.get<{ items: { id: string; action: string; refId: string | null; target: string | null; note: string; actor: string; createdAt: string }[] }>('/admin/audit'),
+  /** Problems reported by people's browsers over the last `days` days (1 to 30). */
+  clientErrors: (days: number) => api.get<ClientErrorsReport>(`/admin/client-errors?days=${days}`),
 };
 
 // ---------- Team console: trust and safety ----------

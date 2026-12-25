@@ -3,7 +3,7 @@ import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { Auth, MeApi, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { colors, fonts, space } from '../../theme';
-import { Avatar, Button, ButtonRow, Card, CheckItem, IconTile, ConfirmDialog, DateField, InfoNote, ListRow, OtpInput, PasswordField, PhoneField, RadioRow, ResultView, Screen, SelectField, StatePill, TextField, TextLink, useToast } from '../../ui';
+import { Avatar, Button, ButtonRow, Card, CheckItem, IconTile, ConfirmDialog, DateField, InfoNote, ListRow, OtpInput, PasswordField, PhoneField, RadioRow, ResultView, Screen, SelectField, StatePill, TextField, TextLink, useGoBack, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
 import { CITIES, GENDERS, HEIGHT_OPTIONS, MARITAL } from '../../content/forms';
 import { formatDate, maskPhone } from '../../utils/format';
@@ -37,6 +37,8 @@ export function EditPersonal({ navigation }: any) {
   const [f, setF] = useState({ fullName: user!.name, dateOfBirth: p.dateOfBirth || '', gender: p.gender, maritalStatus: p.maritalStatus, heightCm: p.heightCm ? String(p.heightCm) : '', location: p.location });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Opened directly (a link or a refresh) there is no page to go back to: return to Account.
+  const back = useGoBack('Account');
   const set = (k: string, v: string) => { setF((s) => ({ ...s, [k]: v })); setErrors((e) => ({ ...e, [k]: '' })); };
   const save = async () => {
     const heightCm = f.heightCm ? Number(f.heightCm) : undefined;
@@ -47,12 +49,12 @@ export function EditPersonal({ navigation }: any) {
     setBusy(true);
     try {
       const r = await MeApi.updateAccount({ fullName: f.fullName, dateOfBirth: f.dateOfBirth || undefined, gender: f.gender || undefined, maritalStatus: f.maritalStatus || undefined, heightCm, location: f.location });
-      setUser(r.user); toast.show('Personal information saved'); navigation.goBack();
+      setUser(r.user); toast.show('Personal information saved'); back();
     } catch (e: any) { if (e?.field) setErrors({ [e.field]: e.message }); else toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
   };
   return (
     <SettingsPage active="account" title="Edit Personal Information" subtitle="Keep your profile information up to date." breadcrumb={['Home', 'Settings', 'Account', 'Edit Personal Information']}
-      footer={<ButtonRow><Button title="Cancel" variant="ghost" onPress={() => navigation.goBack()} /><Button title="Save changes" onPress={save} loading={busy} /></ButtonRow>}>
+      footer={<ButtonRow><Button title="Cancel" variant="ghost" onPress={back} /><Button title="Save changes" onPress={save} loading={busy} /></ButtonRow>}>
       <ProfileSection icon="person-outline" title="Personal details" subtitle="The details that help people recognise and understand you.">
         <View style={wide ? styles.fieldRow : undefined}>
           <View style={wide ? styles.fieldColumn : undefined}>
@@ -172,7 +174,8 @@ export function LocationSettings({ navigation }: any) {
   const { user, setUser } = useAuth();
   const toast = useToast();
   const [loc, setLoc] = useState(user?.profile.location || '');
-  const save = async () => { try { const r = await MeApi.updateAccount({ location: loc }); setUser(r.user); toast.show('Location saved'); navigation.goBack(); } catch (e) { toast.show(errorMessage(e), 'error'); } };
+  const back = useGoBack('Account');
+  const save = async () => { try { const r = await MeApi.updateAccount({ location: loc }); setUser(r.user); toast.show('Location saved'); back(); } catch (e) { toast.show(errorMessage(e), 'error'); } };
   return (
     <SettingsPage active="account" title="Location" subtitle="Your city helps us suggest people near you." footer={<Button title="Save" onPress={save} />}>
       <SelectField label="City" value={loc} options={CITIES} onChange={setLoc} icon="location-outline" allowCustom customLabel="Enter location manually" customPlaceholder="City and state" customMaxLength={80} />
@@ -234,11 +237,17 @@ export function DownloadData({ navigation }: any) {
 
 function IdentityConfirm({ password, setPassword, code, setCode, error }: any) {
   const { user } = useAuth();
+  const toast = useToast();
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const sendCode = async () => {
+    setSending(true);
+    try { await MeApi.requestDeleteCode(); setSent(true); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setSending(false); }
+  };
   if (user?.hasPassword) return <PasswordField label="Enter your password to confirm" required value={password} onChangeText={setPassword} error={error} />;
   return (
     <View>
-      {!sent ? <Button title="Email me a confirmation code" variant="secondary" onPress={async () => { await MeApi.requestDeleteCode(); setSent(true); }} /> : <OtpInput value={code} onChange={setCode} error={!!error} />}
+      {!sent ? <Button title="Email me a confirmation code" variant="secondary" onPress={sendCode} loading={sending} /> : <OtpInput value={code} onChange={setCode} error={!!error} />}
       {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: 10 }} /> : null}
     </View>
   );
@@ -274,6 +283,8 @@ export function DeleteAccount({ navigation }: any) {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Opened directly there is no page to go back to: Cancel returns to Manage Account.
+  const back = useGoBack('ManageAccount');
   const del = async () => {
     setBusy(true); setError(null);
     try { await MeApi.deleteAccount({ password, code }); setStep(3); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
@@ -287,7 +298,7 @@ export function DeleteAccount({ navigation }: any) {
   }
   return (
     <SettingsPage active="security" title={step === 1 ? 'Delete Account' : 'Confirm Deletion'} subtitle={step === 1 ? 'We are sorry to see you go.' : 'This cannot be undone.'}
-      footer={step === 1 ? <ButtonRow><Button title="Cancel" variant="ghost" onPress={() => navigation.goBack()} /><Button title="Continue" variant="danger" onPress={() => setStep(2)} /></ButtonRow> : <ButtonRow><Button title="Back" variant="ghost" onPress={() => setStep(1)} /><Button title="Delete permanently" variant="danger" onPress={del} loading={busy} /></ButtonRow>}>
+      footer={step === 1 ? <ButtonRow><Button title="Cancel" variant="ghost" onPress={back} /><Button title="Continue" variant="danger" onPress={() => setStep(2)} /></ButtonRow> : <ButtonRow><Button title="Back" variant="ghost" onPress={() => setStep(1)} /><Button title="Delete permanently" variant="danger" onPress={del} loading={busy} /></ButtonRow>}>
       {step === 1 ? (
         <>
           <Card>
@@ -356,8 +367,9 @@ export function Logout({ navigation }: any) {
   const { signOut } = useAuth();
   const [everywhere, setEverywhere] = useState(false);
   const [busy, setBusy] = useState(false);
+  const back = useGoBack('Settings');
   return (
-    <SettingsPage title="Log Out" subtitle="You can log back in anytime." footer={<ButtonRow><Button title="Cancel" variant="ghost" onPress={() => navigation.goBack()} /><Button title="Log Out" variant="danger" loading={busy} onPress={async () => { setBusy(true); await signOut(everywhere); }} /></ButtonRow>}>
+    <SettingsPage title="Log Out" subtitle="You can log back in anytime." footer={<ButtonRow><Button title="Cancel" variant="ghost" onPress={back} /><Button title="Log Out" variant="danger" loading={busy} onPress={async () => { setBusy(true); await signOut(everywhere); }} /></ButtonRow>}>
       <Card style={{ alignItems: 'center' }}>
         <IconTile name="log-out-outline" tint="red" size={60} round style={{ marginBottom: 12 }} />
         <Text style={[styles.h, { textAlign: 'center' }]}>Are you sure you want to log out?</Text>

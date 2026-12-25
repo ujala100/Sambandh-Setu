@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { MeApi, assetUrl, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { colors, fonts, radius, space } from '../../theme';
-import { Button, ButtonRow, Card, Chip, ChipGroup, InfoNote, OptionTile, RadioRow, ResultView, Screen, SelectField, StepBar, TextField, TextLink, ToggleRow, useToast } from '../../ui';
+import { Button, ButtonRow, Card, Chip, ChipGroup, InfoNote, OptionTile, RadioRow, ResultView, Screen, SelectField, StepBar, TextField, TextLink, ToggleRow, useGoBack, useToast } from '../../ui';
 import { SchemaFields, summarise } from '../../components/SchemaForm';
 import { BUILDER, EDUCATION, INTENTS, LANGUAGES, LIFESTYLE, OCCUPATIONS, PREFERENCES, PREFERENCE_ORDER, VALUE_OPTIONS } from '../../content/forms';
 import { pickImage } from '../../utils/image';
@@ -25,6 +25,8 @@ export function EditAbout({ navigation }: any) {
   const [error, setError] = useState<string | null>(null);
   const [bioError, setBioError] = useState<string | null>(null);
   const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
+  // Opened directly (a link or a refresh) there is no page to go back to: return to My Profile.
+  const back = useGoBack('Main', { screen: 'Profile' });
   const photo = async () => {
     try {
       const d = await pickImage(); if (!d) return;
@@ -32,22 +34,26 @@ export function EditAbout({ navigation }: any) {
       toast.show(r.moderationStatus === 'pending' ? 'Photo sent for review' : 'Photo updated');
     } catch (e) { toast.show(errorMessage(e), 'error'); }
   };
-  const removePhoto = async () => { await MeApi.removePhoto(); await refresh(); toast.show('Photo removed', 'info'); };
+  const removePhoto = async () => {
+    try { await MeApi.removePhoto(); await refresh(); toast.show('Photo removed', 'info'); } catch (e) { toast.show(errorMessage(e), 'error'); }
+  };
   // Photo pre-review: a new photo waits for the team; only you see it until it is approved.
   const pendingPhoto = user!.pendingPhotoUrl || null;
-  const withdrawPending = async () => { await MeApi.removePhoto(true); await refresh(); toast.show('Photo withdrawn', 'info'); };
+  const withdrawPending = async () => {
+    try { await MeApi.removePhoto(true); await refresh(); toast.show('Photo withdrawn', 'info'); } catch (e) { toast.show(errorMessage(e), 'error'); }
+  };
   const save = async () => {
     const bioProblem = f.bio.trim() ? validateBio(f.bio) : null;
 if (bioProblem) { setBioError(bioProblem); setError(bioProblem); return; }
 setBusy(true); setError(null);
     try {
       const r = await MeApi.updateProfile({ ...f, intent: f.intent || undefined });
-      setUser(r.user); toast.show('Profile saved'); navigation.goBack();
+      setUser(r.user); toast.show('Profile saved'); back();
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   return (
     <Screen title="Edit Profile" subtitle="Share the details that help people get to know you." back="Main" maxWidth={820}
-      footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}<ButtonRow><Button title="Cancel" variant="ghost" onPress={() => navigation.goBack()} /><Button title="Save changes" onPress={save} loading={busy} /></ButtonRow></View>}>
+      footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}<ButtonRow><Button title="Cancel" variant="ghost" onPress={back} /><Button title="Save changes" onPress={save} loading={busy} /></ButtonRow></View>}>
       <ProfileSection icon="camera-outline" title="Profile photo" subtitle="A clear photo helps people get to know you.">
         <View style={styles.photoRow}>
           <Pressable onPress={photo} accessibilityRole="button" accessibilityLabel="Change photo">
@@ -104,6 +110,8 @@ export function LifestyleEdit({ route, navigation }: any) {
   const [values, setValues] = useState<Record<string, any>>(user?.profile.lifestyle?.[section] || {});
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
+  // With no page to go back to, Back leads to the Lifestyle tab of My Profile (where Save leads too).
+  const back = useGoBack('MyProfileTabs', { tab: 'lifestyle' });
   const s = def.steps[step];
   const last = step === def.steps.length - 1;
   const save = async () => {
@@ -116,7 +124,7 @@ export function LifestyleEdit({ route, navigation }: any) {
   };
   return (
     <Screen title={s.title} subtitle={s.subtitle} back="Main" onBack={step ? () => setStep(step - 1) : undefined} maxWidth={760}
-      footer={<ButtonRow><Button title="Back" variant="outline" onPress={() => (step ? setStep(step - 1) : navigation.goBack())} /><Button title={last ? (def.steps.length > 1 ? 'Submit' : 'Save & Continue') : 'Next'} onPress={() => (last ? save() : setStep(step + 1))} loading={busy} /></ButtonRow>}>
+      footer={<ButtonRow><Button title="Back" variant="outline" onPress={() => (step ? setStep(step - 1) : back())} /><Button title={last ? (def.steps.length > 1 ? 'Submit' : 'Save & Continue') : 'Next'} onPress={() => (last ? save() : setStep(step + 1))} loading={busy} /></ButtonRow>}>
       {def.steps.length > 1 ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: space.lg }}><View style={{ flex: 1 }}><StepBar step={step + 1} total={def.steps.length} /></View><Text style={styles.small}>{step + 1}/{def.steps.length}</Text></View> : null}
       <SchemaFields step={s} values={values} onChange={(k, v) => setValues((o) => ({ ...o, [k]: v }))} />
       {s.summary ? <Card tone="tint"><Text style={styles.h}>Summary</Text><Text style={[styles.body, { marginTop: 4 }]}>{summarise(values, 8) || 'Nothing selected yet'}</Text></Card> : null}
@@ -212,13 +220,15 @@ export function FamilyEdit({ navigation }: any) {
   const [f, setF] = useState<Record<string, any>>({ ...fam, involvement: fam.involvement || {} });
   const [busy, setBusy] = useState(false);
   const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
+  // With no page to go back to, Cancel and Save lead to the Family tab of My Profile.
+  const back = useGoBack('MyProfileTabs', { tab: 'family' });
   const save = async () => {
     setBusy(true);
-    try { const r = await MeApi.updateProfile({ family: f }); setUser(r.user); toast.show('Family details saved'); navigation.goBack(); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
+    try { const r = await MeApi.updateProfile({ family: f }); setUser(r.user); toast.show('Family details saved'); back(); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
   };
   return (
     <Screen title="Family Background" subtitle="Share as much or as little as you like." back="Main" maxWidth={720}
-      footer={<ButtonRow><Button title="Cancel" variant="ghost" onPress={() => navigation.goBack()} /><Button title="Save" onPress={save} loading={busy} /></ButtonRow>}>
+      footer={<ButtonRow><Button title="Cancel" variant="ghost" onPress={back} /><Button title="Save" onPress={save} loading={busy} /></ButtonRow>}>
       <TextField label="Father" value={f.father || ''} onChangeText={(v) => set('father', v)} placeholder="e.g. Businessman" maxLength={60} />
       <TextField label="Mother" value={f.mother || ''} onChangeText={(v) => set('mother', v)} placeholder="e.g. Homemaker" maxLength={60} />
       <SelectField label="Family Type" value={f.familyType || ''} options={['Nuclear Family', 'Joint Family', 'Extended Family']} onChange={(v) => set('familyType', v)} />
@@ -232,7 +242,7 @@ export function FamilyEdit({ navigation }: any) {
       <SelectField label="Preferred stage for family involvement" value={f.involvement?.preferredStage || ''} options={['From the beginning', 'After mutual understanding', 'Once we are both sure']} onChange={(v) => set('involvement', { ...f.involvement, preferredStage: v })} />
       <SelectField label="Family meeting" value={f.involvement?.meeting || ''} options={['Open to meeting family when both are comfortable', 'After a few conversations', 'Only at the decision stage']} onChange={(v) => set('involvement', { ...f.involvement, meeting: v })} />
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        <ToggleRow title="Show family details on my profile" description="Off by default. When on, people who can see your profile can see these details." value={!!settings?.privacy.sharing.family} onChange={(v) => updateSettings({ privacy: { sharing: { family: v } } }).catch(() => {})} last />
+        <ToggleRow title="Show family details on my profile" description="Off by default. When on, people who can see your profile can see these details." value={!!settings?.privacy.sharing.family} onChange={(v) => updateSettings({ privacy: { sharing: { family: v } } }).catch((e) => toast.show(errorMessage(e), 'error'))} last />
       </Card>
     </Screen>
   );

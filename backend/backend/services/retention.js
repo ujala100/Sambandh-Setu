@@ -15,6 +15,9 @@
  *     request still waiting for review at that point becomes "expired" so the member can submit
  *     again. The outcome, the type of document and the dates are kept.
  *
+ * Error reports from the apps (services/clientErrors.js): deleted 30 days after the day they were
+ * received.
+ *
  * Sweeps: server.js runs sweep() every RETENTION_SWEEP_MS (default 6 hours). Serverless deployments
  * have no timers, so sweepWhenDue (mounted for signed-in API calls) starts a sweep in the
  * background at most once per interval per instance. Every step is idempotent.
@@ -120,9 +123,10 @@ let running = null;
 const sweep = () => {
     if (running) return running;
     running = (async () => {
-        const out = { guide: 0, verification: 0 };
+        const out = { guide: 0, verification: 0, clientErrors: 0 };
         try { out.guide = await sweepGuideHistory(); } catch (error) { console.error("Retention sweep failed: part=guide code=%s", error.code || "none"); }
         try { out.verification = await sweepVerificationImages(); } catch (error) { console.error("Retention sweep failed: part=verification code=%s", error.code || "none"); }
+        try { out.clientErrors = await require("./clientErrors").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=client_errors code=%s", error.code || "none"); }
         lastSweepAt = Date.now();
         return out;
     })().finally(() => { running = null; });

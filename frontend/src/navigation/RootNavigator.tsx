@@ -1,6 +1,6 @@
 import React from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
-import { getPathFromState, getStateFromPath, LinkingOptions, NavigationContainer } from '@react-navigation/native';
+import { CommonActions, getActionFromState, getPathFromState, getStateFromPath, LinkingOptions, NavigationAction, NavigationContainer, StackActions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import * as Linking from 'expo-linking';
@@ -13,6 +13,10 @@ import { LogoMark } from '../ui';
 import BottomTabBar from './BottomTabBar';
 import { navigationRef, syncCurrentRoute } from './navRef';
 import { gated, LiveBanner } from '../components/Live';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { markBooted } from '../diagnostics/bundle';
+import { reportClientError } from '../diagnostics/report';
+import { UpdateBanner } from '../diagnostics/UpdateBanner';
 import Admin from '../screens/admin/Admin';
 
 import Landing from '../screens/public/Landing';
@@ -162,9 +166,18 @@ const PEN_PATHS = {
   },
 };
 
+/**
+ * Every screen (and every tab) draws inside its own ErrorBoundary: a fault in one screen shows the
+ * "Something went wrong" notice there, and the tab bar, the desktop navigation and other screens
+ * keep working. Defined once so the layout keeps the same identity between renders.
+ */
+const screenLayout = ({ route, children }: { route: { name: string; params?: object }; children: React.ReactElement }) => (
+  <ErrorBoundary screen={route.name} resetKey={route.params}>{children}</ErrorBoundary>
+);
+
 function MainTabs() {
   return (
-    <Tab.Navigator tabBar={(p) => <BottomTabBar {...p} />} screenOptions={{ headerShown: false }} backBehavior="history">
+    <Tab.Navigator tabBar={(p) => <BottomTabBar {...p} />} screenOptions={{ headerShown: false }} screenLayout={screenLayout} backBehavior="history">
       <Tab.Screen name="Home" component={Home} options={{ title: 'Home' }} />
       <Tab.Screen name="Connections" component={Connections} options={{ title: 'Connections' }} />
       <Tab.Screen name="Guide" component={GuideHome} options={{ title: 'Setu Guide' }} />
@@ -316,6 +329,118 @@ const linking: LinkingOptions<any> = {
 
 const screen = { headerShown: false, animation: Platform.OS === 'web' ? ('none' as const) : ('default' as const) };
 
+/**
+ * Navigation that no navigator handles did nothing at all in production builds: Back, Cancel or
+ * "save and return" on a page opened directly or after a refresh (there is no history), or a link
+ * to a screen that is not open in the current sign-in state (Log in while signed in, a member page
+ * while signed out). onUnhandledAction takes the person somewhere sensible instead, and reports the
+ * action type and the screen name only (never the params).
+ */
+const BACK_ACTIONS = new Set(['GO_BACK', 'POP', 'POP_TO_TOP']);
+const OPEN_ACTIONS = new Set(['NAVIGATE', 'PUSH', 'REPLACE', 'JUMP_TO', 'POP_TO']);
+const SIGNED_OUT_SCREENS = new Set(['Landing', 'Login', 'SignUp', 'ForgotPassword', 'AccountAppeal']);
+const TAB_SCREENS = new Set(['Home', 'Connections', 'Guide', 'Chats', 'Profile']);
+/** Screens that are not for finished member accounts only: open to everyone, or part of setting up. */
+const NOT_MEMBER_ONLY = new Set<string>([
+  ...SIGNED_OUT_SCREENS, 'VerifyEmail', 'Onboarding', 'OnboardingDone', 'FamilyInvite', 'Info',
+  ...PEN_PUBLIC_SCREENS.map((s) => s.name), ...CAREERS_SCREENS.map((s) => s.name),
+]);
+const isMemberScreen = (name: string) => (name in (linking.config?.screens ?? {}) || TAB_SCREENS.has(name)) && !NOT_MEMBER_ONLY.has(name);
+
+type LooseState = { index?: number; routeNames?: string[]; routes: { name: string; params?: object; state?: LooseState }[] } | undefined;
+const focusedRoute = (state: LooseState) => (state && state.routes?.length ? state.routes[state.index ?? state.routes.length - 1] : undefined);
+/** The focused route at every level, from the root screen down to the innermost one. */
+const focusedChain = (state: LooseState) => {
+  const chain: NonNullable<ReturnType<typeof focusedRoute>>[] = [];
+  for (let route = focusedRoute(state); route; route = focusedRoute(route.state)) chain.push(route);
+  return chain;
+};
+const paramValues = (routes: { params?: object }[]) =>
+  routes.flatMap((r) => Object.values(r.params ?? {})).filter((v) => typeof v === 'string' || typeof v === 'number').map(String);
+
+/** Opens a root screen in place of the current one, so Back does not leave the abandoned page in history. */
+function insteadOfCurrent(name: string, params?: object): NavigationAction {
+  const current = focusedRoute(navigationRef.getRootState() as LooseState)?.name;
+  return current === name ? CommonActions.navigate({ name, params }) : StackActions.replace(name, params);
+}
+
+/** The member home, or the visitor home, for whoever is using the app now. */
+function homeAction(names: string[], replace: boolean): NavigationAction | null {
+  const home = names.includes('Main') ? { name: 'Main', params: { screen: 'Home' } } : names.includes('Landing') ? { name: 'Landing' } : names[0] ? { name: names[0] } : null;
+  if (!home) return null;
+  return replace ? insteadOfCurrent(home.name, home.params) : CommonActions.navigate({ ...home, pop: true });
+}
+
+/**
+ * Back with no history on the web: the nearest parent address that opens a different screen which
+ * is registered right now (/profile/edit → /profile, /settings/account/location → /settings/account).
+ * A parent whose address would turn a fixed word into a value (/pen/p → an author called "p") is skipped.
+ */
+function parentAction(names: string[]): NavigationAction | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !linking.getStateFromPath) return null;
+  const here = focusedChain(navigationRef.getRootState() as LooseState);
+  const hereName = here[here.length - 1]?.name;
+  const hereValues = new Set(paramValues(here));
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  while (segments.length) {
+    segments.pop();
+    let state: LooseState;
+    try {
+      state = linking.getStateFromPath(`/${segments.join('/')}`, linking.config as any) as LooseState;
+    } catch {
+      state = undefined;
+    }
+    const chain = focusedChain(state);
+    if (!chain.length || !names.includes(chain[0].name) || chain[chain.length - 1].name === hereName) continue;
+    if (!paramValues(chain).every((v) => hereValues.has(v))) continue;
+    const action = getActionFromState(state as any, linking.config as any);
+    if (action?.type !== 'NAVIGATE') continue;
+    return insteadOfCurrent(action.payload.name, action.payload.params);
+  }
+  return null;
+}
+
+/** A link to a screen that is not registered in this sign-in state. */
+function openAction(target: string | undefined, params: object | undefined, names: string[]): NavigationAction | null {
+  const member = names.includes('Main');
+  if (target && names.includes(target)) return CommonActions.navigate({ name: target, params });
+  if (target && member && TAB_SCREENS.has(target)) return CommonActions.navigate({ name: 'Main', params: { screen: target, params }, pop: true });
+  if (target && member && SIGNED_OUT_SCREENS.has(target)) return CommonActions.navigate({ name: 'Main', params: { screen: 'Home' }, pop: true });
+  if (target && names.includes('Login') && isMemberScreen(target)) return CommonActions.navigate({ name: 'Login', pop: true });
+  return homeAction(names, false);
+}
+
+let fallbackThisTick = false;
+
+function onUnhandledAction(action: NavigationAction) {
+  try {
+    if (!navigationRef.isReady()) return;
+    const back = BACK_ACTIONS.has(action.type);
+    if (!back && !OPEN_ACTIONS.has(action.type)) return;
+    const payload = (action.payload ?? {}) as { name?: unknown; params?: object };
+    const target = typeof payload.name === 'string' ? payload.name : undefined;
+    reportClientError({ kind: 'navigation', message: `Unhandled ${action.type}${target ? ` to ${target}` : ''}` });
+    // At most one fallback per tick, so a fallback can never start a chain of fallbacks.
+    if (fallbackThisTick) return;
+    const names: string[] = navigationRef.getRootState()?.routeNames ?? [];
+    const next = back ? parentAction(names) ?? homeAction(names, true) : openAction(target, payload.params, names);
+    // Every fallback opens a screen the root navigator has now, so it cannot be unhandled again.
+    const nextName = (next?.payload as { name?: unknown } | undefined)?.name;
+    if (!next || typeof nextName !== 'string' || !names.includes(nextName)) return;
+    fallbackThisTick = true;
+    setTimeout(() => { fallbackThisTick = false; }, 0);
+    navigationRef.dispatch(next);
+  } catch {
+    /* stay on the current screen */
+  }
+}
+
+/** Navigation is running: note it for the start-up shell (index.html), then keep the route in sync. */
+function onNavigationReady() {
+  syncCurrentRoute();
+  markBooted();
+}
+
 function Splash() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, gap: 16 }}>
@@ -339,7 +464,7 @@ export default function RootNavigator() {
   const landing = <Stack.Screen name="Landing" component={Landing} options={{ title: 'Sambandh Setu: Find with purpose. Connect with trust.' }} />;
 
   const stack = (
-    <Stack.Navigator screenOptions={screen}>
+    <Stack.Navigator screenOptions={screen} screenLayout={screenLayout}>
       {!user ? (
         <>
           {notice ? null : landing}
@@ -437,7 +562,8 @@ export default function RootNavigator() {
     <NavigationContainer
       ref={navigationRef}
       linking={linking}
-      onReady={syncCurrentRoute}
+      onReady={onNavigationReady}
+      onUnhandledAction={onUnhandledAction}
       onStateChange={() => {
         syncCurrentRoute();
         if (Platform.OS === 'web') (globalThis as any).document?.activeElement?.blur?.();
@@ -446,6 +572,7 @@ export default function RootNavigator() {
       fallback={<Splash />}
     >
       <LiveBanner />
+      <UpdateBanner />
       {signedIn && wide ? <WebShell>{stack}</WebShell> : stack}
     </NavigationContainer>
   );

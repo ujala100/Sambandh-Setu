@@ -5,7 +5,7 @@ import { Family, FamilyMember as Member, FamilyShares, errorMessage } from '../.
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, space } from '../../theme';
-import { Avatar, Button, Card, CheckItem, CheckRow, ConfirmDialog, EmptyState, ErrorState, IconTile, InfoNote, ListRow, Loading, PhoneField, ResultView, Screen, SelectField, StatusDot, TextField, ToggleRow, useToast } from '../../ui';
+import { Avatar, Button, Card, CheckItem, CheckRow, ConfirmDialog, EmptyState, ErrorState, IconTile, InfoNote, ListRow, Loading, PhoneField, ResultView, Screen, SelectField, StatusDot, TextField, ToggleRow, useGoBack, useToast } from '../../ui';
 import { ActionMenu } from '../../components/People';
 import { SettingsPage } from './SettingsHome';
 
@@ -142,7 +142,7 @@ export function FamilyInviteForm({ route, navigation }: any) {
       <Screen variant="none" title="Invitation Sent" maxWidth={560} centerContent>
         <ResultView tone="blue" icon="paper-plane" title={sent.delivered ? 'Invitation Sent' : 'Invitation Ready'}
           message={sent.delivered ? "We've emailed a family access invitation." : method === 'phone' ? 'Send this link to their phone by SMS or WhatsApp. SMS from Sambandh Setu is not available yet.' : 'Send this link only to the family member you chose. Anyone who has it can open the invitation.'}
-          primary={{ label: 'Share link', onPress: () => shareLink(sent.link, relationship).then(() => toast.show(Platform.OS === 'web' ? 'Link copied' : 'Shared', 'info')) }}
+          primary={{ label: 'Share link', onPress: () => shareLink(sent.link, relationship).then(() => toast.show(Platform.OS === 'web' ? 'Link copied' : 'Shared', 'info'), (e) => toast.show(errorMessage(e), 'error')) }}
           secondary={{ label: 'Done', onPress: () => navigation.navigate('FamilyAccess') }}>
           <Card tone="tint"><Text selectable style={styles.link}>{sent.link}</Text></Card>
         </ResultView>
@@ -178,10 +178,15 @@ export function FamilyMember({ route, navigation }: any) {
   const [perms, setPerms] = useState<Record<string, boolean> | null>(null);
   const [remove, setRemove] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Opened directly there is no page to go back to: return to Family Access.
+  const back = useGoBack('FamilyAccess');
   const current = perms || m?.permissions || {};
   const save = async () => {
     setBusy(true);
-    try { await Family.update(id, current); toast.show('Access updated'); navigation.goBack(); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
+    try { await Family.update(id, current); toast.show('Access updated'); back(); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
+  };
+  const doRemove = async () => {
+    try { await Family.remove(id); setRemove(false); navigation.navigate('Result', { kind: 'familyRemoved' }); } catch (e) { setRemove(false); toast.show(errorMessage(e), 'error'); }
   };
   if (loading && !data) return <SettingsPage active="privacy" title="Manage Access"><Loading /></SettingsPage>;
   if (!m) return <SettingsPage active="privacy" title="Manage Access"><ErrorState title="Family member not found" message={error} onRetry={reload} /></SettingsPage>;
@@ -199,7 +204,7 @@ export function FamilyMember({ route, navigation }: any) {
       <SharingSummary perms={current} shares={data?.shares} never={data?.neverShared} />
       <InfoNote text={m.status === 'active' ? 'Changes apply as soon as you save. We record each change with the date.' : 'They have not opened the invitation yet. Changes apply as soon as you save.'} />
       <ConfirmDialog visible={remove} destructive icon="trash-outline" title="Remove Family Member?" message="They will no longer be able to view your profile information or support you on Sambandh Setu." confirmLabel="Remove"
-        onCancel={() => setRemove(false)} onConfirm={async () => { await Family.remove(id); setRemove(false); navigation.navigate('Result', { kind: 'familyRemoved' }); }} />
+        onCancel={() => setRemove(false)} onConfirm={doRemove} />
     </SettingsPage>
   );
 }

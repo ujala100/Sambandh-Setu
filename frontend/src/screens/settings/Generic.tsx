@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLayout } from '../../hooks/useLayout';
 import { MarketingFooter, MarketingHeader } from '../../layout/AuthLayout';
 import { colors, fonts, space, TintName } from '../../theme';
-import { Button, Card, IconTile, InfoNote, ListRow, RadioRow, ResultView, Screen, SelectField, useToast } from '../../ui';
+import { Button, Card, IconTile, InfoNote, ListRow, RadioRow, ResultView, Screen, SelectField, useGoBack, useToast } from '../../ui';
 import { Article, ArticleSlug, getArticle } from '../../content/articles';
 import { SettingsPage } from './SettingsHome';
 
@@ -99,6 +99,7 @@ export function SettingOption({ route, navigation }: any) {
   const [ageMin, setAgeMin] = useState(String(settings?.discovery.ageMin || 21));
   const [ageMax, setAgeMax] = useState(String(settings?.discovery.ageMax || 40));
   const [busy, setBusy] = useState(false);
+  const back = useGoBack('Settings');
   if (!def) return <Screen title="Settings" back="Settings"><InfoNote text="This setting does not exist." /></Screen>;
   const save = async () => {
     setBusy(true);
@@ -108,7 +109,7 @@ export function SettingOption({ route, navigation }: any) {
       await updateSettings(patch);
       if (key === 'allowMessagesFrom' && value === 'custom') return navigation.navigate('CustomChatPrefs');
       if (def.result) navigation.navigate('Result', { kind: def.result });
-      else { toast.show('Saved'); navigation.goBack(); }
+      else { toast.show('Saved'); back(); }
     } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
   };
   const ages = Array.from({ length: 43 }, (_, i) => String(18 + i));
