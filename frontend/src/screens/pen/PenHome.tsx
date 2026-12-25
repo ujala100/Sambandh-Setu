@@ -50,7 +50,7 @@ export function PenHome({ route, navigation }: any) {
   const feedY = useRef(0);
 
   useEffect(() => {
-    navigation.setOptions({ title: q ? `Search: ${q} · Pen` : category ? `${category.label} · Pen · Sambandh Setu` : 'Pen · Sambandh Setu' });
+    navigation.setOptions({ title: q ? `Search: ${q} · Pen` : category ? `${category.label} · Pen · Sambandh` : 'Pen · Sambandh' });
   }, [q, category, navigation]);
 
   const feed = usePenFeed(async (cursor) => {

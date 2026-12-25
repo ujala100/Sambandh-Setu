@@ -59,7 +59,7 @@ const systemMailbox = () => {
     const imapHost = String(process.env.IMAP_HOST || "").trim() || imapFor(host);
     return {
         id: SYSTEM, address, system: true,
-        name: process.env.EMAIL_FROM_NAME || "Sambandh Setu",
+        name: process.env.EMAIL_FROM_NAME || "Sambandh",
         smtp: { host, port: intEnv("SMTP_PORT", 465, 1) },
         imap: imapHost ? { host: imapHost, port: intEnv("IMAP_PORT", 993, 1) } : null,
         pass: process.env.SMTP_PASS,

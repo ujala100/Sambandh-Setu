@@ -76,7 +76,7 @@ const ROLE_CSV_COLUMNS = Object.freeze([
     column("openings", "Openings", "How many people will be hired: a whole number from 1 to 500. Defaults to 1.", "1"),
     column("deadline", "Application deadline", "YYYY-MM-DD, at most one year ahead. Needed before submitting.", "2027-03-31"),
     column("contact_email", "Hiring contact", "Email address for candidates' questions about this role. Leave empty to use the contact address in hiring settings.", "careers@example.com"),
-    column("partner", "Hiring partner", "Name or ID of the hiring partner the role is with. Leave empty for a role at Sambandh Setu. Setting a partner needs permission to manage partners; partner team members can import only for their own organisation."),
+    column("partner", "Hiring partner", "Name or ID of the hiring partner the role is with. Leave empty for a role at Sambandh. Setting a partner needs permission to manage partners; partner team members can import only for their own organisation."),
     column("owner_email", "Role owner", "Email address of an active recruiter, hiring manager, recruiting administrator or partner team member who will own the role. Leave empty to own it yourself.", "recruiter@example.com"),
     column("cv_required", "CV required", "yes or no. Defaults to yes.", "yes"),
     column("pay_country", "Pay country", "Two-letter country code the pay range applies to, or empty for every location. One range per row: add ranges for other countries in the role editor. A role with several ranges exports the first.", "IN"),

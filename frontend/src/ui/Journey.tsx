@@ -8,7 +8,7 @@ export type StageLite = { key: string; title: string; short?: string; status: 'c
 /** Horizontal stepper: checked circles, a ringed current stage, empty future stages. */
 export function JourneyStepper({ stages, compact, showDesc = true, activeColor = colors.mint }: { stages: StageLite[]; compact?: boolean; showDesc?: boolean; activeColor?: string }) {
   return (
-    <View style={{ flexDirection: 'row' }} accessibilityLabel={`Journey: ${stages.map((s) => `${s.title} ${s.status}`).join(', ')}`}>
+    <View style={{ flexDirection: 'row' }} accessibilityLabel={`Setu journey: ${stages.map((s) => `${s.title} ${s.status}`).join(', ')}`}>
       {stages.map((s, i) => {
         const done = s.status === 'completed';
         const cur = s.status === 'current';
@@ -43,7 +43,7 @@ export function StageDots({ index, total = 8, color = colors.primary }: { index:
   );
 }
 
-/** Vertical stage list ("Your Journey with Rohan"). */
+/** Vertical stage list ("Your Setu journey with Rohan"). */
 export function StageList({ stages, onOpen }: { stages: (StageLite & { index?: number; myDone?: boolean; partnerDone?: boolean })[]; onOpen?: (key: string) => void }) {
   return (
     <View>

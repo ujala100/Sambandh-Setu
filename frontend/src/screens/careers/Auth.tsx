@@ -35,7 +35,7 @@ function AuthPage({ title, subtitle, children }: { title: string; subtitle?: str
       <View style={[styles.page, wide && styles.pageWide]}>
         {wide ? (
           <View style={styles.aside}>
-            <Text style={styles.eyebrow}>Sambandh Setu Careers</Text>
+            <Text style={styles.eyebrow}>Sambandh Careers</Text>
             <Text style={careersStyles.h1} accessibilityRole="header">{title}</Text>
             {subtitle ? <Text style={[careersStyles.body, { marginTop: space.sm }]}>{subtitle}</Text> : null}
             <View style={{ gap: space.lg, marginTop: space.xl }}>
@@ -92,7 +92,7 @@ export function CareersSignIn() {
   const goNext = useGoNext();
   const target = readNext(route.params);
   const [pending, setPending] = useState<CareersAccount | null>(null);
-  useDocumentMeta({ title: 'Sign in · Careers · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Sign in · Careers · Sambandh', noindex: true });
 
   // After a password sign-in, confirm the email address first when the API asks for it.
   useEffect(() => {
@@ -131,7 +131,7 @@ export function CareersJoin() {
   const goNext = useGoNext();
   const target = readNext(route.params);
   const [done, setDone] = useState(false);
-  useDocumentMeta({ title: 'Create your careers account · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Create your careers account · Sambandh', noindex: true });
 
   const onJoined = ({ codeSent }: JoinResult) => {
     setDone(true);
@@ -140,7 +140,7 @@ export function CareersJoin() {
   };
   const email = typeof route.params?.email === 'string' ? route.params.email : '';
   return (
-    <AuthPage title="Create your careers account" subtitle="Apply for roles at Sambandh Setu and follow every step in one place.">
+    <AuthPage title="Create your careers account" subtitle="Apply for roles at Sambandh and follow every step in one place.">
       {!ready || done ? <Loading label={done ? 'Creating your account' : 'Loading'} />
         : account ? <SignedIn onContinue={() => goNext()} />
           : <JoinForm initialEmail={email} onJoined={onJoined} onSignIn={(e) => nav.replace('CareersSignIn', { ...(e ? { email: e } : {}), ...nextLink(target) })} />}
@@ -171,7 +171,7 @@ export function CareersForgot() {
   const [local, setLocal] = useState<Record<string, string>>({});
   const [info, setInfo] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState<string | null>(null);
-  useDocumentMeta({ title: 'Reset your password · Careers · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Reset your password · Careers · Sambandh', noindex: true });
 
   const backToSignIn = () => nav.replace('CareersSignIn', { ...(email.trim() ? { email: email.trim() } : {}), ...nextLink(target) });
 
@@ -270,7 +270,7 @@ export function CareersVerify() {
   const { ready, account, me } = useCareers();
   const goNext = useGoNext();
   const sent = ['1', 'true'].includes(String(route.params?.sent ?? ''));
-  useDocumentMeta({ title: 'Confirm your email · Careers · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Confirm your email · Careers · Sambandh', noindex: true });
 
   let body: React.ReactNode;
   if (!ready) body = <Loading />;

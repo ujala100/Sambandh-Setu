@@ -39,7 +39,7 @@ export function CareersDashboard() {
   const { wide } = useLayout();
   const { ready, account, me, staff } = useCareers();
   const tab: TabKey = TABS.find((t) => t.key === route.params?.tab)?.key || 'applications';
-  useDocumentMeta({ title: 'Your applications · Careers · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Your applications · Careers · Sambandh', noindex: true });
   const notes = useResource<Notifications>(() => Careers.notifications(), [account?.id], !!account);
 
   if (!ready) return <CareersLayout active="me"><Loading label="Loading your careers account" /></CareersLayout>;

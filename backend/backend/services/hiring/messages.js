@@ -25,7 +25,7 @@ const emailCopy = async (application, subject, body) => {
     if (H.parseJson(candidate.comm_prefs, {}).email === false) return "opted_out";
     const link = applicationLink(application.id) ? `\n\nReply or see your application: ${applicationLink(application.id)}` : "";
     try {
-        await sendEmail({ to: candidate.email, subject, text: `${body}${link}\n\nSambandh Setu never asks applicants for money, ID documents or bank details by message.` });
+        await sendEmail({ to: candidate.email, subject, text: `${body}${link}\n\nSambandh never asks applicants for money, ID documents or bank details by message.` });
         return "sent";
     } catch {
         return "failed";

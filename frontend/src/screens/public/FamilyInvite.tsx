@@ -51,7 +51,7 @@ export default function FamilyInvite({ route, navigation }: any) {
         <View style={{ alignItems: 'center', marginTop: space.xl }}>
           <IconTile name="link" size={84} round tint="blue" />
           <Txt variant="display" center style={{ marginTop: space.lg }}>Family Access Invitation</Txt>
-          <Txt variant="body" center color={colors.muted} style={{ marginTop: 6 }}>You've been invited to view a profile on Sambandh Setu.</Txt>
+          <Txt variant="body" center color={colors.muted} style={{ marginTop: 6 }}>You've been invited to view a profile on Sambandh.</Txt>
         </View>
         <Card style={{ marginTop: space.xl }}>
           <KeyValue label="Invited by" value={data.ownerFirstName} />
@@ -101,7 +101,7 @@ export default function FamilyInvite({ route, navigation }: any) {
         </Card>
       ) : null}
       <Txt variant="caption" center style={{ marginTop: space.xl }}>{data.ownerFirstName} can change or remove this access at any time.</Txt>
-      <Button title="Learn about Sambandh Setu" variant="text" onPress={() => navigation.navigate('Info', { slug: 'about' })} style={{ marginTop: space.md }} />
+      <Button title="Learn about Sambandh" variant="text" onPress={() => navigation.navigate('Info', { slug: 'about' })} style={{ marginTop: space.md }} />
     </Screen>
   );
 }

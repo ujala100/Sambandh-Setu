@@ -1,5 +1,5 @@
 /**
- * Verification requests. Members upload documents; the Sambandh Setu team reviews them
+ * Verification requests. Members upload documents; the Sambandh team reviews them
  * (admin endpoint). Nothing is auto-approved: a request stays "in review" until a person decides.
  * Documents are never shown to other members.
  *

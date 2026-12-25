@@ -14,7 +14,7 @@ const KINDS = Object.freeze({
     terms_of_service: "Terms of Service accepted at sign-up",
     privacy_policy: "Privacy Policy accepted at sign-up",
     family_access: "Sharing selected profile information with an invited family member",
-    verification_review: "Sambandh Setu team reviewing documents submitted for verification",
+    verification_review: "Sambandh team reviewing documents submitted for verification",
     ai_guide_data: "Information Setu Guide may use and send to the AI service"
 });
 

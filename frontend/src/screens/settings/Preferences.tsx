@@ -21,7 +21,7 @@ export function NotificationSettings({ navigation }: any) {
   const n = settings.notifications;
   return (
     <SettingsPage active="notifications" title="Notifications" subtitle="Choose what we notify you about.">
-      {/* Push, email and digest settings are not shown: Sambandh Setu does not send push, email or digest notifications yet. */}
+      {/* Push, email and digest settings are not shown: Sambandh does not send push, email or digest notifications yet. */}
       <Group label="Channels">
         <View style={{ paddingHorizontal: 16 }}>
           <ToggleRow icon="notifications-outline" tint="amber" title="In-app notifications" description="Shown in the bell on Home, as they happen." value={n.inApp} onChange={(v) => set({ notifications: { inApp: v } })} last />

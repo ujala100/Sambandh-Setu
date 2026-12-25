@@ -38,7 +38,7 @@ const quoted = (title, fallback) => (title ? `â€œ${String(title).slice(0, 80)}â€
 const reportReviewed = (p) => {
     if (p.result === "action_taken") return { title: "We reviewed your report", body: "We reviewed your report and took action under our Community Guidelines. Thank you for telling us.", target: "safety" };
     if (p.result === "no_violation") return { title: "We reviewed your report", body: "We reviewed your report and didn't find a violation of our Community Guidelines. You can still block this person at any time.", target: "safety" };
-    return { title: "Your report has been reviewed", body: "Thank you for helping keep Sambandh Setu safe.", target: "safety" };
+    return { title: "Your report has been reviewed", body: "Thank you for helping keep Sambandh safe.", target: "safety" };
 };
 
 const REVIEW_HINT = "If you think this is a mistake, you can ask for a review.";

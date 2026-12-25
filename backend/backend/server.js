@@ -13,7 +13,7 @@ const startServer = async () => {
     await ensureReady();
     return new Promise((resolve, reject) => {
         const server = app.listen(PORT, () => {
-            console.log(`Sambandh Setu API on http://localhost:${PORT}`);
+            console.log(`Sambandh API on http://localhost:${PORT}`);
             resolve(server);
         });
         server.once("error", reject);

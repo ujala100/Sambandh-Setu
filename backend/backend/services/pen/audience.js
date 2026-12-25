@@ -19,7 +19,7 @@ const { datingBlock } = require("../eligibility");
 const VISITOR = Object.freeze({ id: null, verified: false });
 
 /**
- * The reader, worked out once per request. Only members who may use Sambandh Setu (18 or over,
+ * The reader, worked out once per request. Only members who may use Sambandh (18 or over,
  * onboarded, email confirmed when email codes are on) read beyond public work: an account that is
  * still signing up reads like a signed-out visitor, so member-only work never reaches someone whose
  * age is not yet known.

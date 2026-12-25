@@ -256,8 +256,8 @@ function WelcomeBrand() {
     <View style={styles.mobileHeader}>
       <View style={{ width: 44 }} />
       <View style={{ alignItems: 'center' }}>
-        <Image source={require('../../../assets/brand-logo.png')} style={{ width: 34, height: 34, resizeMode: 'contain' }} accessibilityLabel="Sambandh Setu logo" />
-        <Text style={styles.mobileBrand}>Sambandh Setu</Text>
+        <Image source={require('../../../assets/brand-logo.png')} style={{ width: 34, height: 34, resizeMode: 'contain' }} accessibilityLabel="Sambandh logo" />
+        <Text style={styles.mobileBrand}>Sambandh</Text>
       </View>
       <View style={{ width: 44 }} />
     </View>
@@ -658,8 +658,8 @@ function WebLanding({ navigation, request }: any) {
             <View style={{ flexDirection: 'row', gap: 48, alignItems: 'center' }}>
               <View style={{ flex: 1 }}>
                 <View style={styles.eyebrow}><View style={styles.eyebrowDot} /><Text style={styles.eyebrowText}>A more thoughtful way to find your person</Text></View>
-                <Text style={styles.h1} accessibilityRole="header">Sambandh Setu{'\n'}Find with purpose.{'\n'}Connect with <Text style={styles.h1Accent}>trust.</Text></Text>
-                <Text style={styles.lead}>Sambandh Setu is a relationship platform for adults (18 and over) who are ready for meaningful, value-aligned connections. From self-reflection to conversations and next steps, we support you with tools, guidance and choices that respect your journey.</Text>
+                <Text style={styles.h1} accessibilityRole="header">Sambandh{'\n'}Find with purpose.{'\n'}Connect with <Text style={styles.h1Accent}>trust.</Text></Text>
+                <Text style={styles.lead}>Sambandh is a relationship platform for adults (18 and over) who are ready for meaningful, value-aligned connections. From self-reflection to conversations and next steps, we support you with tools, guidance and choices that respect your journey.</Text>
                 <View style={{ flexDirection: 'row', gap: 14, marginTop: 28 }}>
                   <Button title="Start Your Journey" arrow full={false} onPress={signup} style={{ minWidth: 200 }} />
                   <Button title="Learn More" variant="ghost" icon="arrow-down" full={false} onPress={() => scroller.current?.scrollTo({ y: offsets.current.how || 700, animated: true })} style={{ minWidth: 150 }} />
@@ -693,7 +693,7 @@ function WebLanding({ navigation, request }: any) {
               <View style={{ maxWidth: 560 }}>
                 <Text style={styles.kicker}>YOUR JOURNEY</Text>
                 <Text style={styles.h2} accessibilityRole="header" {...H2}>A thoughtful path{'\n'}to meaningful connections</Text>
-                <Text style={styles.body}>From understanding yourself to building a real connection, Sambandh Setu supports you at every stage with the right tools and guidance.</Text>
+                <Text style={styles.body}>From understanding yourself to building a real connection, Sambandh supports you at every stage. Once you are both connected, Setu takes you through eight shared stages, from your first conversations to a decision about marriage, at your own pace.</Text>
               </View>
               <Button title="Get started" variant="outline" arrow full={false} onPress={signup} />
             </View>

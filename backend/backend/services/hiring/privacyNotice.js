@@ -32,7 +32,7 @@ const notice = ({ retentionMonths, privacyResponseDays, contactEmail }) => ({
             "Job alerts show you new roles that match a search you saved. When alert emails are switched on, we email you at most once a day, and every email has a link that stops it.",
             "If you join the talent community, recruiters may contact you about roles that fit what you are interested in. Joining is your choice and is not an application.",
             "People make every decision. We do not rank or reject applicants automatically.",
-            "We do not use it for the Sambandh Setu relationship service. A careers account and a member account are separate, and your member profile is never shared with the hiring team."
+            "We do not use it for the Sambandh relationship service. A careers account and a member account are separate, and your member profile is never shared with the hiring team."
         ] },
         { heading: "Who can see it", bullets: [
             "The recruiters and hiring manager for the role, and administrators of the hiring system.",

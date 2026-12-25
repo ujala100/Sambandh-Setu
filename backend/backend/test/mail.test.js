@@ -17,7 +17,7 @@ const sent = [];
 const logins = [];
 let refuseLogin = false;
 
-const SMTP_ENV = { EMAIL_PROVIDER: "smtp", SMTP_HOST: "smtpout.secureserver.net", SMTP_PORT: "465", SMTP_USER: "team@sambandh.in", SMTP_PASS: "platform-pass-1", EMAIL_FROM_NAME: "Sambandh Setu" };
+const SMTP_ENV = { EMAIL_PROVIDER: "smtp", SMTP_HOST: "smtpout.secureserver.net", SMTP_PORT: "465", SMTP_USER: "team@sambandh.in", SMTP_PASS: "platform-pass-1", EMAIL_FROM_NAME: "Sambandh" };
 const mailOn = () => Object.assign(process.env, SMTP_ENV);
 const mailOff = () => { for (const k of Object.keys(SMTP_ENV)) delete process.env[k]; };
 
@@ -114,7 +114,7 @@ test("platform mail: a sign-up code goes out through SMTP and is counted; reserv
         assert.equal(sent.length, before + 1);
         const mail = sent[sent.length - 1];
         assert.deepEqual(mail.envelope.to, ["nisha@member.in"]);
-        assert.match(mail.raw, /From: Sambandh Setu <team@sambandh\.in>/);
+        assert.match(mail.raw, /From: Sambandh <team@sambandh\.in>/);
         assert.match(mail.raw, /verification code/);
         const log = await getDb().prepare("SELECT kind, purpose, recipients, status FROM mail_log ORDER BY created_at DESC").get();
         assert.deepEqual({ ...log }, { kind: "system", purpose: "code:signup", recipients: 1, status: "sent" });

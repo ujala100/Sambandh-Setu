@@ -98,14 +98,14 @@ function PublicFrame({ title, subtitle, mark, aside, children, maxWidth = 720, s
   ) : (
     <>
       <Button title="Log in" variant="outline" full={false} size="sm" onPress={to('Login')} style={{ minWidth: 100 }} />
-      <Button title="Join Sambandh Setu" full={false} size="sm" onPress={to('SignUp')} style={{ minWidth: 170 }} />
+      <Button title="Join Sambandh" full={false} size="sm" onPress={to('SignUp')} style={{ minWidth: 170 }} />
     </>
   );
   const header = wide ? <MarketingHeader active="Pen" actions={actions} /> : (
     <View style={[styles.phoneHead, { paddingHorizontal: gutter }]} role="banner">
-      <Pressable onPress={to('Landing')} accessibilityRole="link" accessibilityLabel="Sambandh Setu home" style={styles.phoneBrand}>
+      <Pressable onPress={to('Landing')} accessibilityRole="link" accessibilityLabel="Sambandh home" style={styles.phoneBrand}>
         <LogoMark size={28} />
-        <Text style={styles.phoneBrandText}>Sambandh Setu</Text>
+        <Text style={styles.phoneBrandText}>Sambandh</Text>
       </Pressable>
       <Pressable onPress={() => nav.navigate('PenHome')} accessibilityRole="link" accessibilityLabel="Pen" hitSlop={6} style={styles.phonePen}>
         <FeatherIcon size={22} color={pen.wine} />
@@ -512,7 +512,7 @@ export function PenMenu({ visible, item, context, onClose, onChange, onRemoved, 
 
   const CONFIRM = {
     interest: { title: 'Express interest privately?', message: `${name} will receive an interest request in Connections, the same as one sent from Discover. Nothing about it is shown on Pen.`, label: 'Send interest', destructive: false },
-    block: { title: `Block ${name}?`, message: 'Neither of you will see the other anywhere on Sambandh Setu, on Pen or in dating. Follows and Pen connections between you end. They are not told.', label: 'Block', destructive: true },
+    block: { title: `Block ${name}?`, message: 'Neither of you will see the other anywhere on Sambandh, on Pen or in dating. Follows and Pen connections between you end. They are not told.', label: 'Block', destructive: true },
     unpublish: { title: 'Unpublish?', message: 'It leaves every feed, page and profile at once and goes back to your drafts. Appreciations and responses are kept.', label: 'Unpublish', destructive: false },
     delete: { title: 'Delete this publication?', message: 'The text, its revisions, responses and appreciations are deleted. This cannot be undone.', label: 'Delete', destructive: true },
   } as const;
@@ -773,7 +773,7 @@ export function AuthorHeader({ author, onChange, onBlocked }: { author: PenAutho
           </Pressable>
         ))}
       </Sheet>
-      <ConfirmDialog visible={confirm === 'block'} title={`Block ${name}?`} message="Neither of you will see the other anywhere on Sambandh Setu, on Pen or in dating. Follows and Pen connections between you end. They are not told."
+      <ConfirmDialog visible={confirm === 'block'} title={`Block ${name}?`} message="Neither of you will see the other anywhere on Sambandh, on Pen or in dating. Follows and Pen connections between you end. They are not told."
         confirmLabel="Block" destructive icon="ban-outline" busy={busy === 'block'} onCancel={() => setConfirm(null)}
         onConfirm={() => run('block', () => PenApi.block(author.handle), `${name} is blocked`, () => { setConfirm(null); onBlocked?.(); })} />
       <ConfirmDialog visible={confirm === 'end'} title="End your Pen connection?" message={`Work you shared with your mutual connections stops reaching ${name}, and theirs stops reaching you. They are not told.`}

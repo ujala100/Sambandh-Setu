@@ -102,21 +102,21 @@ const Tab = createBottomTabNavigator();
  * same way signed in or out; they use their own careers account (src/careers/api.ts).
  */
 const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path: string; title: string }[] = [
-  { name: 'CareersHome', component: CareersHome, path: 'careers', title: 'Careers · Sambandh Setu' },
-  { name: 'CareersJobs', component: CareersJobs, path: 'careers/jobs', title: 'Open roles · Careers · Sambandh Setu' },
-  { name: 'CareersApply', component: CareersApply, path: 'careers/roles/:slug/apply', title: 'Apply · Careers · Sambandh Setu' },
-  { name: 'CareersRole', component: CareersRole, path: 'careers/roles/:slug', title: 'Role · Careers · Sambandh Setu' },
-  { name: 'CareersDepartment', component: CareersDepartment, path: 'careers/departments/:key', title: 'Department · Careers · Sambandh Setu' },
-  { name: 'CareersPrivacy', component: CareersPrivacy, path: 'careers/privacy', title: 'Candidate privacy notice · Careers · Sambandh Setu' },
-  { name: 'CareersSignIn', component: CareersSignIn, path: 'careers/signin', title: 'Sign in · Careers · Sambandh Setu' },
-  { name: 'CareersJoin', component: CareersJoin, path: 'careers/join', title: 'Create your careers account · Sambandh Setu' },
-  { name: 'CareersForgot', component: CareersForgot, path: 'careers/forgot', title: 'Reset your password · Careers · Sambandh Setu' },
-  { name: 'CareersVerify', component: CareersVerify, path: 'careers/verify', title: 'Confirm your email · Careers · Sambandh Setu' },
-  { name: 'CareersApplication', component: CareersApplication, path: 'careers/me/applications/:id', title: 'Your application · Careers · Sambandh Setu' },
-  { name: 'CareersDashboard', component: CareersDashboard, path: 'careers/me/:tab?', title: 'Your applications · Careers · Sambandh Setu' },
-  { name: 'CareersInvite', component: CareersInvite, path: 'careers/invite/:token', title: 'Hiring team invitation · Sambandh Setu' },
-  { name: 'CareersAlertStop', component: CareersAlertStop, path: 'careers/alerts/:id/stop', title: 'Stop job alert emails · Careers · Sambandh Setu' },
-  { name: 'ConsoleHome', component: ConsoleHome, path: 'careers/console', title: 'Hiring console · Sambandh Setu' },
+  { name: 'CareersHome', component: CareersHome, path: 'careers', title: 'Careers · Sambandh' },
+  { name: 'CareersJobs', component: CareersJobs, path: 'careers/jobs', title: 'Open roles · Careers · Sambandh' },
+  { name: 'CareersApply', component: CareersApply, path: 'careers/roles/:slug/apply', title: 'Apply · Careers · Sambandh' },
+  { name: 'CareersRole', component: CareersRole, path: 'careers/roles/:slug', title: 'Role · Careers · Sambandh' },
+  { name: 'CareersDepartment', component: CareersDepartment, path: 'careers/departments/:key', title: 'Department · Careers · Sambandh' },
+  { name: 'CareersPrivacy', component: CareersPrivacy, path: 'careers/privacy', title: 'Candidate privacy notice · Careers · Sambandh' },
+  { name: 'CareersSignIn', component: CareersSignIn, path: 'careers/signin', title: 'Sign in · Careers · Sambandh' },
+  { name: 'CareersJoin', component: CareersJoin, path: 'careers/join', title: 'Create your careers account · Sambandh' },
+  { name: 'CareersForgot', component: CareersForgot, path: 'careers/forgot', title: 'Reset your password · Careers · Sambandh' },
+  { name: 'CareersVerify', component: CareersVerify, path: 'careers/verify', title: 'Confirm your email · Careers · Sambandh' },
+  { name: 'CareersApplication', component: CareersApplication, path: 'careers/me/applications/:id', title: 'Your application · Careers · Sambandh' },
+  { name: 'CareersDashboard', component: CareersDashboard, path: 'careers/me/:tab?', title: 'Your applications · Careers · Sambandh' },
+  { name: 'CareersInvite', component: CareersInvite, path: 'careers/invite/:token', title: 'Hiring team invitation · Sambandh' },
+  { name: 'CareersAlertStop', component: CareersAlertStop, path: 'careers/alerts/:id/stop', title: 'Stop job alert emails · Careers · Sambandh' },
+  { name: 'ConsoleHome', component: ConsoleHome, path: 'careers/console', title: 'Hiring console · Sambandh' },
   { name: 'ConsoleRoles', component: ConsoleRoles, path: 'careers/console/roles', title: 'Roles · Hiring console' },
   { name: 'ConsoleRole', component: ConsoleRole, path: 'careers/console/roles/:id/:section?', title: 'Role · Hiring console' },
   { name: 'ConsoleBoard', component: ConsoleBoard, path: 'careers/console/pipeline/:roleId', title: 'Pipeline · Hiring console' },
@@ -134,15 +134,15 @@ const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path
 ];
 
 /**
- * Pen: one feature of Sambandh Setu, opened from the feather "Pen" entry. Reading pages are public
+ * Pen: one feature of Sambandh, opened from the feather "Pen" entry. Reading pages are public
  * (the same addresses the server renders for search engines and visitors); writing and your own
  * lists need a finished member account. PenFrame shows the pause notice when Pen is switched off.
  */
 const PEN_PUBLIC_SCREENS: { name: string; component: React.ComponentType<any>; title: string }[] = [
-  { name: 'PenHome', component: PenHome, title: 'Pen · Sambandh Setu' },
-  { name: 'PenPublication', component: PenPublication, title: 'Pen · Sambandh Setu' },
-  { name: 'PenTopic', component: PenTopic, title: 'Topic · Pen · Sambandh Setu' },
-  { name: 'PenAuthor', component: PenAuthor, title: 'Pen · Sambandh Setu' },
+  { name: 'PenHome', component: PenHome, title: 'Pen · Sambandh' },
+  { name: 'PenPublication', component: PenPublication, title: 'Pen · Sambandh' },
+  { name: 'PenTopic', component: PenTopic, title: 'Topic · Pen · Sambandh' },
+  { name: 'PenAuthor', component: PenAuthor, title: 'Pen · Sambandh' },
 ];
 const PEN_MEMBER_SCREENS: { name: string; component: React.ComponentType<any>; title: string }[] = [
   { name: 'PenCompose', component: PenCompose, title: 'Write · Pen' },
@@ -467,33 +467,33 @@ export default function RootNavigator() {
   const needsOnboarding = !!user && (!user.onboardingCompleted || block?.code === 'ONBOARDING_REQUIRED' || block?.code === 'AGE_REQUIREMENT');
   const signedIn = !!user && !needsEmail && !needsOnboarding;
   // After the server ends a session, the first public screen is Login (it shows why).
-  const landing = <Stack.Screen name="Landing" component={Landing} options={{ title: 'Sambandh Setu: Find with purpose. Connect with trust.' }} />;
+  const landing = <Stack.Screen name="Landing" component={Landing} options={{ title: 'Sambandh: Find with purpose. Connect with trust.' }} />;
 
   const stack = (
     <Stack.Navigator screenOptions={screen} screenLayout={screenLayout}>
       {!user ? (
         <>
           {notice ? null : landing}
-          <Stack.Screen name="Login" component={Login} options={{ title: 'Log in · Sambandh Setu' }} />
+          <Stack.Screen name="Login" component={Login} options={{ title: 'Log in · Sambandh' }} />
           {notice ? landing : null}
-          <Stack.Screen name="SignUp" component={SignUp} options={{ title: 'Create your account · Sambandh Setu' }} />
-          <Stack.Screen name="ForgotPassword" component={ForgotPassword} options={{ title: 'Forgot password · Sambandh Setu' }} />
-          <Stack.Screen name="AccountAppeal" component={AccountAppeal} options={{ title: 'Request a review · Sambandh Setu' }} />
+          <Stack.Screen name="SignUp" component={SignUp} options={{ title: 'Create your account · Sambandh' }} />
+          <Stack.Screen name="ForgotPassword" component={ForgotPassword} options={{ title: 'Forgot password · Sambandh' }} />
+          <Stack.Screen name="AccountAppeal" component={AccountAppeal} options={{ title: 'Request a review · Sambandh' }} />
         </>
       ) : needsEmail ? (
-        <Stack.Screen name="VerifyEmail" component={VerifyEmail} options={{ title: 'Verify your email · Sambandh Setu' }} />
+        <Stack.Screen name="VerifyEmail" component={VerifyEmail} options={{ title: 'Verify your email · Sambandh' }} />
       ) : needsOnboarding ? (
         <>
-          <Stack.Screen name="Onboarding" component={Onboarding} options={{ title: 'Create your profile · Sambandh Setu' }} />
-          <Stack.Screen name="OnboardingDone" component={OnboardingDone} options={{ title: 'Profile completed · Sambandh Setu' }} />
+          <Stack.Screen name="Onboarding" component={Onboarding} options={{ title: 'Create your profile · Sambandh' }} />
+          <Stack.Screen name="OnboardingDone" component={OnboardingDone} options={{ title: 'Profile completed · Sambandh' }} />
         </>
       ) : (
         <>
-          <Stack.Screen name="Main" component={MainTabs} options={{ title: 'Sambandh Setu' }} />
+          <Stack.Screen name="Main" component={MainTabs} options={{ title: 'Sambandh' }} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
           <Stack.Screen name="PersonProfile" component={PersonProfile} options={{ title: 'Profile' }} />
-          <Stack.Screen name="Journey" component={Journey} options={{ title: 'Your Journey' }} />
-          <Stack.Screen name="Stage" component={Stage} options={{ title: 'Stage' }} />
+          <Stack.Screen name="Journey" component={Journey} options={{ title: 'Your Setu journey' }} />
+          <Stack.Screen name="Stage" component={Stage} options={{ title: 'Setu stage' }} />
           <Stack.Screen name="Reflect" component={ReflectG} options={{ title: 'Reflect' }} />
           <Stack.Screen name="GuideChat" component={GuideChatG} options={{ title: 'Chat with Setu Guide' }} />
           <Stack.Screen name="ChatThread" component={ChatThreadG} options={{ title: 'Chat' }} />
@@ -507,7 +507,7 @@ export default function RootNavigator() {
           <Stack.Screen name="ProfileBuilder" component={ProfileBuilder} options={{ title: 'Build your profile' }} />
           <Stack.Screen name="Settings" component={Settings} options={{ title: 'Settings' }} />
           <Stack.Screen name="SettingOption" component={SettingOption} options={{ title: 'Settings' }} />
-          <Stack.Screen name="Result" component={Result} options={{ title: 'Sambandh Setu' }} />
+          <Stack.Screen name="Result" component={Result} options={{ title: 'Sambandh' }} />
           <Stack.Screen name="Account" component={Account} options={{ title: 'Account' }} />
           <Stack.Screen name="EditPersonal" component={EditPersonal} options={{ title: 'Edit Personal Information' }} />
           <Stack.Screen name="PhoneNumber" component={PhoneNumber} options={{ title: 'Phone Number' }} />
@@ -551,15 +551,15 @@ export default function RootNavigator() {
           <Stack.Screen name="ContactSupport" component={ContactSupport} options={{ title: 'Contact Support' }} />
           <Stack.Screen name="ReportProblem" component={ReportProblem} options={{ title: 'Report a Problem' }} />
           <Stack.Screen name="SafetyResources" component={SafetyResources} options={{ title: 'Safety Resources' }} />
-          <Stack.Screen name="About" component={About} options={{ title: 'About Sambandh Setu' }} />
+          <Stack.Screen name="About" component={About} options={{ title: 'About Sambandh' }} />
           <Stack.Screen name="Logout" component={Logout} options={{ title: 'Log Out' }} />
-          <Stack.Screen name="Admin" component={Admin} options={{ title: 'Team console · Sambandh Setu' }} />
+          <Stack.Screen name="Admin" component={Admin} options={{ title: 'Team console · Sambandh' }} />
           {PEN_MEMBER_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}
         </>
       )}
       {PEN_PUBLIC_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}
-      <Stack.Screen name="FamilyInvite" component={FamilyInviteG} options={{ title: 'Family Access Invitation · Sambandh Setu' }} />
-      <Stack.Screen name="Info" component={Info} options={{ title: 'Sambandh Setu' }} />
+      <Stack.Screen name="FamilyInvite" component={FamilyInviteG} options={{ title: 'Family Access Invitation · Sambandh' }} />
+      <Stack.Screen name="Info" component={Info} options={{ title: 'Sambandh' }} />
       {CAREERS_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}
     </Stack.Navigator>
   );
@@ -574,7 +574,7 @@ export default function RootNavigator() {
         syncCurrentRoute();
         if (Platform.OS === 'web') (globalThis as any).document?.activeElement?.blur?.();
       }}
-      documentTitle={{ formatter: (options, route) => options?.title || route?.name || 'Sambandh Setu' }}
+      documentTitle={{ formatter: (options, route) => options?.title || route?.name || 'Sambandh' }}
       fallback={<Splash />}
     >
       <LiveBanner />

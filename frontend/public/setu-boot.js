@@ -1,5 +1,5 @@
 /*
- * Sambandh Setu start-up helper. index.html loads it in <head>, before the app script.
+ * Sambandh start-up helper. index.html loads it in <head>, before the app script.
  *
  * 1. Retires old service workers. The site that used to live at this address registered /sw.js,
  *    which answered from its own cache whenever the network failed and so showed the old site's
@@ -250,8 +250,8 @@
       else inner.appendChild(note);
     }
     note.firstChild.textContent = fileFailed
-      ? 'Sambandh Setu did not finish loading.'
-      : 'Sambandh Setu is taking longer than usual to start.';
+      ? 'Sambandh did not finish loading.'
+      : 'Sambandh is taking longer than usual to start.';
     if (!/(^|\s)setu-shell-stuck(\s|$)/.test(host.className)) host.className += ' setu-shell-stuck';
     return true;
   }

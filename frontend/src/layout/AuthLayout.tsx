@@ -76,7 +76,7 @@ export function MarketingHeader({ active = 'Home', actions }: { active?: string;
   const home: LinkTarget = publicSite ? { screen: 'Landing', params: { section: 'top' } } : { screen: names.includes('Main') ? 'Main' : 'CareersHome' };
   return (
     <View style={styles.header} role="banner">
-      <LinkPressable to={home} accessibilityLabel="Sambandh Setu home"><Logo /></LinkPressable>
+      <LinkPressable to={home} accessibilityLabel="Sambandh home"><Logo /></LinkPressable>
       {width >= 1100 ? (
         <View style={styles.links} role="navigation" accessibilityLabel="Site">
           {items.map(({ label, to }) => (
@@ -135,8 +135,8 @@ export function MarketingFooter({ links }: {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <LogoMark size={30} />
           <View>
-            <Text style={styles.footerBrand}>Sambandh Setu</Text>
-            <Text style={styles.footerMuted}>© {new Date().getFullYear()} Sambandh Setu. Find with purpose. Connect with trust.</Text>
+            <Text style={styles.footerBrand}>Sambandh</Text>
+            <Text style={styles.footerMuted}>© {new Date().getFullYear()} Sambandh. Find with purpose. Connect with trust.</Text>
           </View>
         </View>
         <View style={styles.footerLinks} role="navigation" accessibilityLabel="Help and policies">
@@ -206,8 +206,8 @@ export function AuthLayout({ eyebrow, heading, highlight, intro, points, steps, 
             ) : null}
             {mobileLogo ? (
               <View style={styles.mobileBranding}>
-                <Image source={require('../../assets/brand-logo.png')} style={styles.mobileBrandingLogo} resizeMode="contain" accessibilityLabel="Sambandh Setu logo" />
-                <Text style={styles.mobileBrandingName}>Sambandh Setu</Text>
+                <Image source={require('../../assets/brand-logo.png')} style={styles.mobileBrandingLogo} resizeMode="contain" accessibilityLabel="Sambandh logo" />
+                <Text style={styles.mobileBrandingName}>Sambandh</Text>
               </View>
             ) : !onBack ? <Logo tagline={false} serif size={32} /> : null}
           </View>

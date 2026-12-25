@@ -92,7 +92,7 @@ const ACTIVITY = {
 const CONSENT_NAMES = { application_privacy_notice: "Privacy notice for applicants", talent_community: "Talent community, under the privacy notice for applicants" };
 
 const ABOUT_CANDIDATE = [
-    "This is a copy of the data in your Sambandh Setu careers account: your account and profile, saved roles, job alerts, your talent community details, your applications with your answers, messages, interviews and the offers you were sent, the consents you gave, your privacy requests and your notifications.",
+    "This is a copy of the data in your Sambandh careers account: your account and profile, saved roles, job alerts, your talent community details, your applications with your answers, messages, interviews and the offers you were sent, the consents you gave, your privacy requests and your notifications.",
     "Files you uploaded are listed by name and size, not included. You can download each one from its application while the application is kept.",
     "It does not include the hiring team's internal notes, scorecards or decision notes. To get those, ask for a full copy in the privacy section of your careers account."
 ];

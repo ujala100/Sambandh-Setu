@@ -210,7 +210,7 @@ const signIn = async (email, password) => {
             // The Terms and Privacy Policy accepted at sign-up on the earlier service (it required both).
             for (const kind of ["terms_of_service", "privacy_policy"]) {
                 await tx.prepare(`INSERT INTO consents (id, user_id, kind, version, granted, ref_id, details, created_at) VALUES (?, ?, ?, 'earlier-service', 1, NULL, ?, ?)`)
-                    .run(crypto.randomBytes(12).toString("hex"), remote.id, kind, JSON.stringify({ source: "account moved from the earlier Sambandh Setu service" }), createdAt);
+                    .run(crypto.randomBytes(12).toString("hex"), remote.id, kind, JSON.stringify({ source: "account moved from the earlier Sambandh service" }), createdAt);
             }
             await tx.prepare("INSERT INTO legacy_imports (user_id, source, payload, imported_at) VALUES (?, 'render', ?, ?)")
                 .run(remote.id, JSON.stringify(pendingPayload(exported, chats)), now);
@@ -338,7 +338,7 @@ const exportFor = async (userId) => {
     const p = H.parseJson(row.payload, {});
     return {
         movedAt: row.imported_at,
-        from: "the earlier Sambandh Setu service",
+        from: "the earlier Sambandh service",
         keptUntilTheOtherMemberMoves: {
             interestRequests: (p.requests || []).length,
             connections: (p.connections || []).length,

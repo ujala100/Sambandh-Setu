@@ -162,7 +162,7 @@ export function VerificationFlow({ route, navigation }: any) {
   };
 
   return (
-    <SettingsPage active="verification" title={step === 0 ? t.title : steps[step - 1]} subtitle={step === 0 ? 'Verify your details to build trust and have a safer experience on Sambandh Setu.' : undefined}
+    <SettingsPage active="verification" title={step === 0 ? t.title : steps[step - 1]} subtitle={step === 0 ? 'Verify your details to build trust and have a safer experience on Sambandh.' : undefined}
       onBack={step ? () => setStep(step - 1) : undefined}
       footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}{step < 3 ? <Button title="Continue" onPress={next} disabled={step === 2 && !images.length} /> : <Button title="Submit for verification" onPress={submit} loading={busy} disabled={!consent} />}</View>}>
       {step > 0 ? <View style={{ marginBottom: space.lg }}><StepBar step={step} total={3} /></View> : null}
@@ -209,7 +209,7 @@ export function VerificationFlow({ route, navigation }: any) {
           {type === 'additional' ? <TextField label="City, State" value={details.address} onChangeText={(v) => setDetails((s) => ({ ...s, address: v }))} /> : null}
           <InfoNote text="Make sure the details match your document. Incorrect information may delay verification." />
           <CheckRow checked={consent} onPress={() => setConsent((c) => !c)} style={{ marginTop: space.md }}
-            label="I agree that the Sambandh Setu team may review these documents to verify my profile."
+            label="I agree that the Sambandh team may review these documents to verify my profile."
             description={`The photos are deleted as soon as a decision is made, and at the latest after ${days} days.`} />
         </>
       ) : null}

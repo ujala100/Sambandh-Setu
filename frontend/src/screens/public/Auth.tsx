@@ -91,7 +91,7 @@ function SecondStep({ challenge, remember, appTheme, onRestart }: { challenge: s
       <Text style={[styles.cardSub, appTheme && styles.authBodyApp, { marginTop: 0, marginBottom: space.lg }]}>
         {recovery
           ? 'Type one of the recovery codes you saved when you turned on the authenticator app. Each code works once.'
-          : 'Open your authenticator app and enter the 6-digit code shown for Sambandh Setu.'}
+          : 'Open your authenticator app and enter the 6-digit code shown for Sambandh.'}
       </Text>
       {recovery ? (
         <TextField label="Recovery code" required icon="key-outline" value={code} onChangeText={setCode} placeholder="ABCDE-FGH23" autoCapitalize="characters" autoComplete="one-time-code" onSubmitEditing={submit} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
@@ -163,7 +163,7 @@ export function Login({ navigation }: any) {
       eyebrow="WELCOME BACK"
       heading="Continue your"
       highlight="meaningful journey."
-      intro="Log in to your Sambandh Setu account and pick up where you left off. Your reflections, preferences and conversations are right here."
+      intro="Log in to your Sambandh account and pick up where you left off. Your reflections, preferences and conversations are right here."
       points={[
         { icon: 'heart', title: 'Your Progress', text: 'Continue your journey anytime.' },
         { icon: 'shield-checkmark', title: 'Your Privacy', text: 'You choose what other members can see on your profile.' },
@@ -189,7 +189,7 @@ export function Login({ navigation }: any) {
             onRestart={(message) => { setMfa(null); setPassword(''); setCode(''); if (mode === 'code-sent') setMode('code'); fail(message || null); }} />
         ) : (
         <>
-        <CardTitle title="Log in to Sambandh Setu" subtitle="Continue your journey towards meaningful connections." />
+        <CardTitle title="Log in to Sambandh" subtitle="Continue your journey towards meaningful connections." />
         <TextField label={mode === 'password' ? 'Email address or mobile number' : 'Email address'} required icon="mail-outline" value={identifier} onChangeText={setIdentifier}
           placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="username" textContentType="username" editable={mode !== 'code-sent'} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
         {mode === 'password' ? (
@@ -286,7 +286,7 @@ export function SignUp({ navigation }: any) {
       eyebrow=""
       heading="Meaningful connections begin with"
       highlight="understanding."
-      intro="Sambandh Setu is a relationship platform that helps you understand yourself, explore compatibility, and build meaningful connections with clarity and trust."
+      intro="Sambandh is a relationship platform that helps you understand yourself, explore compatibility, and build meaningful connections with clarity and trust."
       points={[
         { icon: 'heart-outline', title: 'Self-reflection', text: 'to understand what matters to you' },
         { icon: 'chatbubbles-outline', title: 'Meaningful conversations', text: 'with guided support' },
@@ -308,7 +308,7 @@ export function SignUp({ navigation }: any) {
         ) : null}
         <CardTitle title="Create your account" subtitle="Take the first step towards a more meaningful journey." />
         {!signupsOn ? <InfoNote tone="amber" icon="pause-circle" title="New sign-ups are paused" text="We are not accepting new accounts for a short while. Please check back soon. Existing members can log in as usual." style={{ marginBottom: space.lg }} /> : null}
-        <Text style={[styles.hint, appTheme && styles.authBodyApp]}>Sambandh Setu is for adults aged 18 and over. You will add your date of birth when you set up your profile.</Text>
+        <Text style={[styles.hint, appTheme && styles.authBodyApp]}>Sambandh is for adults aged 18 and over. You will add your date of birth when you set up your profile.</Text>
         <TextField label="Full name" required value={f.fullName} onChangeText={set('fullName')} placeholder="Enter your name" autoComplete="name" textContentType="name" error={errors.fullName} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
         <TextField label="Email address" required value={f.email} onChangeText={set('email')} placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="email" textContentType="emailAddress" error={errors.email} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
         <PhoneField label="Mobile number" optional value={f.phone} onChangeText={set('phone')} error={errors.phone} helper="Saved to your account. Mobile sign-in is not available yet." palette={appTheme ? AUTH_APP_PALETTE : undefined} />

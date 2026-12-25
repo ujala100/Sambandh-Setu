@@ -67,9 +67,9 @@ export function Onboarding({ navigation, route }: any) {
   // or AGE_REQUIREMENT), or the date of birth on file is under 18 (then onboardingCompleted is false).
   const underAge = typeof p.age === 'number' ? p.age < 18 : block?.code === 'AGE_REQUIREMENT';
   const reason = underAge
-    ? { title: 'Sambandh Setu is only for adults aged 18 and over', text: 'The date of birth on your account makes you younger than 18, so Discover, connections and chat are not available. If that date is a mistake, enter your correct date of birth below and finish your profile.' }
+    ? { title: 'Sambandh is only for adults aged 18 and over', text: 'The date of birth on your account makes you younger than 18, so Discover, connections and chat are not available. If that date is a mistake, enter your correct date of birth below and finish your profile.' }
     : block?.code === 'ONBOARDING_REQUIRED'
-      ? { title: 'Please finish setting up your profile', text: 'Discover, connections and chat open once your profile is complete. Sambandh Setu is for adults aged 18 and over, so we ask for your date of birth.' }
+      ? { title: 'Please finish setting up your profile', text: 'Discover, connections and chat open once your profile is complete. Sambandh is for adults aged 18 and over, so we ask for your date of birth.' }
       : null;
 
   useEffect(() => { setError(null); }, [step]);
@@ -92,7 +92,7 @@ export function Onboarding({ navigation, route }: any) {
       const age = ageFrom(f.dateOfBirth);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dateOfBirth)) e.dateOfBirth = 'Enter your date of birth as DD/MM/YYYY';
       else if (age === null || age > 100) e.dateOfBirth = 'Please check your date of birth';
-      else if (age < 18) e.dateOfBirth = 'You must be at least 18 years old to use Sambandh Setu';
+      else if (age < 18) e.dateOfBirth = 'You must be at least 18 years old to use Sambandh';
       if (!f.gender) e.gender = 'Select your gender';
       if (!f.location) e.location = 'Select your city';
       if (!f.education) e.education = 'Select your education';
@@ -154,7 +154,7 @@ export function Onboarding({ navigation, route }: any) {
           <Text style={styles.stepLabel}>Step {step} of 6</Text>
           <View style={{ maxWidth: 260, marginTop: 8 }}><StepBar step={step} total={6} activeColor={pink ? colors.primary : undefined} /></View>
           <Text style={[styles.title, pink && styles.titlePink]} accessibilityRole="header">{step === 6 ? 'Review your profile' : STEPS[step - 1].title}{step === 4 ? <Text style={styles.optional}> (Optional)</Text> : null}</Text>
-          <Text style={[styles.sub, pink && styles.subPink]}>{['Tell us a bit about yourself.', 'What are you looking for on Sambandh Setu?', 'Select the values that are important to you. You can choose multiple options.', 'Let us know your preferences. This helps us suggest more compatible matches.', 'Select the options that best describe your communication style. You can choose multiple options.', 'Please check your information. You can edit any section if needed.'][step - 1]}</Text>
+          <Text style={[styles.sub, pink && styles.subPink]}>{['Tell us a bit about yourself.', 'What are you looking for on Sambandh?', 'Select the values that are important to you. You can choose multiple options.', 'Let us know your preferences. This helps us suggest more compatible matches.', 'Select the options that best describe your communication style. You can choose multiple options.', 'Please check your information. You can edit any section if needed.'][step - 1]}</Text>
         </View>
         {step === 1 ? (
           <Pressable onPress={choosePhoto} style={[styles.photo, pink && styles.photoPink]} accessibilityRole="button" accessibilityLabel={photo ? 'Change photo' : 'Add a photo'}>
@@ -171,7 +171,7 @@ export function Onboarding({ navigation, route }: any) {
           <ProfileSection pink={pink} icon="person-outline" title="Personal details" subtitle="Start with the essentials. You can update these later." decoration={pink ? 'hearts' : undefined} decorationPosition="topRight">
             <View style={wide ? styles.two : undefined}>
               <View style={wide ? styles.col : undefined}><TextField label="Full Name" required icon="person-outline" value={f.fullName} onChangeText={(v) => set('fullName', v)} placeholder="Your full name" error={errors.fullName} palette={fieldPalette} /></View>
-              <View style={wide ? styles.col : undefined}><DateField label="Date of Birth" required value={f.dateOfBirth} onChange={(v) => set('dateOfBirth', v)} error={errors.dateOfBirth} helper="Sambandh Setu is for adults aged 18 and over." palette={fieldPalette} /></View>
+              <View style={wide ? styles.col : undefined}><DateField label="Date of Birth" required value={f.dateOfBirth} onChange={(v) => set('dateOfBirth', v)} error={errors.dateOfBirth} helper="Sambandh is for adults aged 18 and over." palette={fieldPalette} /></View>
             </View>
             <View style={wide ? styles.two : undefined}>
               <View style={wide ? styles.col : undefined}><SelectField label="Gender" required icon="male-female-outline" value={f.gender} options={GENDERS} onChange={(v) => set('gender', v)} placeholder="Select gender" error={errors.gender} palette={fieldPalette} /></View>
@@ -320,7 +320,7 @@ export function OnboardingDone({ navigation }: any) {
     { icon: 'heart', tint: colors.tint.pink, title: 'Take the next step', text: 'Explore profiles, connect, and start your journey.' },
   ];
   return (
-    <AuthLayout heading="You're" highlight="all set!" intro="Thank you for sharing your preferences. We're excited to help you find meaningful connections on Sambandh Setu." mobileTitle="">
+    <AuthLayout heading="You're" highlight="all set!" intro="Thank you for sharing your preferences. We're excited to help you find meaningful connections on Sambandh." mobileTitle="">
       <ResultView tone="blue" title={error ? 'Your profile is not finished yet' : wide ? 'Profile Completed!' : 'Your Sambandh profile is ready!'}
         message={error ? 'Please go back and check your details.' : "Your profile has been created successfully. We'll now suggest compatible matches based on your preferences, values, and relationship goals."}
         primary={done ? { label: 'Explore Matches', onPress: () => finish('Connections', { tab: 'discover' }), arrow: true } : undefined}

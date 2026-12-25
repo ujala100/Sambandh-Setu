@@ -1,7 +1,7 @@
 /**
  * /api/pen: Pen, the publishing section. Mounted before the dating sign-in in routes/index.js so
  * public work can be read signed out. Everything that writes, follows or reads member-only work
- * needs a signed-in member who may use Sambandh Setu (requireMember: 18+, onboarded).
+ * needs a signed-in member who may use Sambandh (requireMember: 18+, onboarded).
  * The "pen" live feature switch turns the whole section off (reads included) for maintenance.
  */
 const express = require("express");

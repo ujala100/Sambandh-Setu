@@ -1,5 +1,5 @@
 /**
- * Sambandh Setu recommender.
+ * Sambandh recommender.
  *
  * A reciprocal, explainable ranking for Discover. People only meet when BOTH are interested, so a
  * profile is ranked by how well each person fits the other's stated preferences (harmonic mean,
@@ -318,7 +318,7 @@ const explain = (me, c, { weights = DEFAULT_WEIGHTS, freshDays = DEFAULT_TUNING.
     const sl = sharedItems(me.languages, p.languages);
     if (sl.length) out.push([weights.language * (1 + sl.length), `You both speak ${listOf(sl.slice(0, 2))}`]);
     if (dietOf(me) && dietOf(me) === dietOf(p)) out.push([weights.lifestyle, `You share a food preference: ${String(p.lifestyle.food.diet).trim()}`]);
-    if (c.user?.created_at && Date.now() - Date.parse(c.user.created_at) < freshDays * 864e5) out.push([0.001, "New on Sambandh Setu"]);
+    if (c.user?.created_at && Date.now() - Date.parse(c.user.created_at) < freshDays * 864e5) out.push([0.001, "New on Sambandh"]);
     return out.sort((a, b) => b[0] - a[0]).map(([, text]) => text).slice(0, 3);
 };
 

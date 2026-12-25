@@ -30,10 +30,10 @@ export function Txt({ variant = 'body', color, center, style, children, ...rest 
   );
 }
 
-/** Two people and a heart: the Sambandh Setu mark. */
+/** Two people and a heart: the Sambandh mark. */
 export function LogoMark({ size = 36, color = colors.primary }: { size?: number; color?: string }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48" accessibilityLabel="Sambandh Setu">
+    <Svg width={size} height={size} viewBox="0 0 48 48" accessibilityLabel="Sambandh">
       <Circle cx={16.5} cy={17} r={5.2} fill={color} />
       <Circle cx={31.5} cy={17} r={5.2} fill={color} />
       <Path d="M6 35.5a10.5 10.5 0 0 1 21 0z" fill={color} />
@@ -48,7 +48,7 @@ export function Logo({ tagline = true, size = 36, serif = false }: { tagline?: b
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="header">
       <LogoMark size={size} />
       <View>
-        <Text style={{ fontFamily: serif ? fonts.display : fonts.bold, fontSize: serif ? 20 : 18, color: serif ? colors.navy : colors.primary, lineHeight: 22 }}>Sambandh Setu</Text>
+        <Text style={{ fontFamily: serif ? fonts.display : fonts.bold, fontSize: serif ? 20 : 18, color: serif ? colors.navy : colors.primary, lineHeight: 22 }}>Sambandh</Text>
         {tagline ? <Text style={{ fontFamily: fonts.regular, fontSize: 11, color: colors.muted, marginTop: 1 }}>Find with purpose. Connect with trust.</Text> : null}
       </View>
     </View>

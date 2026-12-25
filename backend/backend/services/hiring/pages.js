@@ -62,7 +62,7 @@ const render = async ({ title, description, canonical, robots = "index, follow",
         `<link rel="canonical" href="${esc(canonical)}">`,
         `<meta name="robots" content="${esc(robots)}" data-ssr="careers">`,
         `<meta property="og:type" content="website">`,
-        `<meta property="og:site_name" content="Sambandh Setu">`,
+        `<meta property="og:site_name" content="Sambandh">`,
         `<meta property="og:title" content="${esc(title)}">`,
         `<meta property="og:description" content="${esc(clip(description, 200))}">`,
         `<meta property="og:url" content="${esc(canonical)}">`,
@@ -70,7 +70,7 @@ const render = async ({ title, description, canonical, robots = "index, follow",
         `<meta name="twitter:card" content="summary">`,
         `<meta name="twitter:title" content="${esc(title)}">`,
         `<meta name="twitter:description" content="${esc(clip(description, 200))}">`,
-        `<link rel="alternate" type="application/rss+xml" title="Open roles at Sambandh Setu" href="${esc(siteUrl())}/careers/feed.xml">`,
+        `<link rel="alternate" type="application/rss+xml" title="Open roles at Sambandh" href="${esc(siteUrl())}/careers/feed.xml">`,
         ld ? `<script type="application/ld+json" data-ssr="careers">${jsonLd(ld)}</script>` : ""
     ].filter(Boolean).join("\n    ");
     const shellBody = `<div id="setu-shell" class="setu-careers-ssr"><div class="setu-shell-inner setu-careers-inner">${body}</div></div>`;
@@ -111,7 +111,7 @@ const send = (res, status, html, maxAge = 300) => {
 
 // ---------------- Pieces ----------------
 
-const BRAND = `<p class="setu-brand"><a href="/" style="color:inherit;text-decoration:none">Sambandh Setu</a> · <a href="/careers">Careers</a></p>`;
+const BRAND = `<p class="setu-brand"><a href="/" style="color:inherit;text-decoration:none">Sambandh</a> · <a href="/careers">Careers</a></p>`;
 const FOOT = `<nav aria-label="Careers" style="margin-top:32px"><a href="/careers/jobs">All open roles</a> · <a href="/careers">Careers home</a> · <a href="/careers/privacy">Candidate privacy notice</a> · <a href="/careers/feed.xml">RSS</a></nav>`;
 const list = (title, items) => (items && items.length ? `<h2>${esc(title)}</h2><ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : "");
 const placeText = (locations) => locations.map((l) => [l.city, l.region, l.countryName].filter(Boolean).join(", ") || l.country).join("; ");
@@ -130,7 +130,7 @@ const departmentsWithRoles = async () => {
     return rows.map((r) => ({ key: r.key, name: r.name, description: r.description, openRoles: Number(r.n) }));
 };
 
-const organisation = () => ({ "@type": "Organization", name: "Sambandh Setu", sameAs: siteUrl(), url: siteUrl(), logo: `${siteUrl()}/favicon.ico` });
+const organisation = () => ({ "@type": "Organization", name: "Sambandh", sameAs: siteUrl(), url: siteUrl(), logo: `${siteUrl()}/favicon.ico` });
 
 /** The JobPosting the API builds, completed with what Google recommends and the page knows. */
 const fullJobPosting = (role, d) => {
@@ -157,7 +157,7 @@ const rolePage = async (req, res) => {
     try { role = await Roles.publicBySlug(req.params.slug); } catch { role = null; }
     if (!role) {
         const html = await render({
-            title: "Role not found · Careers · Sambandh Setu", description: "This role is not listed. It may have closed or been taken down.",
+            title: "Role not found · Careers · Sambandh", description: "This role is not listed. It may have closed or been taken down.",
             canonical: `${siteUrl()}/careers/jobs`, robots: "noindex",
             body: `${BRAND}<h1>This role isn't listed</h1><p>It may have closed or been taken down. Every open role is on the <a href="/careers/jobs">jobs page</a>.</p>${FOOT}`
         });
@@ -187,7 +187,7 @@ ${d.canApply ? `<p style="margin-top:20px"><a href="/careers/roles/${esc(d.slug)
 <p>More roles in <a href="/careers/departments/${esc(String(d.family?.key || "").replace(/_/g, "-"))}">${esc(d.family?.name || "this department")}</a>.</p>
 ${FOOT}`;
     const html = await render({
-        title: `${d.title} · Careers · Sambandh Setu`, description: d.summary, canonical, ld, body,
+        title: `${d.title} · Careers · Sambandh`, description: d.summary, canonical, ld, body,
         robots: d.canApply ? "index, follow" : "noindex, follow"
     });
     send(res, 200, html);
@@ -198,13 +198,13 @@ const jobsPage = async (req, res) => {
     const found = await Roles.searchPublic({ sort: "newest", pageSize: 100 });
     const body = `${BRAND}
 <h1>Open roles</h1>
-<p>${found.total} open ${found.total === 1 ? "role" : "roles"} at Sambandh Setu.</p>
+<p>${found.total} open ${found.total === 1 ? "role" : "roles"} at Sambandh.</p>
 <ul>${found.items.map(roleLine).join("")}</ul>
 ${found.total > found.items.length ? `<p>Showing the newest ${found.items.length}. Search all roles in the app.</p>` : ""}
 ${FOOT}`;
     send(res, 200, await render({
-        title: "Open roles · Careers · Sambandh Setu",
-        description: `Open roles at Sambandh Setu (${found.total}). Search by keyword, and filter by department, team, location, work mode, employment type and level.`,
+        title: "Open roles · Careers · Sambandh",
+        description: `Open roles at Sambandh (${found.total}). Search by keyword, and filter by department, team, location, work mode, employment type and level.`,
         canonical: `${siteUrl()}/careers/jobs`, body
     }));
 };
@@ -214,14 +214,14 @@ const homePage = async (req, res) => {
     const [found, departments] = await Promise.all([Roles.searchPublic({ sort: "newest", pageSize: 6 }), departmentsWithRoles()]);
     const withRoles = departments.filter((d) => d.openRoles > 0);
     const body = `${BRAND}
-<h1>Careers at Sambandh Setu</h1>
+<h1>Careers at Sambandh</h1>
 <p>Help build a respectful, values-based place for people looking for a life partner.</p>
 <h2>Recently published</h2><ul>${found.items.map(roleLine).join("")}</ul>
 <p><a href="/careers/jobs">All ${found.total} open roles</a></p>
 ${withRoles.length ? `<h2>Departments hiring now</h2><ul>${withRoles.map((d) => `<li><a href="/careers/departments/${esc(d.key.replace(/_/g, "-"))}">${esc(d.name)}</a> (${d.openRoles})</li>`).join("")}</ul>` : ""}
 ${FOOT}`;
     send(res, 200, await render({
-        title: "Careers · Sambandh Setu", description: "Open roles at Sambandh Setu, by department. Apply online with a careers account that is separate from your dating profile.",
+        title: "Careers · Sambandh", description: "Open roles at Sambandh, by department. Apply online with a careers account that is separate from your dating profile.",
         canonical: `${siteUrl()}/careers`, body
     }));
 };
@@ -232,7 +232,7 @@ const departmentPage = async (req, res) => {
     const dept = (await departmentsWithRoles()).find((d) => d.key === key);
     if (!dept || !dept.openRoles) {
         return send(res, 404, await render({
-            title: "Department not found · Careers · Sambandh Setu", description: "This department has no open roles right now.",
+            title: "Department not found · Careers · Sambandh", description: "This department has no open roles right now.",
             canonical: `${siteUrl()}/careers/jobs`, robots: "noindex",
             body: `${BRAND}<h1>No open roles here right now</h1><p>See every open role on the <a href="/careers/jobs">jobs page</a>.</p>${FOOT}`
         }));
@@ -245,9 +245,9 @@ const departmentPage = async (req, res) => {
 <ul>${found.items.map(roleLine).join("")}</ul>
 ${FOOT}`;
     send(res, 200, await render({
-        title: `${dept.name} roles · Careers · Sambandh Setu`, description: `${dept.description} ${found.total} open ${found.total === 1 ? "role" : "roles"} at Sambandh Setu.`,
+        title: `${dept.name} roles · Careers · Sambandh`, description: `${dept.description} ${found.total} open ${found.total === 1 ? "role" : "roles"} at Sambandh.`,
         canonical: departmentUrl(key), body,
-        ld: { "@context": "https://schema.org", "@type": "ItemList", name: `${dept.name} roles at Sambandh Setu`,
+        ld: { "@context": "https://schema.org", "@type": "ItemList", name: `${dept.name} roles at Sambandh`,
             itemListElement: found.items.map((r, i) => ({ "@type": "ListItem", position: i + 1, url: `${siteUrl()}/careers/roles/${r.slug}`, name: r.title })) }
     }));
 };
@@ -270,8 +270,8 @@ const rss = async (req, res) => {
     const body = items.map((r) => `<item><title>${xml(r.title)}</title><link>${xml(`${base}/careers/roles/${r.slug}`)}</link><guid isPermaLink="true">${xml(`${base}/careers/roles/${r.slug}`)}</guid>`
         + `<category>${xml(r.family?.name || "")}</category><pubDate>${new Date(r.publishedAt || Date.now()).toUTCString()}</pubDate><description>${xml(r.summary || "")}</description></item>`).join("\n");
     res.set({ "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=0, s-maxage=300" });
-    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Open roles at Sambandh Setu</title><link>${xml(`${base}/careers/jobs`)}</link>`
-        + `<description>Roles Sambandh Setu is hiring for.</description><language>en-in</language>\n${body}\n</channel></rss>\n`);
+    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Open roles at Sambandh</title><link>${xml(`${base}/careers/jobs`)}</link>`
+        + `<description>Roles Sambandh is hiring for.</description><language>en-in</language>\n${body}\n</channel></rss>\n`);
 };
 
 /** /careers/jobs.json: a JSON Feed 1.1 with the structured fields job boards need. */
@@ -280,7 +280,7 @@ const jsonFeed = async (req, res) => {
     const base = siteUrl();
     res.set({ "Content-Type": "application/feed+json; charset=utf-8", "Cache-Control": "public, max-age=0, s-maxage=300" });
     res.send(JSON.stringify({
-        version: "https://jsonfeed.org/version/1.1", title: "Open roles at Sambandh Setu", home_page_url: `${base}/careers/jobs`, feed_url: `${base}/careers/jobs.json`, language: "en-IN",
+        version: "https://jsonfeed.org/version/1.1", title: "Open roles at Sambandh", home_page_url: `${base}/careers/jobs`, feed_url: `${base}/careers/jobs.json`, language: "en-IN",
         items: items.map((r) => ({
             id: r.ref, url: `${base}/careers/roles/${r.slug}`, title: r.title, summary: r.summary, date_published: r.publishedAt, tags: [r.family?.name, r.team].filter(Boolean),
             _sambandh: {

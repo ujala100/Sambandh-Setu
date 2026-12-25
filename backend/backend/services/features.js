@@ -74,7 +74,7 @@ const evaluate = async (user) => {
     return {
         features: out,
         announcement: ann.enabled && ann.config.text ? { text: String(ann.config.text), tone: ann.config.tone || "info" } : null,
-        maintenance: maint.enabled ? { message: maint.config.message || "Sambandh Setu is being updated. You can browse, but changes are paused for a few minutes." } : null,
+        maintenance: maint.enabled ? { message: maint.config.message || "Sambandh is being updated. You can browse, but changes are paused for a few minutes." } : null,
         version: await version()
     };
 };

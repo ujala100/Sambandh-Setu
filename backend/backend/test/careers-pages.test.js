@@ -15,9 +15,9 @@ const { kit, must } = require("./careers-support");
 
 // A stand-in for the exported app page (frontend/public/index.html after `expo export`).
 const shellFile = path.join(os.tmpdir(), `setu-shell-${process.pid}.html`);
-fs.writeFileSync(shellFile, `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>Sambandh Setu</title>
+fs.writeFileSync(shellFile, `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>Sambandh</title>
 <meta name="description" content="Find with purpose. Connect with trust."><script src="/setu-boot.js"></script></head>
-<body><div id="root"><div id="setu-shell"><div class="setu-shell-inner"><p class="setu-brand">Sambandh Setu</p><p class="setu-loading">Loading…</p></div></div></div>
+<body><div id="root"><div id="setu-shell"><div class="setu-shell-inner"><p class="setu-brand">Sambandh</p><p class="setu-loading">Loading…</p></div></div></div>
 <script src="/_expo/static/js/web/index-abc123.js" defer></script></body></html>`);
 process.env.CAREERS_SHELL_FILE = shellFile;
 
@@ -38,7 +38,7 @@ test("an open role's page is the app page with the role in it: title, descriptio
     const r = await page(`/careers/roles/${role.slug}`);
     assert.equal(r.status, 200);
     assert.match(r.type, /text\/html/);
-    assert.match(r.html, /<title>Recommendation Systems Engineer · Careers · Sambandh Setu<\/title>/);
+    assert.match(r.html, /<title>Recommendation Systems Engineer · Careers · Sambandh<\/title>/);
     assert.equal((r.html.match(/<meta name="description"/g) || []).length, 1, "one description");
     assert.match(r.html, new RegExp(`<link rel="canonical" href="https://[^"]+/careers/roles/${role.slug}">`));
     assert.match(r.html, /<meta property="og:title"/);

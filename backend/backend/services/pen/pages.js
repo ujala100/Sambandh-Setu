@@ -26,7 +26,7 @@ const Audience = require("./audience");
 const H = require("../../utils/helpers");
 const { getDb } = require("../../db");
 
-const SITE_NAME = "Sambandh Setu";
+const SITE_NAME = "Sambandh";
 const PAGE_CACHE = "public, max-age=60, s-maxage=60";
 /** The app's own needs (same origin API, bundled fonts, inline styles from react-native-web). */
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'";
@@ -43,7 +43,7 @@ const shortDate = (iso) => (iso ? shortFmt.format(new Date(iso)) : "");
 
 /** Pen's mark, the feather pen (same drawing as the app's FeatherIcon). */
 const feather = (size = 22, label = "") => `<svg class="feather" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"'}><path d="M20.4 3.6c-5.9.3-10.5 3.7-12.2 9.6l-.9 3.1 3.1-.9c5.9-1.7 9.3-6.3 9.6-12.2z"/><path d="M15.2 8.8 3.6 20.4"/><path d="M12.2 11.8h3.9M10.3 13.7h2.9" stroke-width="1.4"/></svg>`;
-/** The Sambandh Setu mark (same drawing as the app's LogoMark). */
+/** The Sambandh mark (same drawing as the app's LogoMark). */
 const LOGO = `<svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="16.5" cy="17" r="5.2" fill="#C14778"/><circle cx="31.5" cy="17" r="5.2" fill="#C14778"/><path d="M6 35.5a10.5 10.5 0 0 1 21 0z" fill="#C14778"/><path d="M21 35.5a10.5 10.5 0 0 1 21 0z" fill="#C14778"/><path d="M24 39.5s-5.6-3.4-5.6-7.1a3 3 0 0 1 5.6-1.4 3 3 0 0 1 5.6 1.4c0 3.7-5.6 7.1-5.6 7.1z" fill="#E5484D" stroke="#FFFFFF" stroke-width="1.4"/></svg>`;
 const SEARCH_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>`;
 
@@ -302,7 +302,7 @@ const home = async (req, res) => {
     send(res, 200, layout({
         req,
         title: `Pen · ${SITE_NAME}`,
-        description: "Poetry, stories, letters and thoughts shared on Pen by members of Sambandh Setu.",
+        description: "Poetry, stories, letters and thoughts shared on Pen by members of Sambandh.",
         canonical,
         robots,
         ld: { "@context": "https://schema.org", "@type": "CollectionPage", name: `Pen · ${SITE_NAME}`, url: `${origin(req)}/pen` },
@@ -325,7 +325,7 @@ const category = async (req, res) => {
     send(res, 200, layout({
         req,
         title: `${cat.label} · Pen · ${SITE_NAME}`,
-        description: `${cat.label} shared on Pen by members of Sambandh Setu.`,
+        description: `${cat.label} shared on Pen by members of Sambandh.`,
         canonical,
         robots,
         ld: indexable ? { "@context": "https://schema.org", "@type": "CollectionPage", name: `${cat.label} · Pen`, url: `${origin(req)}/pen/${cat.key}` } : null,

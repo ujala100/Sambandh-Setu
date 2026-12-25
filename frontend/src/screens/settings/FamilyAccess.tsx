@@ -86,16 +86,16 @@ export function FamilyAccess({ navigation }: any) {
         </Card>
       </View>
       <InfoNote icon="shield-checkmark" text="Only people you trust should have access to your profile. You can remove access anytime." style={{ marginTop: space.lg }} />
-      <ConfirmDialog visible={!!remove} destructive icon="trash-outline" title="Remove Family Member?" message="They will no longer be able to view your profile information or support you on Sambandh Setu." confirmLabel="Remove" onCancel={() => setRemove(null)} onConfirm={doRemove} />
+      <ConfirmDialog visible={!!remove} destructive icon="trash-outline" title="Remove Family Member?" message="They will no longer be able to view your profile information or support you on Sambandh." confirmLabel="Remove" onCancel={() => setRemove(null)} onConfirm={doRemove} />
     </SettingsPage>
   );
 }
 
 async function shareLink(link: string, relationship: string) {
-  const message = `I'd like you to see parts of my Sambandh Setu profile. Open this invitation: ${link}`;
+  const message = `I'd like you to see parts of my Sambandh profile. Open this invitation: ${link}`;
   if (Platform.OS === 'web') {
     const nav: any = globalThis.navigator;
-    if (nav?.share) { try { await nav.share({ title: 'Sambandh Setu family invitation', text: message, url: link }); return; } catch { /* fall back to copy */ } }
+    if (nav?.share) { try { await nav.share({ title: 'Sambandh family invitation', text: message, url: link }); return; } catch { /* fall back to copy */ } }
     await Clipboard.setStringAsync(link);
     return;
   }
@@ -141,7 +141,7 @@ export function FamilyInviteForm({ route, navigation }: any) {
     return (
       <Screen variant="none" title="Invitation Sent" maxWidth={560} centerContent>
         <ResultView tone="blue" icon="paper-plane" title={sent.delivered ? 'Invitation Sent' : 'Invitation Ready'}
-          message={sent.delivered ? "We've emailed a family access invitation." : method === 'phone' ? 'Send this link to their phone by SMS or WhatsApp. SMS from Sambandh Setu is not available yet.' : 'Send this link only to the family member you chose. Anyone who has it can open the invitation.'}
+          message={sent.delivered ? "We've emailed a family access invitation." : method === 'phone' ? 'Send this link to their phone by SMS or WhatsApp. SMS from Sambandh is not available yet.' : 'Send this link only to the family member you chose. Anyone who has it can open the invitation.'}
           primary={{ label: 'Share link', onPress: () => shareLink(sent.link, relationship).then(() => toast.show(Platform.OS === 'web' ? 'Link copied' : 'Shared', 'info'), (e) => toast.show(errorMessage(e), 'error')) }}
           secondary={{ label: 'Done', onPress: () => navigation.navigate('FamilyAccess') }}>
           <Card tone="tint"><Text selectable style={styles.link}>{sent.link}</Text></Card>
@@ -203,7 +203,7 @@ export function FamilyMember({ route, navigation }: any) {
       </Card>
       <SharingSummary perms={current} shares={data?.shares} never={data?.neverShared} />
       <InfoNote text={m.status === 'active' ? 'Changes apply as soon as you save. We record each change with the date.' : 'They have not opened the invitation yet. Changes apply as soon as you save.'} />
-      <ConfirmDialog visible={remove} destructive icon="trash-outline" title="Remove Family Member?" message="They will no longer be able to view your profile information or support you on Sambandh Setu." confirmLabel="Remove"
+      <ConfirmDialog visible={remove} destructive icon="trash-outline" title="Remove Family Member?" message="They will no longer be able to view your profile information or support you on Sambandh." confirmLabel="Remove"
         onCancel={() => setRemove(false)} onConfirm={doRemove} />
     </SettingsPage>
   );

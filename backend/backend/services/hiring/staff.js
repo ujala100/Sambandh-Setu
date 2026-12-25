@@ -52,7 +52,7 @@ const SCOPE_NAMES = {
     all: "All roles and applications", assigned: "Roles they own or are on the hiring team for",
     partner: "Their organisation's roles", panel: "Only the interviews they are on"
 };
-const PLATFORM_ADMIN = "Sambandh Setu admin (platform owner)";
+const PLATFORM_ADMIN = "Sambandh admin (platform owner)";
 /** Statuses in which a role still needs an owner and a hiring team. */
 const CURRENT_ROLE_STATUSES = ["requested", "draft", "in_review", "approved", "open", "paused"];
 
@@ -106,7 +106,7 @@ const viewMembers = async (rows, actor = null) => {
 };
 const memberView = async (id, actor = null) => (await viewMembers([await memberById(id)], actor))[0];
 
-/** The hiring team, including platform admins who reach the console through their Sambandh Setu admin role. */
+/** The hiring team, including platform admins who reach the console through their Sambandh admin role. */
 const listMembers = async (actor, query = {}) => {
     need(actor, "team.manage");
     const where = [];
@@ -152,7 +152,7 @@ const partnerWaiting = (partner) => (partner && partner.status !== "approved"
     : "");
 
 const alreadyOnTeam = (m) => new ApiError(409, "ALREADY_ON_TEAM",
-    m.platform_user_id ? "This person already has hiring access as a Sambandh Setu admin."
+    m.platform_user_id ? "This person already has hiring access as a Sambandh admin."
         : m.status === "invited" ? "This person has already been invited. Send the invitation again instead."
             : m.status === "suspended" ? "This person is on the hiring team but suspended. Reactivate them instead."
                 : "This person is already on the hiring team.",
@@ -167,9 +167,9 @@ const emailInvitation = async (actor, member, partner, url) => {
     try {
         await Mailer.sendEmail({
             to: member.email,
-            subject: "Your invitation to the Sambandh Setu hiring team",
-            text: `${actor.name || "Someone at Sambandh Setu"} invited you to the Sambandh Setu hiring team as ${roleName(member.role)}${partner ? ` for ${partner.name}` : ""}.\n\n` +
-                `Accept the invitation: ${url}\n\nThe link works once and expires in ${INVITE_DAYS} days. To accept it, sign in to a Sambandh Setu careers account ` +
+            subject: "Your invitation to the Sambandh hiring team",
+            text: `${actor.name || "Someone at Sambandh"} invited you to the Sambandh hiring team as ${roleName(member.role)}${partner ? ` for ${partner.name}` : ""}.\n\n` +
+                `Accept the invitation: ${url}\n\nThe link works once and expires in ${INVITE_DAYS} days. To accept it, sign in to a Sambandh careers account ` +
                 "with this email address, or create one.\n\nIf you did not expect this invitation, you can ignore this email."
         });
         return "sent";
@@ -338,7 +338,7 @@ const updateMember = async (actor, id, input = {}) => {
         next.status = "active";
     } else {
         if (b.role !== undefined && b.role !== m.role) {
-            if (platform) throw new ApiError(409, "PLATFORM_ADMIN", "This person's hiring access comes from their Sambandh Setu admin role. Change that role in the admin console instead.");
+            if (platform) throw new ApiError(409, "PLATFORM_ADMIN", "This person's hiring access comes from their Sambandh admin role. Change that role in the admin console instead.");
             if (!HIRING_ROLE_DEFS[b.role]) throw bad("Choose a hiring role", "role");
             if (!grantable(actor).includes(b.role)) throw ApiError.forbidden(`Your hiring role cannot give people the ${roleName(b.role)} role`);
             next.role = b.role;

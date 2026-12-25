@@ -294,7 +294,7 @@ function GettingStartedCard({ hasPreferences, expanded, onToggle, onStart }: {
         onPress={onToggle}
         accessibilityRole="button"
         aria-expanded={expanded}
-        accessibilityLabel={expanded ? 'Hide how Sambandh Setu works' : 'See how Sambandh Setu works'}
+        accessibilityLabel={expanded ? 'Hide how Sambandh works' : 'See how Sambandh works'}
         style={styles.howItWorks}
       >
         <Text style={styles.howItWorksText}>{expanded ? 'Hide how it works' : 'How does it work?'}</Text>

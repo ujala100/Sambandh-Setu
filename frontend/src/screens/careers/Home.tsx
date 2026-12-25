@@ -61,8 +61,8 @@ export function CareersHome({ route, navigation }: any) {
   const [remote, setRemote] = useState(false);
 
   useDocumentMeta({
-    title: 'Careers · Sambandh Setu',
-    description: 'Join the team that builds and runs Sambandh Setu, a relationship and dating platform for adults looking for meaningful, compatible connections. See open roles and how we hire.',
+    title: 'Careers · Sambandh',
+    description: 'Join the team that builds and runs Sambandh, a relationship and dating platform for adults looking for meaningful, compatible connections. See open roles and how we hire.',
     canonical: `${SITE}/careers`,
   });
 
@@ -91,10 +91,10 @@ export function CareersHome({ route, navigation }: any) {
     <View {...anchor('top')} style={styles.band}>
       <View style={[styles.bandInner, { paddingHorizontal: gutter, paddingTop: wide ? 56 : space.xl, paddingBottom: wide ? 48 : space.xl }]}>
         <View style={{ maxWidth: 900, gap: space.md }}>
-          <Text style={styles.eyebrow}>Careers at Sambandh Setu</Text>
-          <Text style={[styles.h1, !wide && { fontSize: 32, lineHeight: 40 }]} accessibilityRole="header">Join the team behind Sambandh Setu</Text>
+          <Text style={styles.eyebrow}>Careers at Sambandh</Text>
+          <Text style={[styles.h1, !wide && { fontSize: 32, lineHeight: 40 }]} accessibilityRole="header">Join the team behind Sambandh</Text>
           <Text style={styles.lead}>
-            Sambandh Setu is a relationship and dating platform for adults looking for meaningful, compatible connections. This is where people join the team that builds and runs it.
+            Sambandh is a relationship and dating platform for adults looking for meaningful, compatible connections. This is where people join the team that builds and runs it.
           </Text>
         </View>
         <View style={[styles.searchPanel, wide && { maxWidth: 860 }]} accessibilityLabel="Search open roles">
@@ -198,7 +198,7 @@ export function CareersHome({ route, navigation }: any) {
 
       {/* What people work on */}
       <View {...anchor('work')}>
-        <Section title="What people here work on" subtitle="The parts of Sambandh Setu the team builds, runs and looks after.">
+        <Section title="What people here work on" subtitle="The parts of Sambandh the team builds, runs and looks after.">
           <View style={styles.grid}>
             {PRODUCT_AREAS.map((a) => (
               <View key={a.title} style={[styles.area, width(cols === 3 ? 2 : cols)]}>

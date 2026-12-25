@@ -39,7 +39,7 @@ function useConnectionMenu(j: JourneyT | null | undefined, navigation: any, relo
   return { menu, dialog };
 }
 
-/** "Your Journey with Rohan" (App active journey page / Web Active Journey). */
+/** "Your Setu journey with Rohan" (App active journey page / Web Active Journey). Setu is the name of the shared stages. */
 export function Journey({ route, navigation }: any) {
   const id = route.params?.connectionId;
   const { wide } = useLayout();
@@ -96,7 +96,7 @@ export function Journey({ route, navigation }: any) {
   ) : null;
 
   return (
-    <Screen title={j ? `Your Journey with ${name}` : 'Your Journey'} variant="center" back="Main" aside={rail} refreshing={refreshing} onRefresh={refresh} maxWidth={760}>
+    <Screen title={j ? `Your Setu journey with ${name}` : 'Your Setu journey'} variant="center" back="Main" aside={rail} refreshing={refreshing} onRefresh={refresh} maxWidth={760}>
       {loading && !j ? <Loading /> : error && !j ? <ErrorState message={error} onRetry={reload} /> : j ? (
         <View style={{ gap: space.lg }}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

@@ -142,7 +142,7 @@ function Claim({ onDone }: { onDone: () => void }) {
     try { await AdminApi.claim(key.trim()); onDone(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   return (
-    <Screen title="Team console" subtitle="For the Sambandh Setu team." back="Main" maxWidth={560}>
+    <Screen title="Team console" subtitle="For the Sambandh team." back="Main" maxWidth={560}>
       <Card>
         <Txt variant="section">Activate super admin access</Txt>
         <Txt variant="body" style={{ marginVertical: 8 }}>Enter the setup key (the ADMIN_API_KEY value in the Vercel project settings). The account you are signed in with becomes the super admin. You can then give team members their own roles, so the key does not need to be shared.</Txt>
@@ -671,7 +671,7 @@ function Features() {
                   {hasText ? (
                     <View style={{ marginTop: space.md }}>
                       {f.configFields.includes('text') ? <TextField label="Banner text" value={d.config.text || ''} onChangeText={(t) => set({ config: { ...d.config, text: t.slice(0, 240) } })} counter={240} placeholder="e.g. Scheduled update tonight at 11 pm." /> : null}
-                      {f.configFields.includes('message') ? <TextField label="Message shown to members" value={d.config.message || ''} onChangeText={(t) => set({ config: { ...d.config, message: t.slice(0, 240) } })} counter={240} placeholder="Sambandh Setu is being updated. You can browse, but changes are paused for a few minutes." /> : null}
+                      {f.configFields.includes('message') ? <TextField label="Message shown to members" value={d.config.message || ''} onChangeText={(t) => set({ config: { ...d.config, message: t.slice(0, 240) } })} counter={240} placeholder="Sambandh is being updated. You can browse, but changes are paused for a few minutes." /> : null}
                       {f.configFields.includes('tone') ? (
                         <View style={[styles.chips, { marginBottom: space.sm }]}>{(['info', 'success', 'warning'] as const).map((t) => <Chip key={t} size="sm" label={t === 'info' ? 'Information' : t === 'success' ? 'Good news' : 'Warning'} selected={(d.config.tone || 'info') === t} onPress={() => set({ config: { ...d.config, tone: t } })} />)}</View>
                       ) : null}

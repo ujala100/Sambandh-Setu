@@ -186,9 +186,9 @@ const GUIDELINES = {
     respect: { title: "Be respectful", text: "Harassment, threats, hate and discrimination are not allowed." },
     money: { title: "No requests for money", text: "Never pressure anyone for money, gifts, investments or financial details." },
     privacy: { title: "Keep it safe", text: "Do not share other people's private information." },
-    adults_only: { title: "Adults only", text: "Sambandh Setu is only for people aged 18 or older." },
+    adults_only: { title: "Adults only", text: "Sambandh is only for people aged 18 or older." },
     content: { title: "Appropriate photos and content", text: "Sexual, violent or hateful photos and content are not allowed." },
-    spam: { title: "No spam or advertising", text: "Do not use Sambandh Setu to advertise, sell or send repeated unwanted messages." },
+    spam: { title: "No spam or advertising", text: "Do not use Sambandh to advertise, sell or send repeated unwanted messages." },
     child_safety: { title: "Protecting children", text: "Sexual content involving anyone under 18 is never allowed." },
     original: { title: "Share your own work", text: "On Pen, publish only work you created or have permission to share, and credit your sources." }
 };

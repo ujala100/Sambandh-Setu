@@ -23,7 +23,7 @@ import { countryName, deviceTimeZone, isNotFound, isTimeZone, useMeta, useResour
 type SetApp = React.Dispatch<React.SetStateAction<CandidateApplication | null>>;
 
 const DOC_KINDS: Record<string, string> = { cv: 'CV', cover_letter: 'Cover letter', portfolio: 'Portfolio' };
-const SAFETY = 'Sambandh Setu never asks applicants to pay for anything, and never asks for ID documents or bank details in a message. If a message asks for any of these, please don\'t reply.';
+const SAFETY = 'Sambandh never asks applicants to pay for anything, and never asks for ID documents or bank details in a message. If a message asks for any of these, please don\'t reply.';
 
 const CLOSED: Record<string, { title: string; text: string; tone: 'success' | 'info' }> = {
   hired: { tone: 'success', title: "You've been hired", text: 'Congratulations, and thank you for applying. The hiring team will contact you about what happens next, such as your start date.' },
@@ -48,7 +48,7 @@ export function CareersApplication() {
   const route = useRoute<any>();
   const id = route.params?.id ? String(route.params.id) : '';
   const { ready, account } = useCareers();
-  useDocumentMeta({ title: 'Your application · Careers · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Your application · Careers · Sambandh', noindex: true });
   const r = useResource(() => Careers.application(id), [id, account?.id], !!account && !!id);
 
   let body: React.ReactNode;
@@ -706,7 +706,7 @@ function Offer({ app, setApp, reload }: { app: CandidateApplication; setApp: Set
           ) : <Text style={careersStyles.body}>{offerOutcome(current, open)}</Text>}
           {current.yourNote ? <Text style={careersStyles.meta}>Your note: {current.yourNote}</Text> : null}
           <Text style={careersStyles.caption}>
-            This is the offer as the hiring team entered it. A formal offer letter or contract, if there is one, comes from them. Sambandh Setu never asks applicants to pay for anything.
+            This is the offer as the hiring team entered it. A formal offer letter or contract, if there is one, comes from them. Sambandh never asks applicants to pay for anything.
           </Text>
         </Panel>
       ) : null}

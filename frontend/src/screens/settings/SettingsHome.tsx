@@ -33,8 +33,8 @@ const GROUPS: { label: string; icon: IconName; items: Item[] }[] = [
   ] },
   { label: 'Support & Legal', icon: 'help-circle-outline', items: [
     { key: 'help', route: 'Help', icon: 'help-circle-outline', tint: 'green', title: 'Help & Support', subtitle: 'FAQs, contact us, and support resources' },
-    { key: 'about', route: 'About', icon: 'information-circle-outline', tint: 'purple', title: 'About Sambandh Setu', subtitle: 'Version, terms, privacy policy' },
-    { key: 'careers', route: 'CareersHome', icon: 'briefcase-outline', tint: 'amber', title: 'Careers at Sambandh', subtitle: 'Open roles on the team that builds Sambandh Setu' },
+    { key: 'about', route: 'About', icon: 'information-circle-outline', tint: 'purple', title: 'About Sambandh', subtitle: 'Version, terms, privacy policy' },
+    { key: 'careers', route: 'CareersHome', icon: 'briefcase-outline', tint: 'amber', title: 'Careers at Sambandh', subtitle: 'Open roles on the team that builds Sambandh' },
   ] },
 ];
 

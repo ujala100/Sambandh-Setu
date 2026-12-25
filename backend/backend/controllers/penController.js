@@ -1,6 +1,6 @@
 /**
  * Pen API (mounted at /api/pen). Reading works signed out for public work; everything else needs a
- * member who may use Sambandh Setu (18+, onboarded). See services/pen/* for the rules.
+ * member who may use Sambandh (18+, onboarded). See services/pen/* for the rules.
  */
 const { getDb, nowIso } = require("../db");
 const ApiError = require("../utils/ApiError");

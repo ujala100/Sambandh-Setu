@@ -23,7 +23,7 @@ const STEP_SECONDS = 30;
 const DIGITS = 6;
 const WINDOW = 1;
 const RECOVERY_CODES = 10;
-const ISSUER = "Sambandh Setu";
+const ISSUER = "Sambandh";
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 const base32Encode = (buf) => {

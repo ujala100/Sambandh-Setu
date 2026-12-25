@@ -28,7 +28,7 @@ const ARTICLE_LIST = {
   // ---------- AI & Privacy ----------
   'ai-data-usage': {
     title: 'Data Usage & Privacy',
-    subtitle: 'How Setu Guide and Sambandh Setu use your information.',
+    subtitle: 'How Setu Guide and Sambandh use your information.',
     icon: 'shield-checkmark-outline', tint: 'blue', updated: UPDATED,
     sections: [
       { body: 'Setu Guide is an AI assistant. It helps with conversation ideas, understanding each stage of the journey and next steps. Its replies are suggestions, not facts or advice, and it never makes decisions or sends messages for you.' },
@@ -42,7 +42,7 @@ const ARTICLE_LIST = {
     icon: 'git-network-outline', tint: 'purple', updated: UPDATED,
     sections: [
       { heading: 'What you type', body: 'Your message to Setu Guide is used to answer you. It is checked first for signs that someone may be in danger or distress, so that helpline numbers can be shown.' },
-      { heading: 'Where replies come from', body: 'Your message, and only the information you allow below, is sent to the Setu Guide service. That service uses an AI model, which may be run by an outside provider, to write the reply. If the service is not available, a simpler responder built into Sambandh Setu answers instead.' },
+      { heading: 'Where replies come from', body: 'Your message, and only the information you allow below, is sent to the Setu Guide service. That service uses an AI model, which may be run by an outside provider, to write the reply. If the service is not available, a simpler responder built into Sambandh answers instead.' },
       { heading: 'Your journey stage', body: 'When you ask about a connection, Setu Guide uses the current stage of that journey (for example "Understand") so suggestions fit where you are.' },
       { heading: 'Information you allow', bullets: ['Profile information: interests, values and languages, only if "Profile information" is on.', 'Partner preferences: only if "Partner preferences" is on.', 'About the other person: only their first name and the interests already shown on their profile.'] },
       { heading: 'History', body: 'If "Save conversation history" is on, your conversations are kept so you can read them again. In Settings > AI & Privacy > History retention you choose whether they are kept until you delete them, or for 30 or 90 days, after which older messages are deleted automatically. You can delete one conversation or all of them at any time from Settings > Setu Guide > AI conversation history.' },
@@ -108,11 +108,11 @@ const ARTICLE_LIST = {
   // ---------- Verification ----------
   'about-verification': {
     title: 'About verification',
-    subtitle: 'What verification on Sambandh Setu checks, and what it doesn\'t.',
+    subtitle: 'What verification on Sambandh checks, and what it doesn\'t.',
     icon: 'shield-checkmark-outline', tint: 'green', updated: UPDATED,
     sections: [
       { heading: 'What verification is', body: 'Verification is optional. You can ask us to verify your identity, your work or education, or another detail by uploading one or two photos of a document, such as a passport, an employment letter or a degree certificate.' },
-      { heading: 'How a request is checked', bullets: ['Before you submit, you confirm that our team may review the documents.', 'A member of the Sambandh Setu team looks at the photos and the details you entered. They mark the request as verified, or tell you what to fix.', 'Nothing is approved automatically. A request stays in review until a person decides.', 'We don\'t check documents with the organisation that issued them or with any government database, and we don\'t use face recognition.', 'You get a notification when there is a decision.'] },
+      { heading: 'How a request is checked', bullets: ['Before you submit, you confirm that our team may review the documents.', 'A member of the Sambandh team looks at the photos and the details you entered. They mark the request as verified, or tell you what to fix.', 'Nothing is approved automatically. A request stays in review until a person decides.', 'We don\'t check documents with the organisation that issued them or with any government database, and we don\'t use face recognition.', 'You get a notification when there is a decision.'] },
       { heading: 'What other members see', bullets: ['When your identity is verified, other members see a Verified badge on your profile.', 'Work, education and other verifications are not shown to other members.', 'Your documents and the details on them are never shown to other members.'] },
       { heading: 'What verification does not mean', bullets: ['A Verified badge means our team looked at a document and it appeared to match the details given. It does not guarantee who someone is, or their character, intentions or safety.', 'Always use your own judgement and follow the safety guidance.'] },
       { heading: 'What we keep, and for how long', bullets: ['Document photos are used only to review your request. Only team members whose role allows it can open them, and each time they do it is recorded.', 'The photos are deleted as soon as a decision is made. If a request has not been reviewed 30 days after you upload it, its photos are deleted and the request expires, so you can submit again.', 'We keep the type of check, the document type, the details you typed (such as your name, date of birth and the last 4 digits of the ID number), the outcome, the reviewer\'s note and the dates until you delete your account. The Verification screen in Settings shows what is kept for each request.', 'You can withdraw a request that is not verified yet. This deletes it, including its photos.', 'When you delete your account, everything is deleted.'] },
@@ -122,18 +122,18 @@ const ARTICLE_LIST = {
   // ---------- Help & Safety ----------
   'community-guidelines': {
     title: 'Community Guidelines',
-    subtitle: 'The rules everyone on Sambandh Setu agrees to follow.',
+    subtitle: 'The rules everyone on Sambandh agrees to follow.',
     icon: 'people-outline', tint: 'blue', updated: UPDATED,
     sections: [
-      { body: 'Sambandh Setu is for adults looking for a serious relationship. These guidelines apply to profiles, photos, messages and anything else you share here. When our team acts on a report, the notification names the guideline that was broken.' },
+      { body: 'Sambandh is for adults looking for a serious relationship. These guidelines apply to profiles, photos, messages and anything else you share here. When our team acts on a report, the notification names the guideline that was broken.' },
       // Headings match the guideline titles our team cites in decisions (backend services/safety.js GUIDELINES).
-      { heading: 'Adults only', bullets: ['Sambandh Setu is only for people aged 18 or older.', 'If you think someone is under 18, report them and choose "Someone under 18".'] },
+      { heading: 'Adults only', bullets: ['Sambandh is only for people aged 18 or older.', 'If you think someone is under 18, report them and choose "Someone under 18".'] },
       { heading: 'Be genuine', bullets: ['Use your real name, age and recent photos of yourself.', 'Be clear about what you are looking for.', 'One account per person.'] },
       { heading: 'Be respectful', bullets: ['Harassment, threats, hate and discrimination are not allowed.', 'Respect a "no", a pause or a closed connection.'] },
       { heading: 'No requests for money', bullets: ['Never pressure anyone for money, gifts, investments or financial details.', 'Don\'t ask anyone for bank, card or UPI details.'] },
       { heading: 'Keep it safe', bullets: ['Do not share other people\'s private information.', 'Report suspicious behaviour from the person\'s profile or the chat menu.', 'Meet in public places and tell someone you trust.'] },
       { heading: 'Appropriate photos and content', bullets: ['Sexual, violent or hateful photos and content are not allowed.', 'Profile photos should show you, not someone else, a celebrity or a picture.', 'Don\'t put phone numbers, links or other contact details in photos.'] },
-      { heading: 'No spam or advertising', bullets: ['Do not use Sambandh Setu to advertise, sell or send repeated unwanted messages.'] },
+      { heading: 'No spam or advertising', bullets: ['Do not use Sambandh to advertise, sell or send repeated unwanted messages.'] },
       { heading: 'Protecting children', bullets: ['Sexual content involving anyone under 18 is never allowed. Report it and choose "Sexual content involving a minor".'] },
       { heading: 'What happens if the guidelines are broken', bullets: ['Reports go to our team\'s review queue. The most serious, such as threats or someone under 18, come first.', 'A person on our team decides what to do. Automatic checks can sort the queue, but they never warn, remove or suspend anyone on their own.', 'Depending on what happened, we may send a warning, remove a photo or other content, suspend an account or close it.', 'If we act on your account or content, we tell you which guideline it broke, and you can ask us to review the decision.', 'When we close a report you made, we tell you whether we took action. We don\'t tell the other person who reported them.'] },
     ],
@@ -144,7 +144,7 @@ const ARTICLE_LIST = {
     subtitle: 'Meeting people, spotting scams and getting help.',
     icon: 'shield-outline', tint: 'red', updated: UPDATED,
     sections: [
-      { heading: 'Before you meet', bullets: ['Get to know each other on Sambandh Setu first. A video call can help.', 'Meet in a public place, and tell a friend or family member where you will be.', 'Arrange your own travel, and leave if you feel uncomfortable.'] },
+      { heading: 'Before you meet', bullets: ['Get to know each other on Sambandh first. A video call can help.', 'Meet in a public place, and tell a friend or family member where you will be.', 'Arrange your own travel, and leave if you feel uncomfortable.'] },
       { heading: 'Money requests', bullets: ['Never send money, gift cards or crypto, or share bank, card or UPI details, with someone you haven\'t met in person, whatever the reason.', 'Be careful if someone pushes you to move to another app quickly or sends links early on.', 'Our team never messages you in a chat. Replies from our team appear in your notifications.'] },
       { heading: 'Reporting and blocking', bullets: ['Open the person\'s profile or the chat menu and choose Report or Block. You can also go to Settings > Help & Support > Report & Safety.', 'Blocking hides you from each other straight away.', 'Reports go to our team\'s review queue, with the most serious first. A person decides what happens.', 'If you report someone as under 18, their profile is hidden from people they aren\'t connected with until a moderator reviews the report.', 'When your report is closed, you get a notification saying whether we took action.'] },
       { heading: 'In an emergency', body: 'If you or someone else is in danger, call 112. Our team cannot respond to emergencies. Helplines in India lists more numbers.' },
@@ -154,7 +154,7 @@ const ARTICLE_LIST = {
   'safety-meeting': {
     title: 'Meeting someone safely',
     icon: 'cafe-outline', tint: 'amber',
-    sections: [{ bullets: ['Get to know each other on Sambandh Setu before meeting.', 'Meet in a public place during the day.', 'Tell a friend or family member where you will be.', 'Arrange your own travel.', 'Leave if you feel uncomfortable. You never owe anyone an explanation.'] }],
+    sections: [{ bullets: ['Get to know each other on Sambandh before meeting.', 'Meet in a public place during the day.', 'Tell a friend or family member where you will be.', 'Arrange your own travel.', 'Leave if you feel uncomfortable. You never owe anyone an explanation.'] }],
     related: ['safety', 'safety-helplines'],
   },
   'safety-scams': {
@@ -182,7 +182,7 @@ const ARTICLE_LIST = {
   // ---------- Help ----------
   support: {
     title: 'Contact support',
-    subtitle: 'How to get help from the Sambandh Setu team.',
+    subtitle: 'How to get help from the Sambandh team.',
     icon: 'chatbubbles-outline', tint: 'blue', updated: UPDATED,
     sections: [
       { heading: 'Send us a message', bullets: ['When you are logged in, go to Settings > Help & Support > Contact Support. If something isn\'t working, choose Report a Problem.', 'Choose a category and describe what you need. You get a reference number when you send it.', 'Replies from our team appear in your notifications in the app. We don\'t reply by email.', 'To see replies, keep In-app notifications and Safety & verification switched on in Settings > Notifications.'] },
@@ -207,11 +207,11 @@ const ARTICLE_LIST = {
   },
   // ---------- Legal / company ----------
   about: {
-    title: 'About Sambandh Setu',
+    title: 'About Sambandh',
     subtitle: 'Find with purpose. Connect with trust.',
     icon: 'information-circle-outline', tint: 'blue', updated: UPDATED,
     sections: [
-      { body: 'Sambandh Setu is a relationship platform for adults (18 and over) who are looking for a serious, long-term relationship. It helps you think about what matters to you, find people who share your values, and get to know each other at a pace you both agree on.' },
+      { body: 'Sambandh is a relationship platform for adults (18 and over) who are looking for a serious, long-term relationship. It helps you think about what matters to you, find people who share your values, and get to know each other at a pace you both agree on.' },
       { heading: 'How it works', bullets: ['Create a profile and choose what other members can see.', 'Discover people and send interest. You can chat only after you have both accepted the connection.', 'Move through an eight-stage journey together. A stage is complete only when you both complete it.', 'Reflect privately. Each answer stays private unless you choose to share it.', 'Involve family if you want to, by sharing selected information through Family Access.', 'Ask Setu Guide, an AI assistant, for conversation ideas. It suggests; you decide.'] },
       { heading: 'What we don\'t do', bullets: ['We don\'t show ads or sell your data.', 'We don\'t give compatibility scores or predict whether a relationship will work.', 'We don\'t make decisions for you.'] },
     ],
@@ -222,7 +222,7 @@ const ARTICLE_LIST = {
     subtitle: 'What we collect, why, who can see it and the choices you have.',
     icon: 'document-text-outline', tint: 'slate', updated: UPDATED,
     sections: [
-      { body: 'This policy explains how Sambandh Setu handles your information on the website and in the Android and iOS apps.' },
+      { body: 'This policy explains how Sambandh handles your information on the website and in the Android and iOS apps.' },
       { heading: 'What we collect', bullets: [
         'Account details: your name, email address, optional mobile number and password. Passwords are stored only as salted hashes.',
         'Profile details you add: date of birth, gender, marital status, the city you live in, height, languages, education, profession, income if you add it, photos, introduction, interests, values, lifestyle, communication style, family background (which can include religion and community) and partner preferences.',
@@ -248,7 +248,7 @@ const ARTICLE_LIST = {
         'Your connections: your messages to them and the Reflect answers you choose to share.',
         'Family members you invite: only what you choose to share with them. Anyone who has an invitation link can see what you shared through it, so send it only to that person.',
         'Our team: what each person\'s role needs, for example verification documents or reported content. Opening verification documents and report screenshots is recorded.',
-        'Service providers we use to host Sambandh Setu, send emails and run the AI model behind Setu Guide.',
+        'Service providers we use to host Sambandh, send emails and run the AI model behind Setu Guide.',
         'We don\'t sell your data and we don\'t show ads.',
       ] },
       { heading: 'How long we keep it', bullets: [
@@ -267,7 +267,7 @@ const ARTICLE_LIST = {
         'Delete your account from Settings > Account > Manage Account > Delete account.',
         'Choose what Setu Guide can use in Settings > Setu Guide.',
       ] },
-      { heading: 'Adults only', body: 'Sambandh Setu is only for people aged 18 or older. You can\'t finish creating a profile without a date of birth that shows you are 18 or over. If you think a member is under 18, please report them.' },
+      { heading: 'Adults only', body: 'Sambandh is only for people aged 18 or older. You can\'t finish creating a profile without a date of birth that shows you are 18 or over. If you think a member is under 18, please report them.' },
       { heading: 'How we protect your information', bullets: ['Traffic between the app and our servers is encrypted (HTTPS).', 'Passwords and one-time codes are stored only as hashes.', 'Photos are delivered through links that expire.', 'What our team can see depends on each person\'s role.'] },
       { body: 'No online service can rule out every risk. If you think someone else has used your account, change your password, log out of all devices from Settings > Password & Security, and contact support.' },
       { heading: 'Contact', body: 'For any privacy question or request, use Settings > Help & Support > Contact Support. Replies appear in your notifications in the app.' },
@@ -277,11 +277,11 @@ const ARTICLE_LIST = {
   },
   terms: {
     title: 'Terms of Service',
-    subtitle: 'The rules for using Sambandh Setu.',
+    subtitle: 'The rules for using Sambandh.',
     icon: 'document-text-outline', tint: 'slate', updated: UPDATED,
     sections: [
-      { body: 'These terms apply when you use Sambandh Setu on the website or in the Android and iOS apps. By creating an account you agree to them and to the Privacy Policy.' },
-      { heading: 'Who can use Sambandh Setu', bullets: ['You must be 18 or older.', 'Use your real identity and keep only one account.', 'Sambandh Setu is for people looking for a serious relationship. Don\'t use it for business, advertising or selling.'] },
+      { body: 'These terms apply when you use Sambandh on the website or in the Android and iOS apps. By creating an account you agree to them and to the Privacy Policy.' },
+      { heading: 'Who can use Sambandh', bullets: ['You must be 18 or older.', 'Use your real identity and keep only one account.', 'Sambandh is for people looking for a serious relationship. Don\'t use it for business, advertising or selling.'] },
       { heading: 'Your account', bullets: ['Keep your password private. Our team will never ask for it.', 'You can log out of all devices from Settings > Password & Security.', 'If you think someone else has used your account, change your password and contact support.'] },
       { heading: 'What you share', bullets: ['You are responsible for what you post and send. Only share information and photos you have the right to share.', 'We show your profile to other members only as your privacy settings allow.', 'Follow the Community Guidelines in everything you share.'] },
       { heading: 'What is not allowed', bullets: ['Asking anyone for money, gifts, investments or financial details.', 'Harassment, threats, hate or discrimination.', 'Sexual content involving anyone under 18.', 'Fake profiles, impersonation, spam or advertising.', 'Collecting other members\' information, or trying to get around blocks, limits or security features.'] },
@@ -360,7 +360,7 @@ export const SAFETY_RESOURCES = [
 ] as const;
 
 export const FAQS = [
-  { q: 'How does Sambandh Setu work?', a: 'Create your profile, discover people who share your values, and send respectful interest. When both of you agree, you are connected and can chat and move through the eight Setu stages together, at your own pace.' },
+  { q: 'How does Sambandh work?', a: 'Create your profile, discover people who share your values, and send respectful interest. When both of you agree, you are connected and can chat and move through the eight Setu stages together, at your own pace.' },
   { q: 'Who can see my profile?', a: 'You choose. In Settings > Privacy & Visibility you can show your profile to everyone, only to people matching your preferences, or only to people you are connected with. You can also hide your profile temporarily.' },
   { q: 'What is the Setu journey?', a: 'Eight stages: Connect, Understand, Reflect, Discuss, Agree, Family, Reflect Again and Decision. A stage is complete only when both people complete it, so nobody is rushed ahead.' },
   { q: 'Are my Reflect answers private?', a: 'Yes. Each answer is private by default. For each one you choose to keep it private, share it, or decide later. Shared answers become visible only after you finish the stage.' },

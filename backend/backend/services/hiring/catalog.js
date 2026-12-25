@@ -123,8 +123,8 @@ const OFFER_DECLINED_REASONS = [
 ];
 
 const SOURCES = [
-    { key: "careers_page", name: "Sambandh Setu careers page" },
-    { key: "referral", name: "Someone at Sambandh Setu" },
+    { key: "careers_page", name: "Sambandh careers page" },
+    { key: "referral", name: "Someone at Sambandh" },
     { key: "partner", name: "A hiring partner or university" },
     { key: "job_board", name: "Job board" },
     { key: "social", name: "Social media" },

@@ -100,7 +100,7 @@ app.get(/^\/indexnow\/([A-Za-z0-9-]{8,128})\.txt$/, Seo.indexNowKey);
 app.get("/.well-known/assetlinks.json", penPages.assetLinks);
 app.get("/.well-known/apple-app-site-association", penPages.appleAssociation);
 
-app.get("/", (req, res) => res.json({ data: { name: "Sambandh Setu API", docs: "/api/health" } }));
+app.get("/", (req, res) => res.json({ data: { name: "Sambandh API", docs: "/api/health" } }));
 
 app.use(notFoundHandler);
 app.use((error, req, res, next) => {

@@ -88,7 +88,7 @@ const AUDIENCES = [
     ["mutual_connections", "Mutual connections", "Members you are connected with on Pen."],
     ["mutual_matches", "Mutual matches", "People you are connected with in Connections."],
     ["verified", "Verified members", "Members whose identity our team has checked."],
-    ["members", "Registered members", "Anyone signed in to Sambandh Setu."],
+    ["members", "Registered members", "Anyone signed in to Sambandh."],
     ["public", "Public", "Anyone with the link, signed in or not. Not offered to search engines."],
     ["public_indexed", "Public and eligible for search indexing", "Anyone, and search engines may list it."]
 ];

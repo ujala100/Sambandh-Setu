@@ -52,7 +52,7 @@ export function UpdateBanner() {
   if (!newer) return null;
   return (
     <View style={styles.bar} accessibilityLiveRegion="polite">
-      <Text style={styles.text}>A new version of Sambandh Setu is ready.</Text>
+      <Text style={styles.text}>A new version of Sambandh is ready.</Text>
       <Pressable
         onPress={() => window.location.reload()}
         accessibilityRole="button"

@@ -258,7 +258,7 @@ const composeEmail = (name, sections) => {
     const subject = total === 1 ? "A new role matches your job alert" : `${total} new roles match your job alerts`;
     const hello = name ? `Hello ${String(name).split(/\s+/)[0]},` : "Hello,";
     const text = [
-        hello, "", "These roles at Sambandh Setu were published since we last wrote, and match a search you saved.", "",
+        hello, "", "These roles at Sambandh were published since we last wrote, and match a search you saved.", "",
         ...sections.flatMap((s) => [
             `${s.alert.name}${s.total > s.items.length ? ` (${s.items.length} of ${s.total} shown)` : ""}`,
             ...s.items.flatMap((r) => [`- ${r.title}`, `  ${roleLine(r)}`, `  ${roleUrl(r)}`]),
@@ -266,15 +266,15 @@ const composeEmail = (name, sections) => {
             `Stop emails for this alert: ${stopLink(s.alert.id)}`, ""
         ]),
         `Manage your alerts: ${siteUrl()}/careers/me/alerts`, "",
-        "You get this email because you saved a job alert in your Sambandh Setu careers account. Sambandh Setu never asks applicants for money, ID documents or bank details."
+        "You get this email because you saved a job alert in your Sambandh careers account. Sambandh never asks applicants for money, ID documents or bank details."
     ].join("\n");
     const link = (href, label) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
     const html = [
-        `<p>${escapeHtml(hello)}</p><p>These roles at Sambandh Setu were published since we last wrote, and match a search you saved.</p>`,
+        `<p>${escapeHtml(hello)}</p><p>These roles at Sambandh were published since we last wrote, and match a search you saved.</p>`,
         ...sections.map((s) => `<h3 style="margin:20px 0 6px">${escapeHtml(s.alert.name)}</h3><ul style="padding-left:18px">${s.items.map((r) => `<li style="margin-bottom:8px">${link(roleUrl(r), r.title)}<br><span style="color:#555">${escapeHtml(roleLine(r))}</span></li>`).join("")}</ul>`
             + `<p>${link(searchLink(H.parseJson(s.alert.filters, {})), s.total > s.items.length ? `See all ${s.total} new roles for this search` : "See all roles for this search")} · ${link(stopLink(s.alert.id), "Stop emails for this alert")}</p>`),
         `<p>${link(`${siteUrl()}/careers/me/alerts`, "Manage your alerts")}</p>`,
-        `<p style="color:#555;font-size:13px">You get this email because you saved a job alert in your Sambandh Setu careers account. Sambandh Setu never asks applicants for money, ID documents or bank details.</p>`
+        `<p style="color:#555;font-size:13px">You get this email because you saved a job alert in your Sambandh careers account. Sambandh never asks applicants for money, ID documents or bank details.</p>`
     ].join("");
     return { subject, text, html };
 };

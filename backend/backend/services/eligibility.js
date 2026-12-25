@@ -49,15 +49,15 @@ const checkDateOfBirth = (value) => {
     if (!isRealDate(dob)) throw ApiError.badRequest("Enter your date of birth as DD/MM/YYYY", field);
     const age = ageToday(dob);
     if (age === null) throw ApiError.badRequest("Please check your date of birth", field);
-    if (age < ADULT_AGE) throw ApiError.badRequest("You must be at least 18 years old to use Sambandh Setu", field);
+    if (age < ADULT_AGE) throw ApiError.badRequest("You must be at least 18 years old to use Sambandh", field);
     if (age > OLDEST_AGE) throw ApiError.badRequest("Please check your date of birth", field);
     return dob;
 };
 
 const BLOCKS = {
     EMAIL_VERIFICATION_REQUIRED: "Please confirm your email address first.",
-    ONBOARDING_REQUIRED: "Please finish setting up your profile first. Sambandh Setu is for adults aged 18 and over, so we ask for your date of birth.",
-    AGE_REQUIREMENT: "Sambandh Setu is only for adults aged 18 and over."
+    ONBOARDING_REQUIRED: "Please finish setting up your profile first. Sambandh is for adults aged 18 and over, so we ask for your date of birth.",
+    AGE_REQUIREMENT: "Sambandh is only for adults aged 18 and over."
 };
 
 /**

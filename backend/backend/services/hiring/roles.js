@@ -646,7 +646,7 @@ const saveTeam = async (actor, id, value) => {
     await getDb().transaction(async (tx) => {
         const existing = await tx.prepare("SELECT t.member_id, t.duty, m.partner_id FROM job_role_team t JOIN hiring_members m ON m.id = t.member_id WHERE t.role_id = ?").all(role.id);
         for (const e of existing) {
-            // A partner manages its own people; colleagues at Sambandh Setu stay on the team.
+            // A partner manages its own people; colleagues at Sambandh stay on the team.
             if (actor.role === "partner" && e.partner_id !== actor.partnerId) { wanted.delete(`${e.member_id}:${e.duty}`); continue; }
             if (!wanted.has(`${e.member_id}:${e.duty}`)) await tx.prepare("DELETE FROM job_role_team WHERE role_id = ? AND member_id = ? AND duty = ?").run(role.id, e.member_id, e.duty);
         }
@@ -1046,10 +1046,10 @@ const jobPosting = (role, d) => {
     return {
         "@context": "https://schema.org", "@type": "JobPosting", title: d.title,
         description: `<p>${escapeHtml(d.summary)}</p>${section("Responsibilities", d.responsibilities)}${section("Essential qualifications", d.requirements)}${section("Preferred qualifications", d.preferred)}`,
-        identifier: { "@type": "PropertyValue", name: "Sambandh Setu", value: d.ref },
+        identifier: { "@type": "PropertyValue", name: "Sambandh", value: d.ref },
         datePosted: String(role.published_at || "").slice(0, 10), validThrough: `${role.deadline}T23:59:59Z`,
         employmentType: C.EMPLOYMENT_TYPES.find((t) => t.key === role.employment_type)?.schema || "OTHER",
-        hiringOrganization: { "@type": "Organization", name: d.partner?.name || "Sambandh Setu" }, directApply: true,
+        hiringOrganization: { "@type": "Organization", name: d.partner?.name || "Sambandh" }, directApply: true,
         ...(role.work_mode === "remote"
             ? { jobLocationType: "TELECOMMUTE", ...(places.length ? { applicantLocationRequirements: places.map((l) => ({ "@type": "Country", name: l.countryName })) } : {}) }
             : { jobLocation: places.map((l) => ({ "@type": "Place", address: { "@type": "PostalAddress", addressLocality: l.city || undefined, addressRegion: l.region || undefined, addressCountry: l.country } })) }),

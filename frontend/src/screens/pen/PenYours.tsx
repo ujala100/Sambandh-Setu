@@ -407,7 +407,7 @@ function SettingsBody({ navigation }: any) {
         }} />
       </Sheet>
       <Sheet visible={!!consent} onClose={() => setConsent(null)} title="Public by default?" maxWidth={480}>
-        <Text style={[penStyles.body, { marginBottom: space.md }]}>Public work can be read by anyone with the link, signed in or not, including people who do not use Sambandh Setu. Your pen name and handle are shown; nothing from your dating profile is.</Text>
+        <Text style={[penStyles.body, { marginBottom: space.md }]}>Public work can be read by anyone with the link, signed in or not, including people who do not use Sambandh. Your pen name and handle are shown; nothing from your dating profile is.</Text>
         <Button title="I understand, make it my default" loading={busy === 'aud'} onPress={async () => { const v = consent; setConsent(null); await save('aud', { defaultAudience: v, publicConsent: true }, 'Default audience saved'); }} />
       </Sheet>
     </View>

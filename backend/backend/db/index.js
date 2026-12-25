@@ -1,5 +1,5 @@
 /**
- * Database access for Sambandh Setu.
+ * Database access for Sambandh.
  *
  * One small adapter with the same API over two engines:
  *   - PostgreSQL (Neon / any Postgres) when DATABASE_URL is a postgres:// URL. Used in production.

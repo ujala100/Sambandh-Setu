@@ -43,7 +43,7 @@ const auditCount = async (action) => Number((await getDb().prepare("SELECT COUNT
 const ROW = {
     external_id: "", title: "", family: "engineering", team: "Backend", level: "mid", employment_type: "full_time", work_mode: "hybrid",
     locations: "IN:Pune:Maharashtra", region: "South Asia", language: "en",
-    summary: "Build and run the data services behind Sambandh Setu, with care for reliability and the privacy of members.",
+    summary: "Build and run the data services behind Sambandh, with care for reliability and the privacy of members.",
     responsibilities: "Design data pipelines | Review code with the team | Improve monitoring and alerts",
     requirements: "Three years of data engineering | Working knowledge of SQL",
     outcomes: "Reliable daily reports for the hiring team", preferred: "Experience with PostgreSQL",

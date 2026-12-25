@@ -18,7 +18,7 @@ export function Help({ navigation }: any) {
       </Card>
       <Group label="Safety" style={{ marginTop: space.xl }}>
         <ListRow icon="shield-checkmark-outline" tint="red" title="Safety Resources" subtitle="Meeting safely, scams, helplines" onPress={() => navigation.navigate('SafetyResources')} />
-        <ListRow icon="people-outline" tint="purple" title="Community Guidelines" subtitle="How we keep Sambandh Setu respectful" onPress={() => navigation.navigate('Info', { slug: 'community-guidelines' })} />
+        <ListRow icon="people-outline" tint="purple" title="Community Guidelines" subtitle="How we keep Sambandh respectful" onPress={() => navigation.navigate('Info', { slug: 'community-guidelines' })} />
         <ListRow icon="flag-outline" tint="amber" title="Report & Safety" subtitle="Report a user or content" onPress={() => navigation.navigate('ReportSafety')} last />
       </Group>
     </SettingsPage>
@@ -56,7 +56,7 @@ export function FAQDetail({ route, navigation }: any) {
   );
 }
 
-// Sambandh Setu has no payments, so "Payments & Billing" (still accepted by the API) is not offered.
+// Sambandh has no payments, so "Payments & Billing" (still accepted by the API) is not offered.
 const SUPPORT = ['Account & Login', 'Profile & Verification', 'Connections & Chat', 'Setu Guide', 'Privacy & Safety', 'Other'];
 const PROBLEMS = ["Something isn't working", 'App is slow or crashing', 'Problem with my profile', 'Problem with chat or connections', 'Problem with verification', 'Other'];
 
@@ -106,9 +106,9 @@ export function SafetyResources({ navigation }: any) {
 export function About({ navigation }: any) {
   const version = Constants.expoConfig?.version || '1.0.0';
   return (
-    <SettingsPage active="about" title="About Sambandh Setu" subtitle="Find with purpose. Connect with trust.">
+    <SettingsPage active="about" title="About Sambandh" subtitle="Find with purpose. Connect with trust.">
       <Card style={{ marginBottom: space.lg }}>
-        <Text style={styles.a}>Sambandh Setu is a relationship platform for people who are ready for meaningful, value-aligned connections, with an eight-stage journey you move through together, private reflection, optional family involvement and a guide that suggests but never decides.</Text>
+        <Text style={styles.a}>Sambandh is a relationship platform for people who are ready for meaningful, value-aligned connections, with an eight-stage journey you move through together, private reflection, optional family involvement and a guide that suggests but never decides.</Text>
         <Text style={[styles.small, { marginTop: 10 }]}>Version {version}</Text>
       </Card>
       <Card padded={false}>

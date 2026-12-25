@@ -92,7 +92,7 @@ const sitemap = async (req, res) => {
 
 // ---------------- Careers accounts ----------------
 
-const REGISTERED = "If this email address is new to Sambandh Setu Careers, your account is ready: sign in with your email address and password. If you already have a careers account, sign in or reset your password.";
+const REGISTERED = "If this email address is new to Sambandh Careers, your account is ready: sign in with your email address and password. If you already have a careers account, sign in or reset your password.";
 
 /**
  * Creates a careers account. Always answers 202 with the same message, whether the address was new or
@@ -120,8 +120,8 @@ const register = async (req, res) => {
                 await issueOtp({ subject: created.id, purpose: "careers_verify", target: email });
             } else {
                 await Mailer.sendEmail({
-                    to: email, subject: "Your Sambandh Setu careers account",
-                    text: "Someone tried to create a Sambandh Setu careers account with this email address. You already have one: sign in, or reset your password if you have forgotten it.\n\nIf this was not you, you can ignore this email."
+                    to: email, subject: "Your Sambandh careers account",
+                    text: "Someone tried to create a Sambandh careers account with this email address. You already have one: sign in, or reset your password if you have forgotten it.\n\nIf this was not you, you can ignore this email."
                 });
             }
         } catch { /* same answer */ }

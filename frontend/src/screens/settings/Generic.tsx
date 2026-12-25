@@ -26,7 +26,7 @@ export const OPTION_SCREENS: Record<string, OptionDef> = {
   whoCanSeeProfile: {
     title: 'Who can see my profile?', subtitle: 'Choose who can view your profile in Discover.', path: 'privacy.whoCanSeeProfile', active: 'privacy', result: 'visibility',
     options: [
-      { value: 'everyone', label: 'Everyone', description: 'Anyone on Sambandh Setu' },
+      { value: 'everyone', label: 'Everyone', description: 'Anyone on Sambandh' },
       { value: 'matching', label: 'People matching my preferences', description: 'Only profiles that meet your preferences' },
       { value: 'connected', label: 'Connected people only', description: 'Only people you have accepted' },
       { value: 'selected', label: 'Selected people', description: 'Only people you send interest to or connect with' },
@@ -133,7 +133,7 @@ const RESULTS: Record<string, { title: string; message: string; tone?: any; icon
   settings: { title: 'Settings updated', message: 'Your changes have been saved.', primary: ['Done', 'Settings'] },
   guide: { title: 'Settings Updated', message: 'Your Setu Guide settings have been saved.', primary: ['Done', 'GuideSettings'] },
   sensitive: { title: 'Sensitive Topic Guidance Enabled', message: 'Setu Guide can now provide guidance on sensitive topics when you ask.', primary: ['Done', 'SensitiveTopics'] },
-  report: { title: 'Report Submitted', message: "Thank you for helping keep Sambandh Setu safe. Your report is in our team's review queue, where the most serious reports come first. We'll tell you in your notifications when it is closed.", tone: 'blue', icon: 'shield-checkmark', primary: ['Done', 'Main'], secondary: ['Back to Report & Safety', 'ReportSafety'] },
+  report: { title: 'Report Submitted', message: "Thank you for helping keep Sambandh safe. Your report is in our team's review queue, where the most serious reports come first. We'll tell you in your notifications when it is closed.", tone: 'blue', icon: 'shield-checkmark', primary: ['Done', 'Main'], secondary: ['Back to Report & Safety', 'ReportSafety'] },
   support: { title: 'Message sent', message: "We've received your message. Replies from our team appear in your notifications in the app.", primary: ['Done', 'Help'] },
   problem: { title: 'Report Submitted', message: 'Thanks for letting us know. If our team replies, the reply will appear in your notifications.', primary: ['Done', 'Help'] },
   unblocked: { title: 'User Unblocked', message: 'This user has been unblocked successfully.', primary: ['Done', 'Settings'], secondary: ['Back to Blocked Users', 'BlockedUsers'] },
@@ -201,7 +201,7 @@ export function Info({ route, navigation }: any) {
   const { user } = useAuth();
   const { wide } = useLayout();
   const title = a ? a.title : 'Page not found';
-  useEffect(() => { navigation.setOptions({ title: `${title} · Sambandh Setu` }); }, [navigation, title]);
+  useEffect(() => { navigation.setOptions({ title: `${title} · Sambandh` }); }, [navigation, title]);
 
   const open = (next: string) => navigation.push('Info', { slug: next });
   const home = user ? 'Settings' : 'Landing';

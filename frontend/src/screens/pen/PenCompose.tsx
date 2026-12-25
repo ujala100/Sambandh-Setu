@@ -480,7 +480,7 @@ function AudienceSheet({ visible, cfg, form, onClose, onDone }: { visible: boole
             ) : null}
             {audience === a.key && needsPublicConsent ? (
               <View style={styles.sub}>
-                <CheckRow label="I understand what public means" description="Anyone with the link can read it, signed in or not, including people who do not use Sambandh Setu. Your pen name and handle are shown; nothing from your dating profile is." checked={publicOk} onPress={() => setPublicOk((v) => !v)} />
+                <CheckRow label="I understand what public means" description="Anyone with the link can read it, signed in or not, including people who do not use Sambandh. Your pen name and handle are shown; nothing from your dating profile is." checked={publicOk} onPress={() => setPublicOk((v) => !v)} />
               </View>
             ) : null}
           </View>

@@ -186,7 +186,7 @@ export function LocationSettings({ navigation }: any) {
 
 export function ManageAccount({ navigation }: any) {
   return (
-    <SettingsPage active="account" title="Manage Account" subtitle="Download your data or step away from Sambandh Setu.">
+    <SettingsPage active="account" title="Manage Account" subtitle="Download your data or step away from Sambandh.">
       <Card padded={false}>
         <ListRow icon="download-outline" tint="blue" title="Download your data" subtitle="Get a copy of the information in your account" onPress={() => navigation.navigate('DownloadData')} />
         <ListRow icon="pause-circle-outline" tint="amber" title="Deactivate account" subtitle="Hide your profile until you log in again" onPress={() => navigation.navigate('Deactivate')} />
@@ -212,7 +212,7 @@ export function DownloadData({ navigation }: any) {
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       } else {
-        await Share.share({ title: 'My Sambandh Setu data', message: json });
+        await Share.share({ title: 'My Sambandh data', message: json });
       }
       navigation.navigate('Result', { kind: 'dataRequested' });
     } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
@@ -292,7 +292,7 @@ export function DeleteAccount({ navigation }: any) {
   if (step === 3) {
     return (
       <Screen variant="none" title="Account Deleted" maxWidth={560} centerContent>
-        <ResultView tone="green" title="Account Deleted" message="Your account and data have been permanently deleted. Thank you for being part of Sambandh Setu." primary={{ label: 'Done', onPress: () => signOut() }} />
+        <ResultView tone="green" title="Account Deleted" message="Your account and data have been permanently deleted. Thank you for being part of Sambandh." primary={{ label: 'Done', onPress: () => signOut() }} />
       </Screen>
     );
   }

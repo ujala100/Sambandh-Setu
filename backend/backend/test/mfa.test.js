@@ -14,7 +14,7 @@ const codeAt = (key, offsetSteps = 0) => Mfa.hotp(key, Mfa.stepAt() + offsetStep
 const enrol = async (m) => {
     const setup = await api.call("POST", "/me/security/totp/setup", { token: m.token, body: { password: PW } });
     assert.equal(setup.status, 200, JSON.stringify(setup.body));
-    assert.match(setup.data.otpauthUrl, /^otpauth:\/\/totp\/Sambandh%20Setu:/);
+    assert.match(setup.data.otpauthUrl, /^otpauth:\/\/totp\/Sambandh:/);
     assert.match(setup.data.qrSvg, /^<svg/);
     const key = Mfa.base32Decode(setup.data.secret);
     const done = await api.call("POST", "/me/security/totp/confirm", { token: m.token, body: { code: codeAt(key) } });

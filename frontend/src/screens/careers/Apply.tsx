@@ -416,7 +416,7 @@ export function CareersApply() {
   const route = useRoute<any>();
   const slug = route.params?.slug ? String(route.params.slug) : '';
   const { ready, account } = useCareers();
-  useDocumentMeta({ title: 'Apply · Careers · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Apply · Careers · Sambandh', noindex: true });
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollTop = useCallback(() => { scrollRef.current?.scrollTo({ y: 0, animated: false }); }, []);
   const [started, setStarted] = useState<Started | null>(null);
@@ -659,7 +659,7 @@ function Confirmation({ app }: { app: CandidateApplication }) {
         app.steps.length > 1 ? `The steps for this role: ${app.steps.join(', ')}.` : '',
         'Need to change something? Send the hiring team a message from your application page.',
       ].filter(Boolean)} />
-      <Banner tone="info" style={{ marginTop: space.lg }} text="Sambandh Setu never asks applicants for payment. If anyone asks you to pay to be considered, don't." />
+      <Banner tone="info" style={{ marginTop: space.lg }} text="Sambandh never asks applicants for payment. If anyone asks you to pay to be considered, don't." />
       <View style={{ gap: space.sm, marginTop: space.xl }}>
         <Button title="View your application" arrow onPress={open} />
         <Button title="Go to your applications" variant="outline" onPress={() => nav.navigate('CareersDashboard')} />
@@ -999,7 +999,7 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
       <SummaryCard title="Adjustments" onEdit={() => go('adjustments')} items={[{ label: ADJUSTMENTS_PROMPT, value: form.adjustments.trim() || 'None', long: true }]} />
       <NoticeSummary notice={app.notice} />
       <CheckRow checked={consent} onPress={() => { setConsent(!consent); setConsentError(''); }} label="I have read the candidate privacy notice"
-        description={`I agree to Sambandh Setu using my application as the notice${app.notice.version ? ` (version ${app.notice.version})` : ''} describes.`}
+        description={`I agree to Sambandh using my application as the notice${app.notice.version ? ` (version ${app.notice.version})` : ''} describes.`}
         style={consentError ? { borderColor: colors.danger } : undefined} />
       {consentError ? <ErrorText text={consentError} /> : null}
       {me?.emailVerificationRequired ? (
@@ -1017,7 +1017,7 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
       <Button title="Send application" icon="paper-plane-outline" onPress={submit} loading={submitting} disabled={!app.canEdit || !!me?.emailVerificationRequired}
         style={{ marginTop: space.lg }} />
       <Text style={[careersStyles.caption, { textAlign: 'center', marginTop: space.sm }]}>
-        Sambandh Setu never asks applicants for payment, ID documents or bank details.
+        Sambandh never asks applicants for payment, ID documents or bank details.
       </Text>
     </View>
   );

@@ -52,7 +52,7 @@ export default function GuideHome({ navigation }: any) {
       </Card>
       {j ? (
         <Card>
-          <Text style={styles.h}>Your Journey Progress</Text>
+          <Text style={styles.h}>Your Setu journey</Text>
           <Text style={[styles.body, { marginBottom: 12 }]}>A step-by-step guide to build a meaningful connection.</Text>
           {j.stages.map((s, i) => (
             <View key={s.key} style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>

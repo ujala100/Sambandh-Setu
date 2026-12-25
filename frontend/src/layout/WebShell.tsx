@@ -64,7 +64,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
   return (
     <View style={styles.top}>
       <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel="Toggle navigation" style={styles.iconBtn}><Ionicons name="menu" size={24} color={colors.text} /></Pressable>
-      <LinkPressable to={{ screen: 'Main', params: { screen: 'Home' } }} accessibilityLabel="Sambandh Setu home" style={{ marginLeft: 8, marginRight: 32 }}><Logo /></LinkPressable>
+      <LinkPressable to={{ screen: 'Main', params: { screen: 'Home' } }} accessibilityLabel="Sambandh home" style={{ marginLeft: 8, marginRight: 32 }}><Logo /></LinkPressable>
       <View style={styles.search}>
         <Ionicons name="search" size={18} color={colors.faint} />
         <TextInput value={q} onChangeText={setQ} onSubmitEditing={search} placeholder="Search by name, interests or location..." placeholderTextColor={colors.faint} style={[styles.searchInput, webOnly]} accessibilityLabel="Search people" returnKeyType="search" />

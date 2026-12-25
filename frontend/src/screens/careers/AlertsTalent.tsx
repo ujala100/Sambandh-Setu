@@ -278,7 +278,7 @@ export function TalentTab() {
 
   const intro = (
     <Text style={[careersStyles.body, { marginBottom: space.lg }]}>
-      Tell us the kind of work you would like to do at Sambandh Setu. If a role that fits opens, a recruiter may contact you about it. Joining is not an application, it lasts {data.months} months unless you renew it, and you can leave at any time.
+      Tell us the kind of work you would like to do at Sambandh. If a role that fits opens, a recruiter may contact you about it. Joining is not an application, it lasts {data.months} months unless you renew it, and you can leave at any time.
     </Text>
   );
 

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Sambandh Setu - Node backend image (D2-21).
+# Sambandh - Node backend image (D2-21).
 # No secrets are baked in: every value arrives at runtime from the host
 # environment. See docs/deploy-staging.md and .dockerignore.
 

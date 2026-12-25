@@ -155,7 +155,7 @@ export function SensitiveTopics({ navigation }: any) {
   );
 }
 
-// "Personalised suggestions" and "Help improve Sambandh Setu" were removed: neither changed anything
+// "Personalised suggestions" and "Help improve Sambandh" were removed: neither changed anything
 // (what Setu Guide may use is set in What Setu Guide can access, and no feedback signals are collected).
 export function AIPrivacy({ navigation }: any) {
   const { settings } = useAuth();

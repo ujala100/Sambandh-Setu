@@ -14,7 +14,7 @@ import { SettingsPage } from './SettingsHome';
 /** Saves the recovery codes as a text file on web, or opens the share sheet on phones. */
 async function saveCodes(codes: string[]) {
   const text = [
-    'Sambandh Setu recovery codes',
+    'Sambandh recovery codes',
     `Created ${new Date().toISOString().slice(0, 10)}. Each code works once.`,
     'Use one when you log in without your authenticator app.',
     '',
@@ -29,7 +29,7 @@ async function saveCodes(codes: string[]) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   } else {
-    await Share.share({ title: 'Sambandh Setu recovery codes', message: text });
+    await Share.share({ title: 'Sambandh recovery codes', message: text });
   }
 }
 
@@ -88,7 +88,7 @@ function TurnOn({ onDone }: { onDone: () => void }) {
     return (
       <Card>
         <Text style={styles.step}>Step 2 of 3</Text>
-        <Text style={styles.h} accessibilityRole="header">Add Sambandh Setu to your authenticator app</Text>
+        <Text style={styles.h} accessibilityRole="header">Add Sambandh to your authenticator app</Text>
         <View style={[styles.scan, !wide && { flexDirection: 'column' }]}>
           <View style={styles.qr} accessibilityLabel="QR code for your authenticator app">
             <SvgXml xml={setup.qrSvg} width={184} height={184} />
@@ -104,7 +104,7 @@ function TurnOn({ onDone }: { onDone: () => void }) {
           </View>
         </View>
         <Text style={[styles.step, { marginTop: space.lg }]}>Step 3 of 3</Text>
-        <Text style={[styles.body, { marginBottom: space.md }]}>Enter the 6-digit code the app now shows for Sambandh Setu.</Text>
+        <Text style={[styles.body, { marginBottom: space.md }]}>Enter the 6-digit code the app now shows for Sambandh.</Text>
         <View style={{ marginBottom: space.lg }}><OtpInput value={code} onChange={setCode} error={!!error} autoFocus={false} /></View>
         {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.md }} /> : null}
         <Button title="Turn on" onPress={confirm} loading={busy} disabled={code.length !== 6} />

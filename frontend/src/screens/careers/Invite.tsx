@@ -31,7 +31,7 @@ export function CareersInvite() {
   const token = route.params?.token ? String(route.params.token) : '';
   const { wide } = useLayout();
   const { ready, account, me, staff, signOut, loadStaff, refresh } = useCareers();
-  useDocumentMeta({ title: 'Hiring team invitation · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Hiring team invitation · Sambandh', noindex: true });
   const inv = useResource(() => Careers.invitation(token), [token], !!token);
   const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -174,9 +174,9 @@ function Details({ inv }: { inv: Invitation }) {
   return (
     <View>
       <Text style={styles.eyebrow}>Hiring team invitation</Text>
-      <Text style={styles.title} accessibilityRole="header">Join the Sambandh Setu hiring team</Text>
+      <Text style={styles.title} accessibilityRole="header">Join the Sambandh hiring team</Text>
       <Text style={[careersStyles.body, { marginTop: space.xs }]}>
-        {inv.invitedBy ? `${inv.invitedBy} invited you` : 'You have been invited'} to help with hiring at Sambandh Setu{partner?.name ? ` for ${partner.name}` : ''}.
+        {inv.invitedBy ? `${inv.invitedBy} invited you` : 'You have been invited'} to help with hiring at Sambandh{partner?.name ? ` for ${partner.name}` : ''}.
       </Text>
       <Panel style={{ marginTop: space.lg }}>
         <KeyValueList items={[

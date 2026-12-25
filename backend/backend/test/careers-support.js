@@ -27,7 +27,7 @@ const refused = (res, status, code, step = "") => {
 const LISTING = {
     family: "engineering", level: "mid", employmentType: "full_time", workMode: "remote",
     locations: [{ country: "IN", timezone: "Asia/Kolkata" }],
-    summary: "Build and run the backend services behind Sambandh Setu, with care for reliability, privacy and the people who use them.",
+    summary: "Build and run the backend services behind Sambandh, with care for reliability, privacy and the people who use them.",
     responsibilities: ["Design, build and run backend services", "Review code and share what you learn", "Improve monitoring and incident response"],
     requirements: ["Three or more years of backend development", "Working knowledge of SQL databases"],
     outcomes: ["Services that are reliable and easy to change"], preferred: ["Experience with Node.js"],

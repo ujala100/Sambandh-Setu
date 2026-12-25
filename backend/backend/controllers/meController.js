@@ -167,7 +167,7 @@ const completeOnboarding = async (req, res) => {
     if (!profile.dateOfBirth) missing.push("date of birth");
     if (!profile.gender) missing.push("gender");
     if (missing.length) throw ApiError.badRequest(`Please add your ${missing.join(" and ")} first`);
-    // Sambandh Setu is for adults: onboarding never completes without a date of birth that makes the member 18 or over.
+    // Sambandh is for adults: onboarding never completes without a date of birth that makes the member 18 or over.
     Eligibility.checkDateOfBirth(profile.dateOfBirth);
     const user = await Users.updateUser(req.user.id, { onboarding_completed: 1 });
     H.ok(res, { user: await buildMe(user) });

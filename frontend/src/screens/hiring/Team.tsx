@@ -56,7 +56,7 @@ function confirmCopy(action: StatusAction, m: Member) {
     };
   }
   if (action === 'reactivate') return { title: `Reactivate ${m.name}?`, confirm: 'Reactivate', destructive: false, cancel: 'Cancel', message: `${m.name} can use the hiring console again as ${m.roleName}.` };
-  if (action === 'restore') return { title: `Restore ${m.name}'s hiring access?`, confirm: 'Restore access', destructive: false, cancel: 'Cancel', message: `Their access comes back as ${m.roleName}, through their Sambandh Setu admin role.` };
+  if (action === 'restore') return { title: `Restore ${m.name}'s hiring access?`, confirm: 'Restore access', destructive: false, cancel: 'Cancel', message: `Their access comes back as ${m.roleName}, through their Sambandh admin role.` };
   if (m.status === 'invited') {
     return { title: `Cancel the invitation for ${m.name}?`, confirm: 'Cancel the invitation', destructive: true, cancel: 'Keep the invitation', message: 'The invitation link stops working. You can invite them again later.' };
   }
@@ -159,7 +159,7 @@ function TeamPage({ staff }: { staff: StaffMe }) {
           <Select label="Hiring role" value={role} onChange={(v) => setFilters({ role: v || undefined })}
             options={[{ value: '', label: 'Any hiring role' }, ...roles.map((r) => ({ value: r.key, label: r.name, description: r.scopeName }))]} />
           <Select label="Access through" value={source} onChange={(v) => setFilters({ source: v || undefined })}
-            options={[{ value: '', label: 'Any' }, { value: 'careers', label: 'An invitation to the hiring team' }, { value: 'platform', label: 'A Sambandh Setu admin role' }]} />
+            options={[{ value: '', label: 'Any' }, { value: 'careers', label: 'An invitation to the hiring team' }, { value: 'platform', label: 'A Sambandh admin role' }]} />
         </Columns>
         {partnerId ? (
           <Inline>
@@ -240,7 +240,7 @@ function MemberDetail({ staff, member, role, removal, error, onReload, onBack, o
   if (self) reasons.push('This is you. Another person who manages the team has to change your own hiring role or access.');
   else if (role && !role.grantable) reasons.push(`Your hiring role (${staff.actor.roleName}) cannot change people who are ${role.name}.`);
   else {
-    if (member.platformAdmin && member.status !== 'removed') reasons.push('Their hiring role comes from their Sambandh Setu admin role, so it is changed in the admin console, not here.');
+    if (member.platformAdmin && member.status !== 'removed') reasons.push('Their hiring role comes from their Sambandh admin role, so it is changed in the admin console, not here.');
     if (member.status === 'invited') reasons.push('They have not accepted the invitation yet, so they cannot be suspended. Send a new link or cancel the invitation.');
     if (member.status === 'removed' && !member.platformAdmin) reasons.push('They were removed from the hiring team. To give them access again, invite them again.');
   }
@@ -419,7 +419,7 @@ function InviteLink({ result, resent }: { result: InviteResult; resent?: boolean
         </Inline>
       </View>
       <Text style={careersStyles.caption}>
-        The link works once{m.inviteExpiresAt ? `, until ${formatDate(m.inviteExpiresAt)}` : ''}, and only for a Sambandh Setu careers account with the email address {m.email}: they sign in to that account, or create one. {resent ? 'The earlier link no longer works.' : 'If you send a new link later, this one stops working.'} Send it only to {m.name}.
+        The link works once{m.inviteExpiresAt ? `, until ${formatDate(m.inviteExpiresAt)}` : ''}, and only for a Sambandh careers account with the email address {m.email}: they sign in to that account, or create one. {resent ? 'The earlier link no longer works.' : 'If you send a new link later, this one stops working.'} Send it only to {m.name}.
       </Text>
     </View>
   );

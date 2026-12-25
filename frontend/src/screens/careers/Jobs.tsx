@@ -346,8 +346,8 @@ export function CareersJobs({ route, navigation }: any) {
   const options = useMemo(() => filterOptions(overview.data, p), [overview.data, pKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useDocumentMeta({
-    title: 'Open roles · Careers · Sambandh Setu',
-    description: 'Open roles at Sambandh Setu. Search by keyword, and filter by department, team, location, work mode, employment type and level.',
+    title: 'Open roles · Careers · Sambandh',
+    description: 'Open roles at Sambandh. Search by keyword, and filter by department, team, location, work mode, employment type and level.',
     canonical: `${SITE}/careers/jobs`,
   });
 
@@ -492,7 +492,7 @@ export function CareersJobs({ route, navigation }: any) {
     <CareersPage active="jobs" scrollRef={scrollRef}>
       <View {...anchor('top')} style={{ marginBottom: space.md }}>
         <Text style={styles.titlePhone} accessibilityRole="header">Open roles</Text>
-        <Text style={careersStyles.body}>Roles we are hiring for at Sambandh Setu.</Text>
+        <Text style={careersStyles.body}>Roles we are hiring for at Sambandh.</Text>
       </View>
       <SearchBar value={text} onChangeText={onText} onSubmit={submit} placeholder="Title, skill, team or place" />
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, marginTop: space.md }}>

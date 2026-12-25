@@ -174,7 +174,7 @@ export function useBlock(onDone?: () => void) {
   const [busy, setBusy] = useState(false);
   const dialog = (
     <ConfirmDialog visible={!!target} destructive icon="ban-outline" title={`Block ${target?.name}?`}
-      message="You won't see each other anywhere on Sambandh Setu. Pending requests are withdrawn and an active connection is paused. You can unblock later from Settings."
+      message="You won't see each other anywhere on Sambandh. Pending requests are withdrawn and an active connection is paused. You can unblock later from Settings."
       confirmLabel="Block" busy={busy} onCancel={() => setTarget(null)}
       onConfirm={async () => {
         if (!target) return;

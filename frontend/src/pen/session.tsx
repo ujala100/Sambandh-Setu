@@ -15,7 +15,7 @@ import { PenApi, PenConfig, PenProfile } from './api';
 
 export type PenMe = Awaited<ReturnType<typeof PenApi.me>>;
 
-/** True for a member who may use Sambandh Setu now (same rule as the navigator's signed-in branch). */
+/** True for a member who may use Sambandh now (same rule as the navigator's signed-in branch). */
 export function useMember() {
   const { user, config, block } = useAuth();
   if (!user) return false;
@@ -165,7 +165,7 @@ function JoinSheet({ why, onClose }: { why: string | null; onClose: () => void }
     onClose();
     const names: string[] = nav.getState?.()?.routeNames || [];
     if (names.includes(name)) nav.navigate(name);
-    else toast.show('Please sign in from the Sambandh Setu home page.', 'info');
+    else toast.show('Please sign in from the Sambandh home page.', 'info');
   };
   const unfinished = !!user;
   const next = user && !user.emailVerified && config.emailCodes ? 'VerifyEmail' : 'Onboarding';
@@ -174,13 +174,13 @@ function JoinSheet({ why, onClose }: { why: string | null; onClose: () => void }
       <Text style={styles.p}>
         {unfinished
           ? 'Members who have finished setting up their account can appreciate, respond, follow and write on Pen.'
-          : 'Pen is part of Sambandh Setu. Members can appreciate, respond, follow writers and write.'}
+          : 'Pen is part of Sambandh. Members can appreciate, respond, follow writers and write.'}
       </Text>
       <View style={{ gap: 10, marginTop: space.md }}>
         {unfinished ? <Button title="Continue setting up" onPress={() => go(next)} /> : (
           <>
             <Button title="Log in" onPress={() => go('Login')} />
-            <Button title="Join Sambandh Setu" variant="ghost" onPress={() => go('SignUp')} />
+            <Button title="Join Sambandh" variant="ghost" onPress={() => go('SignUp')} />
           </>
         )}
       </View>

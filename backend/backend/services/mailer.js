@@ -47,7 +47,7 @@ const sendEmail = async ({ to, subject, text, html, purpose = "", bulk = false }
         method: "POST",
         headers: { accept: "application/json", "api-key": process.env.EMAIL_API_KEY, "content-type": "application/json" },
         body: JSON.stringify({
-            sender: { name: process.env.EMAIL_FROM_NAME || "Sambandh Setu", email: process.env.EMAIL_FROM },
+            sender: { name: process.env.EMAIL_FROM_NAME || "Sambandh", email: process.env.EMAIL_FROM },
             to: [{ email: to }],
             subject,
             textContent: text,
@@ -80,17 +80,17 @@ const sendOtpEmail = (to, code, purpose = "signup") => {
     return sendEmail({
         to,
         purpose: `code:${purpose}`,
-        subject: "Your Sambandh Setu verification code",
-        text: `Use ${code} to ${action} on Sambandh Setu. The code expires in 10 minutes.\n\nIf you did not ask for this, you can ignore this email.`,
-        html: `<p>Use this code to ${escapeHtml(action)} on Sambandh Setu:</p><h2 style="letter-spacing:4px">${code}</h2><p>The code expires in 10 minutes. If you did not ask for this, you can ignore this email.</p>`
+        subject: "Your Sambandh verification code",
+        text: `Use ${code} to ${action} on Sambandh. The code expires in 10 minutes.\n\nIf you did not ask for this, you can ignore this email.`,
+        html: `<p>Use this code to ${escapeHtml(action)} on Sambandh:</p><h2 style="letter-spacing:4px">${code}</h2><p>The code expires in 10 minutes. If you did not ask for this, you can ignore this email.</p>`
     });
 };
 
 const sendFamilyInviteEmail = (to, { inviterName, relationship, link, message }) => sendEmail({
     to,
     purpose: "family_invite",
-    subject: `${inviterName} invited you to Sambandh Setu`,
-    text: `${inviterName} has invited you, as their ${relationship.toLowerCase()}, to view selected parts of their Sambandh Setu profile.\n\n${message ? `Their note: "${message}"\n\n` : ""}Open the invitation: ${link}\n\nYou can accept or decline on that page.`
+    subject: `${inviterName} invited you to Sambandh`,
+    text: `${inviterName} has invited you, as their ${relationship.toLowerCase()}, to view selected parts of their Sambandh profile.\n\n${message ? `Their note: "${message}"\n\n` : ""}Open the invitation: ${link}\n\nYou can accept or decline on that page.`
 });
 
 module.exports = { isEmailConfigured, sendEmail, sendOtpEmail, sendFamilyInviteEmail };

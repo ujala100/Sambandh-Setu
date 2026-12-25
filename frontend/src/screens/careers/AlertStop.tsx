@@ -20,7 +20,7 @@ export function CareersAlertStop({ route }: any) {
     : { kind: 'invalid', message: 'This link is not complete. Open it again from the email, or manage your alerts in your careers account.' }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useDocumentMeta({ title: 'Stop job alert emails · Careers · Sambandh Setu', noindex: true });
+  useDocumentMeta({ title: 'Stop job alert emails · Careers · Sambandh', noindex: true });
 
   useEffect(() => {
     if (!id || !token) return undefined;

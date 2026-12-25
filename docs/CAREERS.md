@@ -635,7 +635,7 @@ Routes under `/api/careers/me` need a careers session; the router adds it for ev
 | `openings` |  | How many people will be hired: a whole number from 1 to 500. Defaults to 1. | 1 |
 | `deadline` |  | YYYY-MM-DD, at most one year ahead. Needed before submitting. | 2027-03-31 |
 | `contact_email` |  | Email address for candidates' questions about this role. Leave empty to use the contact address in hiring settings. | careers@example.com |
-| `partner` |  | Name or ID of the hiring partner the role is with. Leave empty for a role at Sambandh Setu. Setting a partner needs permission to manage partners; partner team members can import only for their own organisation. |  |
+| `partner` |  | Name or ID of the hiring partner the role is with. Leave empty for a role at Sambandh. Setting a partner needs permission to manage partners; partner team members can import only for their own organisation. |  |
 | `owner_email` |  | Email address of an active recruiter, hiring manager, recruiting administrator or partner team member who will own the role. Leave empty to own it yourself. | recruiter@example.com |
 | `cv_required` |  | yes or no. Defaults to yes. | yes |
 | `pay_country` |  | Two-letter country code the pay range applies to, or empty for every location. One range per row: add ranges for other countries in the role editor. A role with several ranges exports the first. | IN |

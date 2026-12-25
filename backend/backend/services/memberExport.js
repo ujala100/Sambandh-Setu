@@ -1,5 +1,5 @@
 /**
- * "Download my data" (GET /me/export): everything Sambandh Setu keeps about the signed-in
+ * "Download my data" (GET /me/export): everything Sambandh keeps about the signed-in
  * member, as readable JSON with one section per kind of data.
  *
  * It contains the member's own data, plus what they can already see of other people in the app and
@@ -41,9 +41,9 @@ const SECTIONS = {
     supportTickets: "Messages you sent to support.",
     dataRequests: "Earlier downloads of your data.",
     activity: "Actions you took in Discover (viewed, saved, skipped, sent interest), used to order your suggestions.",
-    membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh Setu does not store card or bank details.",
+    membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh does not store card or bank details.",
     signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included.",
-    movedAccount: "If your account moved here from the earlier Sambandh Setu service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
+    movedAccount: "If your account moved here from the earlier Sambandh service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
     pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications. Other members appear by their Pen handle only."
 };
 
@@ -143,7 +143,7 @@ const buildExport = async (userId) => {
     return {
         exportedAt: nowIso(),
         about: {
-            description: "Everything Sambandh Setu keeps about you, as of the time above. Dates are in UTC (ISO 8601).",
+            description: "Everything Sambandh keeps about you, as of the time above. Dates are in UTC (ISO 8601).",
             sections: SECTIONS
         },
         account: {

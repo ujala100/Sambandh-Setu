@@ -28,7 +28,7 @@ function Brand({ compact }: { compact?: boolean }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <LogoMark size={compact ? 32 : 36} />
       <View>
-        <Text style={styles.brand}>Sambandh Setu</Text>
+        <Text style={styles.brand}>Sambandh</Text>
         <Text style={styles.brandSub}>Careers</Text>
       </View>
     </View>
@@ -68,7 +68,7 @@ export function CareersLayout({ children, scroll = true, active, maxWidth = CONT
       : { label: 'Sign in', screen: 'CareersSignIn', icon: 'log-in-outline', match: ['auth'] },
     ...(staff ? [{ label: 'Hiring console', screen: 'ConsoleHome', icon: 'shield-half-outline' as IconName, match: [] }] : []),
   ];
-  const sambandh = user ? { label: 'Back to Sambandh', screen: 'Main' } : { label: 'Sambandh Setu home', screen: 'Landing' };
+  const sambandh = user ? { label: 'Back to Sambandh', screen: 'Main' } : { label: 'Sambandh home', screen: 'Landing' };
 
   const actions = (
     <>
@@ -83,7 +83,7 @@ export function CareersLayout({ children, scroll = true, active, maxWidth = CONT
   const header = wide ? <MarketingHeader active="Careers" actions={actions} /> : (
     <View style={[styles.header, { paddingHorizontal: gutter }]} role="banner">
       <View style={[styles.headerInner, { maxWidth }]}>
-        <Pressable onPress={() => nav.navigate('CareersHome')} accessibilityRole="link" accessibilityLabel="Sambandh Setu Careers home"><Brand compact /></Pressable>
+        <Pressable onPress={() => nav.navigate('CareersHome')} accessibilityRole="link" accessibilityLabel="Sambandh Careers home"><Brand compact /></Pressable>
         <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Open the careers menu" style={styles.menuBtn}>
           <Ionicons name="menu" size={24} color={colors.text} />
         </Pressable>
@@ -220,7 +220,7 @@ export function ConsoleLayout({ section, title, subtitle, actions, children, scr
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
         <View style={styles.side} role="navigation" accessibilityLabel="Hiring console">
-          <Pressable onPress={() => nav.navigate('CareersHome')} accessibilityRole="link" accessibilityLabel="Sambandh Setu Careers" style={{ marginBottom: space.lg }}><Brand compact /></Pressable>
+          <Pressable onPress={() => nav.navigate('CareersHome')} accessibilityRole="link" accessibilityLabel="Sambandh Careers" style={{ marginBottom: space.lg }}><Brand compact /></Pressable>
           <Text style={styles.sideHead}>Hiring console</Text>
           {sections.map((s) => {
             const on = s.key === section;

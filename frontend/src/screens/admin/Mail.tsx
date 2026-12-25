@@ -455,7 +455,7 @@ function AddMailbox({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       <Txt variant="caption" style={{ marginBottom: space.sm }}>For example an employee’s own address. The address and password are checked with the mail servers before anything is saved; the password is stored encrypted and never shown again.</Txt>
       <TextField label="Email address" value={f.address} onChangeText={set('address')} autoCapitalize="none" keyboardType="email-address" containerStyle={styles.field} />
       <TextField label="Mailbox password" value={f.password} onChangeText={set('password')} secureTextEntry autoCapitalize="none" containerStyle={styles.field} />
-      <TextField label="Name shown to recipients" optional value={f.displayName} onChangeText={set('displayName')} placeholder="Priya from Sambandh Setu" containerStyle={styles.field} />
+      <TextField label="Name shown to recipients" optional value={f.displayName} onChangeText={set('displayName')} placeholder="Priya from Sambandh" containerStyle={styles.field} />
       {advanced ? (
         <>
           <TextField label="Outgoing server (SMTP)" value={f.smtpHost} onChangeText={set('smtpHost')} autoCapitalize="none" containerStyle={styles.field} />

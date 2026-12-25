@@ -36,7 +36,7 @@ const NAMES: Partial<Record<FeatureKey, string>> = {
 /** Shown in place of a screen whose feature is switched off. */
 export function FeaturePaused({ feature, inline }: { feature: FeatureKey; inline?: boolean }) {
   const name = NAMES[feature] || 'This feature';
-  const body = <EmptyState icon="pause-circle-outline" tint="amber" title={`${name} is paused for now`} text="The Sambandh Setu team has switched this off for a short while. Everything you saved is safe. Please check back soon." />;
+  const body = <EmptyState icon="pause-circle-outline" tint="amber" title={`${name} is paused for now`} text="The Sambandh team has switched this off for a short while. Everything you saved is safe. Please check back soon." />;
   if (inline) return body;
   return <Screen title={name} back="Main">{body}</Screen>;
 }

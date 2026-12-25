@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Sambandh Setu",
+    "name": "Sambandh",
     "slug": "sambandh-setu",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -22,8 +22,8 @@
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "name": "Sambandh Setu",
-      "shortName": "Sambandh Setu",
+      "name": "Sambandh",
+      "shortName": "Sambandh",
       "description": "Find with purpose. Connect with trust.",
       "themeColor": "#2C67C5",
       "backgroundColor": "#F8FAFC",

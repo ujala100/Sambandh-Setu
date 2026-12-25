@@ -86,7 +86,7 @@ function RoleActions({ role, saved, onSave }: { role: PublicRole; saved: SavedRo
     // fails for any reason other than being closed, the link is copied.
     const n: any = Platform.OS === 'web' ? (globalThis as any).navigator : null;
     if (n?.share) {
-      try { await n.share({ title: `${role.title} · Sambandh Setu careers`, url }); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
+      try { await n.share({ title: `${role.title} · Sambandh careers`, url }); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
     } else if (Platform.OS !== 'web') {
       try { await Share.share({ message: `${role.title}: ${url}`, url, title: role.title }); return; } catch { /* fall back to copying */ }
     }
@@ -177,7 +177,7 @@ function MailLink({ email, subject }: { email: string; subject?: string }) {
     <Pressable onPress={() => { Linking.openURL(href).catch(() => {}); }} accessibilityRole="link" accessibilityLabel={`Email ${email}`}
       style={({ hovered }: any) => [styles.inlineLink, hovered && { opacity: 0.8 }]}>
       <Ionicons name="mail-outline" size={16} color={colors.primaryText} />
-      <Text style={careersStyles.link}>{email}</Text>
+      <Text style={[careersStyles.link, styles.mailText]}>{email}</Text>
     </Pressable>
   );
 }
@@ -272,7 +272,7 @@ function RoleBody({ role, onOpenRole, onLanguage, onReport, cta }: {
       {role.partner ? (
         <Section title="Hiring partner">
           <Text style={careersStyles.body}>
-            This role is with {role.partner.name}{partnerKind ? ` (${partnerKind})` : ''}, a hiring partner of Sambandh Setu. If you apply, {role.partner.name}'s hiring team can see your application for this role.
+            This role is with {role.partner.name}{partnerKind ? ` (${partnerKind})` : ''}, a hiring partner of Sambandh. If you apply, {role.partner.name}'s hiring team can see your application for this role.
           </Text>
           {website ? (
             <Pressable onPress={() => { Linking.openURL(website).catch(() => {}); }} accessibilityRole="link"
@@ -528,7 +528,7 @@ export function CareersRole({ route, navigation }: any) {
   const notFound = !slug || isNotFound(error);
   const shown = role && !error ? role : null;
 
-  const title = shown ? `${shown.title} · Careers · Sambandh Setu` : notFound ? 'Role not found · Careers · Sambandh Setu' : undefined;
+  const title = shown ? `${shown.title} · Careers · Sambandh` : notFound ? 'Role not found · Careers · Sambandh' : undefined;
   useDocumentMeta({
     title,
     description: shown ? describeRole(shown) : undefined,
@@ -580,7 +580,9 @@ const styles = StyleSheet.create({
   stepNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   stepNumText: { fontFamily: fonts.bold, fontSize: 13, color: colors.primaryText },
   stepText: { flex: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 21, color: colors.text },
-  inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40, marginTop: space.xs },
+  // Role addresses can be long (careers.<role>@...): the link may wrap, and keeps a little room for the focus ring.
+  inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%', minHeight: 40, marginTop: space.xs, paddingRight: 6 },
+  mailText: { flexShrink: 1, wordBreak: 'break-word' } as any,
   back: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40, marginBottom: space.sm },
   backText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primaryText },
 });

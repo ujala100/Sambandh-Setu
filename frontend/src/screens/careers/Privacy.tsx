@@ -33,8 +33,8 @@ export function CareersPrivacy({ navigation }: any) {
   const notice = useRemote(() => Careers.privacyNotice(), 'notice');
 
   useDocumentMeta({
-    title: 'Candidate privacy notice · Careers · Sambandh Setu',
-    description: 'How Sambandh Setu Careers collects, uses and keeps applicants’ information, who can see it, and how to make a privacy request.',
+    title: 'Candidate privacy notice · Careers · Sambandh',
+    description: 'How Sambandh Careers collects, uses and keeps applicants’ information, who can see it, and how to make a privacy request.',
     canonical: `${SITE}/careers/privacy`,
   });
 
@@ -71,7 +71,7 @@ export function CareersPrivacy({ navigation }: any) {
     <CareersLayout>
       <View style={{ width: '100%', maxWidth: 760, alignSelf: 'center' }}>
         <View style={{ gap: space.sm, marginBottom: space.xl }}>
-          <Text style={styles.eyebrow}>Sambandh Setu Careers</Text>
+          <Text style={styles.eyebrow}>Sambandh Careers</Text>
           <Text style={[careersStyles.h1, !wide && { fontSize: 30, lineHeight: 38 }]} accessibilityRole="header">
             {data?.title || 'Privacy notice for applicants'}
           </Text>

@@ -20,7 +20,7 @@ export function PrivacyVisibility({ navigation }: any) {
   if (!settings) return null;
   const who = { everyone: 'Everyone', matching: 'Matched users', connected: 'Connections only', selected: 'Selected people' }[settings.privacy.whoCanSeeProfile] || '';
   return (
-    <SettingsPage active="privacy" title="Privacy & Visibility" subtitle="Control who can see your profile and how you appear on Sambandh Setu.">
+    <SettingsPage active="privacy" title="Privacy & Visibility" subtitle="Control who can see your profile and how you appear on Sambandh.">
       <Group label="Profile visibility">
         <View style={{ paddingHorizontal: 16 }}>
           <ToggleRow icon="people-outline" title="Show my profile in Discover" description="Your profile will appear to people matching your preferences." value={settings.privacy.showInDiscover} onChange={(v) => set({ privacy: { showInDiscover: v } })} />
@@ -44,7 +44,7 @@ export function PrivacyVisibility({ navigation }: any) {
         <ListRow icon="ban-outline" tint="red" title="Blocked Users" subtitle="Manage accounts you've blocked." value={blocks ? `${blocks.items.length} blocked` : undefined} onPress={() => navigation.navigate('BlockedUsers')} />
         <ListRow icon="flag-outline" tint="purple" title="Report & Safety" subtitle="Report a user, content, or suspicious activity." onPress={() => navigation.navigate('ReportSafety')} last />
       </Group>
-      <InfoNote icon="shield-checkmark" title="Your privacy matters" text="You can change these settings anytime to control your experience on Sambandh Setu." />
+      <InfoNote icon="shield-checkmark" title="Your privacy matters" text="You can change these settings anytime to control your experience on Sambandh." />
     </SettingsPage>
   );
 }
@@ -114,7 +114,7 @@ export function BlockedUsers({ navigation }: any) {
 
 export function ReportSafety({ navigation }: any) {
   return (
-    <SettingsPage active="privacy" title="Report & Safety" subtitle="Help keep Sambandh Setu safe for everyone.">
+    <SettingsPage active="privacy" title="Report & Safety" subtitle="Help keep Sambandh safe for everyone.">
       <Card padded={false}>
         <ListRow icon="person-outline" tint="purple" title="Report a user" subtitle="Report someone for behaviour that concerns you." onPress={() => navigation.navigate('ReportFlow', { contentType: 'user' })} />
         <ListRow icon="flag-outline" tint="orange" title="Report content" subtitle="Report a message, photo, profile information, or other content." onPress={() => navigation.navigate('ReportFlow', { contentType: 'message' })} last />
@@ -223,7 +223,7 @@ export function ReportFlow({ route, navigation }: any) {
               <Pressable key={i} onPress={() => setImages((s) => s.filter((_, j) => j !== i))} accessibilityLabel={`Remove image ${i + 1}`}><Image source={{ uri: src }} style={{ width: 64, height: 64, borderRadius: 8 }} /></Pressable>
             ))}</View> : null}
           </Card>
-          {who || pen ? <CheckRow label={`Also block ${pen ? penName : who!.name}`} description={pen ? 'Neither of you will see the other anywhere on Sambandh Setu, on Pen or in dating.' : undefined} checked={alsoBlock} onPress={() => setAlsoBlock((b) => !b)} style={{ marginTop: space.lg }} /> : null}
+          {who || pen ? <CheckRow label={`Also block ${pen ? penName : who!.name}`} description={pen ? 'Neither of you will see the other anywhere on Sambandh, on Pen or in dating.' : undefined} checked={alsoBlock} onPress={() => setAlsoBlock((b) => !b)} style={{ marginTop: space.lg }} /> : null}
         </View>
       ) : null}
     </SettingsPage>

@@ -238,7 +238,7 @@ export function SignInForm({ initialEmail = '', onSignedIn, onForgot, onJoin }: 
       </View>
       {onJoin ? (
         <View style={styles.switchRow}>
-          <Text style={careersStyles.meta}>New to Sambandh Setu Careers?</Text>
+          <Text style={careersStyles.meta}>New to Sambandh Careers?</Text>
           <TextLink title="Create an account" size={14} onPress={() => onJoin(email.trim())} color={colors.primaryText} />
         </View>
       ) : null}

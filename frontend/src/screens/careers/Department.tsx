@@ -32,8 +32,8 @@ export function CareersDepartment({ route, navigation }: any) {
   const teams = (overview.data?.teams || []).filter((t) => t.family === key && t.openRoles > 0);
 
   useDocumentMeta({
-    title: dept ? `${dept.name} roles · Careers · Sambandh Setu` : unknown ? 'Department not found · Careers · Sambandh Setu' : 'Department · Careers · Sambandh Setu',
-    description: dept ? `${dept.description || ''} ${total} open ${total === 1 ? 'role' : 'roles'} at Sambandh Setu.`.trim() : undefined,
+    title: dept ? `${dept.name} roles · Careers · Sambandh` : unknown ? 'Department not found · Careers · Sambandh' : 'Department · Careers · Sambandh',
+    description: dept ? `${dept.description || ''} ${total} open ${total === 1 ? 'role' : 'roles'} at Sambandh.`.trim() : undefined,
     canonical: dept ? `${SITE}/careers/departments/${departmentSlug(key)}` : undefined,
     noindex: unknown || (!!roles.data && total === 0),
   });
