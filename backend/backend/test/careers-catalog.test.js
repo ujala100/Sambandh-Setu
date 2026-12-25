@@ -150,7 +150,10 @@ test("every taxonomy template makes a draft with no wording problems; interns al
     const { token } = await k.owner();
     const { TAXONOMY_TEMPLATES } = require("../services/hiring/taxonomy-catalogue");
     const offered = new Map(must(await api.call("GET", "/hiring/role-templates", { token }), 200, "templates").items.map((t) => [t.id, t]));
+    // The HR internship programme replaces the taxonomy's People Operations Intern (careers-internships.test.js).
+    const kept = new Set(require("../services/hiring/templates").ROLE_TEMPLATES);
     for (const t of TAXONOMY_TEMPLATES) {
+        if (!kept.has(t)) continue;
         const id = C.templateId(t);
         assert.ok(offered.has(id), `${t.name} is offered`);
         const draft = must(await api.call("POST", "/hiring/roles", { token, body: { templateId: id } }), 201, `${t.name} draft`);

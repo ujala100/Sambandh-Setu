@@ -75,7 +75,7 @@ const DEPARTMENTS = [
     D("people", "Human Resources", "People operations, learning, rewards and employee relations.",
         ["People operations", "Learning and development", "Total rewards", "Employee relations"]),
     D("talent_acquisition", "Talent Acquisition", "Recruiting, sourcing, employer brand and a fair, consistent hiring process.",
-        ["Technical recruiting", "Leadership hiring", "Campus and early careers", "Recruiting operations"]),
+        ["Technical recruiting", "Leadership hiring", "Campus and early careers", "Recruiting operations", "Employer brand"]),
     D("marketing", "Marketing and Growth", "Member acquisition, lifecycle marketing, campaigns and growth analytics.",
         ["Growth marketing", "Lifecycle marketing", "Performance marketing", "Brand marketing"]),
     D("seo", "Search Engine Optimisation", "Organic discovery of Sambandh, its Pen writing and its careers pages through search engines.",

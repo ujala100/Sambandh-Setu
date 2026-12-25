@@ -7,6 +7,7 @@
  */
 const { OWNER_ROLES } = require("./taxonomy");
 const { TAXONOMY_TEMPLATES } = require("./taxonomy-catalogue");
+const { HR_INTERNSHIPS } = require("./internships");
 
 const role = (name, family, level, employmentType, data) => ({ name, family, level, data: { title: name, employmentType, ...data } });
 
@@ -23,8 +24,19 @@ const GENERIC_TEMPLATES = [
     })
 ];
 
-/** The owner's 25 named roles first (./taxonomy.js), then the taxonomy by department, then the rest. */
-const ROLE_TEMPLATES = [...OWNER_ROLES, ...TAXONOMY_TEMPLATES, ...GENERIC_TEMPLATES];
+/**
+ * The owner's 25 named roles first (./taxonomy.js), then the HR internship programme (./internships.js),
+ * then the taxonomy by department, then the rest. A template's id comes from its department, level and
+ * name, so where two lists have the same role the first one wins (the programme's People Operations
+ * Intern replaces the taxonomy's).
+ */
+const seen = new Set();
+const ROLE_TEMPLATES = [...OWNER_ROLES, ...HR_INTERNSHIPS, ...TAXONOMY_TEMPLATES, ...GENERIC_TEMPLATES].filter((t) => {
+    const key = `${t.family}|${t.level}|${t.name}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+});
 
 /** {{name}}, {{role}}, {{stage}}, {{when}} and {{contact}} are filled in when staff open the editor. */
 const MESSAGE_TEMPLATES = [
