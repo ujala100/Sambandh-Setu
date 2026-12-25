@@ -16,6 +16,12 @@
  * 3. Reports a file that failed to load, or a start that took too long, to /api/client-errors:
  *    fixed text, the build id, the file's path and whether a session exists. Nothing the member
  *    wrote and nothing that identifies them.
+ * 4. A damaged copy of the app script. The script is served as immutable for a year, so a copy the
+ *    browser stored cut short (seen in WebKit, 25 Dec) would fail with a SyntaxError on every visit,
+ *    and Reload alone would not help. When the app script fails to parse before the app started,
+ *    the script is fetched again past the cache (fetch with cache: 'reload' replaces the stored
+ *    copy) and the page reloads, once per tab session. The Reload link on the start page does the
+ *    same refresh first.
  *
  * Plain ES5, and every part is wrapped in try/catch: this file must never break the page.
  * The app registers no service worker. If one is ever added, change part 1 first.
@@ -30,6 +36,9 @@
   var REPORT_URL = '/api/client-errors';
   var RELOAD_SW_KEY = 'setu.reload.sw';
   var RELOAD_ASSET_KEY = 'setu.reload.asset';
+  var RELOAD_SCRIPT_KEY = 'setu.reload.script';
+  var REFRESH_WAIT_MS = 8000;
+  var APP_SCRIPT = /^\/_expo\/static\/js\/web\/index-[0-9A-Za-z]+\.js$/;
   var shell = null; // the start page, kept so it can be put back into an empty #root
   var fileFailed = false;
   var sent = {};
@@ -109,6 +118,41 @@
     return false;
   }
 
+  /** The address of the app script (the deferred index-<hash>.js), or ''. */
+  function appScriptSrc() {
+    var list = d.getElementsByTagName('script');
+    for (var i = 0; i < list.length; i++) {
+      var src = list[i].getAttribute('src') || '';
+      if (list[i].defer && /\/_expo\/static\/js\/web\/index-[0-9A-Za-z]+\.js/.test(src)) return list[i].src || src;
+    }
+    return '';
+  }
+
+  /**
+   * Fetches the app script again without the browser's cache, which replaces the stored copy, then
+   * calls `then` (also when it fails or takes longer than REFRESH_WAIT_MS). The body is read to the
+   * end so that the new copy is stored whole.
+   */
+  function refreshAppScript(then) {
+    var done = false;
+    var finish = function () {
+      if (done) return;
+      done = true;
+      then();
+    };
+    try {
+      var src = appScriptSrc();
+      if (src && w.fetch) {
+        w.setTimeout(finish, REFRESH_WAIT_MS);
+        w.fetch(src, { cache: 'reload', credentials: 'same-origin' })
+          .then(function (r) { return r && r.text ? r.text() : null; })
+          .then(finish, finish);
+        return;
+      }
+    } catch (e) { /* reload without it */ }
+    finish();
+  }
+
   /** First 12 characters of the hash in the app script's name (index-<hash>.js). */
   function buildId() {
     if (build) return build;
@@ -183,7 +227,7 @@
     link.addEventListener('click', function (event) {
       if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      w.location.reload();
+      refreshAppScript(function () { w.location.reload(); });
     });
     again.appendChild(link);
     note.appendChild(title);
@@ -278,6 +322,29 @@
     } catch (e) { /* never break the page */ }
   }
 
+  // 4. A damaged copy of the app script: it fails to parse, so the app never starts.
+  function onScriptError(event) {
+    try {
+      if (booted() || !event || event.target !== w) return;
+      if (!APP_SCRIPT.test(pathOf(event.filename || ''))) return;
+      var error = event.error;
+      var message = String(event.message || '');
+      var syntax = (error && error.name === 'SyntaxError') || /SyntaxError|end of (script|input)|Unexpected token/i.test(message);
+      // JSON.parse throws SyntaxError too, from inside a whole script: that is not a damaged copy.
+      if (!syntax || /JSON/i.test(message)) return;
+      report('App script could not run: the stored copy is damaged', pathOf(event.filename));
+      fileFailed = true;
+      var s = tabStorage();
+      if (!s || s.getItem(RELOAD_SCRIPT_KEY)) {
+        showNote();
+        return;
+      }
+      refreshAppScript(function () {
+        if (!reloadOnce(RELOAD_SCRIPT_KEY)) showNote();
+      });
+    } catch (e) { /* never break the page */ }
+  }
+
   try { retireServiceWorkers(); } catch (e) { /* the page goes on without it */ }
 
   try {
@@ -290,6 +357,7 @@
       buildId();
     });
     w.addEventListener('error', onLoadError, true);
+    w.addEventListener('error', onScriptError);
     w.addEventListener('setu:booted', onBooted);
     w.setTimeout(check, WAIT_MS);
   } catch (e) { /* the page goes on without it */ }

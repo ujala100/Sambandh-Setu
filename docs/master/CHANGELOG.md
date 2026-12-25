@@ -3,6 +3,7 @@
 Newest first. Dates are IST. "Preview" means a protected Vercel preview; production is unchanged unless stated.
 
 ## 25 Dec 2026
+- Start-up repair: if the browser's stored copy of the app script is cut short (WebKit stored one on 25 Dec; the file is cached as immutable for a year, so every visit failed with "Unexpected end of script" and Reload did not help), `setu-boot.js` fetches the script again past the cache and reloads once per tab session, and the start page's Reload link does the same refresh. Tested by serving a cut-short copy in Chromium, Edge, Firefox and WebKit: the app starts after one reload; with every copy damaged it reloads once and then shows the note, without looping.
 - **Job alerts** (not yet released): "Get alerts for this search" on the careers jobs page saves the search; the careers account's Job alerts tab shows the roles published since the candidate last looked. Emails are off until switched on in hiring settings ("Email job alerts") and email delivery is set up; then at most one a day, each with a link that stops it without signing in.
 - **Talent community** (not yet released): candidates can say which departments, levels, work modes and countries interest them, for 12 months, and leave at any time. Recruiters, recruiting administrators and owners see them in the hiring console under Talent community; every view and CV link opened is logged.
 - Email copies of messages to candidates now link to the candidate's own application page (`/careers/me/applications/<id>`); the old address did not exist.
