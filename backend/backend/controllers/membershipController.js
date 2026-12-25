@@ -33,19 +33,29 @@ const orders = async (req, res) => H.ok(res, { items: await Membership.orders(re
 /** POST /membership/orders/:id/sandbox-pay: sandbox only, never production. */
 const sandboxPay = async (req, res) => H.ok(res, await Membership.sandboxPay(req.user.id, req.params.id));
 
+/**
+ * POST /membership/orders/:id/confirm { providerOrderId, paymentId, signature }: what Razorpay Checkout
+ * handed the browser. Not behind the checkout flag: a payment already made must always be honoured.
+ */
+const confirm = async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    H.ok(res, await Membership.confirmPayment(req.user.id, req.params.id, req.body || {}));
+};
+
 /** POST /membership/review { message }: ask a person to review the price. */
 const review = async (req, res) => H.ok(res, await Membership.requestReview(req.user, req.body?.message), 201);
 
-/** POST /payments/webhook/:provider: signed provider events (raw body checked). */
+/**
+ * POST /payments/webhook/:provider: signed provider events, the signature checked over the raw body
+ * (services/payments.js). An event this service does not act on is acknowledged, so it is not resent.
+ */
 const webhook = async (req, res) => {
     const provider = Payments.provider(req.params.provider);
-    if (!provider || !provider.available()) throw ApiError.notFound();
-    const raw = req.rawBody ? req.rawBody.toString("utf8") : "";
-    if (!Payments.verifySignature(provider.secret(), req.get("x-sambandh-signature"), raw)) {
-        throw new ApiError(400, "BAD_SIGNATURE", "The webhook signature is not valid");
-    }
-    const result = await Membership.applyEvent(provider.key, req.body || {});
-    H.ok(res, { received: true, outcome: result.outcome });
+    if (!provider || !provider.available() || !provider.webhookReady()) throw ApiError.notFound();
+    if (!provider.verifyWebhook(req)) throw new ApiError(400, "BAD_SIGNATURE", "The webhook signature is not valid");
+    const events = provider.webhookEvents(req.body || {});
+    const results = await Membership.applyProviderEvents(provider.key, events);
+    H.ok(res, { received: true, outcome: results.length ? results[results.length - 1].outcome : "ignored", outcomes: results.map((r) => r.outcome) });
 };
 
 // ----- Team console (permission membership.manage) -----
@@ -76,4 +86,4 @@ const adminRevokeGrant = async (req, res) => {
     H.ok(res, { revoked: true });
 };
 
-module.exports = { get, checkout, orders, sandboxPay, review, webhook, adminOverview, adminUpdatePolicy, adminMember, adminGrant, adminRevokeGrant };
+module.exports = { get, checkout, orders, sandboxPay, confirm, review, webhook, adminOverview, adminUpdatePolicy, adminMember, adminGrant, adminRevokeGrant };

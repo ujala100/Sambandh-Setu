@@ -13,8 +13,8 @@
  *   looks, popularity, matches, reports …) is read here.
  * - The factor is never shown as a number: members see their price, what each step is worth and what
  *   is left. Staff see it when they handle a price review.
- * - Checkout is off until a payment provider is approved (flag `membership_checkout`, default off);
- *   only the sandbox provider exists, and never in production.
+ * - Checkout is off until payments are approved (flag `membership_checkout`, default off). Providers are
+ *   in services/payments.js: Razorpay (live keys only in production) and the sandbox (never in production).
  */
 const { getDb, generateId, nowIso } = require("../db");
 const ApiError = require("../utils/ApiError");
@@ -246,7 +246,7 @@ const checkout = async (user, { duration, idempotencyKey }) => {
     if (!/^[A-Za-z0-9_-]{8,80}$/.test(String(idempotencyKey || ""))) throw ApiError.badRequest("idempotencyKey is required (8–80 letters, digits, - or _)", [{ field: "idempotencyKey" }]);
     const db = getDb();
     const existing = await db.prepare("SELECT * FROM membership_orders WHERE user_id = ? AND idempotency_key = ?").get(user.id, idempotencyKey);
-    if (existing) return { order: orderView(existing), next: existing.status === "pending" ? { kind: existing.provider, orderId: existing.id } : null, repeated: true };
+    if (existing) return repeatOrder(existing);
 
     const q = await quote(user.id);
     const d = q.durations.find((x) => x.key === duration);
@@ -261,13 +261,39 @@ const checkout = async (user, { duration, idempotencyKey }) => {
     } catch (error) {
         if (!isUniqueViolation(error)) throw error;
         const again = await db.prepare("SELECT * FROM membership_orders WHERE user_id = ? AND idempotency_key = ?").get(user.id, idempotencyKey);
-        return { order: orderView(again), next: again.status === "pending" ? { kind: again.provider, orderId: again.id } : null, repeated: true };
+        return repeatOrder(again);
     }
     const order = await db.prepare("SELECT * FROM membership_orders WHERE id = ?").get(id);
-    const { providerRef, next } = await provider.createPayment(order);
-    await db.prepare("UPDATE membership_orders SET provider_ref = ?, updated_at = ? WHERE id = ?").run(providerRef, nowIso(), id);
+    const { providerRef, next } = await register(order, provider);
     return { order: orderView({ ...order, provider_ref: providerRef }), next, repeated: false };
 };
+
+/**
+ * Registers the order with its provider. If the provider refuses or does not answer, the order is marked
+ * failed (nothing can have been charged: the browser never received a payment reference), and the
+ * member starts again with a new attempt.
+ */
+const register = async (order, provider) => {
+    const db = getDb();
+    try {
+        const out = await provider.createPayment(order);
+        await db.prepare("UPDATE membership_orders SET provider_ref = ?, updated_at = ? WHERE id = ?").run(out.providerRef, nowIso(), order.id);
+        return out;
+    } catch (error) {
+        await db.prepare("UPDATE membership_orders SET status = 'failed', updated_at = ? WHERE id = ? AND status = 'pending' AND provider_ref IS NULL").run(nowIso(), order.id);
+        throw error;
+    }
+};
+
+/** What to do next with an order the member already started (a repeated tap, or a reopened page). */
+const nextStep = (order) => {
+    if (!order || order.status !== "pending") return null;
+    const provider = Payments.provider(order.provider);
+    if (provider && typeof provider.next === "function") return provider.next(order);
+    return { kind: order.provider, orderId: order.id };
+};
+
+const repeatOrder = (order) => ({ order: orderView(order), next: nextStep(order), repeated: true });
 
 const EVENT_TYPES = ["payment.succeeded", "payment.failed", "payment.refunded"];
 
@@ -324,6 +350,46 @@ const applyEvent = async (providerKey, event) => {
         if (isUniqueViolation(error)) return { outcome: "duplicate", duplicate: true };
         throw error;
     }
+};
+
+/**
+ * Provider events (webhooks) for orders found by the provider's own reference. Events for payments this
+ * service did not start are recorded nowhere and change nothing.
+ */
+const applyProviderEvents = async (providerKey, events) => {
+    const out = [];
+    for (const event of events) {
+        let orderId = event.orderId;
+        if (!orderId && event.providerRef) {
+            const row = await getDb().prepare("SELECT id FROM membership_orders WHERE provider = ? AND provider_ref = ?").get(providerKey, String(event.providerRef));
+            orderId = row ? row.id : null;
+        }
+        if (!orderId) { out.push({ outcome: "unknown_order", duplicate: false }); continue; }
+        out.push(await applyEvent(providerKey, { ...event, orderId }));
+    }
+    return out;
+};
+
+/**
+ * The member's browser reports a finished payment (Razorpay Checkout). The provider checks the signature
+ * and reads the payment back from Razorpay before anything is applied; the member's own order only.
+ */
+const confirmPayment = async (userId, orderId, details) => {
+    const db = getDb();
+    const order = await db.prepare("SELECT * FROM membership_orders WHERE id = ? AND user_id = ?").get(String(orderId), userId);
+    const provider = order ? Payments.provider(order.provider) : null;
+    if (!order || !provider || typeof provider.confirm !== "function" || !provider.available()) throw ApiError.notFound();
+    let outcome;
+    if (order.status === "paid") outcome = "already_paid";
+    else if (order.status !== "pending") throw new ApiError(409, "ORDER_CLOSED", "This order is closed. Start a new one from Membership.");
+    else {
+        const event = await provider.confirm(order, {
+            providerOrderId: String(details?.providerOrderId || ""), paymentId: String(details?.paymentId || ""), signature: String(details?.signature || "")
+        });
+        outcome = event ? (await applyEvent(order.provider, { ...event, orderId: order.id })).outcome : "processing";
+    }
+    const fresh = await db.prepare("SELECT * FROM membership_orders WHERE id = ?").get(order.id);
+    return { outcome, order: orderView(fresh) };
 };
 
 /** Sandbox only (never production): completes a pending sandbox order through the same event path. */
@@ -402,6 +468,6 @@ const overview = async () => {
 };
 
 module.exports = {
-    CURRENCY, DURATIONS, STEPS, quote, publicQuote, entitlement, hasAccess, checkoutState, checkout, applyEvent, sandboxPay,
+    CURRENCY, DURATIONS, STEPS, quote, publicQuote, entitlement, hasAccess, checkoutState, checkout, applyEvent, applyProviderEvents, confirmPayment, sandboxPay,
     orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor, idCheckAdvice
 };

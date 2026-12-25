@@ -200,6 +200,7 @@ router.get("/membership", a(membership.get));
 router.post("/membership/checkout", a(membership.checkout));
 router.get("/membership/orders", a(membership.orders));
 router.post("/membership/orders/:id/sandbox-pay", a(membership.sandboxPay));
+router.post("/membership/orders/:id/confirm", a(membership.confirm));
 router.post("/membership/review", a(membership.review));
 router.patch("/me/settings", a(me.updateSettings));
 router.post("/me/onboarding/complete", a(me.completeOnboarding));

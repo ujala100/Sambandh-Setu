@@ -291,13 +291,18 @@ export type MembershipState = {
   /** After paying, the identity check is highly recommended (never required). */
   idCheck?: { recommended: boolean; inReview: boolean };
 };
+/** What to do after checkout: the sandbox button, or Razorpay Checkout (key id and Razorpay order id only). */
+export type MembershipNext = { kind: string; orderId: string; keyId?: string; providerOrderId?: string; amount?: number; currency?: string };
 export const MembershipApi = {
   get: () => api.get<MembershipState>('/membership'),
   orders: () => api.get<{ items: MembershipOrder[] }>('/membership/orders'),
   checkout: (duration: MembershipDuration['key'], idempotencyKey: string) =>
-    api.post<{ order: MembershipOrder; next: { kind: string; orderId: string } | null; repeated: boolean }>('/membership/checkout', { duration, idempotencyKey }),
+    api.post<{ order: MembershipOrder; next: MembershipNext | null; repeated: boolean }>('/membership/checkout', { duration, idempotencyKey }),
   /** Sandbox provider only (never in production): completes a test payment, no money moves. */
   sandboxPay: (orderId: string) => api.post<{ outcome: string }>(`/membership/orders/${orderId}/sandbox-pay`),
+  /** Razorpay Checkout's answer; the server checks the signature and reads the payment back from Razorpay. */
+  confirm: (orderId: string, body: { providerOrderId: string; paymentId: string; signature: string }) =>
+    api.post<{ outcome: string; order: MembershipOrder }>(`/membership/orders/${orderId}/confirm`, body),
   review: (message: string) => api.post<{ ticketId: string }>('/membership/review', { message }),
 };
 

@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MembershipApi, MembershipDuration, MembershipOrder, MembershipState, MembershipStep, errorMessage } from '../../api';
+import { MembershipApi, MembershipDuration, MembershipNext, MembershipOrder, MembershipState, MembershipStep, errorMessage } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, space } from '../../theme';
 import { Button, Card, ErrorState, InfoNote, Loading, RadioRow, Segmented, TextField, TextLink, useToast } from '../../ui';
 import { formatDate } from '../../utils/format';
+import { payWithRazorpay, razorpaySupported } from '../../utils/razorpay';
 import { SettingsPage } from './SettingsHome';
 
 /** Amounts arrive in minor units (centimes). */
@@ -56,28 +57,71 @@ function StepRow({ step, currency, last, wide, onGo }: { step: MembershipStep; c
   );
 }
 
+const newKey = () => `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
 /** Buying, shown only while checkout is open (feature flag and an approved provider; sandbox outside production). */
 function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; onPaid: () => void }) {
   const toast = useToast();
   const [duration, setDuration] = useState<MembershipDuration['key']>('month');
-  const [pending, setPending] = useState<{ orderId: string; kind: string } | null>(null);
+  const [pending, setPending] = useState<MembershipNext | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   // One key per attempt, so a repeated tap returns the same order instead of a second one.
-  const key = useRef(`m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`);
+  const key = useRef(newKey());
   if (!state.checkout.available) return null;
   const sandbox = state.checkout.sandbox;
   const d = state.quote.durations.find((x) => x.key === duration)!;
 
-  const choose = (k: MembershipDuration['key']) => { setDuration(k); setPending(null); key.current = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`; };
+  const choose = (k: MembershipDuration['key']) => { setDuration(k); setPending(null); setNote(null); key.current = newKey(); };
+
+  /** Razorpay Checkout, then the server's own check of the payment. */
+  const payWithProvider = async (next: MembershipNext) => {
+    if (!next.keyId || !next.providerOrderId || !next.amount || !next.currency) { setError('The payment could not start. Please try again.'); return; }
+    let failedAttempt: string | null = null;
+    const result = await payWithRazorpay({
+      keyId: next.keyId, providerOrderId: next.providerOrderId, amount: next.amount, currency: next.currency, orderId: next.orderId,
+      description: `Membership, ${DURATION_NAMES[duration]}`, color: colors.primary,
+      onFailedAttempt: (m) => { failedAttempt = m; },
+    });
+    if (!result) {
+      setNote(failedAttempt ? `${failedAttempt} Your order is still open: continue when you are ready.` : 'Payment not finished. Your order is still open: continue when you are ready.');
+      return;
+    }
+    const done = await MembershipApi.confirm(next.orderId, { providerOrderId: result.razorpay_order_id, paymentId: result.razorpay_payment_id, signature: result.razorpay_signature });
+    if (done.order.status === 'paid') {
+      setPending(null);
+      setNote(null);
+      key.current = newKey();
+      toast.show('Payment received. Your membership is active.');
+      onPaid();
+    } else {
+      setNote('Razorpay is still processing your payment. Your membership starts as soon as it is confirmed; please do not pay again.');
+    }
+  };
+
   const start = async () => {
     setError(null);
+    setNote(null);
     setBusy(true);
     try {
       const r = await MembershipApi.checkout(duration, key.current);
-      if (r.next) setPending(r.next);
-      else { key.current = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`; onPaid(); }
-    } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+      if (r.order.status === 'failed') { key.current = newKey(); setError('That attempt did not go through and nothing was charged. Please try again.'); return; }
+      if (!r.next) { key.current = newKey(); onPaid(); return; }
+      setPending(r.next);
+      if (r.next.kind === 'razorpay') await payWithProvider(r.next);
+    } catch (e) {
+      // A refused or unanswered order is closed on the server; the next try starts a new one.
+      key.current = newKey();
+      setError(errorMessage(e));
+    } finally { setBusy(false); }
+  };
+  const resume = async () => {
+    if (!pending) return;
+    setError(null);
+    setNote(null);
+    setBusy(true);
+    try { await payWithProvider(pending); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   const payInSandbox = async () => {
     if (!pending) return;
@@ -86,7 +130,7 @@ function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; o
     try {
       await MembershipApi.sandboxPay(pending.orderId);
       setPending(null);
-      key.current = `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      key.current = newKey();
       toast.show('Test payment recorded');
       onPaid();
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
@@ -106,9 +150,14 @@ function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; o
         </View>
       )}
       <Text style={styles.body}>{DURATION_NAMES[d.key]} for {money(d.price, state.quote.currency)}{d.perMonthEquivalent ? `, billed as one payment (${money(d.perMonthEquivalent, state.quote.currency)} a month)` : ''}. If you already have a membership, the new period starts when the current one ends.</Text>
+      {!sandbox && state.checkout.provider === 'razorpay' ? <Text style={[styles.small, { marginTop: space.sm }]}>Payment is handled by Razorpay in its own secure window. Sambandh never sees your card details.</Text> : null}
       {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: space.md }} /> : null}
-      {pending ? (
+      {note ? <InfoNote icon="time-outline" text={note} style={{ marginTop: space.md }} /> : null}
+      {!sandbox && state.checkout.provider === 'razorpay' && !razorpaySupported ? (
+        <InfoNote icon="globe-outline" text="Payments open on the web: sign in at sambandh.online to buy a membership." style={{ marginTop: space.md }} />
+      ) : pending ? (
         sandbox ? <Button title="Complete the test payment" onPress={payInSandbox} loading={busy} style={{ marginTop: space.md }} />
+          : pending.kind === 'razorpay' ? <Button title="Continue to payment" onPress={resume} loading={busy} style={{ marginTop: space.md }} />
           : <InfoNote icon="time-outline" text="Your order is waiting for the payment provider." style={{ marginTop: space.md }} />
       ) : (
         <Button title={`Continue with ${money(d.price, state.quote.currency)}`} onPress={start} loading={busy} style={{ marginTop: space.md }} />
