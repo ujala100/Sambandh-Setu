@@ -8,7 +8,8 @@ import { reportClientError } from './report';
  * Errors nobody caught (a press handler that throws, a promise that rejects with no catch) used to
  * leave the member pressing a button that seemed to do nothing. On the web they now show a short
  * message and are reported (src/diagnostics/report.ts). Errors from the app's own API show the
- * server's message; only server faults and unreadable answers are reported.
+ * server's message; only server faults and unreadable answers are reported. A file the browser could
+ * not download (see isDownloadFailure) is reported without a message: there is nothing to retry.
  */
 const GENERIC = 'Something went wrong. Please try again.';
 /** Never more than one message in this time. */
@@ -36,6 +37,18 @@ function describe(reason: unknown): { message: string; stack?: string } {
   return { message: `Non-error value (${r === null ? 'null' : typeof r})` };
 }
 
+/**
+ * A font the browser could not download. The icon set loads its font when an icon first appears and
+ * does not catch a failure, so a refused or cut-off font request (a weak connection, a blocker) ended up
+ * here and showed "Something went wrong" on the welcome page to someone who had pressed nothing. The
+ * browser's font loading rejects with a DOMException named NetworkError; expo-font gives up after
+ * 12 seconds with ERR_DOWNLOAD. The app's own requests fail as ApiError instead (code NETWORK).
+ */
+function isDownloadFailure(reason: unknown): boolean {
+  const r = reason as any;
+  return Boolean(r) && typeof r === 'object' && (r.name === 'NetworkError' || r.code === 'ERR_DOWNLOAD');
+}
+
 function handle(reason: unknown, kind: 'error' | 'rejection') {
   try {
     // A request the app cancelled on purpose (leaving a screen) is not a failure.
@@ -45,6 +58,10 @@ function handle(reason: unknown, kind: 'error' | 'rejection') {
       if (reason.status >= 500 || reason.code === 'INVALID_RESPONSE') {
         reportClientError({ kind, message: `API ${reason.status} ${reason.code}: ${reason.message}`, stack: reason.stack });
       }
+      return;
+    }
+    if (isDownloadFailure(reason)) {
+      reportClientError({ kind: 'resource', message: `Download failed: ${describe(reason).message}` });
       return;
     }
     notify(GENERIC);
