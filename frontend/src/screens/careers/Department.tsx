@@ -20,17 +20,22 @@ export function CareersDepartment({ route, navigation }: any) {
   const page = Math.max(1, Number.parseInt(String(route.params?.page || '1'), 10) || 1);
   const saved = useSavedRoles();
   const overview = useRemote(() => careersOverview.get(), 'overview');
-  const roles = useRemote(() => Careers.searchRoles({ family: key, sort: 'newest', page }), `dept-${key}-${page}`);
+  // An address that names no department shows "not found", never the unfiltered list of every role.
+  const roles = useRemote(async () => {
+    const known = (await careersOverview.get()).families?.some((f) => f.key === key);
+    return known ? Careers.searchRoles({ family: key, sort: 'newest', page }) : null;
+  }, `dept-${key}-${page}`);
   const { scrollRef, anchor } = useAnchors(`dept-${route.key}`);
   const dept = overview.data?.families?.find((f) => f.key === key);
+  const unknown = !!overview.data && !dept;
   const total = roles.data?.total ?? 0;
   const teams = (overview.data?.teams || []).filter((t) => t.family === key && t.openRoles > 0);
 
   useDocumentMeta({
-    title: dept ? `${dept.name} roles · Careers · Sambandh Setu` : 'Department · Careers · Sambandh Setu',
+    title: dept ? `${dept.name} roles · Careers · Sambandh Setu` : unknown ? 'Department not found · Careers · Sambandh Setu' : 'Department · Careers · Sambandh Setu',
     description: dept ? `${dept.description || ''} ${total} open ${total === 1 ? 'role' : 'roles'} at Sambandh Setu.`.trim() : undefined,
     canonical: dept ? `${SITE}/careers/departments/${departmentSlug(key)}` : undefined,
-    noindex: !!roles.data && total === 0,
+    noindex: unknown || (!!roles.data && total === 0),
   });
 
   if (isPaused(overview.error) || isPaused(roles.error)) return <CareersPage active="jobs" scrollRef={scrollRef}><Paused /></CareersPage>;
@@ -41,7 +46,7 @@ export function CareersDepartment({ route, navigation }: any) {
       <View {...anchor('top')} style={{ marginBottom: space.lg, gap: space.xs }}>
         <TextLink title="All open roles" onPress={() => navigation.navigate('CareersJobs')} size={13.5} />
         {overview.loading && !dept ? <Skeleton height={30} width="50%" /> : (
-          <Text style={styles.title} accessibilityRole="header">{dept?.name || 'Department'}</Text>
+          <Text style={styles.title} accessibilityRole="header">{dept?.name || (unknown ? 'Department not found' : 'Department')}</Text>
         )}
         {dept?.description ? <Text style={careersStyles.body}>{dept.description}</Text> : null}
         {roles.data ? (
@@ -56,7 +61,12 @@ export function CareersDepartment({ route, navigation }: any) {
           </View>
         ) : null}
       </View>
-      {roles.loading ? (
+      {unknown ? (
+        <Panel>
+          <EmptyState icon="briefcase-outline" title="We could not find this department"
+            text="The address may be mistyped or out of date. Every open role is on the jobs page." action="See open roles" onAction={() => navigation.navigate('CareersJobs')} />
+        </Panel>
+      ) : roles.loading ? (
         <View style={{ gap: space.md }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={96} />)}</View>
       ) : roles.error ? (
         <Panel><ErrorState message={errorMessage(roles.error)} onRetry={roles.reload} /></Panel>

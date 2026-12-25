@@ -587,11 +587,20 @@ function BulkSheet({ visible, onClose, ids, meta, can, items, onDone }: {
 function CreateSheet({ visible, onClose, meta }: { visible: boolean; onClose: () => void; meta: StaffMeta | null }) {
   const nav = useNavigation<any>();
   const [asked, setAsked] = useState(false);
-  useEffect(() => { if (visible) setAsked(true); }, [visible]);
+  const [find, setFind] = useState('');
+  const [dept, setDept] = useState('');
+  useEffect(() => { if (visible) setAsked(true); else { setFind(''); setDept(''); } }, [visible]);
   const templates = useLoad(() => (asked ? Hiring.templates() : Promise.resolve(null)), [asked], { onFocus: false });
   const open = (template?: RoleTemplate) => { onClose(); nav.navigate('ConsoleRole', template ? { id: 'new', template: template.id } : { id: 'new' }); };
+  // Several hundred templates: narrowed by department and by words in the title, level or summary.
+  const all = templates.data?.items || [];
+  const departments: { key: string; name: string }[] = [];
+  for (const t of all) if (!departments.some((d) => d.key === t.family.key)) departments.push({ key: t.family.key, name: t.family.name });
+  const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = all.filter((t) => (!dept || t.family.key === dept)
+    && words.every((w) => `${t.name} ${t.family.name} ${t.levelName || ''} ${t.summary || ''}`.toLowerCase().includes(w)));
   const groups: { key: string; name: string; items: RoleTemplate[] }[] = [];
-  for (const t of templates.data?.items || []) {
+  for (const t of shown) {
     let g = groups.find((x) => x.key === t.family.key);
     if (!g) { g = { key: t.family.key, name: t.family.name, items: [] }; groups.push(g); }
     g.items.push(t);
@@ -611,8 +620,17 @@ function CreateSheet({ visible, onClose, meta }: { visible: boolean; onClose: ()
         <Text style={[styles.meta, { marginBottom: space.md }]}>
           A template fills in the title, summary, responsibilities, qualifications, skills and scorecard criteria. Pay, locations, the deadline, openings and benefits are left for you to add. Text in [square brackets] must be replaced before the role can be published.
         </Text>
-        {templates.loading && !templates.data ? <SkeletonList rows={3} /> : templates.error ? <ErrorState message={templates.error} onRetry={templates.reload} /> : !groups.length ? (
+        {all.length > 12 ? (
+          <View style={{ gap: space.sm, marginBottom: space.md }}>
+            <TextField label="Find a template" value={find} onChangeText={setFind} maxLength={80} placeholder="For example: senior backend, intern, policy" />
+            <Select label="Department" value={dept} options={[{ value: '', label: 'All departments' }, ...departments.map((d) => ({ value: d.key, label: d.name }))]} onChange={setDept} />
+            <Text style={styles.meta} accessibilityLiveRegion="polite">{shown.length === all.length ? `${all.length} templates` : `${shown.length} of ${all.length} templates`}</Text>
+          </View>
+        ) : null}
+        {templates.loading && !templates.data ? <SkeletonList rows={3} /> : templates.error ? <ErrorState message={templates.error} onRetry={templates.reload} /> : !all.length ? (
           <Text style={styles.meta}>There are no templates yet.</Text>
+        ) : !groups.length ? (
+          <Text style={styles.meta}>No template matches. Try fewer words, another department, or start from a blank role.</Text>
         ) : groups.map((g) => (
           <View key={g.key} style={{ marginBottom: space.md }}>
             <Text style={styles.groupLabel}>{g.name}</Text>

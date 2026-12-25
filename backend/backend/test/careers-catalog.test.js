@@ -115,3 +115,54 @@ test("each of the owner's 25 roles makes a complete draft from its template: tea
         must(await api.call("DELETE", `/hiring/roles/${id}`, { token }), 200, "remove the draft");
     }
 });
+
+test("the wider taxonomy covers every department from internship to leadership, with unique titles, real teams and no invented pay, places or dates", () => {
+    const { TAXONOMY_TEMPLATES, PROPOSED, TRACK_COUNT } = require("../services/hiring/taxonomy-catalogue");
+    const { OWNER_ROLES } = require("../services/hiring/taxonomy");
+    const { ROLE_TEMPLATES } = require("../services/hiring/templates");
+    const levelKeys = new Set(C.LEVELS.map((l) => l.key));
+    for (const dept of DEPARTMENTS) {
+        const own = TAXONOMY_TEMPLATES.filter((t) => t.family === dept.key);
+        assert.ok(own.length >= 2, `${dept.name} has role templates`);
+        const teams = new Set(dept.teams.map((t) => C.nameKey(t)));
+        for (const t of own) if (t.data.team) assert.ok(teams.has(C.nameKey(t.data.team)), `${t.name}: team "${t.data.team}" is one of ${dept.name}'s teams`);
+    }
+    assert.equal(PROPOSED.length, TRACK_COUNT, "one proposed role per track");
+    const titles = [...OWNER_ROLES, ...TAXONOMY_TEMPLATES].map((t) => t.name.toLowerCase());
+    assert.equal(new Set(titles).size, titles.length, "no title is offered twice");
+    assert.equal(new Set(ROLE_TEMPLATES.map(C.templateId)).size, ROLE_TEMPLATES.length, "template ids are unique");
+    const levels = new Set(TAXONOMY_TEMPLATES.map((t) => t.level));
+    for (const l of ["intern", "entry", "mid", "senior", "principal", "lead", "manager", "director", "c_level"]) assert.ok(levels.has(l), `level ${l} is covered`);
+    for (const t of TAXONOMY_TEMPLATES) {
+        assert.ok(levelKeys.has(t.level), `${t.name}: known level`);
+        assert.equal(t.data.employmentType, t.level === "intern" ? "internship" : "full_time", `${t.name}: employment type`);
+        assert.ok(t.data.summary.length >= 60 && t.data.responsibilities.length >= 3 && t.data.requirements.length >= 2, `${t.name}: enough to publish once completed`);
+        const strings = [];
+        (function walk(v) { if (typeof v === "string") strings.push(v); else if (v && typeof v === "object") Object.values(v).forEach(walk); })(t.data);
+        for (const str of strings) assert.doesNotMatch(str, /\[[^\]]+\]/, `${t.name}: no placeholders`);
+        const text = strings.join("\n");
+        assert.doesNotMatch(text, /₹|INR|lakh|salary of|stipend of|per annum|office in|based in (Mumbai|Delhi|Bengaluru|Bangalore|Kolkata|Chennai|Hyderabad|Pune)/i, `${t.name}: no invented pay or office`);
+        for (const k of ["pay", "benefits", "locations", "deadline", "openings", "startTiming"]) assert.equal(t.data[k], undefined, `${t.name}: ${k} left for the company`);
+    }
+});
+
+test("every taxonomy template makes a draft with no wording problems; interns also need their length, and the rest only work mode, place and deadline", async () => {
+    const { token } = await k.owner();
+    const { TAXONOMY_TEMPLATES } = require("../services/hiring/taxonomy-catalogue");
+    const offered = new Map(must(await api.call("GET", "/hiring/role-templates", { token }), 200, "templates").items.map((t) => [t.id, t]));
+    for (const t of TAXONOMY_TEMPLATES) {
+        const id = C.templateId(t);
+        assert.ok(offered.has(id), `${t.name} is offered`);
+        const draft = must(await api.call("POST", "/hiring/roles", { token, body: { templateId: id } }), 201, `${t.name} draft`);
+        const roleId = (draft.role || draft).id;
+        const full = must(await api.call("GET", `/hiring/roles/${roleId}`, { token }), 200, "draft");
+        const r = full.role || full;
+        assert.equal(r.title, t.name);
+        if (t.data.team) assert.equal(r.team?.name || r.teamName || r.team, t.data.team, `${t.name} team`);
+        const readiness = full.readiness || r.readiness;
+        const missing = readiness.missing.map((m) => m.field).filter((f) => f !== "contact").sort();
+        assert.deepEqual(missing, t.level === "intern" ? ["deadline", "duration", "locations", "workMode"] : ["deadline", "locations", "workMode"], `${t.name}: ${JSON.stringify(readiness)}`);
+        assert.deepEqual(readiness.blockers, [], `${t.name} has no wording problems`);
+        must(await api.call("DELETE", `/hiring/roles/${roleId}`, { token }), 200, "remove the draft");
+    }
+});

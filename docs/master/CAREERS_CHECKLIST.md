@@ -35,7 +35,7 @@ The persistent checklist for the directive of 24 Dec 2026 ([DIRECTIVE_2026-12-24
 | Item | Status | Evidence / note |
 | --- | --- | --- |
 | The 25 roles the owner named, with full descriptions | done | `services/hiring/taxonomy.js` (`OWNER_ROLES`), offered as built-in templates with team, questions and scorecard |
-| Wider taxonomy, internships to executive | open | Next: one role track per team, with level ladders, as templates and as drafts for approval |
+| Wider taxonomy, internships to executive | done | `services/hiring/taxonomy-tracks.js` (130 role tracks across all 52 departments, written for Sambandh) and `taxonomy-catalogue.js` (each track at every level on its ladder: 29 internships, entry, mid, senior, principal, lead, manager, director, and a Head of each department without one). 363 templates plus the owner's 25; titles unique; tests create a draft from every template and check it has no wording problems |
 
 ## 4. Publication
 
@@ -46,7 +46,7 @@ The persistent checklist for the directive of 24 Dec 2026 ([DIRECTIVE_2026-12-24
 | Compensation where approved; benefits where confirmed | done | Not invented: shown only once approved / confirmed |
 | Working arrangements, reporting line, selection process, deadline, Apply | done | Remote within India, IST hours; reporting line; hiring steps; 31 Mar 2027 closing date; Apply |
 | The 25 owner roles live on production | done | 25 Dec: SR-RKMMKEV … SR-R2366DK published through the hiring API (submit, approve, publish, each audited with the owner's instruction); public count 25 across 16 departments |
-| Further proposed roles as drafts for approval | open | After the taxonomy |
+| Further proposed roles as drafts for approval | partly | One draft per track (130) at its usual level, created with `propose-drafts` after the release; not submitted, approved or published |
 
 Defaults the owner should confirm (all editable in Hiring → Roles): work mode **Remote, India** (no office address was invented), closing date **31 March 2027**, **1 opening** each, contact **connect@sambandh.online**, CV link required.
 

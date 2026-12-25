@@ -277,14 +277,14 @@ const seed = async () => {
                     AND NOT EXISTS (SELECT 1 FROM job_roles r WHERE r.team_id = job_teams.id)`).run(family, nameKey(name));
             }
         }
-        const ids = [];
-        for (const t of TEMPLATES.ROLE_TEMPLATES) {
-            const id = templateId(t);
-            ids.push(id);
-            await tx.prepare(`INSERT INTO job_templates (id, name, family_key, level, data, built_in, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+        // Several hundred templates: written 50 to a statement, so a cold start does not make hundreds of round trips.
+        const ids = TEMPLATES.ROLE_TEMPLATES.map(templateId);
+        for (let i = 0; i < TEMPLATES.ROLE_TEMPLATES.length; i += 50) {
+            const chunk = TEMPLATES.ROLE_TEMPLATES.slice(i, i + 50);
+            await tx.prepare(`INSERT INTO job_templates (id, name, family_key, level, data, built_in, created_at, updated_at) VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, 1, ?, ?)").join(", ")}
                 ON CONFLICT (id) DO UPDATE SET name = excluded.name, family_key = excluded.family_key, level = excluded.level, data = excluded.data,
                 built_in = 1, deleted_at = NULL, updated_at = excluded.updated_at`)
-                .run(id, t.name, t.family, t.level, JSON.stringify(t.data), now, now);
+                .run(...chunk.flatMap((t, j) => [ids[i + j], t.name, t.family, t.level, JSON.stringify(t.data), now, now]));
         }
         const keep = new Set(ids);
         const old = (await tx.prepare("SELECT id FROM job_templates WHERE built_in = 1").all()).filter((r) => !keep.has(r.id));

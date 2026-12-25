@@ -6,150 +6,25 @@
  * Text in [square brackets] marks something to replace; the publication check refuses to publish it.
  */
 const { OWNER_ROLES } = require("./taxonomy");
+const { TAXONOMY_TEMPLATES } = require("./taxonomy-catalogue");
 
 const role = (name, family, level, employmentType, data) => ({ name, family, level, data: { title: name, employmentType, ...data } });
 
+/**
+ * Starting points the taxonomy does not cover. The generic engineer, designer, analyst and manager
+ * templates that were here are replaced by the taxonomy's level-by-level templates (./taxonomy-catalogue.js).
+ */
 const GENERIC_TEMPLATES = [
-    role("Product manager", "product", "mid", "full_time", {
-        summary: "Own a part of the Sambandh Setu journey from problem to outcome, working with design, engineering, research and trust and safety.",
-        responsibilities: ["Set the direction and priorities for [product area]", "Turn research and support themes into clear problem statements", "Agree measures of success that reflect member wellbeing, not only activity", "Work with trust and safety on the risks of each change"],
-        requirements: ["Experience shipping a digital product with engineers and designers", "Clear written communication", "Able to make trade-offs with incomplete information and explain them"],
-        preferred: ["Experience with community, relationship or marketplace products"],
-        skills: ["Product discovery", "Prioritisation", "Writing"], criteria: ["Problem framing", "Prioritisation", "Communication", "Member safety judgement"]
-    }),
-    role("Programme manager", "programme_management", "senior", "full_time", {
-        summary: "Bring several teams together to deliver one outcome, with clear plans, risks and decisions.",
-        responsibilities: ["Run planning and delivery for [programme]", "Keep risks, owners and decisions visible", "Remove blockers between teams"],
-        requirements: ["Experience running work across several teams", "Clear written updates for different audiences", "Calm handling of changing plans"],
-        skills: ["Planning", "Facilitation", "Risk management"], criteria: ["Planning", "Communication", "Handling change"]
-    }),
-    role("Full-stack engineer", "full_stack", "mid", "full_time", {
-        summary: "Build features end to end across our Expo app, web app and Node.js API.",
-        responsibilities: ["Build and maintain features in TypeScript, React Native and Node.js", "Write tests and keep releases safe", "Review code and share knowledge", "Fix the causes of recurring problems"],
-        requirements: ["Professional experience with TypeScript or JavaScript", "Experience with a relational database", "Understands how to test and debug production systems"],
-        preferred: ["React Native or Expo", "PostgreSQL", "Accessibility"],
-        skills: ["TypeScript", "React Native", "Node.js", "PostgreSQL"], criteria: ["Coding", "Testing and debugging", "System design", "Collaboration"]
-    }),
-    role("Mobile engineer", "mobile", "mid", "full_time", {
-        summary: "Make the Android and iOS apps fast, accessible and dependable.",
-        responsibilities: ["Build features in React Native and Expo", "Improve start-up time, offline behaviour and accessibility", "Own app releases with the team"],
-        requirements: ["Has shipped a mobile app used by real people", "Experience with React Native, Kotlin or Swift", "Understands mobile accessibility"],
-        skills: ["React Native", "Expo", "Accessibility"], criteria: ["Mobile engineering", "Performance", "Accessibility", "Collaboration"]
-    }),
-    role("Quality engineer", "quality_assurance", "mid", "full_time", {
-        summary: "Help the team find problems before members do.",
-        responsibilities: ["Design test strategy for [product area]", "Automate the checks that matter most", "Work with engineers on testability"],
-        requirements: ["Experience with automated testing", "Able to explain risk clearly", "Careful, curious approach to edge cases"],
-        skills: ["Test automation", "Exploratory testing"], criteria: ["Test design", "Automation", "Communication"]
-    }),
-    role("Machine learning engineer, recommendations", "recommendation_systems", "senior", "full_time", {
-        summary: "Improve how members discover compatible people, with explanations they can understand and controls they can trust.",
-        responsibilities: ["Design and evaluate ranking changes", "Measure fairness and variety, not only engagement", "Document what each signal does and why it is used", "Work with privacy and trust and safety on data use"],
-        requirements: ["Experience building ranking, recommendation or search systems", "Strong grounding in evaluation and experiment design", "Able to explain model behaviour to non-specialists"],
-        preferred: ["Work on fairness or responsible AI"],
-        skills: ["Recommendation systems", "Python", "SQL", "Experiment design"], criteria: ["Modelling", "Evaluation", "Responsible AI", "Communication"]
-    }),
-    role("Data engineer", "data_engineering", "mid", "full_time", {
-        summary: "Build dependable, privacy-aware data pipelines for product, safety and operations.",
-        responsibilities: ["Design and run data pipelines", "Keep definitions and data quality checks up to date", "Apply data minimisation and retention rules"],
-        requirements: ["Experience with SQL and a programming language", "Has run data pipelines in production", "Understands why access to personal data must be limited"],
-        skills: ["SQL", "Python", "Data modelling"], criteria: ["Data modelling", "Pipeline quality", "Privacy awareness"]
-    }),
-    role("Application security engineer", "security_privacy", "senior", "full_time", {
-        summary: "Help every team ship features that protect members.",
-        responsibilities: ["Review designs and code for security risk", "Run threat modelling with product teams", "Coordinate fixes and disclosure"],
-        requirements: ["Experience finding and fixing web or mobile vulnerabilities", "Able to explain risk without exaggeration", "Knowledge of authentication and access control"],
-        skills: ["Threat modelling", "Web security", "Secure code review"], criteria: ["Security depth", "Practical judgement", "Communication"]
-    }),
-    role("Privacy engineer", "privacy_engineering", "senior", "full_time", {
-        summary: "Turn privacy commitments into working software.",
-        responsibilities: ["Design data minimisation, retention and deletion into features", "Build tools for access, export and deletion requests", "Review new uses of personal data"],
-        requirements: ["Software engineering experience", "Working knowledge of data protection principles", "Able to work with legal and product colleagues"],
-        skills: ["Data protection", "Access control", "Data lifecycle"], criteria: ["Engineering", "Privacy judgement", "Collaboration"]
-    }),
-    role("Trust and safety specialist", "trust_safety", "mid", "full_time", {
-        summary: "Review reports with care, act on harm, and help members stay safe.",
-        responsibilities: ["Review reports and decide on proportionate action", "Escalate urgent safety concerns", "Record decisions clearly so they can be reviewed", "Suggest improvements to policy and tools"],
-        requirements: ["Sound judgement with sensitive content", "Clear and respectful written communication", "Able to follow policy consistently and say when it does not fit"],
-        skills: ["Case handling", "Policy application", "Written communication"], criteria: ["Judgement", "Consistency", "Communication", "Resilience and self-care"]
-    }),
-    role("Fraud and scam analyst", "fraud_prevention", "mid", "full_time", {
-        summary: "Find patterns behind romance and money scams and help stop them early.",
-        responsibilities: ["Investigate suspicious accounts and patterns", "Work with engineering on detection rules", "Prepare clear safety guidance for members"],
-        requirements: ["Experience investigating fraud, abuse or risk", "Comfortable working with data", "Careful about false positives"],
-        skills: ["Investigation", "SQL", "Risk analysis"], criteria: ["Investigation", "Data analysis", "Fairness"]
-    }),
-    role("Product designer", "design_research", "mid", "full_time", {
-        summary: "Design calm, inclusive experiences for people making important decisions.",
-        responsibilities: ["Design flows from early sketch to finished interface", "Test ideas with members", "Look after our design system and accessibility"],
-        requirements: ["A portfolio that shows how you solved problems, not only final screens", "Experience working closely with engineers", "Good working knowledge of accessibility"],
-        skills: ["Interaction design", "Prototyping", "Accessibility"], criteria: ["Problem solving", "Craft", "Accessibility", "Collaboration"]
-    }),
-    role("User researcher", "ux_research", "mid", "full_time", {
-        summary: "Help the team understand members and their families, and test our assumptions.",
-        responsibilities: ["Plan and run qualitative and quantitative research", "Protect participants and their consent", "Share findings the team can act on"],
-        requirements: ["Experience planning and running research", "Able to explain the limits of a finding", "Respectful approach to sensitive topics"],
-        skills: ["Interviewing", "Survey design", "Synthesis"], criteria: ["Method", "Ethics", "Communication"]
-    }),
-    role("Member support associate", "support_community", "entry", "full_time", {
-        summary: "Help members solve problems with patience and clear answers.",
-        responsibilities: ["Answer support requests", "Pass safety concerns to the right team quickly", "Spot recurring problems and report them"],
-        requirements: ["Clear writing in English and [language]", "Patient and respectful with people under stress", "Comfortable learning new tools"],
-        skills: ["Written communication", "Problem solving"], criteria: ["Communication", "Empathy", "Problem solving"]
-    }),
-    role("Partnerships manager", "partnerships", "manager", "full_time", {
-        summary: "Build honest, useful partnerships with organisations that share our values.",
-        responsibilities: ["Find and assess possible partners", "Agree clear terms with legal and product", "Look after partner relationships and results"],
-        requirements: ["Experience managing partnerships or accounts", "Careful with commitments and claims", "Clear communication with senior stakeholders"],
-        skills: ["Partnership development", "Negotiation"], criteria: ["Partner judgement", "Negotiation", "Integrity"]
-    }),
-    role("Legal and compliance counsel", "legal_policy", "senior", "full_time", {
-        summary: "Give practical advice on privacy, consumer, employment and online safety law.",
-        responsibilities: ["Advise teams on [jurisdictions]", "Review policies, contracts and public claims", "Work with outside counsel when needed"],
-        requirements: ["Qualified to practise law in [jurisdiction]", "Experience advising a technology business", "Clear, practical advice"],
-        skills: ["Data protection law", "Contracts", "Policy"], criteria: ["Legal analysis", "Practical advice", "Communication"]
-    }),
-    role("Recruiter", "talent_acquisition", "mid", "full_time", {
-        summary: "Run a fair, clear and timely hiring process.",
-        responsibilities: ["Prepare accurate role descriptions with hiring managers", "Guide candidates through each stage", "Keep records and scorecards up to date"],
-        requirements: ["Experience running structured hiring", "Organised and responsive", "Understands fair and accessible hiring"],
-        skills: ["Structured hiring", "Candidate communication"], criteria: ["Process", "Fairness", "Communication"]
-    }),
-    role("Finance manager", "finance_ops", "manager", "full_time", {
-        summary: "Keep our finances accurate, compliant and easy to understand.",
-        responsibilities: ["Run budgeting and monthly reporting", "Look after payments, tax and audits with advisers", "Improve financial controls"],
-        requirements: ["Accounting or finance qualification, or equivalent experience", "Experience closing monthly accounts", "Able to explain numbers clearly"],
-        skills: ["Accounting", "Budgeting", "Controls"], criteria: ["Technical accounting", "Controls", "Communication"]
-    }),
-    role("Communications lead", "public_relations", "lead", "full_time", {
-        summary: "Explain what we do in plain, honest language.",
-        responsibilities: ["Lead communications for launches and safety topics", "Check that public claims match how the product works", "Prepare for difficult questions"],
-        requirements: ["Experience in communications or journalism", "Excellent writing and editing", "Sound judgement under pressure"],
-        skills: ["Writing", "Media relations", "Editing"], criteria: ["Writing", "Judgement", "Planning"]
-    }),
-    role("Engineering internship", "engineering", "intern", "internship", {
-        summary: "Learn by working on real improvements with a mentor from the engineering team.",
-        responsibilities: ["Work on a scoped project with a named mentor", "Take part in code review and planning", "Present what you built and learned"],
-        requirements: ["Some programming experience, including study or personal projects", "Curious and willing to ask questions"],
-        preferred: ["JavaScript or TypeScript"],
-        skills: ["Programming basics"], criteria: ["Problem solving", "Learning approach", "Communication"]
-    }),
     role("Research fellowship", "artificial_intelligence", "fellow", "fellowship", {
         summary: "A fixed-term project on a question that matters for healthy, fair relationship platforms.",
         responsibilities: ["Define and run a research project on [topic]", "Share methods, limits and findings openly", "Advise the product team on what the findings mean"],
         requirements: ["Research training in a relevant field", "Experience with ethical review or consent", "Clear writing for non-specialists"],
         skills: ["Research design", "Statistics"], criteria: ["Research quality", "Ethics", "Relevance"]
-    }),
-    role("Director of engineering", "leadership", "director", "full_time", {
-        summary: "Lead several engineering teams and the systems they depend on.",
-        responsibilities: ["Set technical and people direction with team leads", "Plan hiring, budgets and delivery", "Make reliability, security and privacy part of everyday work"],
-        requirements: ["Experience leading managers and several teams", "Strong technical judgement", "Has improved how teams deliver, with evidence"],
-        skills: ["Engineering leadership", "Organisation design"], criteria: ["Leadership", "Technical judgement", "Delivery", "Values"]
-    }),
+    })
 ];
 
-/** The owner's 25 named roles first (./taxonomy.js), then the generic starting points. */
-const ROLE_TEMPLATES = [...OWNER_ROLES, ...GENERIC_TEMPLATES];
+/** The owner's 25 named roles first (./taxonomy.js), then the taxonomy by department, then the rest. */
+const ROLE_TEMPLATES = [...OWNER_ROLES, ...TAXONOMY_TEMPLATES, ...GENERIC_TEMPLATES];
 
 /** {{name}}, {{role}}, {{stage}}, {{when}} and {{contact}} are filled in when staff open the editor. */
 const MESSAGE_TEMPLATES = [
