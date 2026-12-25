@@ -132,9 +132,10 @@ export function MarketingFooter({ links }: {
   return (
     <View style={styles.footer} role="contentinfo">
       <View style={styles.footerWrap}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {/* Both halves may shrink, so on a phone the line and the links wrap instead of running off the page. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1, maxWidth: '100%' as any }}>
           <LogoMark size={30} />
-          <View>
+          <View style={{ flexShrink: 1, minWidth: 0 }}>
             <Text style={styles.footerBrand}>Sambandh</Text>
             <Text style={styles.footerMuted}>© {new Date().getFullYear()} Sambandh. Find with purpose. Connect with trust.</Text>
           </View>
@@ -302,7 +303,7 @@ const styles = StyleSheet.create({
   footerWrap: { width: '100%' as any, maxWidth: 1200, alignSelf: 'center', paddingHorizontal: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 20 },
   footerBrand: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   footerMuted: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.muted },
-  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 8 },
+  footerLinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 8, flexShrink: 1, maxWidth: '100%' as any },
   footLink: { fontFamily: fonts.medium, fontSize: 13.5, lineHeight: 28, color: colors.textSoft, textDecorationLine: 'underline', textDecorationColor: colors.border },
   split: { flex: 1, flexDirection: 'row', minHeight: 720 },
   panel: { flex: 1.15, overflow: 'hidden', backgroundColor: '#DCE9F8' },
