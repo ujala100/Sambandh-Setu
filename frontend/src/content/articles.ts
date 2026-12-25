@@ -109,13 +109,13 @@ const ARTICLE_LIST = {
   'about-verification': {
     title: 'About verification',
     subtitle: 'What verification on Sambandh checks, and what it doesn\'t.',
-    icon: 'shield-checkmark-outline', tint: 'green', updated: UPDATED,
+    icon: 'shield-checkmark-outline', tint: 'green', updated: '2026-12-25',
     sections: [
-      { heading: 'What verification is', body: 'Verification is optional. You can ask us to verify your identity, your work or education, or another detail by uploading one or two photos of a document, such as a passport, an employment letter or a degree certificate.' },
+      { heading: 'What verification is', body: 'Verification is optional. You can ask us to verify your identity, your work or education, or another detail by uploading one or two photos of a document, such as a passport, an employment letter or a degree certificate. Aadhaar is accepted only as a masked copy, which shows just the last 4 digits of the number. You can also confirm a work email address with a code we send to it.' },
       { heading: 'How a request is checked', bullets: ['Before you submit, you confirm that our team may review the documents.', 'A member of the Sambandh team looks at the photos and the details you entered. They mark the request as verified, or tell you what to fix.', 'Nothing is approved automatically. A request stays in review until a person decides.', 'We don\'t check documents with the organisation that issued them or with any government database, and we don\'t use face recognition.', 'You get a notification when there is a decision.'] },
-      { heading: 'What other members see', bullets: ['When your identity is verified, other members see a Verified badge on your profile.', 'Work, education and other verifications are not shown to other members.', 'Your documents and the details on them are never shown to other members.'] },
+      { heading: 'What other members see', bullets: ['When your identity is verified, other members see a Verified badge on your profile.', 'When you confirm a work email, they see “Work email confirmed”, not the address or the organisation.', 'Document checks of your work, education and other details are not shown to other members.', 'Your documents and the details on them are never shown to other members.'] },
       { heading: 'What verification does not mean', bullets: ['A Verified badge means our team looked at a document and it appeared to match the details given. It does not guarantee who someone is, or their character, intentions or safety.', 'Always use your own judgement and follow the safety guidance.'] },
-      { heading: 'What we keep, and for how long', bullets: ['Document photos are used only to review your request. Only team members whose role allows it can open them, and each time they do it is recorded.', 'The photos are deleted as soon as a decision is made. If a request has not been reviewed 30 days after you upload it, its photos are deleted and the request expires, so you can submit again.', 'We keep the type of check, the document type, the details you typed (such as your name, date of birth and the last 4 digits of the ID number), the outcome, the reviewer\'s note and the dates until you delete your account. The Verification screen in Settings shows what is kept for each request.', 'You can withdraw a request that is not verified yet. This deletes it, including its photos.', 'When you delete your account, everything is deleted.'] },
+      { heading: 'What we keep, and for how long', bullets: ['Document photos are used only to review your request. Only team members whose role allows it can open them, and each time they do it is recorded.', 'The photos are deleted as soon as a decision is made. If a request has not been reviewed 30 days after you upload it, its photos are deleted and the request expires, so you can submit again.', 'We keep the type of check, the document type, the details you typed (such as your name, date of birth and the last 4 digits of the ID number), the outcome, the reviewer\'s note and the dates until you delete your account. The Verification screen in Settings shows what is kept for each request.', 'You can withdraw a request that is not verified yet. This deletes it, including its photos.', 'For a work email we keep its domain and a masked copy of the address for a year, then ask you to confirm it again. You can remove it at any time.', 'When you delete your account, everything is deleted.'] },
     ],
     related: ['safety', 'privacy-policy'],
   },
@@ -220,7 +220,7 @@ const ARTICLE_LIST = {
   'privacy-policy': {
     title: 'Privacy Policy',
     subtitle: 'What we collect, why, who can see it and the choices you have.',
-    icon: 'document-text-outline', tint: 'slate', updated: UPDATED,
+    icon: 'document-text-outline', tint: 'slate', updated: '2026-12-25',
     sections: [
       { body: 'This policy explains how Sambandh handles your information on the website and in the Android and iOS apps.' },
       { heading: 'What we collect', bullets: [
@@ -228,7 +228,7 @@ const ARTICLE_LIST = {
         'Profile details you add: date of birth, gender, marital status, the city you live in, height, languages, education, profession, income if you add it, photos, introduction, interests, values, lifestyle, communication style, family background (which can include religion and community) and partner preferences.',
         'What you do in the service: interest requests, connections, journey progress, Reflect answers, chats, saved and skipped profiles, and which profiles you view, save or skip in Discover.',
         'Reports, support requests and requests for review that you send us.',
-        'Verification documents, if you choose to submit them.',
+        'Verification documents, if you choose to submit them, and the domain and a masked copy of a work email address you confirm.',
         'Setu Guide conversations, if you keep history on.',
         'Records of what you agreed to and when: these terms and this policy at sign-up, and later choices such as Family Access sharing, verification review and what Setu Guide may use.',
         'Technical information needed to run the service, such as when you were last active and the sign-ins on your account.',
@@ -365,7 +365,7 @@ export const FAQS = [
   { q: 'What is the Setu journey?', a: 'Eight stages: Connect, Understand, Reflect, Discuss, Agree, Family, Reflect Again and Decision. A stage is complete only when both people complete it, so nobody is rushed ahead.' },
   { q: 'Are my Reflect answers private?', a: 'Yes. Each answer is private by default. For each one you choose to keep it private, share it, or decide later. Shared answers become visible only after you finish the stage.' },
   { q: 'How does Family Access work?', a: 'You can invite trusted family members with a link, email or phone number. They see only what you allow, cannot message anyone, and you can change or remove their access at any time.' },
-  { q: 'How is verification done?', a: 'Verification is optional. You upload one or two photos of a document (for example an ID, an employment letter or a degree). A member of our team looks at them and marks the request as verified or tells you what to fix. Only identity verification shows a Verified badge to other members, and your documents are never shown to anyone outside our team.' },
+  { q: 'How is verification done?', a: 'Verification is optional. You upload one or two photos of a document (for example an ID, an employment letter or a degree). A member of our team looks at them and marks the request as verified or tells you what to fix. Only identity verification shows a Verified badge to other members, and your documents are never shown to anyone outside our team. You can also confirm a work email with a code; other members then see “Work email confirmed”.' },
   { q: 'How do I report or block someone?', a: 'Open their profile or the chat menu and choose Report or Block. Blocking hides you from each other straight away. Reports go to our team\'s review queue, with the most serious first, and you get a notification when your report is closed.' },
   { q: 'Can I pause or end a connection?', a: 'Yes. You can pause a connection at any time and resume it later, or close it respectfully. The other person is told the connection was paused, not why.' },
   { q: 'How do I contact support?', a: 'Go to Settings > Help & Support > Contact Support. Replies from our team appear in your notifications in the app, not by email.' },

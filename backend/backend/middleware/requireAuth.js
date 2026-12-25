@@ -84,3 +84,5 @@ module.exports.RENEWABLE_FOR_SECONDS = RENEWABLE_FOR_SECONDS;
 module.exports.userFromToken = userFromToken;
 module.exports.bearer = bearer;
 module.exports.jwtSecret = jwtSecret;
+module.exports.ISSUER = ISSUER;
+module.exports.AUDIENCE = AUDIENCE;

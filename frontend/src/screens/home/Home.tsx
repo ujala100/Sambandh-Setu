@@ -35,6 +35,7 @@ const ATTN_ICON: Record<string, { icon: any; tint: 'rose' | 'green' }> = {
   journey: { icon: 'infinite', tint: 'green' },
   chat: { icon: 'chatbubble-ellipses-outline', tint: 'green' },
   photo: { icon: 'camera-outline', tint: 'rose' },
+  verify: { icon: 'shield-checkmark-outline', tint: 'green' },
 };
 
 const BLURB: Record<string, { title: string; text: string }> = {
@@ -68,6 +69,7 @@ export default function Home({ navigation }: any) {
     else if (a.target === 'journey' && a.connectionId) navigation.navigate('Journey', { connectionId: a.connectionId });
     else if (a.target === 'chats') navigation.navigate('Chats');
     else if (a.target === 'photo') navigation.navigate('EditAbout');
+    else if (a.target === 'verification') navigation.navigate('VerificationFlow', { type: 'identity' });
   };
 
   const greetingBlock = wide ? (

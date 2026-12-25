@@ -130,6 +130,21 @@ const stepStates = async (userId, policy) => {
     return STEPS.map((s) => ({ ...s, weight: policy.weights[s.key], ...state[s.key] }));
 };
 
+/**
+ * After paying, members are asked to verify their identity: highly recommended, never required
+ * (owner decision, 25 Dec 2026). `recommended` once the member has paid at least once and the
+ * identity step is not done; `inReview` while a document waits for a person.
+ */
+const idCheckAdvice = async (userId) => {
+    const db = getDb();
+    const paid = await db.prepare("SELECT 1 AS x FROM membership_orders WHERE user_id = ? AND status = 'paid' LIMIT 1").get(String(userId));
+    if (!paid) return { recommended: false, inReview: false };
+    const identity = (await stepStates(String(userId), await loadPolicy())).find((s) => s.key === "identity");
+    if (identity?.done) return { recommended: false, inReview: false };
+    const waiting = await db.prepare("SELECT 1 AS x FROM verifications WHERE user_id = ? AND type = 'identity' AND status = 'in_review' LIMIT 1").get(String(userId));
+    return { recommended: !waiting, inReview: Boolean(waiting) };
+};
+
 const priceFor = (d, factorBp) => {
     const discount = Math.round(((d.standard - d.minimum) * factorBp) / 10000);
     return Math.min(d.standard, Math.max(d.minimum, d.standard - discount));
@@ -388,5 +403,5 @@ const overview = async () => {
 
 module.exports = {
     CURRENCY, DURATIONS, STEPS, quote, publicQuote, entitlement, hasAccess, checkoutState, checkout, applyEvent, sandboxPay,
-    orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor
+    orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor, idCheckAdvice
 };

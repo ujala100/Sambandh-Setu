@@ -84,3 +84,31 @@ test("the email key is trimmed, lowercased, and falls back to a normalized IP", 
         "ip:2001:db8::/56"
     );
 });
+
+// The general limit: signed-in members are counted by account, everyone else by network address.
+test("the general limit counts a signed-in member by account and others by address", async () => {
+    const jwt = require("jsonwebtoken");
+    const { memberOrNetworkKey } = require("../middleware/rateLimit");
+    const previous = process.env.JWT_SECRET;
+    process.env.JWT_SECRET = "s".repeat(40);
+    try {
+        const sign = (sub, secret = process.env.JWT_SECRET, extra = {}) => jwt.sign({ ver: 0 }, secret, {
+            subject: sub, expiresIn: "1h", algorithm: "HS256", issuer: "sambandh-setu", audience: "sambandh-setu-api", ...extra
+        });
+        const req = (token, ip = "203.0.113.7") => ({ ip, headers: token ? { authorization: `Bearer ${token}` } : {} });
+        // Two members on one network address are counted apart.
+        const a = req(sign("member-a")), b = req(sign("member-b"));
+        assert.equal(memberOrNetworkKey(a), "member:member-a");
+        assert.equal(a.rateLimitMember, true);
+        assert.equal(memberOrNetworkKey(b), "member:member-b");
+        // No token, a token signed with another secret, an expired one or one for another audience: the address.
+        for (const r of [req(null), req(sign("x", "o".repeat(40))), req(sign("x", process.env.JWT_SECRET, { expiresIn: -10 })), req(sign("x", process.env.JWT_SECRET, { audience: "other" })), req("not-a-token")]) {
+            assert.match(memberOrNetworkKey(r), /^ip:/);
+            assert.equal(r.rateLimitMember, false);
+        }
+        assert.equal(memberOrNetworkKey(req(null, "198.51.100.1")), memberOrNetworkKey(req("made-up", "198.51.100.1")));
+    } finally {
+        if (previous === undefined) delete process.env.JWT_SECRET;
+        else process.env.JWT_SECRET = previous;
+    }
+});

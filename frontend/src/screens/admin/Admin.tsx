@@ -37,7 +37,10 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
 ];
 
 const STATUS_LABEL: Record<string, string> = { active: 'Active', suspended: 'Suspended', deactivated: 'Deactivated' };
-const DETAIL_LABEL: Record<string, string> = { fullName: 'Full name', dateOfBirth: 'Date of birth', idLast4: 'Last 4 digits of ID', address: 'Address', organisation: 'Organisation', role: 'Role' };
+const DETAIL_LABEL: Record<string, string> = {
+  fullName: 'Full name', dateOfBirth: 'Date of birth', idLast4: 'Last 4 digits of ID', address: 'Address', organisation: 'Organisation', role: 'Role',
+  maskedConfirmed: 'Member confirmed a masked copy', domain: 'Email domain', maskedEmail: 'Email (masked)', validUntil: 'Valid until', confirmedBy: 'Confirmed by',
+};
 const cap = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 const roleName = (key: string) => key.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
@@ -276,7 +279,7 @@ function Verifications() {
   };
   return (
     <View style={{ gap: space.lg }}>
-      <InfoNote icon="information-circle" text="There is no automatic check: your decision is the verification. Compare the document with the details the member entered (name, date of birth, last 4 digits). There is no selfie or face match, so an identity badge does not confirm that the profile photos show this person." />
+      <InfoNote icon="information-circle" text="There is no automatic check: your decision is the verification. Compare the document with the details the member entered (name, date of birth, last 4 digits). There is no selfie or face match, so an identity badge does not confirm that the profile photos show this person. Aadhaar is accepted only as a masked copy: if the full 12-digit number is visible, choose Needs action and ask for the masked copy. Work emails are confirmed by a code and need no review." />
       <FilterPills value={status} onChange={setStatus} options={[{ key: 'in_review', label: 'In review' }, { key: 'needs_action', label: 'Needs action' }, { key: 'verified', label: 'Verified' }, { key: 'all', label: 'All' }]} />
       {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? <Card><EmptyState icon="shield-checkmark-outline" tint="green" title="Nothing here" text="No verification requests in this list." /></Card> : data.items.map((v) => (
         <Card key={v.id}>
@@ -288,12 +291,13 @@ function Verifications() {
           {Object.entries(v.details || {}).filter(([, val]) => val).map(([k, val]) => <KeyValue key={k} label={DETAIL_LABEL[k] || k} value={String(val)} />)}
           <KeyValue label="Submitted" value={`${formatDate(v.createdAt)} (${timeAgo(v.createdAt)})`} last />
           {v.reviewerNote ? <InfoNote text={`Note: ${v.reviewerNote}`} style={{ marginTop: 8 }} /> : null}
+          {v.docType === 'Aadhaar (masked copy)' && v.status === 'in_review' ? <InfoNote tone="amber" icon="eye-off-outline" text="Masked Aadhaar: only the last 4 digits may be visible. If the full number shows, choose Needs action and ask for the masked copy; the photo is deleted with your decision." style={{ marginTop: 8 }} /> : null}
           {docs[v.id] ? <View style={styles.imgs}>{docs[v.id].map((src, i) => <Image key={i} source={{ uri: src }} style={styles.doc} resizeMode="contain" accessibilityLabel={`Document ${i + 1}`} />)}</View> : null}
-          <View style={styles.actions}>
+          {v.type === 'work_email' ? null : <View style={styles.actions}>
             <Button title={docs[v.id] ? 'Hide documents' : `View documents (${v.documents})`} variant="ghost" size="sm" full={false} onPress={() => showDocs(v.id)} />
             {v.status !== 'verified' ? <Button title="Approve" size="sm" full={false} icon="checkmark" onPress={() => decide(v.id, 'verified')} /> : null}
             {v.status === 'in_review' ? <Button title="Needs action" variant="outline" size="sm" full={false} onPress={() => setNoteFor(v.id)} /> : null}
-          </View>
+          </View>}
         </Card>
       ))}
       <Sheet visible={!!noteFor} onClose={() => setNoteFor(null)} title="What should the member fix?">

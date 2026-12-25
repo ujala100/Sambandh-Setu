@@ -106,6 +106,12 @@ function Overview({ p, compact, headerRight, pen }: { p: PersonProfile; compact?
             {p.online ? <View style={styles.online}><Text style={styles.onlineText}>Online</Text></View> : null}
           </View>
           <Text style={styles.sub}>{[p.profession, p.location].filter(Boolean).join(' · ')}</Text>
+          {p.workEmail ? (
+            <View style={styles.checkLine}>
+              <Ionicons name="mail-outline" size={14} color={colors.muted} />
+              <Text style={styles.checkText}>Work email confirmed</Text>
+            </View>
+          ) : null}
         </View>
         {headerRight}
       </View>
@@ -233,6 +239,8 @@ const styles = StyleSheet.create({
   initial: { fontFamily: fonts.bold, fontSize: 72, color: colors.primary },
   name: { fontFamily: fonts.bold, fontSize: 22, color: colors.text },
   sub: { fontFamily: fonts.regular, fontSize: 13.5, color: colors.muted, marginTop: 2 },
+  checkLine: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
+  checkText: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.muted },
   online: { backgroundColor: colors.successSoft, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   onlineText: { fontFamily: fonts.semibold, fontSize: 11, color: colors.success },
   factRow: { flexDirection: 'row', gap: 8, marginTop: space.lg },

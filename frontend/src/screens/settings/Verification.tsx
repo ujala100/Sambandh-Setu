@@ -5,7 +5,7 @@ import { Verification as V, VerificationApi, VerificationRetention, errorMessage
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
-import { Button, Card, CheckItem, CheckRow, ErrorState, InfoNote, ListRow, Loading, RadioRow, ResultView, Screen, StatePill, StepBar, TextField, useToast } from '../../ui';
+import { Button, Card, CheckItem, CheckRow, ConfirmDialog, ErrorState, InfoNote, ListRow, Loading, OtpInput, RadioRow, ResultView, Screen, StatePill, StepBar, TextField, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
 import { formatDate, formatTime } from '../../utils/format';
 import { pickImage } from '../../utils/image';
@@ -18,6 +18,8 @@ const TYPES = {
 
 const DEFAULT_DAYS = 30;
 const statusLabel = (status: string) => (status === 'expired' ? 'Not reviewed in time' : undefined);
+/** UIDAI's masked Aadhaar shows only the last 4 digits; a copy with the full number is not accepted. */
+const AADHAAR_MASKED = 'Aadhaar (masked copy)';
 
 /** What is kept and for how long (services/retention.js on the server). */
 function RetentionNote({ retention, style }: { retention?: VerificationRetention; style?: any }) {
@@ -46,9 +48,15 @@ export function Verification({ navigation }: any) {
               return (
                 <ListRow key={k} icon={t.icon as any} tint={t.tint as any} title={t.title} subtitle={v ? `${v.docType} · submitted ${formatDate(v.createdAt)}` : t.text}
                   badge={v ? <StatePill state={v.status} label={statusLabel(v.status)} /> : 'recommended' in t ? <StatePill state="x" label="Recommended" /> : undefined}
-                  onPress={() => navigation.navigate('VerificationFlow', { type: k })} last={i === 2} />
+                  onPress={() => navigation.navigate('VerificationFlow', { type: k })} />
               );
             })}
+            <ListRow icon="mail-outline" tint="purple" title="Work email"
+              subtitle={data.workEmail?.status === 'verified' ? `${data.workEmail.details?.maskedEmail || 'Confirmed'} · confirmed ${formatDate(data.workEmail.createdAt)}`
+                : data.workEmail?.status === 'expired' ? 'Confirmed more than a year ago. Confirm it again.'
+                : 'Confirm an address your employer or college gave you.'}
+              badge={data.workEmail ? <StatePill state={data.workEmail.status} label={data.workEmail.status === 'expired' ? 'Confirm again' : undefined} /> : undefined}
+              onPress={() => navigation.navigate('WorkEmail')} last />
           </Card>
           <ListRow icon="information-circle-outline" tint="slate" title="About verification" subtitle="What verification means and how your documents are handled" onPress={() => navigation.navigate('Info', { slug: 'about-verification' })} />
           <RetentionNote retention={data.retention} style={{ marginTop: space.md }} />
@@ -79,7 +87,9 @@ export function VerificationFlow({ route, navigation }: any) {
   const [error, setError] = useState<string | null>(null);
   const t = TYPES[type];
   const docs = data?.docTypes?.[type] || [];
-  const twoSides = type === 'identity' && ['Aadhaar Card', 'Driving License', 'Voter ID'].includes(docType);
+  const twoSides = type === 'identity' && ['Driving License', 'Voter ID'].includes(docType);
+  const masked = docType === AADHAAR_MASKED;
+  const [maskedOk, setMaskedOk] = useState(false);
 
   if (loading && !data) return <SettingsPage active="verification" title={t.title}><Loading /></SettingsPage>;
 
@@ -142,13 +152,14 @@ export function VerificationFlow({ route, navigation }: any) {
   };
   const submit = async () => {
     if (!consent) return setError('Please confirm that our team may review these documents.');
+    if (masked && !maskedOk) return setError('Please confirm that your copy shows only the last 4 digits of your Aadhaar number.');
     setBusy(true); setError(null);
     try {
       const d: Record<string, string> = { fullName: details.fullName };
       if (type === 'identity') Object.assign(d, { dateOfBirth: details.dateOfBirth, idLast4: details.idLast4 });
       if (type === 'professional') Object.assign(d, { organisation: details.organisation, role: details.role });
       if (type === 'additional') Object.assign(d, { address: details.address });
-      await VerificationApi.submit({ type, docType, images, details: d, consent: true });
+      await VerificationApi.submit({ type, docType, images, details: d, consent: true, ...(masked ? { maskedAadhaar: true } : {}) });
       navigation.navigate('Result', { kind: 'verificationSubmitted' });
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
@@ -164,7 +175,7 @@ export function VerificationFlow({ route, navigation }: any) {
   return (
     <SettingsPage active="verification" title={step === 0 ? t.title : steps[step - 1]} subtitle={step === 0 ? 'Verify your details to build trust and have a safer experience on Sambandh.' : undefined}
       onBack={step ? () => setStep(step - 1) : undefined}
-      footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}{step < 3 ? <Button title="Continue" onPress={next} disabled={step === 2 && !images.length} /> : <Button title="Submit for verification" onPress={submit} loading={busy} disabled={!consent} />}</View>}>
+      footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}{step < 3 ? <Button title="Continue" onPress={next} disabled={step === 2 && !images.length} /> : <Button title="Submit for verification" onPress={submit} loading={busy} disabled={!consent || (masked && !maskedOk)} />}</View>}>
       {step > 0 ? <View style={{ marginBottom: space.lg }}><StepBar step={step} total={3} /></View> : null}
       {step === 0 ? (
         <>
@@ -182,12 +193,14 @@ export function VerificationFlow({ route, navigation }: any) {
       {step === 1 ? (
         <>
           {docs.map((d) => <RadioRow key={d} label={d} selected={docType === d} onPress={() => setDocType(d)} />)}
+          {masked ? <InfoNote text="We accept Aadhaar only as a masked copy, which shows just the last 4 digits of the number. The next step shows how to download one. Any other document in the list works as well." style={{ marginTop: space.md }} /> : null}
           <InfoNote text="Make sure your document is valid, not expired, and the details are clearly visible." style={{ marginTop: space.md }} />
         </>
       ) : null}
       {step === 2 ? (
         <>
-          <Text style={[styles.body, { marginBottom: space.lg }]}>Upload clear photos of your {docType}{twoSides ? ' (front and back)' : ''}.</Text>
+          <Text style={[styles.body, { marginBottom: space.lg }]}>{masked ? 'Upload a screenshot or photo of your masked Aadhaar.' : `Upload clear photos of your ${docType}${twoSides ? ' (front and back)' : ''}.`}</Text>
+          {masked ? <MaskedAadhaarSteps /> : null}
           {(twoSides ? ['Front side', 'Back side'] : ['Document']).map((label, i) => (
             <Pressable key={label} onPress={addImage} disabled={!!images[i] || images.length !== i} style={styles.drop} accessibilityRole="button" accessibilityLabel={`Upload ${label}`}>
               {images[i] ? <Image source={{ uri: images[i] }} style={{ width: '100%' as any, height: 140, borderRadius: 8 }} resizeMode="cover" /> : (
@@ -208,11 +221,116 @@ export function VerificationFlow({ route, navigation }: any) {
           {type === 'professional' ? <><TextField label="Organisation / institution" value={details.organisation} onChangeText={(v) => setDetails((s) => ({ ...s, organisation: v }))} /><TextField label="Role / degree" value={details.role} onChangeText={(v) => setDetails((s) => ({ ...s, role: v }))} /></> : null}
           {type === 'additional' ? <TextField label="City, State" value={details.address} onChangeText={(v) => setDetails((s) => ({ ...s, address: v }))} /> : null}
           <InfoNote text="Make sure the details match your document. Incorrect information may delay verification." />
+          {masked ? (
+            <CheckRow checked={maskedOk} onPress={() => setMaskedOk((c) => !c)} style={{ marginTop: space.md }}
+              label="My copy shows only the last 4 digits of my Aadhaar number."
+              description="We send back any copy that shows the full number, and its photo is deleted." />
+          ) : null}
           <CheckRow checked={consent} onPress={() => setConsent((c) => !c)} style={{ marginTop: space.md }}
             label="I agree that the Sambandh team may review these documents to verify my profile."
             description={`The photos are deleted as soon as a decision is made, and at the latest after ${days} days.`} />
         </>
       ) : null}
+    </SettingsPage>
+  );
+}
+
+/** How to download UIDAI's masked Aadhaar (myAadhaar or the mAadhaar app; no Aadhaar number reaches us). */
+function MaskedAadhaarSteps() {
+  const steps = [
+    'Open myaadhaar.uidai.gov.in, or the mAadhaar app, and choose Download Aadhaar.',
+    'Tick “Do you want a masked Aadhaar?” and confirm with the code sent to the mobile number registered with Aadhaar.',
+    'Open the PDF. Its password is the first four letters of your name in capitals followed by your year of birth, for example SURE1990.',
+    'Take a screenshot of the page and upload it here.',
+  ];
+  return (
+    <Card style={{ marginBottom: space.lg }} accessibilityLabel="How to get a masked Aadhaar copy">
+      <Text style={styles.h} accessibilityRole="header">How to get a masked Aadhaar copy</Text>
+      {steps.map((s, i) => (
+        <View key={s} style={[styles.row, { alignItems: 'flex-start', marginBottom: 6 }]}>
+          <Text style={[styles.body, { width: 18 }]}>{i + 1}.</Text>
+          <Text style={[styles.body, { flex: 1 }]}>{s}</Text>
+        </View>
+      ))}
+      <Text style={[styles.small, { marginTop: 4 }]}>A masked copy shows only the last 4 digits of your Aadhaar number. We do not accept a copy that shows the full number, and we never ask for it.</Text>
+    </Card>
+  );
+}
+
+/**
+ * Work email: a 6-digit code goes to an address the member's employer or college gave them. Confirming
+ * shows that they read mail at that domain. Kept: the domain and a masked copy, for a year.
+ */
+export function WorkEmail({ navigation }: any) {
+  const toast = useToast();
+  const { data, error: loadError, loading, reload } = useLoad(() => VerificationApi.status());
+  const [email, setEmail] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const days = data?.workEmailValidDays || 365;
+  const current = data?.workEmail || null;
+
+  const send = async () => {
+    setError(null);
+    if (!email.trim()) return setError('Enter your work email address.');
+    if (!consent) return setError('Please confirm that we may send a code to this address.');
+    setBusy(true);
+    try { const r = await VerificationApi.startWorkEmail(email.trim()); setSentTo(r.sentTo); setCode(''); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const confirm = async () => {
+    setError(null);
+    if (code.length !== 6) return setError('Enter the 6-digit code.');
+    setBusy(true);
+    try { await VerificationApi.confirmWorkEmail(code); toast.show('Work email confirmed'); setSentTo(null); setEmail(''); setConsent(false); reload(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const remove = async () => {
+    setBusy(true);
+    try { await VerificationApi.removeWorkEmail(); toast.show('Work email removed'); setRemoving(false); reload(); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
+  };
+
+  if (loading && !data) return <SettingsPage active="verification" title="Work email"><Loading /></SettingsPage>;
+  if (loadError && !data) return <SettingsPage active="verification" title="Work email"><ErrorState message={loadError} onRetry={reload} /></SettingsPage>;
+
+  if (current?.status === 'verified' && !sentTo) {
+    return (
+      <SettingsPage active="verification" title="Work email" subtitle="Confirmed by a code sent to the address.">
+        <Card>
+          <View style={styles.row}><Ionicons name="checkmark-circle" size={20} color={colors.success} /><Text style={styles.name}>{current.details?.maskedEmail || 'Work email confirmed'}</Text></View>
+          <Text style={[styles.body, { marginTop: 8 }]}>Confirmed on {formatDate(current.createdAt)}. We ask you to confirm it again after a year{current.details?.validUntil ? `, by ${formatDate(current.details.validUntil)}` : ''}.</Text>
+          <Text style={[styles.body, { marginTop: 8 }]}>Other members see “Work email confirmed” on your profile. They do not see the address or the organisation.</Text>
+        </Card>
+        <Button title="Remove work email" variant="outline" onPress={() => setRemoving(true)} style={{ marginTop: space.lg }} />
+        <ConfirmDialog visible={removing} title="Remove your work email?" message="Your profile will no longer say that a work email is confirmed. You can confirm one again at any time."
+          confirmLabel="Remove" destructive busy={busy} onConfirm={remove} onCancel={() => setRemoving(false)} />
+      </SettingsPage>
+    );
+  }
+
+  return (
+    <SettingsPage active="verification" title="Work email" subtitle="Show where you work or study by confirming an address your employer or college gave you."
+      onBack={sentTo ? () => { setSentTo(null); setError(null); } : undefined}
+      footer={<View style={{ gap: 8 }}>{error ? <InfoNote tone="red" icon="alert-circle" text={error} /> : null}
+        {sentTo ? <Button title="Confirm" onPress={confirm} loading={busy} disabled={code.length !== 6} /> : <Button title="Send code" onPress={send} loading={busy} disabled={!email.trim() || !consent} />}</View>}>
+      {current?.status === 'expired' && !sentTo ? <InfoNote tone="amber" icon="time-outline" text="Your work email was confirmed more than a year ago. Confirm it again to keep it on your profile." style={{ marginBottom: space.md }} /> : null}
+      {sentTo ? (
+        <>
+          <Text style={[styles.body, { marginBottom: space.lg }]}>We sent a 6-digit code to {sentTo}. It expires in 10 minutes.</Text>
+          <OtpInput value={code} onChange={setCode} error={!!error} />
+          <Button title="Send a new code" variant="text" size="sm" onPress={send} disabled={busy} style={{ marginTop: space.md }} />
+        </>
+      ) : (
+        <>
+          <TextField label="Work email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" placeholder="name@company.com"
+            helper="Personal mail services such as Gmail, Outlook or Yahoo can't be used." />
+          <CheckRow checked={consent} onPress={() => setConsent((c) => !c)} style={{ marginTop: space.md }}
+            label="Send a 6-digit code to this address."
+            description={`We keep only its domain and a masked copy, for ${days === 365 ? 'a year' : `${days} days`}. Other members see “Work email confirmed”, not the address.`} />
+        </>
+      )}
     </SettingsPage>
   );
 }

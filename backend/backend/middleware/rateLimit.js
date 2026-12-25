@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const jwt = require("jsonwebtoken");
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const ApiError = require("../utils/ApiError");
 
@@ -7,6 +8,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 
 const DEFAULT_LIMITS = Object.freeze({
     global: { windowMs: 15 * MINUTE_MS, limit: 300 },
+    member: { limit: 600 },
     authIp: { windowMs: 15 * MINUTE_MS, limit: 30 },
     authEmail: { windowMs: 15 * MINUTE_MS, limit: 10 }
 });
@@ -68,10 +70,46 @@ const emailKeyGenerator = (req) => {
 const skipHealthChecks = (req) =>
     req.path === "/health" || req.path.startsWith("/health/");
 
-const globalLimiter = createRateLimiter({
+/**
+ * The member a request is signed in as, from a session token this server signed (signature, issuer,
+ * audience and expiry checked; no database lookup), or null. A made-up token gets null.
+ */
+const sessionSubject = (req) => {
+    const [scheme, token] = String(req.headers?.authorization || "").split(" ");
+    const secret = process.env.JWT_SECRET;
+    if (scheme !== "Bearer" || !token || !secret || secret.length < 32) return null;
+    try {
+        const { ISSUER, AUDIENCE } = require("./requireAuth");
+        const claims = jwt.verify(token, secret, { algorithms: ["HS256"], issuer: ISSUER, audience: AUDIENCE });
+        return typeof claims.sub === "string" && claims.sub ? claims.sub : null;
+    } catch {
+        return null;
+    }
+};
+
+/**
+ * The general limit counts a signed-in member's requests under their account and everyone else's
+ * under their network address. Many people can share one address (offices, colleges, and mobile
+ * networks that put many phones behind one public address), so counting members by address would let
+ * one busy network lock out everyone on it.
+ */
+const memberOrNetworkKey = (req) => {
+    const member = sessionSubject(req);
+    req.rateLimitMember = Boolean(member);
+    return member ? `member:${member}` : `ip:${req.ip ? ipKeyGenerator(req.ip) : "unknown"}`;
+};
+
+/** Per network address: RATE_LIMIT_GLOBAL_MAX (300). Per member: RATE_LIMIT_MEMBER_MAX (600, never below the network limit). */
+const networkLimit = () => positiveInt(process.env.RATE_LIMIT_GLOBAL_MAX, DEFAULT_LIMITS.global.limit);
+const memberLimit = () => positiveInt(process.env.RATE_LIMIT_MEMBER_MAX, Math.max(DEFAULT_LIMITS.member.limit, networkLimit()));
+const globalLimiter = rateLimit({
     windowMs: positiveInt(process.env.RATE_LIMIT_GLOBAL_WINDOW_MS, DEFAULT_LIMITS.global.windowMs),
-    limit: positiveInt(process.env.RATE_LIMIT_GLOBAL_MAX, DEFAULT_LIMITS.global.limit),
-    skip: skipHealthChecks
+    limit: (req) => ((req.rateLimitMember ?? Boolean(sessionSubject(req))) ? memberLimit() : networkLimit()),
+    keyGenerator: memberOrNetworkKey,
+    skip: skipHealthChecks,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: rateLimitResponse
 });
 
 const authIpLimiter = createRateLimiter({
@@ -196,6 +234,8 @@ module.exports = {
     createRateLimiter,
     emailKeyGenerator,
     globalLimiter,
+    memberOrNetworkKey,
+    sessionSubject,
     authIpLimiter,
     authEmailLimiter,
     applyTrustProxy,

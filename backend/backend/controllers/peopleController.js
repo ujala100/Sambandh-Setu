@@ -169,6 +169,8 @@ const getPerson = async (req, res) => {
     if (t.relation === "none") Rec.logEvent(me.id, targetId, "view");
     // Pen section, only when this member connected Pen with their dating profile (services/pen/link.js).
     const pen = await require("../services/pen/link").sectionForDatingProfile(me, targetId);
+    // A work email confirmed by code in the last year; the domain itself is not shown.
+    const workEmail = await require("./verificationController").workEmailConfirmed(targetId);
     H.ok(res, { ...personProfile(t, {
         verified, bookmarked,
         links: {
@@ -179,7 +181,7 @@ const getPerson = async (req, res) => {
             interestNote: interest.ok ? null : interest.reason || null,
             reasons: Rec.explain(myProfile, t)
         }
-    }), pen });
+    }), workEmail, pen });
 };
 
 const bookmark = async (req, res) => {

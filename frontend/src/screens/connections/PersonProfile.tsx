@@ -11,9 +11,11 @@ import { formatDate, nameAge } from '../../utils/format';
 
 /**
  * Actions for another member, depending on the relationship. "Not Interested" keeps the profile
- * open with an Undo; `onSkipped` lets a list (Discover) show its own Undo as well.
+ * open with an Undo; `onSkipped` lets a list (Discover) show its own Undo as well. `stacked` puts a
+ * pair of buttons one above the other, the main one first: the side panel of a wide window is too
+ * narrow for "Not Interested" and "Interested" side by side.
  */
-export function usePersonActions(p: P | null | undefined, after: () => void, navigation: any, { onSkipped }: { onSkipped?: (p: P) => void } = {}) {
+export function usePersonActions(p: P | null | undefined, after: () => void, navigation: any, { onSkipped, stacked = false }: { onSkipped?: (p: P) => void; stacked?: boolean } = {}) {
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const run = async (key: string, fn: () => Promise<any>, msg?: string) => {
@@ -24,6 +26,9 @@ export function usePersonActions(p: P | null | undefined, after: () => void, nav
   const close = useCloseConnection(after);
   const dialog = <>{block.dialog}{close.dialog}</>;
   if (!p) return { bar: null, menu: null, dialog };
+  const pair = (secondary: React.ReactNode, main: React.ReactNode) => (
+    stacked ? <View style={{ gap: 10 }}>{main}{secondary}</View> : <ButtonRow>{secondary}{main}</ButtonRow>
+  );
 
   let bar: React.ReactNode = null;
   if (p.relation === 'none' || p.relation === 'closed') {
@@ -35,18 +40,16 @@ export function usePersonActions(p: P | null | undefined, after: () => void, nav
         {p.relation === 'closed' ? <InfoNote icon="close-circle-outline" text={`Your connection with ${p.name} was closed${p.closedAt ? ` on ${formatDate(p.closedAt)}` : ''}. The chat has ended for both of you.`} /> : null}
         {blocked && p.interestNote ? <InfoNote icon="information-circle-outline" text={p.interestNote} /> : null}
         {p.skipped && !onSkipped ? <SkippedNotice name={p.name} onUndo={undo} busy={busy === 'unskip'} onOpenList={() => navigation.navigate('Main', { screen: 'Connections', params: { tab: 'saved', list: 'skipped' } })} /> : null}
-        <ButtonRow>
-          {!p.skipped ? <Button title="Not Interested" variant="outline" icon="eye-off-outline" onPress={skip} loading={busy === 'skip'} accessibilityLabel={`Not interested in ${p.name}. Hide from Discover`} /> : null}
-          {!blocked ? <Button title="Interested" icon="heart" onPress={() => run('send', () => Requests.send(p.id), `Interest sent to ${p.name}`)} loading={busy === 'send'} accessibilityLabel={`Express interest in ${p.name}`} /> : null}
-        </ButtonRow>
+        {pair(
+          !p.skipped ? <Button title="Not Interested" variant="outline" icon="eye-off-outline" onPress={skip} loading={busy === 'skip'} accessibilityLabel={`Not interested in ${p.name}. Hide from Discover`} /> : null,
+          !blocked ? <Button title="Interested" icon="heart" onPress={() => run('send', () => Requests.send(p.id), `Interest sent to ${p.name}`)} loading={busy === 'send'} accessibilityLabel={`Express interest in ${p.name}`} /> : null,
+        )}
       </View>
     );
   } else if (p.relation === 'request_received' && p.requestId) {
-    bar = (
-      <ButtonRow>
-        <Button title="Decline" variant="outline" onPress={() => run('decline', () => Requests.decline(p.requestId!), 'Request declined')} loading={busy === 'decline'} />
-        <Button title="Accept" icon="checkmark" onPress={() => run('accept', async () => { const r = await Requests.accept(p.requestId!); navigation.navigate('Journey', { connectionId: r.connectionId }); }, `You and ${p.name} are now connected`)} loading={busy === 'accept'} />
-      </ButtonRow>
+    bar = pair(
+        <Button title="Decline" variant="outline" onPress={() => run('decline', () => Requests.decline(p.requestId!), 'Request declined')} loading={busy === 'decline'} />,
+        <Button title="Accept" icon="checkmark" onPress={() => run('accept', async () => { const r = await Requests.accept(p.requestId!); navigation.navigate('Journey', { connectionId: r.connectionId }); }, `You and ${p.name} are now connected`)} loading={busy === 'accept'} />,
     );
   } else if (p.relation === 'request_sent' && p.requestId) {
     bar = (
@@ -56,11 +59,9 @@ export function usePersonActions(p: P | null | undefined, after: () => void, nav
       </View>
     );
   } else if (p.relation === 'connected') {
-    bar = (
-      <ButtonRow>
-        {p.chatId ? <Button title="Message" variant="outline" icon="chatbubble-ellipses-outline" onPress={() => navigation.navigate('ChatThread', { chatId: p.chatId })} /> : null}
-        {p.connectionId ? <Button title="Continue Journey" arrow onPress={() => navigation.navigate('Journey', { connectionId: p.connectionId })} /> : null}
-      </ButtonRow>
+    bar = pair(
+        p.chatId ? <Button title="Message" variant="outline" icon="chatbubble-ellipses-outline" onPress={() => navigation.navigate('ChatThread', { chatId: p.chatId })} /> : null,
+        p.connectionId ? <Button title="Continue Journey" arrow onPress={() => navigation.navigate('Journey', { connectionId: p.connectionId })} /> : null,
     );
   }
   const menu = (
@@ -77,8 +78,8 @@ export function usePersonActions(p: P | null | undefined, after: () => void, nav
 export default function PersonProfile({ route, navigation }: any) {
   const userId = route.params?.userId;
   const { data, error, loading, reload } = useLoad(() => People.get(userId), [userId]);
-  const { bar, menu, dialog } = usePersonActions(data, reload, navigation);
   const { wide } = useLayout();
+  const { bar, menu, dialog } = usePersonActions(data, reload, navigation, { stacked: wide });
   const aside = data ? (
     <Card>
       <Txt variant="section">Take the next step</Txt>

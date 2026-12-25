@@ -6,6 +6,7 @@ const { getDb } = require("../db");
 const Users = require("../models/users");
 const Access = require("../services/access");
 const J = require("../services/journey");
+const Membership = require("../services/membership");
 const { cardFor, otherId, journeyView } = require("./connectionController");
 const H = require("../utils/helpers");
 
@@ -50,6 +51,10 @@ const getHome = async (req, res) => {
         WHERE (c.participant_a = ? OR c.participant_b = ?) AND c.status <> 'closed' AND m.sender_id <> ? AND m.read_at IS NULL
         AND ${Access.notBlockedSql("m.sender_id")}`).get(me.id, me.id, me.id, me.id, me.id)).n;
     if (unreadChats) attention.push({ key: "chats", icon: "chat", title: `Unread messages in ${unreadChats} chat${unreadChats > 1 ? "s" : ""}`, description: "Reply when you are ready.", target: "chats" });
+
+    if ((await Membership.idCheckAdvice(me.id)).recommended) {
+        attention.push({ key: "verify", icon: "verify", title: "Verify your identity", description: "Highly recommended after paying for a membership. It is not required.", target: "verification" });
+    }
 
     const profile = Users.expandProfile(await Users.getProfile(me.id));
     const comp = Users.completeness(me, profile);

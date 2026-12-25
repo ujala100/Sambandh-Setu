@@ -15,14 +15,16 @@ const KINDS = Object.freeze({
     privacy_policy: "Privacy Policy accepted at sign-up",
     family_access: "Sharing selected profile information with an invited family member",
     verification_review: "Sambandh team reviewing documents submitted for verification",
+    work_email_check: "Sending a code to a work email address to confirm it; only its domain and a masked copy are kept",
     ai_guide_data: "Information Setu Guide may use and send to the AI service"
 });
 
 const versions = () => ({
     terms_of_service: process.env.TERMS_VERSION || "2026-12-22",
-    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-22",
+    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-25",
     family_access: "family-access-2026-12",
     verification_review: "verification-2026-12",
+    work_email_check: "work-email-2026-12",
     ai_guide_data: "ai-guide-2026-12"
 });
 

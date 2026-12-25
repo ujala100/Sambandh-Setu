@@ -43,7 +43,7 @@ import { Info, Result, SettingOption } from '../screens/settings/Generic';
 import { Account, ChangeEmail, ChangePassword, ChangePhone, Deactivate, DeleteAccount, DownloadData, EditPersonal, EmailAddress, LocationSettings, Logout, ManageAccount, PasswordSecurity, PhoneNumber } from '../screens/settings/Account';
 import { BlockedUsers, PrivacyVisibility, ProfileSharing, ReportFlow, ReportSafety } from '../screens/settings/Privacy';
 import { FamilyAccess, FamilyAdd, FamilyInviteForm, FamilyMember } from '../screens/settings/FamilyAccess';
-import { Verification, VerificationFlow } from '../screens/settings/Verification';
+import { Verification, VerificationFlow, WorkEmail } from '../screens/settings/Verification';
 import { Appeals } from '../screens/settings/Appeals';
 import { AIPrivacy, GuideAccess, GuideConversation, GuideHistory, GuideSettings, SensitiveTopics } from '../screens/settings/GuideSettings';
 import { ChatSettings, CustomChatPrefs, DiscoverySettings, NotificationSettings } from '../screens/settings/Preferences';
@@ -96,6 +96,7 @@ const FamilyAddG = gated(FamilyAdd, 'family_access');
 const FamilyInviteFormG = gated(FamilyInviteForm, 'family_access');
 const FamilyInviteG = gated(FamilyInvite, 'family_access');
 const VerificationFlowG = gated(VerificationFlow, 'verification');
+const WorkEmailG = gated(WorkEmail, 'verification');
 const Tab = createBottomTabNavigator();
 
 /**
@@ -310,6 +311,7 @@ const linking: LinkingOptions<any> = {
       FamilyMember: 'settings/family/:memberId',
       Verification: 'settings/verification',
       VerificationFlow: 'settings/verification/:type',
+      WorkEmail: 'settings/work-email',
       GuideSettings: 'settings/guide',
       GuideAccess: 'settings/guide/access',
       GuideHistory: 'settings/guide/history',
@@ -537,6 +539,7 @@ export default function RootNavigator() {
           <Stack.Screen name="FamilyMember" component={FamilyMember} options={{ title: 'Manage Access' }} />
           <Stack.Screen name="Verification" component={Verification} options={{ title: 'Verification' }} />
           <Stack.Screen name="VerificationFlow" component={VerificationFlowG} options={{ title: 'Verification' }} />
+          <Stack.Screen name="WorkEmail" component={WorkEmailG} options={{ title: 'Work email' }} />
           <Stack.Screen name="GuideSettings" component={GuideSettings} options={{ title: 'Setu Guide Settings' }} />
           <Stack.Screen name="GuideAccess" component={GuideAccess} options={{ title: 'What Setu Guide can access' }} />
           <Stack.Screen name="GuideHistory" component={GuideHistory} options={{ title: 'AI Conversation History' }} />

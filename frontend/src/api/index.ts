@@ -117,6 +117,8 @@ export type PersonProfile = Person & {
   closedAt?: string | null;
   /** The viewer marked this profile "Not interested" (it stays out of their Discover until undone). */
   skipped?: boolean;
+  /** A work email confirmed by code within the last year (the domain is not shown). */
+  workEmail?: boolean;
   /** Whether "Interested" can be sent now; `interestNote` says why not. */
   canSendInterest?: boolean;
   interestNote?: string | null;
@@ -286,6 +288,8 @@ export type MembershipState = {
   active: MembershipPeriod | null; upcoming: MembershipPeriod[];
   checkout: { available: false; reason: string } | { available: true; provider: string; sandbox: boolean };
   quote: { currency: string; policyVersion: number; durations: MembershipDuration[]; steps: MembershipStep[]; explanation: string };
+  /** After paying, the identity check is highly recommended (never required). */
+  idCheck?: { recommended: boolean; inReview: boolean };
 };
 export const MembershipApi = {
   get: () => api.get<MembershipState>('/membership'),
@@ -389,10 +393,14 @@ export const Family = {
 };
 
 export const VerificationApi = {
-  status: () => api.get<{ identity: Verification | null; professional: Verification | null; additional: Verification | null; history: Verification[]; docTypes: Record<string, string[]>; retention?: VerificationRetention }>('/verification'),
-  /** `consent: true` is required: the member agrees that the team reviews the documents. */
-  submit: (b: { type: string; docType: string; images: string[]; details?: Record<string, string>; consent: boolean }) => api.post<Verification & { retention?: VerificationRetention }>('/verification', b),
+  status: () => api.get<{ identity: Verification | null; professional: Verification | null; additional: Verification | null; workEmail?: Verification | null; history: Verification[]; docTypes: Record<string, string[]>; retention?: VerificationRetention; workEmailValidDays?: number }>('/verification'),
+  /** `consent: true` is required: the member agrees that the team reviews the documents. `maskedAadhaar` for a masked Aadhaar copy. */
+  submit: (b: { type: string; docType: string; images: string[]; details?: Record<string, string>; consent: boolean; maskedAadhaar?: boolean }) => api.post<Verification & { retention?: VerificationRetention }>('/verification', b),
   withdraw: (id: string) => api.del(`/verification/${id}`),
+  /** Sends a 6-digit code to a work address (not a personal mail service). */
+  startWorkEmail: (email: string) => api.post<{ sentTo: string; expiresInSeconds: number; resendAfterSeconds: number }>('/verification/work-email', { email, consent: true }),
+  confirmWorkEmail: (code: string) => api.post<Verification>('/verification/work-email/confirm', { code }),
+  removeWorkEmail: () => api.del('/verification/work-email'),
 };
 
 export const Guide = {

@@ -70,6 +70,7 @@ const PURPOSE_TEXT = {
     reset: "reset your password",
     change_email: "confirm your new email address",
     delete_account: "confirm that you want to delete your account",
+    work_email: "confirm your work email address",
     careers_verify: "confirm the email address of your careers account",
     careers_login: "sign in to your careers account",
     careers_reset: "reset the password of your careers account"

@@ -170,6 +170,7 @@ const verificationDocs = async (req, res) => {
 const decideVerification = async (req, res) => {
     const v = await getDb().prepare("SELECT * FROM verifications WHERE id = ?").get(H.id(req.params.id));
     if (!v) throw ApiError.notFound();
+    if (v.type === "work_email") throw ApiError.badRequest("A work email is confirmed by the code sent to it; there is nothing to review.");
     const status = H.oneOf(req.body?.status, "status", ["verified", "needs_action"]);
     const note = H.str(req.body?.note, "note", { max: 300, optional: true }) || "";
     if (status === "needs_action" && !note) throw ApiError.badRequest("Tell the member what to fix");

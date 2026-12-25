@@ -174,6 +174,22 @@ export function Membership({ navigation }: any) {
         {!data.checkout.available ? <Text style={[styles.body, { marginTop: space.sm }]}>{data.checkout.reason}</Text> : null}
       </Card>
 
+      {data.idCheck?.recommended ? (
+        <Card style={{ marginBottom: space.lg }} accessibilityLabel="Verify your identity">
+          <Text style={styles.h} accessibilityRole="header">Verify your identity</Text>
+          <Text style={styles.body}>
+            Highly recommended after paying for a membership, though never required. A person on our team checks one document, such as a passport, PAN card,
+            driving licence, voter ID or a masked Aadhaar copy. Verified members get the tick on their profile, and people who accept only verified
+            members can contact them.
+          </Text>
+          <View style={{ flexDirection: 'row', marginTop: space.md }}>
+            <Button title="Verify identity" size="sm" full={false} onPress={() => navigation.navigate('VerificationFlow', { type: 'identity' })} />
+          </View>
+        </Card>
+      ) : data.idCheck?.inReview ? (
+        <Text style={[styles.small, { marginBottom: space.lg }]}>Your identity document is with our team for review.</Text>
+      ) : null}
+
       <Buy state={data} wide={wide} onPaid={() => { reload(); history.reload(); }} />
 
       <Card style={{ marginBottom: space.lg }}>

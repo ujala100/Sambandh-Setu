@@ -269,6 +269,9 @@ router.post("/family/:memberId/resend", feature("family_access"), a(family.resen
 
 router.get("/verification", a(verification.getStatus));
 router.post("/verification", feature("verification"), a(verification.submit));
+router.post("/verification/work-email", feature("verification"), a(verification.startWorkEmail));
+router.post("/verification/work-email/confirm", feature("verification"), a(verification.confirmWorkEmail));
+router.delete("/verification/work-email", a(verification.removeWorkEmail));
 router.delete("/verification/:id", a(verification.withdraw));
 
 router.post("/guide/chat", feature("setu_guide"), guideLimiter, a(guide.chat));

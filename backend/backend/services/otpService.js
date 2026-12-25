@@ -35,7 +35,7 @@ const LINK_EXPIRY_MS = DAY_MS;
 /** Purposes whose email also carries a 24-hour link. */
 const LINK_PURPOSES = new Set(["signup"]);
 // careers_* codes belong to careers accounts (subject = careers account id), never to dating accounts.
-const PURPOSES = ["signup", "login", "reset", "change_email", "delete_account", "careers_verify", "careers_login", "careers_reset"];
+const PURPOSES = ["signup", "login", "reset", "change_email", "delete_account", "work_email", "careers_verify", "careers_login", "careers_reset"];
 
 const secret = () => {
     const s = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET;

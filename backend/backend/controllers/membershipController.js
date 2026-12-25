@@ -14,11 +14,11 @@ const audit = (req, action, refId, note = "") => getDb()
 
 /** GET /membership */
 const get = async (req, res) => {
-    const [quote, access, checkout] = await Promise.all([
-        Membership.quote(req.user.id), Membership.entitlement(req.user.id), Membership.checkoutState(req.user)
+    const [quote, access, checkout, idCheck] = await Promise.all([
+        Membership.quote(req.user.id), Membership.entitlement(req.user.id), Membership.checkoutState(req.user), Membership.idCheckAdvice(req.user.id)
     ]);
     res.set("Cache-Control", "no-store");
-    H.ok(res, { ...access, checkout, quote: Membership.publicQuote(quote) });
+    H.ok(res, { ...access, checkout, idCheck, quote: Membership.publicQuote(quote) });
 };
 
 /** POST /membership/checkout { duration, idempotencyKey }: the amount always comes from the server. */
