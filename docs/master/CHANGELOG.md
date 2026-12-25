@@ -3,6 +3,7 @@
 Newest first. Dates are IST. "Preview" means a protected Vercel preview; production is unchanged unless stated.
 
 ## 26 Dec 2026
+- **No error message for a font that did not download** (live, e6bd98f, setu-kdxjz44al): the icon set loads its font when an icon first appears and does not catch a failure, so a refused or cut-off font request (a weak connection, a blocker) showed "Something went wrong. Please try again." on the welcome page to a visitor who had pressed nothing. Such failures are now reported as resource failures without a message; genuine unhandled errors still show it. Checked on www with the icon font refused: 3/3 in Chromium and WebKit.
 - **Live** (setu-cliaivjso, commit 882fe08, about 01:00 IST): everything below. TERMS_VERSION is 2026-12-26 in Production. **Membership checkout switched on** at 01:02 (owner decisions 25 Dec), after a CHF 0.50 Razorpay order (never paid) confirmed the account takes Swiss francs: from now on each member's free month starts on their next visit. Checks in DEPLOYMENT_STATUS.md.
 - **Free first month, then a membership** (a52289c; owner decisions 25 Dec):
   - Every current and new member gets 30 days free, once per account. It starts the first time their access is checked while membership checkout is open: at sign-up for new members, on their next visit for current members. While checkout is off nothing is required and no free month starts, so switching checkout off never locks anyone out.
