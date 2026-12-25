@@ -5,7 +5,7 @@
 ## Where things are
 
 - Code: worktree `Desktop/Sambandh-Setu-careers`, branch `feat/careers-and-hiring` (from `karan/frontend` @ ad29293). Pushed to origin 25 Dec.
-- Waiting to deploy (26 Dec): f6bf69c, deb0a39 (phones showing the desktop site get the phone app), a52289c (free first month, then a membership): the Vercel command line here is signed in to another account (DEPLOYMENT_STATUS.md, "Waiting to deploy").
+- Live (26 Dec, setu-cliaivjso, 882fe08): f6bf69c, deb0a39 (phones showing the desktop site get the phone app), a52289c (free first month, then a membership). Membership checkout is on in production since 01:02 IST 26 Dec (Razorpay, CHF; owner decision).
 - Live: www.sambandh.online runs setu-ek00dtjyj (commit 7c858d5, 25 Dec: Razorpay built and switched off, careers accounts rate-limited by account); before it setu-792ozh8h1 (commit bb3ccfe, 25 Dec: W0.5b verification, members rate-limited by account, the footer on phones; before it setu-qsdmy0w0a with 42c3fc5: smoother sign-in, phones in desktop-site mode, Get started on the phone welcome, narrow desktop windows; before that setu-csxbdpyjf with e46116f: accessibility states, the name Sambandh with Setu as the journey, the HR internship programme) on the Supabase project `sambandh` (Mumbai). See `DEPLOYMENT_STATUS.md`. Branch pushed to origin (ujala100/Sambandh-Setu) as `feat/careers-and-hiring`.
 - Careers and recruitment (directive of 24 Dec): the checklist is `CAREERS_CHECKLIST.md`; the system is described in `docs/CAREERS.md`.
 - Tests: `cd backend/backend && npm test` (SQLite). Postgres run: `TEST_DATABASE_URL=postgres://…` against a throwaway local server (embedded-postgres), never a shared database.
