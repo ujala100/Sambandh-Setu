@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Linking, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import * as Clipboard from 'expo-clipboard';
-import { ApiError, SecurityApi, SecurityStatus, errorMessage } from '../../api';
+import { ApiError, SecurityApi, SecurityStatus, TrustedDevice, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
@@ -25,12 +25,52 @@ async function saveCodes(codes: string[]) {
     const blob = new Blob([text], { type: 'text/plain' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'sambandh-setu-recovery-codes.txt';
+    a.download = 'sambandh-recovery-codes.txt';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   } else {
     await Share.share({ title: 'Sambandh recovery codes', message: text });
   }
+}
+
+/**
+ * Devices that skip the code for 24 hours after a second step there ("Don't ask again on this device").
+ * Removing one makes it ask again at its next log-in.
+ */
+function TrustedDevices({ devices, onChange }: { devices: TrustedDevice[]; onChange: (status: SecurityStatus) => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const remove = async (id: string | null) => {
+    setBusy(id || 'all');
+    try {
+      onChange(id ? await SecurityApi.forgetDevice(id) : await SecurityApi.forgetAllDevices());
+      toast.show(id ? 'That device will ask for a code next time' : 'Every device will ask for a code next time');
+    } catch (e) {
+      toast.show(errorMessage(e), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Card style={{ marginTop: space.lg }}>
+      <Text style={styles.h}>Devices that skip the code</Text>
+      <Text style={[styles.body, { marginBottom: space.md }]}>
+        {devices.length
+          ? "After you enter a code you can choose not to be asked again on that device for 24 hours. Your password is still needed there."
+          : "None right now. When you log in, you can choose not to be asked for a code on that device for 24 hours."}
+      </Text>
+      {devices.map((d) => (
+        <View key={d.id} style={styles.device}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.kvValue}>{d.label}</Text>
+            <Text style={styles.small}>{`Trusted ${formatDate(d.trustedAt)}, until ${formatDate(d.expiresAt)}${d.lastUsedAt ? `. Last used ${formatDate(d.lastUsedAt)}` : ''}`}</Text>
+          </View>
+          <Button title="Remove" variant="secondary" size="sm" onPress={() => remove(d.id)} loading={busy === d.id} accessibilityLabel={`Remove ${d.label}`} />
+        </View>
+      ))}
+      {devices.length > 1 ? <TextLink title="Remove all" size={13} style={{ marginTop: space.sm }} onPress={() => remove(null)} /> : null}
+    </Card>
+  );
 }
 
 /** The recovery codes, shown once. The member confirms they kept them before leaving. */
@@ -239,6 +279,7 @@ export function AuthenticatorApp({ navigation }: any) {
           <Button title="Turn off" variant="dangerOutline" onPress={() => setMode('off')} />
         </View>
       )}
+      <TrustedDevices devices={data.trustedDevices || []} onChange={() => reload()} />
       <Text style={[styles.small, { marginTop: space.lg }]}>
         Devices where you were already logged in stay logged in. To log them out, use Log out of all devices in Password & Security.
       </Text>
@@ -254,6 +295,7 @@ const styles = StyleSheet.create({
   small: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.muted },
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.border, marginTop: space.md, paddingTop: space.md },
   kvValue: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+  device: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: space.md },
   scan: { flexDirection: 'row', gap: space.lg, alignItems: 'flex-start', marginTop: space.sm },
   qr: { width: 200, height: 200, padding: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center' },
   secret: { fontFamily: Platform.select({ web: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', ios: 'Menlo', default: 'monospace' }), fontSize: 15, letterSpacing: 1, color: colors.text, marginVertical: space.sm },

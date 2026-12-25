@@ -23,6 +23,7 @@ import Landing from '../screens/public/Landing';
 import { ForgotPassword, Login, SignUp } from '../screens/public/Auth';
 import AccountAppeal from '../screens/public/AccountAppeal';
 import FamilyInvite from '../screens/public/FamilyInvite';
+import EmailLink from '../screens/public/EmailLink';
 import VerifyEmail from '../screens/onboarding/VerifyEmail';
 import { Onboarding, OnboardingDone } from '../screens/onboarding/Onboarding';
 import Home from '../screens/home/Home';
@@ -258,6 +259,7 @@ const linking: LinkingOptions<any> = {
       FamilyInvite: 'family/invite/:token',
       Info: 'info/:slug',
       VerifyEmail: 'verify-email',
+      EmailLink: 'verify-email/link',
       Onboarding: 'onboarding/:step?',
       OnboardingDone: 'onboarding-complete',
       Main: {
@@ -348,7 +350,7 @@ const SIGNED_OUT_SCREENS = new Set(['Landing', 'Login', 'SignUp', 'ForgotPasswor
 const TAB_SCREENS = new Set(['Home', 'Connections', 'Guide', 'Chats', 'Profile']);
 /** Screens that are not for finished member accounts only: open to everyone, or part of setting up. */
 const NOT_MEMBER_ONLY = new Set<string>([
-  ...SIGNED_OUT_SCREENS, 'VerifyEmail', 'Onboarding', 'OnboardingDone', 'FamilyInvite', 'Info',
+  ...SIGNED_OUT_SCREENS, 'VerifyEmail', 'EmailLink', 'Onboarding', 'OnboardingDone', 'FamilyInvite', 'Info',
   ...PEN_PUBLIC_SCREENS.map((s) => s.name), ...CAREERS_SCREENS.map((s) => s.name),
 ]);
 const isMemberScreen = (name: string) => (name in (linking.config?.screens ?? {}) || TAB_SCREENS.has(name)) && !NOT_MEMBER_ONLY.has(name);
@@ -560,6 +562,7 @@ export default function RootNavigator() {
       {PEN_PUBLIC_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}
       <Stack.Screen name="FamilyInvite" component={FamilyInviteG} options={{ title: 'Family Access Invitation · Sambandh' }} />
       <Stack.Screen name="Info" component={Info} options={{ title: 'Sambandh' }} />
+      <Stack.Screen name="EmailLink" component={EmailLink} options={{ title: 'Confirm your email · Sambandh' }} />
       {CAREERS_SCREENS.map((s) => <Stack.Screen key={s.name} name={s.name} component={s.component} options={{ title: s.title }} />)}
     </Stack.Navigator>
   );

@@ -1,6 +1,8 @@
 import { api, qs, request } from './client';
+import { deviceTrust } from './deviceTrust';
 
 export * from './client';
+export { deviceTrust } from './deviceTrust';
 
 // ---------- Types ----------
 
@@ -209,14 +211,24 @@ export const Auth = {
   config: () => api.get<AuthConfig>('/auth/config'),
   signup: (b: { fullName: string; email: string; phone?: string; password: string; acceptTerms: boolean }) =>
     api.post<Session & { verification: { required: boolean; sent: boolean } }>('/auth/signup', b),
-  login: (identifier: string, password: string) => api.post<SignIn<{ reactivated: boolean }>>('/auth/login', { identifier, password }),
-  /** Second step: a 6-digit code from the authenticator app, or one recovery code. */
-  loginMfa: (challenge: string, code: string) => api.post<Session & { recoveryCodesLeft: number }>('/auth/login/mfa', { challenge, code }),
+  /** Sends this device's trusted-device tokens, so a trusted device skips the second step (24 hours). */
+  login: async (identifier: string, password: string) =>
+    api.post<SignIn<{ reactivated: boolean; trustedDevice?: boolean }>>('/auth/login', { identifier, password, deviceTokens: await deviceTrust.tokens() }),
+  /**
+   * Second step: a 6-digit code from the authenticator app, or one recovery code. With `trustDevice`
+   * the answer carries a token that lets this device skip the step for 24 hours (kept by deviceTrust).
+   */
+  loginMfa: (challenge: string, code: string, trustDevice = false) =>
+    api.post<Session & { recoveryCodesLeft: number; trustedDevice?: { token: string; expiresAt: string } }>('/auth/login/mfa', { challenge, code, trustDevice }),
   requestLoginCode: (email: string) => api.post('/auth/login/code', { email }),
-  loginWithCode: (email: string, code: string) => api.post<SignIn>('/auth/login/verify', { email, code }),
+  loginWithCode: async (email: string, code: string) => api.post<SignIn>('/auth/login/verify', { email, code, deviceTokens: await deviceTrust.tokens() }),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
   resetPassword: (email: string, code: string, newPassword: string) => api.post<SignIn>('/auth/reset-password', { email, code, newPassword }),
   verifyEmail: (code: string) => api.post<Session>('/auth/verify-email', { code }),
+  /** The link in the confirmation email (24 hours, once). With this member's session it returns a fresh one. */
+  verifyEmailLink: (token: string) => api.post<{ verified: true; token?: string; user?: Me }>('/auth/verify-email/link', { token }),
+  /** A new token for the session in use (the app asks once it is a day old, so active members stay signed in). */
+  renewSession: () => api.post<Session>('/auth/refresh'),
   resendEmailCode: () => api.post('/auth/verify-email/resend'),
   changePassword: (currentPassword: string, newPassword: string) => api.post<Session>('/auth/change-password', { currentPassword, newPassword }),
   logout: (everywhere = false) => api.post('/auth/logout', { everywhere }),
@@ -242,13 +254,17 @@ export const MeApi = {
 };
 
 /** Sign-in security (backend services/mfa.js). The secret and recovery codes are shown once. */
-export type SecurityStatus = { available: boolean; totp: { enabled: boolean; since: string | null }; recoveryCodesLeft: number };
+/** A device that skips the second sign-in step until `expiresAt` (24 hours after the step). */
+export type TrustedDevice = { id: string; label: string; trustedAt: string; expiresAt: string; lastUsedAt: string | null };
+export type SecurityStatus = { available: boolean; totp: { enabled: boolean; since: string | null }; recoveryCodesLeft: number; trustedDevices?: TrustedDevice[] };
 export const SecurityApi = {
   get: () => api.get<SecurityStatus>('/me/security'),
   setupTotp: (password: string) => api.post<{ secret: string; otpauthUrl: string; qrSvg: string }>('/me/security/totp/setup', { password }),
   confirmTotp: (code: string) => api.post<SecurityStatus & { recoveryCodes: string[] }>('/me/security/totp/confirm', { code }),
   disableTotp: (password: string, code: string) => api.post<SecurityStatus>('/me/security/totp/disable', { password, code }),
   newRecoveryCodes: (password: string, code: string) => api.post<SecurityStatus & { recoveryCodes: string[] }>('/me/security/recovery-codes', { password, code }),
+  forgetDevice: (id: string) => api.del<SecurityStatus>(`/me/security/trusted-devices/${encodeURIComponent(id)}`),
+  forgetAllDevices: () => api.del<SecurityStatus>('/me/security/trusted-devices'),
 };
 
 /** Membership (backend services/membership.js). Amounts are in minor units (centimes). */

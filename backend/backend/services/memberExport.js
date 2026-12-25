@@ -16,6 +16,7 @@ const Consents = require("./consents");
 const Retention = require("./retention");
 const { parseJson } = require("../utils/helpers");
 const Mfa = require("./mfa");
+const TrustedDevices = require("./trustedDevices");
 const LegacyImport = require("./legacyImport");
 
 const SECTIONS = {
@@ -217,7 +218,8 @@ const buildExport = async (userId) => {
             equivalentVerification: (await all("SELECT id, action_group, expires_at, revoked_at, created_at FROM membership_grants WHERE user_id = ? ORDER BY created_at", uid))
                 .map((g) => ({ id: g.id, step: g.action_group, recordedAt: g.created_at, expiresAt: g.expires_at || null, revokedAt: g.revoked_at || null }))
         },
-        signInSecurity: await Mfa.status(uid),
+        // The device tokens themselves are never included (only their hashes are stored).
+        signInSecurity: { ...(await Mfa.status(uid)), trustedDevices: await TrustedDevices.list(uid) },
         movedAccount: await LegacyImport.exportFor(uid),
         pen: await penExport(uid)
     };

@@ -5,6 +5,12 @@
  *
  * `subject` is what the code proves control of (an email address); `purpose` scopes the code so a
  * sign-in code cannot reset a password or delete an account.
+ *
+ * Also (owner requests of 25 Dec 2026):
+ *  - at most DAILY_LIMIT code emails per (subject, purpose) in 24 hours, on top of the 30-second wait;
+ *  - the email that confirms a new account's address (purpose "signup") also carries a link that works
+ *    for 24 hours and once. The link's token is 256 random bits; only its SHA-256 hash is stored, a new
+ *    email replaces the old link, and using the code or the link uses up both.
  */
 const crypto = require("crypto");
 const { getDb, generateId, nowIso } = require("../db");
@@ -15,6 +21,11 @@ const OTP_EXPIRY_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 30 * 1000;
 const OTP_LOCK_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
+const DAILY_LIMIT = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LINK_EXPIRY_MS = DAY_MS;
+/** Purposes whose email also carries a 24-hour link. */
+const LINK_PURPOSES = new Set(["signup"]);
 // careers_* codes belong to careers accounts (subject = careers account id), never to dating accounts.
 const PURPOSES = ["signup", "login", "reset", "change_email", "delete_account", "careers_verify", "careers_login", "careers_reset"];
 
@@ -35,6 +46,40 @@ const sameHash = (a, b) => {
 const emailUnavailable = () => new ApiError(503, "EMAIL_UNAVAILABLE",
     "Email codes are not available yet on this server. Please use your password, or contact support.");
 
+const siteUrl = () => String(process.env.APP_URL || "https://www.sambandh.online").replace(/\/+$/, "");
+const linkHash = (token) => crypto.createHash("sha256").update(String(token)).digest("hex");
+/** The address the link opens. The token sits after "#", so it never reaches a server or its logs. */
+const linkUrl = (token) => `${siteUrl()}/verify-email/link#t=${token}`;
+
+/**
+ * Counts one more email for (subject, purpose) in the current 24-hour window, or refuses with
+ * DAILY_LIMIT when the window already has DAILY_LIMIT.
+ */
+const countSend = async (db, subject, purpose, now) => {
+    const row = await db.prepare("SELECT * FROM email_send_counts WHERE subject = ? AND purpose = ?").get(subject, purpose);
+    const fresh = !row || now - Date.parse(row.window_started_at) >= DAY_MS;
+    if (!fresh && row.sent >= DAILY_LIMIT) {
+        const wait = Math.ceil((Date.parse(row.window_started_at) + DAY_MS - now) / 1000);
+        throw new ApiError(429, "DAILY_LIMIT", `You have asked for ${DAILY_LIMIT} codes in 24 hours, which is the most we send. Please try again later, or contact support.`, [{ retryAfterSeconds: wait }]);
+    }
+    if (!row) {
+        await db.prepare("INSERT INTO email_send_counts (subject, purpose, window_started_at, sent) VALUES (?, ?, ?, 1)").run(subject, purpose, new Date(now).toISOString());
+    } else if (fresh) {
+        await db.prepare("UPDATE email_send_counts SET window_started_at = ?, sent = 1 WHERE subject = ? AND purpose = ?").run(new Date(now).toISOString(), subject, purpose);
+    } else {
+        await db.prepare("UPDATE email_send_counts SET sent = sent + 1 WHERE subject = ? AND purpose = ?").run(subject, purpose);
+    }
+};
+
+/** Creates (or replaces) the 24-hour link for (subject, purpose) and returns its address. */
+const newLink = async (db, subject, purpose, target, now) => {
+    const token = crypto.randomBytes(32).toString("base64url");
+    await db.prepare("DELETE FROM email_links WHERE subject = ? AND purpose = ?").run(subject, purpose);
+    await db.prepare("INSERT INTO email_links (id, subject, purpose, token_hash, target, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(generateId(), subject, purpose, linkHash(token), target, new Date(now + LINK_EXPIRY_MS).toISOString(), nowIso());
+    return linkUrl(token);
+};
+
 /**
  * Creates a code for (subject, purpose) and emails it to `target`.
  * @returns {{ expiresInSeconds:number, resendAfterSeconds:number }}
@@ -53,6 +98,7 @@ const issueOtp = async ({ subject, purpose, target }) => {
         const wait = Math.ceil((RESEND_COOLDOWN_MS - (now - Date.parse(existing.last_sent_at))) / 1000);
         throw new ApiError(429, "COOLDOWN_ACTIVE", `Please wait ${wait} seconds before requesting a new code.`, [{ retryAfterSeconds: wait }]);
     }
+    await countSend(db, subject, purpose, now);
     const code = crypto.randomInt(100000, 1000000).toString();
     const row = [hashCode(subject, purpose, code), target, new Date(now).toISOString(), new Date(now + OTP_EXPIRY_MS).toISOString()];
     if (existing) {
@@ -62,13 +108,41 @@ const issueOtp = async ({ subject, purpose, target }) => {
         await db.prepare("INSERT INTO otps (id, subject, purpose, code_hash, target, attempts, last_sent_at, expires_at, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)")
             .run(generateId(), subject, purpose, ...row, nowIso());
     }
+    const link = LINK_PURPOSES.has(purpose) ? await newLink(db, subject, purpose, target, now) : null;
     try {
-        await sendOtpEmail(target, code, purpose);
+        await sendOtpEmail(target, code, purpose, { link });
     } catch {
         await db.prepare("DELETE FROM otps WHERE subject = ? AND purpose = ?").run(subject, purpose);
+        await db.prepare("DELETE FROM email_links WHERE subject = ? AND purpose = ?").run(subject, purpose);
         throw new ApiError(502, "EMAIL_SEND_FAILED", "We could not send the code. Please try again in a moment.");
     }
-    return { expiresInSeconds: OTP_EXPIRY_MS / 1000, resendAfterSeconds: RESEND_COOLDOWN_MS / 1000 };
+    return {
+        expiresInSeconds: OTP_EXPIRY_MS / 1000, resendAfterSeconds: RESEND_COOLDOWN_MS / 1000,
+        ...(link ? { linkExpiresInSeconds: LINK_EXPIRY_MS / 1000 } : {})
+    };
+};
+
+/**
+ * Checks and uses up a link token for `purpose`. Returns { subject, target } on success; throws
+ * INVALID_LINK when the link is unknown, used or older than 24 hours. Using the link also removes the
+ * code of the same email.
+ */
+const consumeLink = async ({ token, purpose }) => {
+    const invalid = () => new ApiError(400, "INVALID_LINK", "This link has expired or has already been used. Log in and ask for a new code.");
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw invalid();
+    const db = getDb();
+    const row = await db.prepare("SELECT * FROM email_links WHERE token_hash = ? AND purpose = ?").get(linkHash(token), purpose);
+    if (!row) throw invalid();
+    const deleted = await db.prepare("DELETE FROM email_links WHERE id = ? AND token_hash = ?").run(row.id, row.token_hash);
+    if (!deleted || deleted.changes !== 1) throw invalid();
+    if (Date.parse(row.expires_at) <= Date.now()) throw invalid();
+    await db.prepare("DELETE FROM otps WHERE subject = ? AND purpose = ?").run(row.subject, purpose);
+    return { subject: row.subject, target: row.target };
+};
+
+/** Removes the link of (subject, purpose), for when its code was used instead. */
+const dropLink = async (subject, purpose) => {
+    await getDb().prepare("DELETE FROM email_links WHERE subject = ? AND purpose = ?").run(subject, purpose);
 };
 
 /**
@@ -96,4 +170,4 @@ const consumeOtp = async ({ subject, purpose, code }) => {
     return row;
 };
 
-module.exports = { issueOtp, consumeOtp, PURPOSES, MAX_ATTEMPTS };
+module.exports = { issueOtp, consumeOtp, consumeLink, dropLink, PURPOSES, MAX_ATTEMPTS, DAILY_LIMIT, LINK_EXPIRY_MS };

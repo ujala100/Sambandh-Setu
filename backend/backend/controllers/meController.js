@@ -15,6 +15,8 @@ const Consents = require("../services/consents");
 const Retention = require("../services/retention");
 const MemberExport = require("../services/memberExport");
 const { session } = require("./authController");
+const jwt = require("jsonwebtoken");
+const { bearer, RENEWABLE_FOR_SECONDS } = require("../middleware/requireAuth");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 const { validateBio } = require("../utils/validateBio");
@@ -242,7 +244,21 @@ const deleteAccount = async (req, res) => {
     H.ok(res, { deleted: true });
 };
 
-const refreshSession = async (req, res) => H.ok(res, await session(req.user));
+/**
+ * POST /auth/refresh: the app swaps a session in use for a new 30-day one once a day, so an active
+ * member stays signed in. The new token keeps the time of sign-in (tokens from before this rule use
+ * their issue time); a year after it, renewal is refused and the member logs in again within 30 days.
+ * requireAuth has already checked the token.
+ */
+const refreshSession = async (req, res) => {
+    const claims = jwt.decode(bearer(req)) || {};
+    const signedInAt = Number(claims.at || claims.iat || 0);
+    if (!signedInAt || Date.now() / 1000 - signedInAt > RENEWABLE_FOR_SECONDS) {
+        throw new ApiError(409, "RENEWAL_LIMIT", "Your session can't be renewed any more. Log in again when it ends.");
+    }
+    res.set("Cache-Control", "no-store");
+    H.ok(res, await session(req.user, { signedInAt }));
+};
 
 module.exports = {
     getMe, updateAccount, updateProfile, uploadPhoto, removePhoto, getSettings, updateSettings, completeOnboarding,

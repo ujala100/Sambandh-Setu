@@ -75,14 +75,22 @@ const PURPOSE_TEXT = {
     careers_reset: "reset the password of your careers account"
 };
 
-const sendOtpEmail = (to, code, purpose = "signup") => {
+/**
+ * A 6-digit code, and for some purposes (otpService LINK_PURPOSES) a link that does the same and works
+ * for 24 hours, once.
+ */
+const sendOtpEmail = (to, code, purpose = "signup", { link = null } = {}) => {
     const action = PURPOSE_TEXT[purpose] || "continue";
+    const linkText = link ? `\n\nOr open this link to ${action}. It works once, for 24 hours:\n${link}` : "";
+    const linkHtml = link
+        ? `<p>Or <a href="${escapeHtml(link)}">open this link to ${escapeHtml(action)}</a>. It works once, for 24 hours.</p>`
+        : "";
     return sendEmail({
         to,
         purpose: `code:${purpose}`,
         subject: "Your Sambandh verification code",
-        text: `Use ${code} to ${action} on Sambandh. The code expires in 10 minutes.\n\nIf you did not ask for this, you can ignore this email.`,
-        html: `<p>Use this code to ${escapeHtml(action)} on Sambandh:</p><h2 style="letter-spacing:4px">${code}</h2><p>The code expires in 10 minutes. If you did not ask for this, you can ignore this email.</p>`
+        text: `Use ${code} to ${action} on Sambandh. The code expires in 10 minutes.${linkText}\n\nIf you did not ask for this, you can ignore this email.`,
+        html: `<p>Use this code to ${escapeHtml(action)} on Sambandh:</p><h2 style="letter-spacing:4px">${code}</h2><p>The code expires in 10 minutes.</p>${linkHtml}<p>If you did not ask for this, you can ignore this email.</p>`
     });
 };
 

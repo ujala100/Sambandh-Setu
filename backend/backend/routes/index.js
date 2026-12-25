@@ -67,6 +67,8 @@ router.post("/auth/login/verify", ...otp, a(auth.loginWithCode));
 router.post("/auth/forgot-password", ...otp, a(auth.forgotPassword));
 router.post("/auth/reset-password", ...otp, a(auth.resetPassword));
 router.post("/auth/login/mfa", ...otp, a(auth.loginMfa));
+// The 24-hour link in the email that confirms a new account (no session needed; it signs nobody in).
+router.post("/auth/verify-email/link", ...otp, a(auth.verifyEmailLink));
 // Signed payment provider events (no session; the signature is the authentication).
 router.post("/payments/webhook/:provider", a(membership.webhook));
 router.post("/appeals/account", ...appealLimiters, a(safety.submitAccountAppeal));
@@ -191,6 +193,8 @@ router.post("/me/security/totp/setup", a(security.setupTotp));
 router.post("/me/security/totp/confirm", ...otp, a(security.confirmTotp));
 router.post("/me/security/totp/disable", ...otp, a(security.disableTotp));
 router.post("/me/security/recovery-codes", ...otp, a(security.newRecoveryCodes));
+router.delete("/me/security/trusted-devices", a(security.forgetAllDevices));
+router.delete("/me/security/trusted-devices/:id", a(security.forgetDevice));
 // Membership: open to every signed-in account (pricing, history and price reviews never need payment).
 router.get("/membership", a(membership.get));
 router.post("/membership/checkout", a(membership.checkout));

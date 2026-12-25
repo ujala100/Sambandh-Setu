@@ -18,6 +18,10 @@
  * Error reports from the apps (services/clientErrors.js): deleted 30 days after the day they were
  * received.
  *
+ * Sign-in records: devices trusted to skip the second step (services/trustedDevices.js) and email
+ * confirmation links (services/otpService.js) are deleted once they expire, and a daily email count
+ * once its 24-hour window has passed.
+ *
  * Sweeps: server.js runs sweep() every RETENTION_SWEEP_MS (default 6 hours). Serverless deployments
  * have no timers, so sweepWhenDue (mounted for signed-in API calls) starts a sweep in the
  * background at most once per interval per instance. Every step is idempotent.
@@ -115,6 +119,16 @@ const sweepVerificationImages = async () => {
     return purged + orphans;
 };
 
+/** Deletes expired trusted devices and email links, and daily email counts whose window has passed. */
+const purgeSignInRecords = async () => {
+    const db = getDb();
+    const now = new Date().toISOString();
+    const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
+    return changes(await db.prepare("DELETE FROM trusted_devices WHERE expires_at <= ?").run(now))
+        + changes(await db.prepare("DELETE FROM email_links WHERE expires_at <= ?").run(now))
+        + changes(await db.prepare("DELETE FROM email_send_counts WHERE window_started_at <= ?").run(dayAgo));
+};
+
 const SWEEP_EVERY_MS = () => Math.max(60e3, Number(process.env.RETENTION_SWEEP_MS) || 6 * 36e5);
 let lastSweepAt = 0;
 let running = null;
@@ -123,10 +137,11 @@ let running = null;
 const sweep = () => {
     if (running) return running;
     running = (async () => {
-        const out = { guide: 0, verification: 0, clientErrors: 0 };
+        const out = { guide: 0, verification: 0, clientErrors: 0, signIn: 0 };
         try { out.guide = await sweepGuideHistory(); } catch (error) { console.error("Retention sweep failed: part=guide code=%s", error.code || "none"); }
         try { out.verification = await sweepVerificationImages(); } catch (error) { console.error("Retention sweep failed: part=verification code=%s", error.code || "none"); }
         try { out.clientErrors = await require("./clientErrors").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=client_errors code=%s", error.code || "none"); }
+        try { out.signIn = await purgeSignInRecords(); } catch (error) { console.error("Retention sweep failed: part=sign_in code=%s", error.code || "none"); }
         lastSweepAt = Date.now();
         return out;
     })().finally(() => { running = null; });
@@ -153,5 +168,5 @@ const sweepWhenDue = (req, res, next) => {
 module.exports = {
     GUIDE_DAYS, OLD_TITLE, guideRetentionDays, purgeGuideHistory, sweepGuideHistory,
     verificationRetentionDays, purgeVerificationImages, purgeVerificationImagesForUser, sweepVerificationImages,
-    sweep, startRetentionTimer, sweepWhenDue
+    purgeSignInRecords, sweep, startRetentionTimer, sweepWhenDue
 };

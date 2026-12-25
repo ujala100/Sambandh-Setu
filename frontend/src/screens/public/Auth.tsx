@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ApiError, Auth, MfaChallenge, SuspensionInfo, errorMessage, needsSecondStep } from '../../api';
+import { ApiError, Auth, MfaChallenge, SuspensionInfo, deviceTrust, errorMessage, needsSecondStep } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { AUTH_APP_PALETTE, AuthLayout } from '../../layout/AuthLayout';
 import { colors, fonts, radius, space } from '../../theme';
@@ -54,12 +54,15 @@ function AuthCornerHearts() {
 
 /**
  * Asked after the password (or an emailed code) when the account has an authenticator app turned on
- * (POST /auth/login/mfa). The challenge lasts 5 minutes; after that the member starts again.
+ * (POST /auth/login/mfa). The challenge lasts 5 minutes; after that the member starts again. "Don't
+ * ask again on this device for 24 hours" starts ticked when "Remember me" is on (a personal device)
+ * and unticked when it is off (a shared one).
  */
 function SecondStep({ challenge, remember, appTheme, onRestart }: { challenge: string; remember: boolean; appTheme: boolean; onRestart: (message?: string) => void }) {
   const { startSession } = useAuth();
   const toast = useToast();
   const [recovery, setRecovery] = useState(false);
+  const [trust, setTrust] = useState(remember);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +75,8 @@ function SecondStep({ challenge, remember, appTheme, onRestart }: { challenge: s
     if (recovery && value.replace(/[^A-Z2-7]/g, '').length !== 10) return setError('Enter one of your recovery codes, for example ABCDE-FGH23');
     setBusy(true);
     try {
-      const r = await Auth.loginMfa(challenge, value);
+      const r = await Auth.loginMfa(challenge, value, trust);
+      if (r.trustedDevice) await deviceTrust.add(r.trustedDevice);
       await startSession(r.token, r.user, { remember });
       if (recovery && r.recoveryCodesLeft <= 3) {
         toast.show(r.recoveryCodesLeft ? `You have ${r.recoveryCodesLeft} recovery code${r.recoveryCodesLeft === 1 ? '' : 's'} left. Get new ones in Password & Security.` : 'That was your last recovery code. Get new ones in Password & Security.', 'info');
@@ -98,6 +102,8 @@ function SecondStep({ challenge, remember, appTheme, onRestart }: { challenge: s
       ) : (
         <View style={{ marginBottom: space.lg }}><OtpInput value={code} onChange={setCode} error={!!error} /></View>
       )}
+      <CheckRow label="Don't ask again on this device for 24 hours" checked={trust} onPress={() => setTrust((t) => !t)} boxed={false}
+        style={{ paddingVertical: 0, minHeight: 36, marginBottom: space.md }} />
       {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.lg }} /> : null}
       <Button title="Verify & Log in" arrow onPress={submit} loading={busy} disabled={!recovery && code.length !== 6} style={appTheme && styles.authButtonApp} />
       <TextLink title={recovery ? 'Use my authenticator app instead' : 'Use a recovery code instead'} size={13} color={link} style={{ alignSelf: 'center', marginTop: 10 }}

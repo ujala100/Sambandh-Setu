@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Auth, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
@@ -10,11 +10,31 @@ import { maskEmail } from '../../utils/format';
 
 /** "Email Verification Page" (web) / "Verify your number" (app, adapted to email). */
 export default function VerifyEmail() {
-  const { user, startSession, signOut, config } = useAuth();
+  const { user, startSession, signOut, config, refresh } = useAuth();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(30);
+
+  // The email also has a link. When the member opens it in another tab or on another device and
+  // comes back here, reload the account: once the address is confirmed, the app moves on by itself.
+  // On a computer the link may open in another window, so this tab is never hidden: window focus
+  // counts as coming back too. Tab and focus events arrive together, so at most one reload every 2 seconds.
+  const lastCheck = useRef(0);
+  useEffect(() => {
+    const check = () => {
+      if (Date.now() - lastCheck.current < 2_000) return;
+      lastCheck.current = Date.now();
+      refresh().catch(() => {});
+    };
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') check(); });
+    const win = Platform.OS === 'web' && typeof window !== 'undefined' ? window : null;
+    win?.addEventListener('focus', check);
+    return () => {
+      sub.remove();
+      win?.removeEventListener('focus', check);
+    };
+  }, [refresh]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -53,6 +73,7 @@ export default function VerifyEmail() {
         <View style={styles.icon}><Ionicons name="mail-outline" size={26} color={colors.primary} /></View>
         <Text style={styles.title} accessibilityRole="header">Verify your email</Text>
         <Text style={styles.sub}>{"We've sent a 6-digit code to "}<Text style={styles.email}>{maskEmail(user?.email || '')}</Text></Text>
+        <Text style={styles.sub}>The code works for 10 minutes. The email also has a link you can open instead, once, within 24 hours.</Text>
       </View>
       <OtpInput value={code} onChange={setCode} error={!!error} />
       {/* Baseline-aligned. Each part is 32px high, the height of the Resend link, so the line stays put when the countdown becomes the link. */}

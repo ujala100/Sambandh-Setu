@@ -1,5 +1,6 @@
 /**
- * Sign-in security (services/mfa.js): authenticator app (TOTP) and recovery codes.
+ * Sign-in security (services/mfa.js): authenticator app (TOTP), recovery codes, and the devices that
+ * skip the second step for 24 hours (services/trustedDevices.js).
  * Turning protection on, off, or replacing recovery codes needs the account password again; turning
  * it off or replacing codes also needs a current code, so a stolen session alone cannot remove it.
  */
@@ -7,6 +8,7 @@ const H = require("../utils/helpers");
 const ApiError = require("../utils/ApiError");
 const Users = require("../models/users");
 const Mfa = require("../services/mfa");
+const TrustedDevices = require("../services/trustedDevices");
 const LoginAttempts = require("../services/loginAttempts");
 
 const requirePassword = async (req) => {
@@ -32,10 +34,27 @@ const requireCode = async (userId, code) => {
     await LoginAttempts.clearFailures(key);
 };
 
+/** The authenticator status plus the devices trusted now. */
+const view = async (userId) => ({ ...(await Mfa.status(userId)), trustedDevices: await TrustedDevices.list(userId) });
+
 /** GET /me/security */
 const get = async (req, res) => {
     res.set("Cache-Control", "no-store");
-    H.ok(res, await Mfa.status(req.user.id));
+    H.ok(res, await view(req.user.id));
+};
+
+/** DELETE /me/security/trusted-devices/:id: that device asks for the second step again. */
+const forgetDevice = async (req, res) => {
+    if (!(await TrustedDevices.forget(req.user.id, req.params.id))) throw ApiError.notFound("That device is not trusted any more");
+    res.set("Cache-Control", "no-store");
+    H.ok(res, await view(req.user.id));
+};
+
+/** DELETE /me/security/trusted-devices: every device asks for the second step again. */
+const forgetAllDevices = async (req, res) => {
+    await TrustedDevices.forgetAll(req.user.id);
+    res.set("Cache-Control", "no-store");
+    H.ok(res, await view(req.user.id));
 };
 
 /** POST /me/security/totp/setup { password } → { secret, otpauthUrl, qrSvg } */
@@ -58,7 +77,8 @@ const disableTotp = async (req, res) => {
     if (!(await Mfa.hasConfirmedFactor(req.user.id))) throw new ApiError(409, "MFA_OFF", "The authenticator app is not turned on");
     await requireCode(req.user.id, req.body?.code);
     await Mfa.disable(req.user.id);
-    H.ok(res, await Mfa.status(req.user.id));
+    await TrustedDevices.forgetAll(req.user.id);
+    H.ok(res, await view(req.user.id));
 };
 
 /** POST /me/security/recovery-codes { password, code } → { recoveryCodes } */
@@ -71,4 +91,4 @@ const newRecoveryCodes = async (req, res) => {
     H.ok(res, { recoveryCodes: codes, ...(await Mfa.status(req.user.id)) });
 };
 
-module.exports = { get, setupTotp, confirmTotp, disableTotp, newRecoveryCodes, requireCode };
+module.exports = { get, setupTotp, confirmTotp, disableTotp, newRecoveryCodes, requireCode, forgetDevice, forgetAllDevices };

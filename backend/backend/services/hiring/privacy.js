@@ -728,6 +728,7 @@ const eraseCandidate = async (candidateId, { actor = "system", reason = "request
                 last_active_at = NULL, erased_at = ?, updated_at = ? WHERE id = ?`).run(`erased-${account.id}@invalid`, now, now, account.id);
             // Codes sent to the account (they expire anyway): keyed by the account id, or careers codes sent to one of its addresses.
             await tx.prepare(`DELETE FROM otps WHERE subject = ?${emails.length ? ` OR (purpose LIKE 'careers%' AND LOWER(target) IN (${marks(emails)}))` : ""}`).run(account.id, ...emails);
+            await tx.prepare("DELETE FROM email_send_counts WHERE subject = ?").run(account.id);
             accountResult = "closed";
         }
         await audit(actor, "candidate.erase", { type: "candidate", id: cid, detail: { reason: why, applications: erased, account: accountResult } }, tx);

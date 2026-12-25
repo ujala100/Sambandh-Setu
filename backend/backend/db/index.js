@@ -16,6 +16,7 @@ const crypto = require("crypto");
 const careers = require("./careersSchema");
 const membership = require("./membershipSchema");
 const pen = require("./penSchema");
+const signin = require("./signinSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -129,6 +130,7 @@ const TABLES = [
     ...pen.PEN_TABLES,
     ...membership.MEMBERSHIP_TABLES,
     ...careers.CAREERS_TABLES,
+    ...signin.SIGNIN_TABLES,
     "client_errors", "mail_log", "mail_access", "mail_mailboxes", "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
     "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
     "verifications", "family_members", "reports", "blocks", "skips", "bookmarks", "photos",
@@ -594,7 +596,8 @@ CREATE INDEX IF NOT EXISTS idx_safety_signals_status ON safety_signals(status, u
 CREATE INDEX IF NOT EXISTS idx_safety_signals_chat ON safety_signals(chat_id, subject_id, created_at);
 ${careers.CAREERS_DDL}
 ${membership.MEMBERSHIP_DDL}
-${pen.PEN_DDL}`;
+${pen.PEN_DDL}
+${signin.SIGNIN_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [

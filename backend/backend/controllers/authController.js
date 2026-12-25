@@ -9,6 +9,11 @@
  *  - failed password sign-ins are limited per typed address (services/loginAttempts.js), and an
  *    unknown address takes as long to refuse as a wrong password;
  *  - the public code endpoints give the same answer whether or not an account exists.
+ *
+ * Owner requests of 25 Dec 2026 (docs/master/DIRECTIVE_2026-12-25_SIGNIN_AND_NOTIFICATIONS.md):
+ *  - after the second step a member may trust the device for 24 hours (services/trustedDevices.js);
+ *    a device presents its tokens as `deviceTokens` with the password or code step;
+ *  - the email confirming a new account carries a link that works for 24 hours (POST /auth/verify-email/link).
  */
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
@@ -17,11 +22,12 @@ const Settings = require("../models/settings");
 const LoginAttempts = require("../services/loginAttempts");
 const Safety = require("../services/safety");
 const Consents = require("../services/consents");
-const { issueOtp, consumeOtp } = require("../services/otpService");
+const { issueOtp, consumeOtp, consumeLink, dropLink } = require("../services/otpService");
 const { isEmailConfigured } = require("../services/mailer");
 const Mfa = require("../services/mfa");
+const TrustedDevices = require("../services/trustedDevices");
 const LegacyImport = require("../services/legacyImport");
-const { createToken } = require("../middleware/requireAuth");
+const { createToken, bearer, userFromToken } = require("../middleware/requireAuth");
 const { meView } = require("../services/views");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -31,20 +37,25 @@ const suspended = (user) => Safety.suspendedError(user);
 
 /**
  * Ends a successful password, email-code or reset step: a session, or, when the account has an
- * authenticator app, a short-lived challenge for POST /auth/login/mfa (services/mfa.js).
+ * authenticator app, a short-lived challenge for POST /auth/login/mfa (services/mfa.js). A device the
+ * member trusted after a second step in the last 24 hours (req.body.deviceTokens) skips the challenge.
  */
-const finishSignIn = async (res, user, extra = {}) => {
+const finishSignIn = async (req, res, user, extra = {}) => {
+    res.set("Cache-Control", "no-store");
     if (await Mfa.hasConfirmedFactor(user.id)) {
-        res.set("Cache-Control", "no-store");
+        if (await TrustedDevices.isTrusted(user.id, req.body?.deviceTokens)) {
+            return H.ok(res, { ...(await session(user)), trustedDevice: true, ...extra });
+        }
         return H.ok(res, { mfaRequired: true, challenge: Mfa.issueChallenge(user), methods: ["totp", "recovery_code"], ...extra });
     }
     return H.ok(res, { ...(await session(user)), ...extra });
 };
 
-const session = async (user) => {
+/** A new session for the member. `signedInAt` keeps the original sign-in time when a session is renewed. */
+const session = async (user, { signedInAt } = {}) => {
     const profile = Users.expandProfile(await Users.getProfile(user.id));
     const settings = await Settings.getSettings(user.id);
-    return { token: createToken(user), user: meView(user, profile, settings) };
+    return { token: createToken(user, { signedInAt }), user: meView(user, profile, settings) };
 };
 
 /**
@@ -78,7 +89,7 @@ const signup = async (req, res) => {
     const moved = LegacyImport.enabled() ? await LegacyImport.signIn(email, password) : null;
     if (moved) {
         if (moved.status === "suspended") throw await suspended(moved);
-        return finishSignIn(res, moved, { moved: true, verification: { required: false, sent: false } });
+        return finishSignIn(req, res, moved, { moved: true, verification: { required: false, sent: false } });
     }
     if (phone && await Users.findByPhone(phone)) throw ApiError.conflict("This mobile number is already linked to another account.");
 
@@ -105,8 +116,29 @@ const verifyEmail = async (req, res) => {
     const user = req.user;
     if (user.email_verified) return H.ok(res, await session(user));
     await consumeOtp({ subject: user.id, purpose: "signup", code: String(req.body?.code || "") });
+    await dropLink(user.id, "signup");
     const updated = await Users.updateUser(user.id, { email_verified: 1 });
     H.ok(res, await session(updated));
+};
+
+/**
+ * POST /auth/verify-email/link { token }: the link in the confirmation email (24 hours, once). Needs no
+ * session, so it works on another device; it confirms the address only and signs nobody in. When the
+ * request carries the same member's session, the answer includes a fresh session to continue with.
+ */
+const verifyEmailLink = async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const link = await consumeLink({ token: req.body?.token, purpose: "signup" });
+    const user = await Users.findById(link.subject);
+    // The address must still be the one the link was sent to.
+    if (!user || user.status === "deleted" || String(user.email).toLowerCase() !== String(link.target).toLowerCase()) {
+        throw new ApiError(400, "INVALID_LINK", "This link has expired or has already been used. Log in and ask for a new code.");
+    }
+    const updated = user.email_verified ? user : await Users.updateUser(user.id, { email_verified: 1 });
+    const token = bearer(req);
+    const viewer = token ? await userFromToken(token) : null;
+    const signedIn = Boolean(viewer && viewer.id === user.id);
+    H.ok(res, { verified: true, ...(signedIn ? await session(updated) : {}) });
 };
 
 const resendEmailCode = async (req, res) => {
@@ -140,7 +172,7 @@ const login = async (req, res) => {
         const moved = await LegacyImport.signIn(identifier, pass);
         if (moved) {
             await LoginAttempts.clearFailures(identifier);
-            return finishSignIn(res, moved, { reactivated: false, moved: true });
+            return finishSignIn(req, res, moved, { reactivated: false, moved: true });
         }
     }
     if (!user || !matches) {
@@ -151,10 +183,14 @@ const login = async (req, res) => {
     if (user.status === "suspended") throw await suspended(user);
     let current = user;
     if (user.status === "deactivated") current = await Users.updateUser(user.id, { status: "active" });
-    return finishSignIn(res, current, { reactivated: user.status === "deactivated" });
+    return finishSignIn(req, res, current, { reactivated: user.status === "deactivated" });
 };
 
-/** POST /auth/login/mfa { challenge, code }: the second step, with a 6-digit app code or a recovery code. */
+/**
+ * POST /auth/login/mfa { challenge, code, trustDevice }: the second step, with a 6-digit app code or a
+ * recovery code. With trustDevice: true the answer carries `trustedDevice: { token, expiresAt }` for the
+ * device to keep and present (deviceTokens) at its next sign-ins in the next 24 hours.
+ */
 const loginMfa = async (req, res) => {
     const claims = Mfa.readChallenge(req.body?.challenge);
     const user = await Users.findById(claims.sub);
@@ -170,7 +206,9 @@ const loginMfa = async (req, res) => {
     }
     await LoginAttempts.clearFailures(key);
     const status = await Mfa.status(user.id);
-    H.ok(res, { ...(await session(user)), recoveryCodesLeft: status.recoveryCodesLeft });
+    const trusted = req.body?.trustDevice === true ? await TrustedDevices.trust(user.id, req.get("user-agent")) : null;
+    res.set("Cache-Control", "no-store");
+    H.ok(res, { ...(await session(user)), recoveryCodesLeft: status.recoveryCodesLeft, ...(trusted ? { trustedDevice: trusted } : {}) });
 };
 
 /** Sign-in with an emailed code (only when email is configured). */
@@ -195,7 +233,7 @@ const loginWithCode = async (req, res) => {
     if (user.status === "suspended") throw await suspended(user);
     const updated = await Users.updateUser(user.id, { email_verified: 1, status: user.status === "deactivated" ? "active" : user.status });
     await LoginAttempts.clearFailures(email);
-    return finishSignIn(res, updated);
+    return finishSignIn(req, res, updated);
 };
 
 const forgotPassword = async (req, res) => {
@@ -218,8 +256,10 @@ const resetPassword = async (req, res) => {
     if (!user || user.status === "deleted") throw new ApiError(400, "INVALID_OTP", "The code is incorrect or has expired");
     await consumeOtp({ subject: user.id, purpose: "reset", code: String(req.body?.code || "") });
     if (user.status === "suspended") throw await suspended(user);
-    // Every existing session stops working (token_version). Resetting signs the member in on this
-    // device, so a deactivated account is reactivated, as with any other sign-in.
+    // Every existing session stops working (token_version), and no device skips the second step any
+    // more. Resetting signs the member in on this device, so a deactivated account is reactivated, as
+    // with any other sign-in.
+    await TrustedDevices.forgetAll(user.id);
     const updated = await Users.updateUser(user.id, {
         password_hash: await Users.hashPassword(newPassword),
         token_version: Number(user.token_version || 0) + 1,
@@ -227,7 +267,7 @@ const resetPassword = async (req, res) => {
         status: user.status === "deactivated" ? "active" : user.status
     });
     await LoginAttempts.clearFailures(email, user.phone);
-    return finishSignIn(res, updated, { reactivated: user.status === "deactivated" });
+    return finishSignIn(req, res, updated, { reactivated: user.status === "deactivated" });
 };
 
 const changePassword = async (req, res) => {
@@ -239,16 +279,18 @@ const changePassword = async (req, res) => {
         password_hash: await Users.hashPassword(newPassword),
         token_version: Number(req.user.token_version || 0) + 1
     });
-    // Other devices are signed out; this device gets a fresh token.
+    await TrustedDevices.forgetAll(req.user.id);
+    // Other devices are signed out and asked for the second step again; this device gets a fresh token.
     H.ok(res, await session(updated));
 };
 
 const logout = async (req, res) => {
     if (req.body?.everywhere === true) {
         await Users.updateUser(req.user.id, { token_version: Number(req.user.token_version || 0) + 1 });
+        await TrustedDevices.forgetAll(req.user.id);
     }
     H.ok(res, { loggedOut: true });
 };
 
 module.exports = {
-    loginMfa, config, signup, verifyEmail, resendEmailCode, login, requestLoginCode, loginWithCode, forgotPassword, resetPassword, changePassword, logout, session };
+    loginMfa, config, signup, verifyEmail, verifyEmailLink, resendEmailCode, login, requestLoginCode, loginWithCode, forgotPassword, resetPassword, changePassword, logout, session };

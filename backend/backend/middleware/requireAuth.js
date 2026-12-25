@@ -11,8 +11,19 @@ const jwtSecret = () => {
     return s;
 };
 
-/** Session token. `ver` must match users.token_version, so "log out everywhere" and password resets revoke old tokens. */
-const createToken = (user) => jwt.sign({ ver: Number(user.token_version || 0) }, jwtSecret(), {
+/**
+ * A session can be renewed (POST /auth/refresh) while it is in use, for up to a year after the member
+ * signed in; after that it runs out within 30 days and the member logs in again. This bounds how long
+ * a copied token can be kept alive.
+ */
+const RENEWABLE_FOR_SECONDS = 365 * 24 * 60 * 60;
+
+/**
+ * Session token, valid for 30 days. `ver` must match users.token_version, so "log out everywhere" and
+ * password resets revoke old tokens. `at` is when the member signed in, in seconds; a renewed token
+ * keeps the original time.
+ */
+const createToken = (user, { signedInAt } = {}) => jwt.sign({ ver: Number(user.token_version || 0), at: signedInAt || Math.floor(Date.now() / 1000) }, jwtSecret(), {
     subject: String(user.id),
     expiresIn: "30d",
     algorithm: "HS256",
@@ -69,6 +80,7 @@ module.exports = requireAuth;
 module.exports.requireAuth = requireAuth;
 module.exports.optionalAuth = optionalAuth;
 module.exports.createToken = createToken;
+module.exports.RENEWABLE_FOR_SECONDS = RENEWABLE_FOR_SECONDS;
 module.exports.userFromToken = userFromToken;
 module.exports.bearer = bearer;
 module.exports.jwtSecret = jwtSecret;

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { Auth, AuthConfig, Me, MeApi, MemberBlockCode, Settings, setMemberBlockHandler, setUnauthorizedHandler, tokenStore } from '../api';
 
 /** Why the server refused a dating feature (403); the navigator sends the member to fix it. */
@@ -26,7 +27,26 @@ type AuthState = {
 
 const DEFAULT_CONFIG: AuthConfig = { emailCodes: false, smsCodes: false, googleSignIn: false, passwordRules: 'Use at least 8 characters with a letter, a number and a special character.' };
 
-const SESSION_ENDED = 'Your session has ended, so you have been logged out. This happens after 30 days, or when your password is changed or you log out of all devices. Please log in again.';
+const SESSION_ENDED = 'Your session has ended, so you have been logged out. This happens after 30 days without using Sambandh, a year after you logged in, or when your password is changed or you log out of all devices. Please log in again.';
+
+/** A session lasts 30 days from when it was issued; one in use is renewed once a day, for up to a year after signing in. */
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+/** At most one renewal attempt an hour, whatever the outcome. */
+const RENEW_RETRY_MS = 60 * 60 * 1000;
+
+/** When the session token was issued (its `iat`), in milliseconds; null if it cannot be read. */
+const issuedAt = (token: string): number | null => {
+  try {
+    const part = token.split('.')[1];
+    const decode = (globalThis as any).atob as ((s: string) => string) | undefined;
+    if (!part || !decode) return null;
+    const json = decode(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='));
+    const iat = JSON.parse(json)?.iat;
+    return typeof iat === 'number' ? iat * 1000 : null;
+  } catch {
+    return null;
+  }
+};
 
 /** Does this member data resolve the block? (Email confirmed; onboarding finished, which includes being 18 or over.) */
 const resolves = (block: MemberBlock, u: Me) => (block.code === 'EMAIL_VERIFICATION_REQUIRED' ? u.emailVerified : u.onboardingCompleted);
@@ -102,6 +122,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSettings(r.settings);
     } catch { /* loaded later */ }
   }, []);
+
+  // Keeps an active member signed in: once a day, a session in use is swapped for a new one, so it
+  // ends only after 30 days without using Sambandh, a year after signing in (the server stops renewing
+  // then), or after a password change or logging out everywhere. A new token is kept the same way as
+  // the one it replaces (this device, or this browser session).
+  const lastRenewTry = useRef(0);
+  const renewRefused = useRef<string | null>(null);
+  const renewIfDue = useCallback(async () => {
+    const token = tokenStore.current();
+    if (!token || token === renewRefused.current || signingOut.current || Date.now() - lastRenewTry.current < RENEW_RETRY_MS) return;
+    const iat = issuedAt(token);
+    if (iat === null || Date.now() - iat < RENEW_AFTER_MS) return;
+    lastRenewTry.current = Date.now();
+    try {
+      const r = await Auth.renewSession();
+      if (r?.token && tokenStore.current() === token && !signingOut.current) await tokenStore.set(r.token);
+    } catch (e: any) {
+      // The current session stays until it ends. A year after signing in it is not renewed again.
+      if (e?.code === 'RENEWAL_LIMIT') renewRefused.current = token;
+    }
+  }, []);
+
+  const hasUser = !!user;
+  useEffect(() => {
+    if (!hasUser) return undefined;
+    renewIfDue();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') renewIfDue(); });
+    return () => sub.remove();
+  }, [hasUser, renewIfDue]);
 
   const updateSettings = useCallback(async (patch: Record<string, any>) => {
     const r = await MeApi.updateSettings(patch);

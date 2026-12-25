@@ -111,8 +111,9 @@ const completeness = (user, profile, extra = {}) => {
  * messages, journey stages and Reflect answers (for both people), notifications to or from the
  * member, saved, skipped and blocked lists, reports the member made, family invitations,
  * verifications, support tickets, data requests, Setu Guide history, Discover activity, moderation
- * decisions, appeals and chat safety signals. One-time codes have no foreign key and are deleted
- * here. Kept: reports other members made about this member (the reported member is cleared), and
+ * decisions, appeals, chat safety signals and devices trusted to skip the second sign-in step.
+ * One-time codes, email confirmation links and daily email counts have no foreign key and are
+ * deleted here. Kept: reports other members made about this member (the reported member is cleared), and
  * the team's audit log, which holds ids only.
  */
 const deleteUserCompletely = async (userId) => {
@@ -122,6 +123,8 @@ const deleteUserCompletely = async (userId) => {
     const ph = keys.map(() => "?").join(", ");
     await getDb().transaction(async (tx) => {
         await tx.prepare(`DELETE FROM otps WHERE subject IN (${ph}) OR target IN (${ph})`).run(...keys, ...keys);
+        await tx.prepare(`DELETE FROM email_links WHERE subject IN (${ph}) OR target IN (${ph})`).run(...keys, ...keys);
+        await tx.prepare(`DELETE FROM email_send_counts WHERE subject IN (${ph})`).run(...keys);
         // Pen first, so counts on other members' publications stay right (the rest cascades from users).
         await require("../services/pen/forget").forgetMember(tx, String(user.id));
         await tx.prepare("DELETE FROM users WHERE id = ?").run(String(user.id));
