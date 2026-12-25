@@ -68,7 +68,8 @@ before(async () => {
     process.env.RAZORPAY_API_BASE = fakeBase;
     api = await start();
 });
-after(async () => { await api.stop(); await new Promise((r) => fake.close(r)); });
+// The stand-in server is closed even when start-up failed, so a failed run ends instead of hanging.
+after(async () => { if (api) await api.stop(); if (fake) await new Promise((r) => fake.close(r)); });
 
 const { getDb } = require("../db");
 const Payments = require("../services/payments");
