@@ -14,8 +14,8 @@ import { Button, ConfirmDialog, EmptyState, ErrorState, type IconName, Loading, 
 import { ApiError, Careers, errorMessage, openFileLink } from '../../careers/api';
 import { useCareers } from '../../careers/CareersContext';
 import { useDocumentMeta } from '../../careers/meta';
-import { fileSize, formatDate, formatDateTime, formatLocations } from '../../careers/format';
-import type { CandidateApplication, CandidateDocument, CandidateInterview, CandidateMessage, RoleQuestion } from '../../careers/types';
+import { fileSize, formatDate, formatDateTime, formatLocations, formatOfferPay } from '../../careers/format';
+import type { CandidateApplication, CandidateDocument, CandidateInterview, CandidateMessage, CandidateOffer, RoleQuestion } from '../../careers/types';
 import { Banner, CareersLayout, KeyValueList, NavLink, NoteDialog, Panel, Paused, Section, StatusPill, Timeline, careersStyles, fieldError, isCode, isPaused } from '../../careers/ui';
 import { SignInGate } from '../../careers/ui/candidate-auth';
 import { countryName, deviceTimeZone, isNotFound, isTimeZone, useMeta, useResource } from '../../careers/ui/candidate-kit';
@@ -115,6 +115,7 @@ function ApplicationView({ app, setApp, reload, stale }: { app: CandidateApplica
   const draft = app.status === 'draft';
 
   const next = <NextSteps app={app} zone={zone} reload={reload} />;
+  const offer = app.offers?.length || app.waitlist ? <Offer app={app} setApp={setApp} reload={reload} /> : null;
   const interviews = app.interviews.length ? <Interviews app={app} setApp={setApp} reload={reload} zone={zone} /> : null;
   const messages = draft ? null : <Messages app={app} setApp={setApp} reload={reload} zone={zone} fresh={fresh} />;
   const progress = app.status === 'active' && app.steps.length > 1 ? <Progress app={app} /> : null;
@@ -134,11 +135,11 @@ function ApplicationView({ app, setApp, reload, stale }: { app: CandidateApplica
       ) : null}
       {wide ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.xl }}>
-          <View style={{ flex: 1, minWidth: 0 }}>{next}{interviews}{messages}{sent}</View>
+          <View style={{ flex: 1, minWidth: 0 }}>{next}{offer}{interviews}{messages}{sent}</View>
           <View style={{ width: 340 }}>{progress}{history}{files}{about}{withdraw}</View>
         </View>
       ) : (
-        <View>{next}{interviews}{messages}{progress}{files}{sent}{history}{about}{withdraw}</View>
+        <View>{next}{offer}{interviews}{messages}{progress}{files}{sent}{history}{about}{withdraw}</View>
       )}
     </View>
   );
@@ -223,6 +224,7 @@ function NextSteps({ app, zone, reload }: { app: CandidateApplication; zone: Zon
     const now = Date.now();
     const upcoming = app.interviews.filter((i) => i.status === 'scheduled' && new Date(i.startsAt).getTime() > now);
     const waiting = upcoming.filter((i) => i.response !== 'accepted' && !askedForChange(i));
+    const offerOpen = (app.offers || []).find((o) => o.canAnswer);
     return (
       <View style={styles.block}>
         <Panel style={styles.nextCard}>
@@ -231,7 +233,9 @@ function NextSteps({ app, zone, reload }: { app: CandidateApplication; zone: Zon
           <Text style={careersStyles.body}>
             A person on the hiring team reviews every application. When yours moves to the next step, you'll see it here and get a notification.
           </Text>
-          {waiting.length ? (
+          {offerOpen ? (
+            <Banner tone="warning" text={`You have an offer. Please reply to it below by ${formatDate(offerOpen.respondBy)}.`} />
+          ) : waiting.length ? (
             <Banner tone="warning" text={waiting.length === 1 ? 'Please reply to the interview invitation below.' : `Please reply to the ${waiting.length} interview invitations below.`} />
           ) : upcoming[0] ? (
             <Line icon="calendar-outline" strong text={`Next: ${upcoming[0].title || (upcoming[0].kind === 'assessment' ? 'Assessment' : 'Interview')}, ${formatDateTime(upcoming[0].startsAt, zone.tz)}`} />
@@ -627,6 +631,105 @@ function AboutRole({ app }: { app: CandidateApplication }) {
     </Section>
   );
 }
+
+// ---------------- The offer ----------------
+
+/** What happened to an offer that can no longer be answered, in the candidate's words. */
+function offerOutcome(o: CandidateOffer, open: boolean) {
+  if (o.status === 'accepted') return `You accepted on ${formatDate(o.answeredAt)}. The hiring team will contact you about the next steps, such as your start date.`;
+  if (o.status === 'declined') return `You declined on ${formatDate(o.answeredAt)}.`;
+  if (o.status === 'withdrawn') return open ? 'The hiring team withdrew this offer. Your application is still open, and they will tell you what happens next.' : 'The hiring team withdrew this offer.';
+  if (o.status === 'expired' || (o.status === 'extended' && !o.canAnswer)) {
+    return open ? 'The date to reply has passed. Your application is still open: send the hiring team a message if you would still like the role.' : 'The date to reply passed.';
+  }
+  return '';
+}
+
+function Offer({ app, setApp, reload }: { app: CandidateApplication; setApp: SetApp; reload: () => void }) {
+  const toast = useToast();
+  const [asking, setAsking] = useState<'' | 'accepted' | 'declined'>('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const offers = app.offers || [];
+  const current = offers[0];
+  const open = app.status === 'active';
+
+  const reply = async (answer: 'accepted' | 'declined', note: string) => {
+    if (!current) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setApp(await Careers.answerOffer(app.id, { offerId: current.id, answer, ...(note ? { note } : {}) }));
+      setAsking('');
+      toast.show(answer === 'accepted' ? 'Thank you. The hiring team has been told that you accepted.' : 'Thank you. The hiring team has been told that you declined.');
+    } catch (e) {
+      if (isCode(e, 'OFFER_STATUS', 'REPLY_DATE_PASSED', 'NOT_ACTIVE') || (e instanceof ApiError && e.status === 404)) {
+        // Withdrawn, answered or past its date in the meantime.
+        setAsking('');
+        toast.show(errorMessage(e), 'error');
+        reload();
+      } else setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section title={current?.canAnswer ? 'Your offer' : 'Offer'}>
+      {app.waitlist ? (
+        <Banner tone="info" title="You're on the waitlist" style={{ marginBottom: space.md }}
+          text={`The hiring team would like to offer you a place, but every seat for this role is taken for now. You're number ${app.waitlist.position} on the waitlist. If a seat comes back, they'll send you the offer here.`} />
+      ) : null}
+      {current ? (
+        <Panel style={{ gap: space.md }}>
+          <Text style={careersStyles.h3}>{current.statusName}</Text>
+          <KeyValueList items={[
+            { label: 'Job title', value: current.jobTitle },
+            { label: 'Start date', value: formatDate(current.startDate) },
+            { label: 'Pay', value: formatOfferPay(current.pay) },
+            { label: 'Work mode', value: current.workModeName },
+            { label: 'Place of work', value: current.location },
+            { label: 'Other terms', value: current.terms },
+            { label: 'Reply by', value: formatDate(current.respondBy) },
+            { label: 'Sent', value: formatDate(current.sentAt) },
+          ]} />
+          {current.canAnswer ? (
+            <View style={{ gap: space.sm }}>
+              <Text style={careersStyles.body}>
+                Please reply by {formatDate(current.respondBy)}. Your answer goes to the hiring team straight away.{app.canMessage ? ' If you have questions first, send them a message below.' : ''}
+              </Text>
+              <View style={styles.actions}>
+                <Button title="Accept the offer" full={false} onPress={() => { setError(null); setAsking('accepted'); }} />
+                <Button title="Decline" variant="dangerOutline" full={false} onPress={() => { setError(null); setAsking('declined'); }} />
+              </View>
+            </View>
+          ) : <Text style={careersStyles.body}>{offerOutcome(current, open)}</Text>}
+          {current.yourNote ? <Text style={careersStyles.meta}>Your note: {current.yourNote}</Text> : null}
+          <Text style={careersStyles.caption}>
+            This is the offer as the hiring team entered it. A formal offer letter or contract, if there is one, comes from them. Sambandh Setu never asks applicants to pay for anything.
+          </Text>
+        </Panel>
+      ) : null}
+      {offers.length > 1 ? (
+        <Text style={[careersStyles.caption, { marginTop: space.sm }]}>
+          Earlier offers: {offers.slice(1).map((o) => `sent ${formatDate(o.sentAt)}, ${o.statusName.toLowerCase()}`).join('; ')}.
+        </Text>
+      ) : null}
+      <NoteDialog visible={asking === 'accepted'} title="Accept this offer?" confirmLabel="Accept the offer" busy={busy}
+        message={`The hiring team is told that you accept the offer for ${current?.jobTitle || app.role.title}. They will contact you about the next steps.`}
+        noteLabel="Anything you'd like to add?" placeholder="You don't have to say anything. Up to 1,000 characters."
+        error={error ? fieldError(error, 'note') || errorMessage(error) : null}
+        onCancel={() => setAsking('')} onConfirm={(note) => reply('accepted', note)} />
+      <NoteDialog visible={asking === 'declined'} destructive title="Decline this offer?" confirmLabel="Decline the offer" busy={busy}
+        message="The hiring team is told that you decline. You can't change your answer here afterwards; if you change your mind, send them a message."
+        noteLabel="Would you like to say why?" placeholder="You don't have to say. Up to 1,000 characters."
+        error={error ? fieldError(error, 'note') || errorMessage(error) : null}
+        onCancel={() => setAsking('')} onConfirm={(note) => reply('declined', note)} />
+    </Section>
+  );
+}
+
+// ---------------- Withdraw ----------------
 
 function Withdraw({ app, setApp, reload }: { app: CandidateApplication; setApp: SetApp; reload: () => void }) {
   const toast = useToast();

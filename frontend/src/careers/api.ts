@@ -298,6 +298,8 @@ export const Careers = {
   documentLink: (appId: string, docId: string) => c.get<{ url: string }>(`/me/applications/${id(appId)}/documents/${id(docId)}/link`),
   submit: (appId: string, body: { consent: boolean; noticeVersion: string }) => c.post<T.CandidateApplication>(`/me/applications/${id(appId)}/submit`, body),
   withdraw: (appId: string, reason?: string) => c.post<T.CandidateApplication>(`/me/applications/${id(appId)}/withdraw`, { reason }),
+  /** Accept or decline an offer the hiring team sent, before its reply date. */
+  answerOffer: (appId: string, body: { offerId: string; answer: 'accepted' | 'declined'; note?: string }) => c.post<T.CandidateApplication>(`/me/applications/${id(appId)}/offer-answer`, body),
   reply: (appId: string, body: string) => c.post<T.CandidateApplication>(`/me/applications/${id(appId)}/messages`, { body }),
   markMessagesRead: (appId: string) => c.post<Record<string, unknown>>(`/me/applications/${id(appId)}/messages/read`),
   /** response 'accepted' or 'reschedule' (with a note). */
@@ -400,6 +402,23 @@ export const Hiring = {
   decide: (appId: string, body: Body) => h.post<T.StaffApplication & { roleFilled?: boolean }>(`/applications/${id(appId)}/decision`, body),
   reopen: (appId: string, reason: string) => h.post<T.StaffApplication>(`/applications/${id(appId)}/reopen`, { reason }),
   saveHandoff: (appId: string, body: Body) => h.put<T.StaffApplication>(`/applications/${id(appId)}/handoff`, body),
+
+  // Offers (services/hiring/offers.js). Each answer is the whole application.
+  /** At the Offer stage. Any of: jobTitle, startDate, payAmount, payCurrency, payPeriod, payNote, workMode, location, terms, internalNote, respondBy. */
+  prepareOffer: (appId: string, body: Body) => h.post<T.StaffApplication>(`/applications/${id(appId)}/offers`, body),
+  /** A draft, or one sent back (it becomes a draft again). */
+  updateOffer: (offerId: string, body: Body) => h.patch<T.StaffApplication>(`/offers/${id(offerId)}`, body),
+  submitOffer: (offerId: string) => h.post<T.StaffApplication & { payCheck?: T.PayCheck }>(`/offers/${id(offerId)}/submit`),
+  approveOffer: (offerId: string, note?: string) => h.post<T.StaffApplication>(`/offers/${id(offerId)}/approve`, { note }),
+  /** Sends it back to the person who prepared it; the note says what should change. */
+  rejectOffer: (offerId: string, note: string) => h.post<T.StaffApplication>(`/offers/${id(offerId)}/reject`, { note }),
+  /** Sends the approved offer to the candidate. Refused with SEATS_FULL when every seat is taken. */
+  extendOffer: (offerId: string) => h.post<T.StaffApplication>(`/offers/${id(offerId)}/extend`),
+  /** Every seat is taken: the approved offer waits for one, and the candidate is told their place. */
+  waitlistOffer: (offerId: string) => h.post<T.StaffApplication>(`/offers/${id(offerId)}/waitlist`),
+  /** The candidate answered another way; the note says how. */
+  recordOfferAnswer: (offerId: string, body: { answer: 'accepted' | 'declined'; note: string }) => h.post<T.StaffApplication>(`/offers/${id(offerId)}/answer`, body),
+  withdrawOffer: (offerId: string, note: string) => h.post<T.StaffApplication>(`/offers/${id(offerId)}/withdraw`, { note }),
   documentLink: (appId: string, docId: string) => h.get<{ url: string }>(`/applications/${id(appId)}/documents/${id(docId)}/link`),
   cvLink: (appId: string) => h.get<{ url: string; service: string }>(`/applications/${id(appId)}/cv-link`),
   messageTemplatesFor: (appId: string) => h.get<{ items: T.MessageTemplate[] }>(`/applications/${id(appId)}/templates`),

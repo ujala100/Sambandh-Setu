@@ -27,6 +27,7 @@ const Apps = require("./applications");
 const Notice = require("./privacyNotice");
 const Alerts = require("./alerts");
 const Talent = require("./talent");
+const Offers = require("./offers");
 const { HIRING_ROLE_DEFS, need, candidateOf, accountById } = require("./access");
 const {
     audit, asCandidate, notify, notifyStaff, staffWithRole, code, getSettings, today, addDays, addMonths, likeEscape, marks, count, pageOf, paged, cleanLinks, phone, cvLink
@@ -82,12 +83,16 @@ const ACTIVITY = {
     "privacy_request.view": "Privacy request opened", "privacy_request.complete": "Privacy request completed", "privacy_request.decline": "Privacy request declined",
     "candidate.restrict": "Use of data restricted", "candidate.restriction_lift": "Restriction lifted", "candidate.correct": "Data corrected",
     "talent.join": "Joined the talent community", "talent.update": "Talent community interests changed or renewed", "talent.leave": "Left the talent community",
-    "talent.cv_link": "CV link opened by the hiring team from the talent community"
+    "talent.cv_link": "CV link opened by the hiring team from the talent community",
+    "offer.prepare": "Offer prepared", "offer.update": "Offer changed", "offer.submit": "Offer sent for approval", "offer.approve": "Offer approved",
+    "offer.reject": "Offer sent back for changes", "offer.extend": "Offer sent to you", "offer.answer": "You answered the offer",
+    "offer.answer_recorded": "Your answer to the offer recorded by the hiring team", "offer.withdraw": "Offer withdrawn",
+    "offer.waitlist": "Offer put on the waitlist for a seat", "offer.expire": "Offer lapsed: no reply by the date"
 };
 const CONSENT_NAMES = { application_privacy_notice: "Privacy notice for applicants", talent_community: "Talent community, under the privacy notice for applicants" };
 
 const ABOUT_CANDIDATE = [
-    "This is a copy of the data in your Sambandh Setu careers account: your account and profile, saved roles, job alerts, your talent community details, your applications with your answers, messages and interviews, the consents you gave, your privacy requests and your notifications.",
+    "This is a copy of the data in your Sambandh Setu careers account: your account and profile, saved roles, job alerts, your talent community details, your applications with your answers, messages, interviews and the offers you were sent, the consents you gave, your privacy requests and your notifications.",
     "Files you uploaded are listed by name and size, not included. You can download each one from its application while the application is kept.",
     "It does not include the hiring team's internal notes, scorecards or decision notes. To get those, ask for a full copy in the privacy section of your careers account."
 ];
@@ -222,6 +227,7 @@ const collect = async (candidate, account, { staff = false } = {}) => {
         jobAlerts: await Alerts.exportFor(candidate.id),
         talentCommunity: Talent.exportFor(candidate),
         applications: apps.map(application),
+        offers: await Offers.exportFor(apps.filter((a) => !a.erased_at).map((a) => a.id), refOf, db, { staff }),
         consents: consents.map((c) => ({
             what: CONSENT_NAMES[c.kind] || c.kind, noticeVersion: c.version, given: Boolean(c.granted),
             application: refOf[c.application_id] || "", at: c.created_at
@@ -657,6 +663,7 @@ const eraseApplication = async (applicationId, { actor = "system", reason = "req
         await tx.prepare("DELETE FROM application_notes WHERE application_id = ?").run(id);
         await tx.prepare("DELETE FROM scorecards WHERE application_id = ?").run(id);
         await tx.prepare("DELETE FROM candidate_messages WHERE application_id = ?").run(id);
+        await tx.prepare("DELETE FROM application_offers WHERE application_id = ?").run(id);
         // Interviews stay for the statistics, without anything written for or by this person.
         await tx.prepare(`UPDATE interviews SET title = CASE WHEN kind = 'assessment' THEN 'Assessment' ELSE 'Interview' END, location = '', instructions = '', candidate_note = '',
             status = CASE WHEN status = 'scheduled' THEN 'cancelled' ELSE status END, updated_at = ? WHERE application_id = ?`).run(now, id);

@@ -176,6 +176,10 @@ export type CandidateApplication = {
   canWithdraw: boolean;
   canMessage: boolean;
   emailVerificationRequired: boolean;
+  /** Offers the hiring team sent, newest first. Drafts and approvals are never shown to the candidate. */
+  offers: CandidateOffer[];
+  /** Set while an offer for the candidate is approved but every seat for the role is taken. */
+  waitlist: { since: string; position: number } | null;
   /** Only on POST /me/applications: true when a live application for the role already existed. */
   existing?: boolean;
 };
@@ -287,7 +291,7 @@ export type StaffRole = {
   partner: { id: string; name: string } | null; owner: { id: string; name: string } | null;
   people: { createdBy: string; submittedBy: string; approvedBy: string; publishedBy: string };
   submittedAt: string | null; approvedAt: string | null; publishedAt: string | null; closedAt: string | null; createdAt: string; updatedAt: string;
-  applications: { active: number; total: number }; readiness: Readiness; actions: RoleAction[];
+  applications: { active: number; total: number }; seats: Seats; readiness: Readiness; actions: RoleAction[];
   /** 'all': every field; 'live': only fields that may change on a published role; 'none': read only. */
   editLevel: 'all' | 'live' | 'none' | string;
   canApprovePay: boolean;
@@ -311,6 +315,31 @@ export type Rating = { criterionId: string; name: string; score: number | null; 
 export type Scorecard = { id: string; interviewId: string; status: 'draft' | 'submitted' | string; recommendation: string; summary: string; ratings: Rating[]; reviewer: { id: string; name: string }; submittedAt: string | null; [key: string]: unknown };
 export type StaffMessage = { id: string; direction: string; subject: string; body: string; status: 'draft' | 'sent' | string; emailStatus: string; templateKey: string; readAt: string | null; sentAt: string | null; createdAt: string };
 export type HistoryEntry = { id: string; type: string; from: string; to: string; toStatus: string; by: string; note: string; at: string };
+
+/**
+ * A role's seats are its openings. A sent offer holds a seat until its reply date, an accepted one
+ * until the hire is recorded (then the seat is filled). services/hiring/offers.js seats().
+ */
+export type Seats = { total: number; filled: number; reserved: number; available: number; waitlisted: number };
+export type OfferPay = { amount: number; currency: string; period: string; periodName: string };
+/** How an offer's pay compares with the role's approved ranges in the same currency and period. */
+export type PayCheck = { state: 'within' | 'outside' | 'no_range' | 'incomplete' | string; ranges: { country: string; min: number; max: number }[] };
+export type OfferStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'extended' | 'accepted' | 'declined' | 'withdrawn' | 'expired';
+export type OfferActions = { edit: boolean; submit: boolean; approve: boolean; approveOwn: boolean; extend: boolean; waitlist: boolean; record: boolean; withdraw: boolean };
+export type StaffOffer = {
+  id: string; version: number; status: OfferStatus | string; statusName: string;
+  preparedBy: string; preparedAt: string | null; submittedAt: string | null; reviewedBy: string; reviewedAt: string | null; extendedAt: string | null;
+  answeredAt: string | null; answeredVia: 'candidate' | 'staff' | '' | string; withdrawnAt: string | null; expiredAt: string | null;
+  waitlist: { since: string; position: number; by: string } | null;
+  /** The terms and the actions come only to people who manage applications or record decisions; panels and auditors see the status. */
+  jobTitle?: string; startDate?: string; pay?: OfferPay | null; payCheck?: PayCheck; payNote?: string; workMode?: string; workModeName?: string; location?: string;
+  terms?: string; internalNote?: string; respondBy?: string; reviewNote?: string; answerNote?: string; answerRecordedBy?: string; withdrawnBy?: string;
+  can?: OfferActions;
+};
+export type CandidateOffer = {
+  id: string; version: number; status: OfferStatus | string; statusName: string; jobTitle: string; startDate: string; pay: OfferPay | null; workModeName: string;
+  location: string; terms: string; respondBy: string; sentAt: string; answeredAt: string | null; yourNote: string; canAnswer: boolean;
+};
 
 export type StaffApplication = {
   id: string; ref: string; status: string; statusName: string; erased: boolean; restricted: boolean;
@@ -345,6 +374,10 @@ export type StaffApplication = {
   /** Interviews where the signed-in panel member still has to answer the conflict-of-interest question. */
   conflictQuestion: { interviewId: string; title: string; [key: string]: unknown }[];
   duplicates: { id: string; ref: string; role: string; status: string; [key: string]: unknown }[];
+  /** Newest first. */
+  offers: StaffOffer[];
+  /** The role's seats, for people who manage applications or record decisions; otherwise null. */
+  seats: Seats | null;
   can: { manage: boolean; decide: boolean; score: boolean; note: boolean };
 };
 
@@ -360,6 +393,8 @@ export type Dashboard = {
   days: number;
   roles: { byStatus: Record<string, number>; open: number; waitingApproval: number; readyToPublish: number; closingSoon: number; payWaiting: number };
   applications: { active: number; newThisWeek: number; overdue: number };
+  /** Open offers on active applications: waiting for approval, approved and not sent, approved and waiting for a seat, sent and waiting for the candidate. */
+  offers: { waitingApproval: number; notSent: number; waitlisted: number; waitingCandidate: number };
   conversion: { key: string; name: string; count: number }[];
   timeInStage: { key: string; name: string; medianDays: number | null; [key: string]: unknown }[];
   sources: { key: string; name: string; count: number }[];

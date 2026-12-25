@@ -86,6 +86,7 @@ router.post("/me/applications/:id/withdraw", a(c.withdraw));
 router.post("/me/applications/:id/messages", a(c.reply));
 router.post("/me/applications/:id/messages/read", a(c.markMessagesRead));
 router.post("/me/interviews/:id/respond", a(c.respondInterview));
+router.post("/me/applications/:id/offer-answer", a(c.answerOffer));
 router.get("/me/saved-roles", paused, a(c.listSaved));
 router.post("/me/saved-roles", paused, a(c.saveRole));
 router.delete("/me/saved-roles/:roleId", a(c.unsaveRole));

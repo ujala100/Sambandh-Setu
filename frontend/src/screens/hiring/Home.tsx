@@ -101,6 +101,14 @@ function HomeBody({ staff }: { staff: StaffMe }) {
       needs.push({ key: 'closing', icon: 'hourglass-outline', title: plural(d.roles.closingSoon, 'open role closing soon', 'open roles closing soon'),
         go: () => nav.navigate('ConsoleRoles', { status: 'open', sort: 'deadline' }) });
     }
+    if (can('applications.decide') && d.offers?.waitingApproval) {
+      needs.push({ key: 'offers', icon: 'document-text-outline', title: plural(d.offers.waitingApproval, 'offer waiting for approval', 'offers waiting for approval'),
+        text: 'Someone other than the person who prepared an offer approves it before the candidate sees it.', go: () => nav.navigate('ConsoleApplications', { offer: 'pending' }) });
+    }
+    if (can('applications.decide') && d.offers?.notSent) {
+      needs.push({ key: 'offers-send', icon: 'paper-plane-outline', title: plural(d.offers.notSent, 'approved offer not sent yet', 'approved offers not sent yet'),
+        go: () => nav.navigate('ConsoleApplications', { offer: 'approved' }) });
+    }
     if (can('applications.view') && d.applications.overdue) {
       needs.push({ key: 'overdue', icon: 'alert-circle-outline', tone: 'warning', title: plural(d.applications.overdue, 'application with an overdue next step', 'applications with an overdue next step'),
         go: () => nav.navigate('ConsoleApplications', { overdue: '1' }) });
@@ -267,6 +275,17 @@ function Counts({ data, can }: { data: Dashboard; can: (p: HiringPermission) => 
           <StatTile label="Overdue next steps" value={data.applications.overdue} attention={data.applications.overdue > 0} onPress={toApps({ overdue: '1' })} />
         </View>
       </View>
+      {data.offers ? (
+        <View>
+          <Text style={styles.groupLabel} accessibilityRole="header">Offers</Text>
+          <View style={styles.tiles}>
+            <StatTile label="Waiting for approval" value={data.offers.waitingApproval} attention={data.offers.waitingApproval > 0} onPress={toApps({ offer: 'pending' })} />
+            <StatTile label="Approved, not sent" value={data.offers.notSent} onPress={toApps({ offer: 'approved' })} />
+            <StatTile label="Waiting for a seat" value={data.offers.waitlisted} onPress={toApps({ offer: 'waitlisted' })} />
+            <StatTile label="Sent, waiting for the candidate" value={data.offers.waitingCandidate} onPress={toApps({ offer: 'extended' })} />
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -601,7 +620,9 @@ function NotificationsPanel({ staff, data, loading, error, onRetry }: {
     const t = NOTE_TARGETS[n.refType];
     if (!t || (t.perm && !staff.permissions.includes(t.perm))) return undefined;
     if (t.screen === 'ConsoleApplication' && !staff.permissions.includes('applications.view') && !staff.permissions.includes('scorecards.write')) return undefined;
-    return () => nav.navigate(t.screen, t.withId && n.refId ? { id: n.refId } : undefined);
+    // Offer notifications open the application's Offer tab.
+    const tab = t.screen === 'ConsoleApplication' && String(n.type || '').startsWith('offer') ? { tab: 'offer' } : {};
+    return () => nav.navigate(t.screen, t.withId && n.refId ? { id: n.refId, ...tab } : undefined);
   };
   return (
     <Panel>

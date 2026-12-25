@@ -13,7 +13,7 @@ import { Flag, GuardNotice, RECRUITER_ROLES, plural, stageTimeText, useGuarded }
 
 const PAGE_SIZE = 25;
 /** The filters the list understands and a saved view may keep (services/hiring/staff.js VIEW_FILTERS, without pageSize). */
-const KEYS = ['q', 'role', 'stage', 'kind', 'recruiter', 'source', 'overdue', 'status', 'sort'] as const;
+const KEYS = ['q', 'role', 'stage', 'kind', 'recruiter', 'source', 'overdue', 'offer', 'status', 'sort'] as const;
 type Key = (typeof KEYS)[number];
 type Filters = Record<Key, string>;
 const EMPTY = Object.fromEntries(KEYS.map((k) => [k, ''])) as Filters;
@@ -24,6 +24,13 @@ const SORTS = [
   { value: 'waiting', label: 'Waiting longest in their stage' },
 ];
 const STATUS_ORDER = ['active', 'hired', 'not_selected', 'offer_declined', 'withdrawn'];
+/** Where the application's offer is (services/hiring/pipeline.js OFFER_FILTERS), as the console home counts them. */
+const OFFER_OPTIONS = [
+  { key: 'pending', label: 'Offer waiting for approval' },
+  { key: 'approved', label: 'Offer approved, not sent' },
+  { key: 'waitlisted', label: 'Offer waiting for a seat' },
+  { key: 'extended', label: 'Offer sent, waiting for the candidate' },
+];
 const CONTACT_ROLES = ['owner', 'recruiting_admin'];
 
 const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').trim();
@@ -31,6 +38,7 @@ const readFilters = (p: Record<string, unknown>): Filters => {
   const f = { ...EMPTY };
   for (const k of KEYS) f[k] = text(p[k]);
   f.overdue = ['1', 'true'].includes(f.overdue) ? '1' : '';
+  if (!OFFER_OPTIONS.some((o) => o.key === f.offer)) f.offer = '';
   if (!SORTS.some((s) => s.value === f.sort)) f.sort = '';
   return f;
 };
@@ -126,6 +134,10 @@ function ListBody({ staff, navigation, filters, page, list, meta, roles, views, 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center', marginBottom: space.md }}>
         <FilterChips label="Status" multi options={statusOptions} value={filters.status} onChange={(v) => set({ status: v })} />
         <FilterChips label="Overdue" options={[{ key: '1', label: 'Past the stage target' }]} value={filters.overdue} onChange={(v) => set({ overdue: v })} />
+      </View>
+      <Text style={[careersStyles.label, { marginBottom: space.sm }]}>Offer</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center', marginBottom: space.md }}>
+        <FilterChips label="Offer" options={OFFER_OPTIONS} value={filters.offer} onChange={(v) => set({ offer: v })} />
       </View>
       {filters.stage ? (
         <View style={{ flexDirection: 'row', marginBottom: space.md }}>
@@ -282,7 +294,7 @@ function ExportPanel({ staff, filters, roles, meta, onClose }: { staff: StaffMe;
     filters.status ? `status: ${filters.status.split(',').map((x) => statusNames[x] || x).join(', ')}` : '',
     filters.kind ? `stage type: ${meta?.stageKinds?.[filters.kind] || filters.kind}` : '',
   ].filter(Boolean);
-  const unused = [filters.q ? 'search' : '', filters.recruiter ? 'recruiter' : '', filters.source ? 'source' : '', filters.overdue ? 'overdue' : '', filters.stage ? 'single stage' : ''].filter(Boolean);
+  const unused = [filters.q ? 'search' : '', filters.recruiter ? 'recruiter' : '', filters.source ? 'source' : '', filters.overdue ? 'overdue' : '', filters.offer ? 'offer' : '', filters.stage ? 'single stage' : ''].filter(Boolean);
   const dateOk = (d: string) => !d || /^\d{4}-\d{2}-\d{2}$/.test(d);
 
   const download = () => guard.run(async () => {

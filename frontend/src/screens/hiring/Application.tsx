@@ -14,6 +14,7 @@ import {
   MANAGER_ROLES, MoveForm, PANEL_ROLES, RECRUITER_ROLES, conflictIds, deviceZone, interviewModes, interviewWhen, openExternal, plural, refuse,
   stageTimeText, unfinishedParts, useGuarded, useMembers, utcToZoned, validZone, zoneOptions, zonedToUtc,
 } from '../../careers/ui/pipeline-kit';
+import { OfferTab } from './ApplicationOffer';
 
 // ---------------- What GET /hiring/applications/:id sends ----------------
 // (services/hiring/pipeline.js getApplication; a few fields differ from careers/types.ts)
@@ -50,7 +51,7 @@ const asApp = (a: StaffApplication): App => a as unknown as App;
 type Saved = (res: StaffApplication) => void;
 type Members = ReturnType<typeof useMembers>;
 
-type TabKey = 'overview' | 'timeline' | 'notes' | 'interviews' | 'scorecards' | 'messages' | 'decision';
+type TabKey = 'overview' | 'timeline' | 'notes' | 'interviews' | 'scorecards' | 'messages' | 'offer' | 'decision';
 type Draft = { subject: string; body: string; templateKey: string };
 const EMPTY_DRAFT: Draft = { subject: '', body: '', templateKey: '' };
 
@@ -161,6 +162,7 @@ function ApplicationBody({ staff, app, setApp, loadError, reload, meta, route, n
   tabs.push({ key: 'interviews', label: app.interviews.length ? `Interviews (${app.interviews.length})` : 'Interviews' });
   tabs.push({ key: 'scorecards', label: 'Scorecards' });
   if (staffView) tabs.push({ key: 'messages', label: 'Messages' });
+  if (viewer && (app.offers?.length || app.stage?.kind === 'offer')) tabs.push({ key: 'offer', label: 'Offer' });
   if (viewer) tabs.push({ key: 'decision', label: 'Stage and decision' });
   const asked = String(route.params?.tab || '') as TabKey;
   const tab: TabKey = tabs.some((t) => t.key === asked) ? asked : 'overview';
@@ -214,6 +216,10 @@ function ApplicationBody({ staff, app, setApp, loadError, reload, meta, route, n
       {tab === 'interviews' ? <InterviewsTab app={app} staff={staff} meta={meta} members={members} onSaved={saved} /> : null}
       {tab === 'scorecards' ? <ScorecardsTab app={app} staff={staff} meta={meta} onSaved={saved} /> : null}
       {tab === 'messages' ? <MessagesTab app={app} onSaved={saved} /> : null}
+      {tab === 'offer' ? (
+        <OfferTab app={app} meta={meta} onSaved={saved} onReload={reload} onOpenDecision={() => setTab('decision')}
+          readOnly={staff.actor.role === 'auditor' ? 'Your hiring role can view this application but not change it.' : ''} />
+      ) : null}
       {tab === 'decision' ? <DecisionTab app={app} staff={staff} meta={meta} onSaved={saved} onReload={reload} onRoleFilled={() => setRoleFilled(true)} /> : null}
     </View>
   );
@@ -478,6 +484,11 @@ function OverviewTab({ app, staff }: { app: App; staff: StaffMe }) {
 
 // ---------------- Timeline ----------------
 
+const OFFER_HISTORY: Record<string, string> = {
+  draft: 'Offer prepared', pending: 'Offer sent for approval', approved: 'Offer approved', rejected: 'Offer sent back for changes', extended: 'Offer sent to the candidate',
+  waitlisted: 'Offer put on the waitlist for a seat', accepted: 'Offer accepted', declined: 'Offer declined', withdrawn: 'Offer withdrawn', expired: 'Offer lapsed: no reply by the date',
+};
+
 function historyTitle(h: HistoryEntry, statusName: (s: string) => string) {
   switch (h.type) {
     case 'submitted': return h.to ? `Application submitted · ${h.to}` : 'Application submitted';
@@ -487,6 +498,7 @@ function historyTitle(h: HistoryEntry, statusName: (s: string) => string) {
     case 'interview': return 'Interview or assessment scheduled';
     case 'withdrawn': return 'Application withdrawn';
     case 'erased': return 'Personal data erased';
+    case 'offer': return OFFER_HISTORY[h.toStatus] || 'Offer';
     default: return h.type;
   }
 }
@@ -1253,6 +1265,8 @@ function DecisionForm({ app, meta, onSaved, onReload, onRoleFilled }: { app: App
   const toast = useToast();
   const guard = useGuarded();
   const atOffer = app.stage?.kind === 'offer';
+  // "Hired" needs the latest offer approved, sent and accepted (offers.js assertAccepted).
+  const accepted = app.offers?.[0]?.status === 'accepted';
   const [outcome, setOutcome] = useState<Outcome>('');
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
@@ -1294,7 +1308,8 @@ function DecisionForm({ app, meta, onSaved, onReload, onRoleFilled }: { app: App
     <Panel>
       <View style={{ gap: space.sm, marginBottom: space.lg }} accessibilityRole="radiogroup" accessibilityLabel="Outcome">
         <ChoiceRow label="Not selected" description="Close the application without an offer." selected={outcome === 'not_selected'} onPress={() => choose('not_selected')} />
-        <ChoiceRow label="Hired" description="The candidate accepted the offer." note={notAtOffer} disabled={!atOffer} selected={outcome === 'hired'} onPress={() => choose('hired')} />
+        <ChoiceRow label="Hired" description="The candidate accepted the offer." selected={outcome === 'hired'} onPress={() => choose('hired')}
+          note={notAtOffer || (accepted ? null : 'Needs an offer that was approved, sent and accepted. See the Offer tab.')} disabled={!atOffer || !accepted} />
         <ChoiceRow label="Offer declined" description="The candidate turned the offer down." note={notAtOffer} disabled={!atOffer} selected={outcome === 'offer_declined'} onPress={() => choose('offer_declined')} />
       </View>
       {outcome && outcome !== 'hired' ? (

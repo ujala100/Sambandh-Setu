@@ -17,6 +17,7 @@ const Roles = require("./roles");
 const Apps = require("./applications");
 const Documents = require("./documents");
 const Messages = require("./messages");
+const Offers = require("./offers");
 const { can, need, applicationScope, roleScope, memberById, HIRING_ROLE_DEFS } = require("./access");
 const { audit, notify, notifyStaff, getSettings, addMonths, likeEscape, marks, pageOf, paged, cloudService, hostOf } = require("./common");
 
@@ -93,6 +94,14 @@ const overdueClause = async () => {
     };
 };
 
+/** Applications with an offer at this point, as the dashboard counts them (metrics). */
+const OFFER_FILTERS = {
+    pending: "o.status = 'pending'",
+    approved: "o.status = 'approved' AND o.waitlisted_at IS NULL",
+    waitlisted: "o.status = 'approved' AND o.waitlisted_at IS NOT NULL",
+    extended: "o.status = 'extended'"
+};
+
 const listClauses = async (actor, query) => {
     const scope = applicationScope(actor);
     const where = ["a.status <> 'draft'", "r.deleted_at IS NULL", scope.sql];
@@ -117,6 +126,7 @@ const listClauses = async (actor, query) => {
         const o = await overdueClause();
         add(`(${o.sql})`, ...o.params);
     }
+    if (typeof query.offer === "string" && Object.hasOwn(OFFER_FILTERS, query.offer)) add(`EXISTS (SELECT 1 FROM application_offers o WHERE o.application_id = a.id AND ${OFFER_FILTERS[query.offer]})`);
     return { where, params };
 };
 
@@ -262,6 +272,8 @@ const getApplication = async (actor, id) => {
         myScorecards: mine.map(viewScorecard(names)), scorecards: owes || (actor.scope === "panel" && !mine.some((s) => s.status === "submitted")) ? [] : submitted.map(viewScorecard(names)),
         scorecardsHidden: owes && submitted.length ? submitted.length : 0, scorecardCount: cards.filter((s) => s.status === "submitted").length,
         conflictQuestion: waiting, duplicates: staffView ? await possibleDuplicates(app) : [],
+        offers: can(actor, "applications.view") ? await Offers.forStaff(actor, app, db) : [],
+        seats: can(actor, "applications.manage") || can(actor, "applications.decide") ? await Offers.seats(app.role_id, db) : null,
         can: {
             manage: can(actor, "applications.manage"), decide: can(actor, "applications.decide"), score: can(actor, "scorecards.write") && !app.erased_at && (actor.scope !== "panel" || cleared),
             note: can(actor, "applications.manage") || can(actor, "applications.decide")
@@ -390,6 +402,8 @@ const decide = async (actor, id, body) => {
     const db = getDb();
     const stage = (await Apps.stagesById(app.role_id))[app.stage_id];
     if (outcome !== "not_selected" && stage?.kind !== "offer") throw new ApiError(409, "WRONG_STAGE", "Move the application to the Offer stage first.");
+    // An offer approved by a second person and accepted comes before "hired" (offers.js).
+    if (outcome === "hired") await Offers.assertAccepted(app.id);
     const reasons = outcome === "not_selected" ? C.NOT_SELECTED_REASONS : outcome === "offer_declined" ? C.OFFER_DECLINED_REASONS : null;
     const code = reasons ? H.oneOf(body.reason, "reason", C.keysOf(reasons)) : "";
     const note = H.str(body.note ?? "", "note", { max: 1000, optional: true }) || "";
@@ -403,11 +417,14 @@ const decide = async (actor, id, body) => {
             WHERE id = ? AND status = 'active'`).run(outcome, code, note, actor.id, now, now, addMonths(settings.retentionMonths), now, app.id);
         if (Number(done.changes) !== 1) throw new ApiError(409, "CHANGED", "Someone else just changed this application. Reload the page.");
         await tx.prepare("UPDATE interviews SET status = 'cancelled', updated_at = ? WHERE application_id = ? AND status = 'scheduled' AND starts_at > ?").run(now, app.id, now);
+        if (outcome !== "hired") await Offers.closeOpen(app.id, { actorId: actor.id }, tx);
         await Apps.addHistory(app.id, { type: "decision", fromStage: app.stage_id, toKind: outcome === "hired" ? "hired" : "", fromStatus: "active", toStatus: outcome, actorKind: "staff", actorId: actor.id, note }, tx);
         await audit(actor, "application.decision", { type: "application", id: app.id, roleId: app.role_id, partnerId: app.partner_id, detail: { ref: app.ref, outcome, reason: code } }, tx);
         await notify("candidate", app.candidate_id, { type: "decision", title: outcome === "hired" ? `Welcome! Your application for ${app.role_title} is complete` : `There is a decision on your application for ${app.role_title}`, refType: "application", refId: app.id }, tx);
     });
     if (message) await Messages.send(actor, { ...app, status: outcome }, message);
+    // A closed application gives back a seat its offer held.
+    if (outcome !== "hired") await Offers.seatFreed(app.role_id);
     const hired = Number((await db.prepare("SELECT COUNT(*) AS n FROM applications WHERE role_id = ? AND status = 'hired'").get(app.role_id)).n);
     return { ...(await getApplication(actor, app.id)), roleFilled: outcome === "hired" && hired >= Number(app.openings) && app.role_status === "open" };
 };
@@ -710,6 +727,10 @@ const metrics = async (actor, query = {}) => {
         one(`SELECT COUNT(DISTINCT c.role_id) AS n FROM job_compensations c JOIN job_roles r ON r.id = c.role_id WHERE c.status = 'draft' AND r.deleted_at IS NULL AND r.status IN ('draft', 'in_review', 'approved') AND ${rs.sql}`, ...rs.params)
     ]);
     const byStatus = Object.fromEntries(statusRows.map((r) => [r.status, Number(r.n)]));
+    const offerRows = await db.prepare(`SELECT CASE WHEN o.status = 'approved' AND o.waitlisted_at IS NOT NULL THEN 'waitlisted' ELSE o.status END AS status, COUNT(*) AS n
+        FROM application_offers o JOIN applications a ON a.id = o.application_id JOIN job_roles r ON r.id = a.role_id
+        WHERE ${appWhere} AND a.status = 'active' AND o.status IN ('pending', 'approved', 'extended') GROUP BY 1`).all(...rs.params);
+    const offersBy = Object.fromEntries(offerRows.map((r) => [r.status, Number(r.n)]));
     const reachedBy = Object.fromEntries(reached.map((r) => [r.kind, Number(r.n)]));
     const spent = {};
     let last = null;
@@ -721,6 +742,7 @@ const metrics = async (actor, query = {}) => {
     return {
         days, roles: { byStatus, open: byStatus.open || 0, waitingApproval: (byStatus.in_review || 0) + (byStatus.requested || 0), readyToPublish: byStatus.approved || 0, closingSoon, payWaiting },
         applications: { active, newThisWeek, overdue: late },
+        offers: { waitingApproval: offersBy.pending || 0, notSent: offersBy.approved || 0, waitlisted: offersBy.waitlisted || 0, waitingCandidate: offersBy.extended || 0 },
         conversion: [...kinds.map((k) => ({ key: k, name: C.STAGE_KIND_NAMES[k], count: reachedBy[k] })), ...(reachedBy.applied ? [{ key: "hired", name: "Hired", count: hired }] : [])],
         timeInStage: Object.keys(C.STAGE_KIND_NAMES).filter((k) => spent[k]?.length).map((k) => ({ key: k, name: C.STAGE_KIND_NAMES[k], medianDays: Math.round(median(spent[k]) * 10) / 10, samples: spent[k].length })),
         sources: sources.map((s) => ({ key: s.source, name: C.nameOf(C.SOURCES, s.source), count: Number(s.n) })),

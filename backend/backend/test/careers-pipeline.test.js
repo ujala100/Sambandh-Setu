@@ -15,6 +15,7 @@ const crypto = require("node:crypto");
 const { before, after, test } = require("node:test");
 const { start, member, PW } = require("./helpers");
 const { getDb } = require("../db");
+const { acceptOffer } = require("./careers-support");
 
 let api;
 before(async () => { api = await start(); });
@@ -311,6 +312,9 @@ test("not selected needs a listed reason and written evidence; hired and offer d
     // Hired, from the Offer stage. The answer says the openings are filled; the role stays open until a person closes it.
     app = await openApp(token, ben.appId);
     must(await move(token, ben.appId, { stageId: stageOf(app, "offer"), withoutScorecardReason: OFFER_REASON }), 200, "to offer");
+    // Hired needs an accepted offer (careers-offers.test.js covers offers in full).
+    refused(await decide(token, ben.appId, { outcome: "hired" }), 409, "OFFER_NOT_ACCEPTED", "hired without an offer");
+    await acceptOffer(api, token, ben.appId, { candidate: ben });
     app = must(await decide(token, ben.appId, { outcome: "hired" }), 200, "hired");
     assert.equal(app.status, "hired");
     assert.equal(app.roleFilled, true);
@@ -706,6 +710,7 @@ test("the dashboard counts applications and times for the viewer's scope, withou
     const app = await openApp(token, ira.appId);
     must(await move(token, ira.appId, { stageId: stageOf(app, "review") }), 200, "to review");
     must(await move(token, jaya.appId, { stageId: stageOf(app, "offer"), withoutScorecardReason: OFFER_REASON }), 200, "to offer");
+    await acceptOffer(api, token, jaya.appId);
     must(await decide(token, jaya.appId, { outcome: "hired" }), 200, "hired");
     // Kiran has waited in Applied longer than its three-day target.
     await getDb().prepare("UPDATE applications SET stage_since = ? WHERE id = ?").run(inDays(-10), kiran.appId);
@@ -765,6 +770,7 @@ test("people make every move and decision; closing a role or its deadline passin
     // Each move, decision and reopening is recorded against the person who made it.
     const app = await openApp(token, lata.appId);
     must(await move(token, lata.appId, { stageId: stageOf(app, "offer"), withoutScorecardReason: OFFER_REASON }), 200, "to offer");
+    await acceptOffer(api, token, lata.appId);
     must(await decide(token, lata.appId, { outcome: "hired" }), 200, "hired");
     const evidence = "Another candidate showed stronger evidence for the role.";
     must(await decide(token, mira.appId, { outcome: "not_selected", reason: "stronger_evidence", note: evidence }), 200, "not selected");

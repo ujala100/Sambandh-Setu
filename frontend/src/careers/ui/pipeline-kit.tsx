@@ -256,7 +256,8 @@ export function ChoiceRow({ label, description, note, selected, disabled, onPres
   label: string; description?: string; note?: string | null; selected: boolean; disabled?: boolean; onPress: () => void;
 }) {
   return (
-    <Pressable onPress={disabled ? undefined : onPress} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: !!disabled }}
+    // react-native-web 0.21 ignores accessibilityState: the checked state goes in an ARIA prop (React Native reads it too), and Pressable's disabled sets aria-disabled.
+    <Pressable onPress={disabled ? undefined : onPress} disabled={!!disabled} accessibilityRole="radio" aria-checked={selected}
       accessibilityLabel={[label, description, note].filter(Boolean).join('. ')}
       style={({ hovered }: any) => [styles.choice, selected && styles.choiceOn, hovered && !selected && !disabled && styles.choiceHover, disabled && { opacity: 0.6 }]}>
       <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>

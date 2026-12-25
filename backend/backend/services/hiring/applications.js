@@ -12,6 +12,7 @@ const C = require("./catalog");
 const Roles = require("./roles");
 const Documents = require("./documents");
 const Messages = require("./messages");
+const Offers = require("./offers");
 const Notice = require("./privacyNotice");
 const { audit, asCandidate, notifyStaff, code, getSettings, addMonths, cleanLinks, phone, marks, cvLink, cloudService } = require("./common");
 
@@ -78,6 +79,7 @@ const timeline = (history, stages, roleTitle) => {
         else if (h.type === "withdrawn") title = "You withdrew your application";
         else if (h.type === "decision") title = { hired: "Hired", not_selected: "Not selected", offer_declined: "Offer declined" }[h.to_status] || "";
         else if (h.type === "interview") title = "Interview or assessment scheduled";
+        else if (h.type === "offer") title = { extended: "Offer sent to you", accepted: "You accepted the offer", declined: "You declined the offer", waitlisted: "On the waitlist for a seat", expired: "The date to reply to the offer passed" }[h.to_status] || "";
         if (!title || (title === last && h.type !== "interview")) continue;
         last = title;
         out.push({ title, at: h.created_at, type: h.type });
@@ -129,6 +131,8 @@ const candidateView = async (candidate, id) => {
         role: { slug: role.slug, ref: role.ref, title: role.title, family: detail.family, locations: detail.locations, workModeName: detail.workModeName, employmentTypeName: detail.employmentTypeName, status: detail.status, statusName: detail.statusName, canApply: detail.canApply, deadline: role.deadline, partner: detail.partner, contactEmail: detail.contactEmail, cvRequired: detail.cvRequired },
         steps: detail.steps, form: formOf(app, byQuestion), questions: questions.map(Roles.viewQuestion), documents,
         timeline: timeline(history, stages, role.title).items, interviews: interviews.map(candidateInterview),
+        offers: await Offers.forCandidate(app.id, { active: app.status === "active" }),
+        waitlist: app.status === "active" ? await Offers.waitlistFor(app.id) : null,
         messages: messages.map((m) => ({ id: m.id, direction: m.direction, subject: m.subject, body: m.body, sentAt: m.sent_at, read: m.direction === "from_candidate" || Boolean(m.read_at) })),
         submittedAt: app.submitted_at, updatedAt: app.updated_at, notice: Notice.notice(settings), noticeAccepted: app.notice_version,
         canEdit: app.status === "draft" && detail.canApply, canWithdraw: app.status === "active", canMessage: app.status !== "draft" && app.status !== "withdrawn",
@@ -308,11 +312,13 @@ const withdraw = async (candidate, id, body) => {
             WHERE id = ? AND status = 'active'`).run(reason, now, addMonths(settings.retentionMonths), now, app.id);
         if (Number(done.changes) !== 1) throw new ApiError(409, "NOT_ACTIVE", "This application is already closed.");
         await tx.prepare("UPDATE interviews SET status = 'cancelled', updated_at = ? WHERE application_id = ? AND status = 'scheduled'").run(now, app.id);
+        await Offers.closeOpen(app.id, {}, tx);
         await addHistory(app.id, { type: "withdrawn", fromStage: app.stage_id, fromStatus: "active", toStatus: "withdrawn", actorKind: "candidate", actorId: candidate.id }, tx);
         await audit(asCandidate(candidate), "application.withdraw", { type: "application", id: app.id, roleId: app.role_id, partnerId: role.partner_id, detail: { ref: app.ref } }, tx);
         await notifyStaff([app.recruiter_id, app.manager_id], { type: "application_withdrawn", title: `Withdrawn: ${role.title}`, body: app.ref, refType: "application", refId: app.id }, tx);
     });
     await Messages.confirmation(app, { type: "application_withdrawn", title: `You withdrew your application for ${role.title}`, body: `Your application ${app.ref} is closed. You can ask us to delete its data from your careers account.` });
+    await Offers.seatFreed(app.role_id);
     return candidateView(candidate, app.id);
 };
 

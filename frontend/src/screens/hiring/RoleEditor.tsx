@@ -7,7 +7,7 @@ import { useLayout } from '../../hooks/useLayout';
 import { useLoad } from '../../hooks/useAsync';
 import { ApiError, Hiring, errorMessage } from '../../careers/api';
 import { useStaff } from '../../careers/CareersContext';
-import { COMPENSATION_MESSAGE, formatDate, formatLocations, formatRange, nameOf, timeAgo } from '../../careers/format';
+import { COMPENSATION_MESSAGE, formatDate, formatLocations, formatRange, nameOf, seatsText, timeAgo } from '../../careers/format';
 import type { AuditEntry, HiringPermission, Partner, RoleAction, StaffMe, StaffMeta, StaffRole, TeamMember } from '../../careers/types';
 import {
   Banner, BulletList, ConsoleLayout, EmptyState, ErrorState, KeyValueList, MetaLine, NoteDialog, Pager, Panel, PayText, Select, SkeletonList, StatusPill, Timeline,
@@ -607,6 +607,8 @@ function StatusStrip({ role, statusNames }: { role: StaffRole; statusNames: Reco
     role.owner ? `Owner: ${role.owner.name}` : 'No owner',
     role.partner ? `With ${role.partner.name}` : '',
     plural(role.applications.active, 'active application', 'active applications'),
+    role.seats?.total ? seatsText(role.seats).replace(/\.$/, '') : '',
+    role.seats?.waitlisted ? `${plural(role.seats.waitlisted, 'offer', 'offers')} waiting for a seat` : '',
     role.updatedAt ? `Updated ${timeAgo(role.updatedAt)}` : '',
   ].filter(Boolean);
   return (
@@ -894,7 +896,10 @@ function BasicsSection({ ctx }: { ctx: Ctx }) {
       <Panel>
         <PanelTitle title="Applications" subtitle={limited ? 'These can change while the role is live.' : undefined} />
         <Grid>
-          <Field label="Openings" value={b.openings} onChange={set('openings')} locked={lockLive} keyboardType="number-pad" maxLength={3} helper="A whole number from 1 to 500." error={err('openings')} />
+          <Field label="Openings" value={b.openings} onChange={set('openings')} locked={lockLive} keyboardType="number-pad" maxLength={3} error={err('openings')}
+            helper={role.seats && role.seats.filled + role.seats.reserved > 0
+              ? `A whole number from 1 to 500, and at least ${role.seats.filled + role.seats.reserved}: ${role.seats.filled} filled and ${role.seats.reserved} held by offers. Each opening is a seat an offer can hold.`
+              : 'A whole number from 1 to 500. Each opening is a seat an offer can hold.'} />
           <Field label="Application deadline" value={b.deadline} onChange={set('deadline')} locked={lockLive} maxLength={10} placeholder="YYYY-MM-DD"
             helper="Up to one year ahead. Open roles close automatically after this date." error={err('deadline')} />
           <Field label="Hiring contact email" optional value={b.contactEmail} onChange={set('contactEmail')} locked={lockLive} keyboardType="email-address" autoCapitalize="none"

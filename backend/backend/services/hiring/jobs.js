@@ -1,7 +1,7 @@
 /**
- * Scheduled hiring work: closing roles whose deadline has passed, erasing applications whose
- * retention period has ended, and the daily job alert emails (alerts.js, only when switched on in
- * hiring settings).
+ * Scheduled hiring work: closing roles whose deadline has passed, lapsing offers not answered by
+ * their reply date (offers.js; their seats come back), erasing applications whose retention period
+ * has ended, and the daily job alert emails (alerts.js, only when switched on in hiring settings).
  *
  * Two ways to run it, with the same code:
  *  - on Vercel (production, decision D-01) Vercel Cron calls GET /api/cron/roles-expire,
@@ -12,6 +12,7 @@
  */
 const { ensureReady } = require("../../db");
 const Roles = require("./roles");
+const Offers = require("./offers");
 const Privacy = require("./privacy");
 const Alerts = require("./alerts");
 
@@ -21,7 +22,8 @@ const RETENTION_MS = 24 * 60 * 60 * 1000;
 const FIRST_RUN_MS = 60 * 1000;
 
 const JOBS = {
-    "roles-expire": async () => ({ closed: await Roles.expireDue({ force: true }) }),
+    // Roles past their deadline close; offers not answered by their reply date lapse and give their seat back.
+    "roles-expire": async () => ({ closed: await Roles.expireDue({ force: true }), offersLapsed: await Offers.expireLapsed() }),
     "hiring-retention": async () => Privacy.runRetention("system"),
     "job-alerts": async () => Alerts.runDigest()
 };

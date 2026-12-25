@@ -76,6 +76,15 @@ router.post("/applications/:id/move", can("applications.decide"), a(h.moveStage)
 router.post("/applications/:id/decision", can("applications.decide"), a(h.decide));
 router.post("/applications/:id/reopen", can("applications.decide"), a(h.reopen));
 router.put("/applications/:id/handoff", can("applications.decide"), a(h.saveHandoff));
+router.post("/applications/:id/offers", can("applications.decide"), a(h.prepareOffer));
+router.patch("/offers/:offerId", can("applications.decide"), a(h.updateOffer));
+router.post("/offers/:offerId/submit", can("applications.decide"), a(h.submitOffer));
+router.post("/offers/:offerId/approve", can("applications.decide"), a(h.approveOffer));
+router.post("/offers/:offerId/reject", can("applications.decide"), a(h.rejectOffer));
+router.post("/offers/:offerId/extend", can("applications.decide"), a(h.extendOffer));
+router.post("/offers/:offerId/waitlist", can("applications.decide"), a(h.waitlistOffer));
+router.post("/offers/:offerId/answer", can("applications.decide"), a(h.recordOfferAnswer));
+router.post("/offers/:offerId/withdraw", can("applications.decide"), a(h.withdrawOffer));
 router.get("/applications/:id/documents/:docId/link", seeApplication, a(h.documentLink));
 router.get("/applications/:id/cv-link", seeApplication, a(h.cvLink));
 router.get("/applications/:id/templates", can("applications.manage"), a(h.applicationTemplates));

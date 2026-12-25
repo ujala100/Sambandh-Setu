@@ -30,6 +30,10 @@ The web app and the Android and iOS apps are one Expo codebase (`frontend/`). Th
 | The CV is a link to the candidate's own cloud storage. The API checks its form (https, a real host name, up to 500 characters) and never opens it. Staff get the link from a call that writes `cv_link.open` to the audit log; the application record only says which service it is in. | `common.js` `cvLink`, `pipeline.js` `cvLink` |
 | Files uploaded before CV links (still served to their owner and staff) were checked by content (PDF or .docx only; no scripts, macros or remote templates). They are stored in the database and opened through 2-minute signed links. | `documents.js` |
 | Applicants are never asked to pay. | listing blockers, question rules, the candidate footer |
+| An offer reaches the candidate only after a second person approved it (the platform owner may approve their own, and the audit log records `approvedOwnOffer`). Pay outside the role's approved ranges, or with no range in that currency and period, needs a stated reason the approver sees. | `offers.js` `approve`, `assertComplete` |
+| "Hired" needs the latest offer to be accepted. | `offers.js` `assertAccepted`, `pipeline.js` `decide` |
+| An offer is sent only while one of the role's seats (its openings) is free, checked in the same transaction with the role row locked, so two people cannot give away the last seat. Openings cannot go below the seats already filled or held. | `offers.js` `extend`, `seats`; `roles.js` `updateRole` |
+| Time, application numbers and offers never close a role or end hiring; only a person does. Lapsed, declined and withdrawn offers give their seat back. | `offers.js` `expireLapsed`, `seatFreed` |
 
 ## Accounts and access
 
@@ -149,8 +153,30 @@ The filter lists offer only choices that have open roles.
    - schedule interviews (the panel answers the conflict question before seeing details);
    - write scorecards against the role's criteria;
    - send messages from templates;
-   - decide, choosing an outcome and a reason (`hired`, `not_selected` or `offer_declined`).
-6. The candidate can reply (up to 20 messages a day), accept or ask to move an interview, and withdraw. Withdrawing cancels scheduled interviews.
+   - prepare an offer at the Offer stage, have it approved and send it (see Offers and seats);
+   - decide, choosing an outcome and a reason (`hired`, `not_selected` or `offer_declined`). `hired` needs an accepted offer.
+6. The candidate can reply (up to 20 messages a day), accept or ask to move an interview, accept or decline an offer before its reply date, and withdraw. Withdrawing cancels scheduled interviews and withdraws an open offer.
+
+## Offers and seats
+
+`services/hiring/offers.js`. The console shows it in the application's Offer tab; the candidate sees sent offers on their application page.
+
+1. At the Offer stage, someone with `applications.decide` prepares the offer. The job title, work mode and place of work come from the role; they add the start date, pay (amount, currency, how often), other terms, the date to reply by (at most 60 days ahead) and, if needed, the reason for the pay. Only a draft, or an offer sent back, can change. To change one that was approved or sent, withdraw it and prepare a new version; earlier versions stay.
+2. They send it for approval. The pay is compared with the role's approved ranges in the same currency and period (`payCheck`: within, outside or no range).
+3. Another person with `applications.decide` approves it or sends it back with what should change. The application's recruiter, hiring manager, owners and recruiting administrators are told it waits.
+4. Someone sends the approved offer. The candidate is told in their account (and by email only when `emailCandidates` is on) and accepts or declines there; the team can also record an answer given another way, saying how.
+5. Withdrawing needs a reason. The candidate is told only if the offer had reached them.
+
+Seats are the role's openings. `seats()` counts: total (openings), filled (hired), reserved (offers sent and not past their reply date, and accepted offers not yet turned into a hire), available, and waitlisted.
+
+- Sending is refused with `SEATS_FULL` when no seat is free. The approved offer can then go on the waitlist (`POST /offers/:offerId/waitlist`); the candidate is told their number, not the terms.
+- A seat comes back when an offer is declined, withdrawn or lapses, or an application with an offer closes without a hire. The people behind the first offer on the waitlist are then told (`offer_seat`). Sending stays a person's choice; the console says how many offers are ahead.
+- An offer sent and not answered by its reply date lapses (`expired`) in the daily `roles-expire` job, or when a new version is prepared. Everyone involved is told, and the candidate's application stays open.
+- Openings cannot be lowered below filled plus reserved; raising them tells the people behind the first waiting offer.
+
+Who sees what: people who manage applications or record decisions see the terms and the steps they may take (`can`); auditors and panels see only the status and dates. The candidate never sees drafts, approvals, the pay reason or internal notes. The dashboard counts open offers by step, and the applications list filters by them (`offer=pending|approved|waitlisted|extended`).
+
+Nothing here is a contract. Any formal offer letter comes from the hiring team.
 
 Email copies of messages to candidates are off until someone switches them on in hiring settings (`emailCandidates`). Until then, candidates see messages in their careers account only.
 
@@ -260,7 +286,7 @@ The retention period needs legal review for each country (see `docs/LEGAL_REVIEW
 
 | Job | What it does | Vercel Cron (UTC) | Long-running server |
 |---|---|---|---|
-| `roles-expire` | Closes open roles past their deadline | `/api/cron/roles-expire`, 03:00 daily | Every 5 minutes (`server.js` → `jobs.js`) |
+| `roles-expire` | Closes open roles past their deadline, and lapses offers not answered by their reply date | `/api/cron/roles-expire`, 03:00 daily | Every 5 minutes (`server.js` → `jobs.js`) |
 | `hiring-retention` | Runs retention | `/api/cron/hiring-retention`, 03:30 daily | Every 24 hours |
 | `member-retention` | The dating retention rules (`services/retention.js`) | `/api/cron/member-retention`, 04:00 daily | Its own timer |
 | `job-alerts` | Emails candidates the new roles that match their job alerts, when `alertEmails` is on | `/api/cron/job-alerts`, 04:30 daily | Every 24 hours |
@@ -325,6 +351,7 @@ The tables are created by `backend/backend/db/careersSchema.js`, which the serve
 | `application_answers` | Answers to role questions |
 | `application_history` | Status and stage changes |
 | `application_notes` | Staff notes |
+| `application_offers` | Offers by version: terms, pay and its reason, reply date, who prepared, approved, sent, waitlisted or withdrawn it and when, the answer and how it was given |
 | `interviews`, `interview_panel` | Interviews, the panel and their conflict answers |
 | `scorecards` | Ratings per criterion, with evidence |
 | `candidate_documents` | Files (base64), type, size, hash, scan result |
@@ -349,6 +376,7 @@ Run from `backend/backend`. Each file starts its own server on an in-memory SQLi
 | `test/careers-roles.test.js` | Drafts never public, readiness, approvals, pay and benefits, pause, close and expiry, duplicates, holds, public search, concurrent edits, 10,000 roles |
 | `test/careers-candidate.test.js` | Accounts, applying, files and signed links, messages, saved roles, the data export, deletion, the feature flag |
 | `test/careers-pipeline.test.js` | Stages, interviews, scorecards, decisions, messages, assignment, reopening, the dashboard |
+| `test/careers-offers.test.js` | Offers: the pay check, second-person approval, sending, answers, seats, the waitlist, two people sending for the last seat, lapsing, who sees the terms, data copies and deletion, the dashboard and list filter |
 | `test/careers-data.test.js` | CSV import, rollback, exports, bulk tokens, staff privacy handling, restriction, retention, cron |
 | `test/careers-alerts.test.js` | Job alerts, their daily email and stop link, the talent community and who sees it, both in the data copy, erasure and retention |
 | `test/careers-support.js` | Shared setup (not a test file) |
@@ -418,6 +446,7 @@ Routes under `/api/careers/me` need a careers session; the router adds it for ev
 | POST | `/api/careers/me/applications/:id/messages` | – | reply |
 | POST | `/api/careers/me/applications/:id/messages/read` | – | markMessagesRead |
 | POST | `/api/careers/me/interviews/:id/respond` | – | respondInterview |
+| POST | `/api/careers/me/applications/:id/offer-answer` | – | answerOffer |
 | GET | `/api/careers/me/saved-roles` | paused | listSaved |
 | POST | `/api/careers/me/saved-roles` | paused | saveRole |
 | DELETE | `/api/careers/me/saved-roles/:roleId` | – | unsaveRole |
@@ -485,6 +514,15 @@ Routes under `/api/careers/me` need a careers session; the router adds it for ev
 | POST | `/api/hiring/applications/:id/decision` | applications.decide | decide |
 | POST | `/api/hiring/applications/:id/reopen` | applications.decide | reopen |
 | PUT | `/api/hiring/applications/:id/handoff` | applications.decide | saveHandoff |
+| POST | `/api/hiring/applications/:id/offers` | applications.decide | prepareOffer |
+| PATCH | `/api/hiring/offers/:offerId` | applications.decide | updateOffer |
+| POST | `/api/hiring/offers/:offerId/submit` | applications.decide | submitOffer |
+| POST | `/api/hiring/offers/:offerId/approve` | applications.decide | approveOffer |
+| POST | `/api/hiring/offers/:offerId/reject` | applications.decide | rejectOffer |
+| POST | `/api/hiring/offers/:offerId/extend` | applications.decide | extendOffer |
+| POST | `/api/hiring/offers/:offerId/waitlist` | applications.decide | waitlistOffer |
+| POST | `/api/hiring/offers/:offerId/answer` | applications.decide | recordOfferAnswer |
+| POST | `/api/hiring/offers/:offerId/withdraw` | applications.decide | withdrawOffer |
 | GET | `/api/hiring/applications/:id/documents/:docId/link` | seeApplication | documentLink |
 | GET | `/api/hiring/applications/:id/cv-link` | seeApplication | cvLink |
 | GET | `/api/hiring/applications/:id/templates` | applications.manage | applicationTemplates |

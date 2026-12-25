@@ -34,6 +34,7 @@ const Staff = require("../services/hiring/staff");
 const Notice = require("../services/hiring/privacyNotice");
 const Alerts = require("../services/hiring/alerts");
 const Talent = require("../services/hiring/talent");
+const Offers = require("../services/hiring/offers");
 const { getSettings, listNotifications, markNotificationsRead, audit, asCandidate, phone, cleanLinks, marks } = require("../services/hiring/common");
 
 const PUBLIC_PAGE_SIZE = 50;
@@ -309,6 +310,7 @@ const withdraw = async (req, res) => H.ok(res, await Apps.withdraw(req.candidate
 const reply = async (req, res) => H.ok(res, await Apps.reply(req.candidate, req.params.id, req.body), 201);
 const markMessagesRead = async (req, res) => H.ok(res, await Apps.markMessagesRead(req.candidate, req.params.id));
 const respondInterview = async (req, res) => H.ok(res, await Apps.respondInterview(req.candidate, req.params.id, req.body));
+const answerOffer = async (req, res) => H.ok(res, await Offers.answer(req.candidate, req.params.id, req.body));
 
 // ---------------- Saved roles ----------------
 
@@ -390,7 +392,7 @@ module.exports = {
     overview, meta, searchRoles, roleDetail, reportRole, privacyNotice, sitemap,
     register, login, requestCode, signInWithCode, verifyEmail, forgotPassword, resetPassword, logout,
     getMe, updateMe, myApplications, startApplication, getApplication, saveApplication, deleteApplication,
-    addDocument, removeDocument, documentLink, submit, withdraw, reply, markMessagesRead, respondInterview,
+    addDocument, removeDocument, documentLink, submit, withdraw, reply, markMessagesRead, respondInterview, answerOffer,
     listSaved, saveRole, unsaveRole, listAlerts, createAlert, updateAlert, alertSeen, deleteAlert, alertStopInfo, alertStop, talent, joinTalent, leaveTalent,
     notifications, readNotifications, exportData, privacyRequests, createPrivacyRequest,
     invitation, acceptInvitation, file

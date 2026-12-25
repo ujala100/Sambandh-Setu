@@ -19,6 +19,7 @@ const Privacy = require("../services/hiring/privacy");
 const Staff = require("../services/hiring/staff");
 const Imports = require("../services/hiring/imports");
 const Talent = require("../services/hiring/talent");
+const Offers = require("../services/hiring/offers");
 const { listNotifications, markNotificationsRead, audit } = require("../services/hiring/common");
 
 const ok = H.ok;
@@ -196,6 +197,18 @@ const runRetention = async (req, res) => ok(res, await Privacy.runRetention(req.
 const listTalent = async (req, res) => ok(res, await Talent.listForStaff(req.actor, plainQuery(req.query)));
 const talentCvLink = async (req, res) => ok(res, await Talent.cvLinkFor(req.actor, req.params.candidateId));
 
+// Offers (services/hiring/offers.js). Each answer is the whole application, as the console shows it.
+const prepareOffer = async (req, res) => ok(res, await Offers.prepare(req.actor, req.params.id, body(req)), 201);
+const updateOffer = async (req, res) => ok(res, await Offers.update(req.actor, req.params.offerId, body(req)));
+const offerStep = (fn) => async (req, res) => ok(res, await fn(req.actor, req.params.offerId, body(req)));
+const submitOffer = offerStep(Offers.submit);
+const approveOffer = offerStep(Offers.approve);
+const rejectOffer = offerStep(Offers.reject);
+const extendOffer = offerStep(Offers.extend);
+const waitlistOffer = offerStep(Offers.waitlist);
+const recordOfferAnswer = offerStep(Offers.recordAnswer);
+const withdrawOffer = offerStep(Offers.withdraw);
+
 // ---------------- Saved views, audit, settings ----------------
 
 const listViews = async (req, res) => ok(res, await Staff.listViews(req.actor, typeof req.query.screen === "string" ? req.query.screen : ""));
@@ -224,6 +237,6 @@ module.exports = {
     listMembers, inviteMember, resendInvite, updateMember, removeMember,
     listPartners, getPartner, createPartner, updatePartner, setPartnerStatus,
     listReports, resolveReport,
-    listPrivacyRequests, getPrivacyRequest, resolvePrivacyRequest, liftRestriction, retentionDue, runRetention, listTalent, talentCvLink,
+    listPrivacyRequests, getPrivacyRequest, resolvePrivacyRequest, liftRestriction, retentionDue, runRetention, listTalent, talentCvLink, prepareOffer, updateOffer, submitOffer, approveOffer, rejectOffer, extendOffer, waitlistOffer, recordOfferAnswer, withdrawOffer,
     listViews, saveView, deleteView, listAudit, exportAudit, getSettings, saveSettings
 };

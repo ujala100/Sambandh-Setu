@@ -86,6 +86,16 @@ export function deadlineText(date?: string | null) {
   return d <= 14 ? `Closes in ${d} days` : `Apply by ${formatDate(date)}`;
 }
 
+/** One amount, as an offer states it: "₹20,00,000 a year". Empty when there is none. */
+export const formatOfferPay = (p?: { amount: number; currency: string; period: string } | null) =>
+  (p ? formatRange({ min: p.amount, max: p.amount, currency: p.currency, period: p.period }) : '');
+
+/** A role's seats (its openings), as offers hold them: "3 seats: 1 filled, 1 held by an offer, 1 free." */
+export function seatsText(s: { total: number; filled: number; reserved: number; available: number }) {
+  if (!s.total) return 'This role has no openings set, so no offer can be sent.';
+  return `${s.total} ${s.total === 1 ? 'seat' : 'seats'}: ${s.filled} filled, ${s.reserved} held by ${s.reserved === 1 ? 'an offer' : 'offers'}, ${s.available} free.`;
+}
+
 export const fileSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 export const nameOf = (list: KeyName[] | undefined, key: string, fallback = key) => list?.find((x) => x.key === key)?.name || fallback;

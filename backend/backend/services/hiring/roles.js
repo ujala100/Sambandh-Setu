@@ -13,6 +13,8 @@ const H = require("../../utils/helpers");
 const C = require("./catalog");
 const { can, need, roleScope, memberById } = require("./access");
 const { audit, notifyStaff, staffWithRole, code, getSettings, today, likeEscape, marks, pageOf, paged, count } = require("./common");
+// offers.js uses this module, so it is loaded when first needed.
+const Offers = () => require("./offers");
 
 const LISTS = ["responsibilities", "outcomes", "requirements", "preferred", "skills", "benefits"];
 const LIVE = ["open", "paused"];
@@ -419,6 +421,11 @@ const updateRole = async (actor, id, body) => {
     }
     if (!changed.length) return getRole(actor, role.id);
     assertEditable(actor, role, changed);
+    // Seats (offers.js): fewer openings than people hired plus offers holding a seat would overbook the role.
+    const seatsBefore = changed.includes("openings") ? await Offers().seats(role.id) : null;
+    if (seatsBefore && fields.openings < seatsBefore.filled + seatsBefore.reserved) {
+        throw bad(`This role has ${seatsBefore.filled} ${seatsBefore.filled === 1 ? "person" : "people"} hired and ${seatsBefore.reserved} ${seatsBefore.reserved === 1 ? "offer" : "offers"} holding a seat, so it needs at least ${seatsBefore.filled + seatsBefore.reserved} openings. Withdraw an offer first to go lower.`, "openings");
+    }
     const columns = toColumns(Object.fromEntries(Object.entries(fields).filter(([k]) => changed.includes(k) || (k === "title_key" && changed.includes("title")))));
     const keys = Object.keys(columns).filter((k) => COLUMNS.includes(k));
     await getDb().transaction(async (tx) => {
@@ -429,6 +436,7 @@ const updateRole = async (actor, id, body) => {
         await audit(actor, "role.edit", { type: "role", id: role.id, roleId: role.id, partnerId: role.partner_id, detail: { ref: role.ref, status: role.status, changed, values: short } }, tx);
     });
     clearPublicCache();
+    if (seatsBefore && fields.openings > seatsBefore.total) await Offers().seatFreed(role.id);
     return getRole(actor, role.id);
 };
 
@@ -818,6 +826,8 @@ const getRole = async (actor, id) => {
         people: { createdBy: names[role.created_by] || "", submittedBy: names[role.submitted_by] || "", approvedBy: names[role.approved_by] || "", publishedBy: names[role.published_by] || "" },
         submittedAt: role.submitted_at, approvedAt: role.approved_at, publishedAt: role.published_at, closedAt: role.closed_at, createdAt: role.created_at, updatedAt: role.updated_at,
         applications: { active: applications.active || 0, total: Object.values(applications).reduce((a, n) => a + n, 0) },
+        // Openings as seats: filled by hires, held by offers, available, and approved offers waiting (offers.js).
+        seats: await Offers().seats(role.id, db),
         readiness: await readiness(role, rel),
         actions: allowedActions(actor, role), editLevel: editLevel(actor, role), canApprovePay: can(actor, "pay.approve") && rel.pay.some((p) => p.status === "draft")
     };

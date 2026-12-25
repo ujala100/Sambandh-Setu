@@ -20,7 +20,7 @@ const list = (values) => values.map((v) => `'${v}'`).join(", ");
 const CAREERS_TABLES = [
     "hiring_views", "listing_reports", "hiring_audit", "hiring_notifications", "privacy_requests", "candidate_consents",
     "candidate_messages", "candidate_documents", "scorecards", "interview_panel", "interviews", "application_notes",
-    "application_history", "application_answers", "job_alerts", "saved_roles", "applications", "candidates",
+    "application_offers", "application_history", "application_answers", "job_alerts", "saved_roles", "applications", "candidates",
     "job_role_translations", "job_role_team", "job_role_criteria", "job_role_questions", "job_role_stages",
     "job_compensations", "job_role_locations", "job_roles", "role_imports", "job_templates", "message_templates",
     "job_teams", "job_families", "hiring_members", "hiring_partners", "careers_accounts"
@@ -405,6 +405,49 @@ CREATE TABLE IF NOT EXISTS application_history (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_application_history ON application_history(application_id, created_at);
+
+-- Offers (services/hiring/offers.js): prepared, approved by a second person, sent, answered. One open
+-- offer per application; a changed offer is a new version. pay_amount is whole units per pay_period.
+CREATE TABLE IF NOT EXISTS application_offers (
+    id TEXT PRIMARY KEY,
+    application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+    role_id TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('draft', 'pending', 'approved', 'rejected', 'extended', 'accepted', 'declined', 'withdrawn', 'expired')),
+    job_title TEXT NOT NULL,
+    start_date TEXT NOT NULL DEFAULT '',
+    pay_amount BIGINT,
+    pay_currency TEXT NOT NULL DEFAULT '',
+    pay_period TEXT NOT NULL DEFAULT '',
+    pay_note TEXT NOT NULL DEFAULT '',
+    work_mode TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    terms TEXT NOT NULL DEFAULT '',
+    internal_note TEXT NOT NULL DEFAULT '',
+    respond_by TEXT NOT NULL DEFAULT '',
+    prepared_by TEXT,
+    prepared_at TEXT,
+    submitted_at TEXT,
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    review_note TEXT NOT NULL DEFAULT '',
+    extended_by TEXT,
+    extended_at TEXT,
+    answered_at TEXT,
+    answered_via TEXT NOT NULL DEFAULT '',
+    answer_note TEXT NOT NULL DEFAULT '',
+    answer_recorded_by TEXT,
+    withdrawn_by TEXT,
+    withdrawn_at TEXT,
+    waitlisted_by TEXT,
+    waitlisted_at TEXT,
+    expired_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (application_id, version)
+);
+CREATE INDEX IF NOT EXISTS idx_application_offers_status ON application_offers(status, submitted_at);
+CREATE INDEX IF NOT EXISTS idx_application_offers_role ON application_offers(role_id, status);
 
 CREATE TABLE IF NOT EXISTS application_notes (
     id TEXT PRIMARY KEY,

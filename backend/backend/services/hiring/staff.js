@@ -887,7 +887,7 @@ const resolveReport = async (actor, id, input = {}) => {
 /** Query keys each list understands (roles.js listRoles, pipeline.js listApplications). */
 const VIEW_FILTERS = {
     roles: ["q", "status", "family", "level", "type", "mode", "country", "partner", "owner", "region", "import", "sort", "pageSize"],
-    applications: ["q", "role", "stage", "kind", "recruiter", "source", "overdue", "status", "sort", "pageSize"]
+    applications: ["q", "role", "stage", "kind", "recruiter", "source", "overdue", "offer", "status", "sort", "pageSize"]
 };
 const VIEW_PERMISSION = { roles: "roles.view", applications: "applications.view" };
 const MAX_VIEWS = 30;

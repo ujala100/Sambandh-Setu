@@ -23,6 +23,7 @@ const ACTION_GROUPS: Record<string, string> = {
   interview: 'Interviews', scorecard: 'Scorecards', message: 'Messages to candidates', template: 'Message templates', document: 'Candidate files',
   candidate: 'Candidate data', privacy_request: 'Privacy requests', retention: 'Retention runs', listing: 'Listing reports and holds', partner: 'Hiring partners',
   team: 'Hiring team', settings: 'Settings', audit: 'Audit log exports', catalog: 'Teams within job families', talent: 'Talent community',
+  offer: 'Offers',
 };
 const OBJECT_TYPES: Record<string, string> = {
   role: 'Role', application: 'Application', candidate: 'Candidate', privacy_request: 'Privacy request', role_import: 'Role import', interview: 'Interview',
@@ -44,6 +45,10 @@ const ACTION_NAMES: Record<string, string> = {
   'candidate.restrict': 'Use of data restricted', 'candidate.restriction_lift': 'Restriction lifted', 'candidate.correct': 'Data corrected',
   'talent.join': 'Joined the talent community', 'talent.update': 'Talent community interests changed or renewed', 'talent.leave': 'Left the talent community',
   'talent.view': 'Talent community list viewed', 'talent.cv_link': 'CV link opened from the talent community',
+  'offer.prepare': 'Offer prepared', 'offer.update': 'Offer changed', 'offer.submit': 'Offer sent for approval', 'offer.approve': 'Offer approved',
+  'offer.reject': 'Offer sent back for changes', 'offer.extend': 'Offer sent to the candidate', 'offer.waitlist': 'Offer put on the waitlist for a seat',
+  'offer.answer': 'Candidate answered the offer', 'offer.answer_recorded': "Candidate's answer recorded by the hiring team", 'offer.withdraw': 'Offer withdrawn',
+  'offer.expire': 'Offer lapsed: no reply by the date',
 };
 const ACTORS = [{ value: '', label: 'Anyone' }, { value: 'staff', label: 'The hiring team' }, { value: 'candidate', label: 'Candidates' }, { value: 'system', label: 'The system' }];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

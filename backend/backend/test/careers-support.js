@@ -122,4 +122,23 @@ const kit = (api) => {
     return { next, owner, account, staff, partner, draftRole, publish, openRole, apply, interviewAt, noticeVersion: () => noticeVersion };
 };
 
-module.exports = { kit, must, refused, LISTING, DAY, inDays, dateIn, PW };
+/** Offer terms with pay inside the test roles' approved range (INR 18-26 lakh a year). */
+const OFFER_TERMS = { startDate: dateIn(30), respondBy: dateIn(10), payAmount: 2000000, payCurrency: "INR", payPeriod: "year", payNote: "Agreed with the hiring manager for this level." };
+
+/**
+ * Takes an application at the Offer stage to an accepted offer: prepared, sent for approval,
+ * approved (by `approver`, default the same person: the owner may approve their own), sent, and
+ * accepted by the candidate when given, else recorded by the team. Returns the offer id.
+ */
+const acceptOffer = async (api, token, appId, { candidate = null, approver = null, terms = {} } = {}) => {
+    const app = must(await api.call("POST", `/hiring/applications/${appId}/offers`, { token, body: { ...OFFER_TERMS, ...terms } }), 201, "prepare offer");
+    const offerId = app.offers[0].id;
+    must(await api.call("POST", `/hiring/offers/${offerId}/submit`, { token }), 200, "submit offer");
+    must(await api.call("POST", `/hiring/offers/${offerId}/approve`, { token: approver ? approver.token : token }), 200, "approve offer");
+    must(await api.call("POST", `/hiring/offers/${offerId}/extend`, { token }), 200, "send offer");
+    if (candidate) must(await api.call("POST", `/careers/me/applications/${appId}/offer-answer`, { token: candidate.token, body: { offerId, answer: "accepted" } }), 200, "candidate accepts");
+    else must(await api.call("POST", `/hiring/offers/${offerId}/answer`, { token, body: { answer: "accepted", note: "Accepted on a call with the recruiter." } }), 200, "record acceptance");
+    return offerId;
+};
+
+module.exports = { kit, must, refused, LISTING, DAY, inDays, dateIn, PW, OFFER_TERMS, acceptOffer };
