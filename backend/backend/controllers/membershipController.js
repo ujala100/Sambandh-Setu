@@ -12,8 +12,9 @@ const audit = (req, action, refId, note = "") => getDb()
     .prepare("INSERT INTO admin_audit (id, actor_id, action, ref_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .run(generateId(), req.staff?.id || null, action, refId, String(note).slice(0, 300), nowIso());
 
-/** GET /membership */
+/** GET /membership (first settles an unfinished payment the member may have made in a closed tab). */
 const get = async (req, res) => {
+    await Membership.refreshPending(req.user.id);
     const [quote, access, checkout, idCheck] = await Promise.all([
         Membership.quote(req.user.id), Membership.entitlement(req.user.id), Membership.checkoutState(req.user), Membership.idCheckAdvice(req.user.id)
     ]);
@@ -28,7 +29,11 @@ const checkout = async (req, res) => {
 };
 
 /** GET /membership/orders: payment history and receipts. */
-const orders = async (req, res) => H.ok(res, { items: await Membership.orders(req.user.id) });
+const orders = async (req, res) => {
+    await Membership.refreshPending(req.user.id);
+    res.set("Cache-Control", "no-store");
+    H.ok(res, { items: await Membership.orders(req.user.id) });
+};
 
 /** POST /membership/orders/:id/sandbox-pay: sandbox only, never production. */
 const sandboxPay = async (req, res) => H.ok(res, await Membership.sandboxPay(req.user.id, req.params.id));

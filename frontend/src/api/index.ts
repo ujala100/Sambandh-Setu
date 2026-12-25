@@ -286,7 +286,8 @@ export type MembershipOrder = {
 };
 export type MembershipState = {
   active: MembershipPeriod | null; upcoming: MembershipPeriod[];
-  checkout: { available: false; reason: string } | { available: true; provider: string; sandbox: boolean };
+  /** `minimum`: the smallest amount the provider can charge, in minor units (Razorpay: CHF 0.50). */
+  checkout: { available: false; reason: string } | { available: true; provider: string; sandbox: boolean; minimum?: number };
   quote: { currency: string; policyVersion: number; durations: MembershipDuration[]; steps: MembershipStep[]; explanation: string };
   /** After paying, the identity check is highly recommended (never required). */
   idCheck?: { recommended: boolean; inReview: boolean };

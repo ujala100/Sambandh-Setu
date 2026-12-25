@@ -40,6 +40,8 @@ const startFake = () => new Promise((resolve) => {
                 orders.set(o.id, o);
                 return send(res, 200, o);
             }
+            const listed = req.url.match(/^\/v1\/orders\/(order_[A-Za-z0-9]+)\/payments$/);
+            if (req.method === "GET" && listed) return send(res, 200, { entity: "collection", items: [...payments.values()].filter((p) => p.order_id === listed[1]) });
             const pay = req.url.match(/^\/v1\/payments\/(pay_[A-Za-z0-9]+)(\/capture)?$/);
             if (pay && payments.has(pay[1])) {
                 const p = payments.get(pay[1]);
@@ -120,7 +122,7 @@ test("checkout creates a Razorpay order for the server's amount and hands the br
     await checkoutOn(true);
     const m = await member(api.call);
     const state = await api.call("GET", "/membership", { token: m.token });
-    assert.deepEqual({ ...state.data.checkout }, { available: true, provider: "razorpay", sandbox: false });
+    assert.deepEqual({ ...state.data.checkout }, { available: true, provider: "razorpay", sandbox: false, minimum: 50 });
     const r = await api.call("POST", "/membership/checkout", { token: m.token, body: { duration: "month", idempotencyKey: "rzp-order-0001", amount: 1 } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.data.order.amount, 1400);
@@ -240,6 +242,45 @@ test("below Razorpay's minimum, or with Razorpay down, the order closes and noth
     } finally { process.env.RAZORPAY_API_BASE = fakeBase; }
     const ok = await api.call("POST", "/membership/checkout", { token: m.token, body: { duration: "month", idempotencyKey: "rzp-down-0002" } });
     assert.equal(ok.status, 201, "a new attempt works once Razorpay answers");
+    await checkoutOn(false);
+});
+
+test("a payment made in a tab that closed is settled when the member comes back, at most every 30 seconds", async () => {
+    await checkoutOn(true);
+    const m = await member(api.call);
+    const r = await api.call("POST", "/membership/checkout", { token: m.token, body: { duration: "month", idempotencyKey: "rzp-closed-0001" } });
+    const order = orders.get(r.data.next.providerOrderId);
+    newPayment(order, { status: "failed" });
+    const p = newPayment(order); // authorised, never confirmed by the browser, no webhook
+    const age = () => getDb().prepare("UPDATE membership_orders SET updated_at = ? WHERE id = ?").run(new Date(Date.now() - 60000).toISOString(), r.data.order.id);
+    const lookups = () => seen.filter((s) => s === `GET /v1/orders/${order.id}/payments`).length;
+
+    // Within 30 seconds of the last change the order is not looked up (Checkout may still be open).
+    assert.equal((await api.call("GET", "/membership", { token: m.token })).data.active, null);
+    assert.equal(lookups(), 0);
+    await age();
+    const back = await api.call("GET", "/membership", { token: m.token });
+    assert.equal(lookups(), 1);
+    assert.ok(back.data.active, "the authorised payment of the exact amount was captured and applied");
+    assert.equal(payments.get(p.id).status, "captured");
+    assert.deepEqual((await api.call("GET", "/membership/orders", { token: m.token })).data.items.map((o) => o.status), ["paid"]);
+    assert.equal(lookups(), 1, "a paid order is not looked up again");
+    await checkoutOn(false);
+});
+
+test("the card minimum is checked before Razorpay is asked, and members are told what it is", async () => {
+    await checkoutOn(true);
+    const m = await member(api.call);
+    assert.equal((await api.call("GET", "/membership", { token: m.token })).data.checkout.minimum, 50);
+    const rzp = Payments.provider("razorpay");
+    const before = seen.filter((s) => s === "POST /v1/orders").length;
+    rzp.minimumMinor.CHF = 200;
+    try {
+        const below = await api.call("POST", "/membership/checkout", { token: m.token, body: { duration: "day", idempotencyKey: "rzp-minimum-0001" } });
+        assert.equal(below.status, 409);
+        assert.equal(below.error.code, "BELOW_PROVIDER_MINIMUM");
+    } finally { rzp.minimumMinor.CHF = 50; }
+    assert.equal(seen.filter((s) => s === "POST /v1/orders").length, before, "no order was created at Razorpay");
     await checkoutOn(false);
 });
 

@@ -236,7 +236,33 @@ const checkoutState = async (user) => {
     const flag = await Features.isEnabled("membership_checkout", user);
     const provider = Payments.activeProvider();
     if (!flag || !provider) return { available: false, reason: "Membership payments are not open yet. Prices are shown so you can see what you would pay." };
-    return { available: true, provider: provider.key, sandbox: provider.key === "sandbox" };
+    return { available: true, provider: provider.key, sandbox: provider.key === "sandbox", minimum: Number(provider.minimumMinor[CURRENCY] || 1) };
+};
+
+/**
+ * Settles the member's unfinished orders that the provider can look up (Razorpay): a payment made in a
+ * tab that closed before Checkout returned, or before the webhook arrived, is applied when the member
+ * comes back. At most three orders from the last seven days, each looked up at most every 30 seconds;
+ * a provider that does not answer changes nothing.
+ */
+const refreshPending = async (userId) => {
+    const db = getDb();
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    const rows = await db.prepare(`SELECT * FROM membership_orders WHERE user_id = ? AND status = 'pending' AND provider_ref IS NOT NULL AND created_at > ?
+        ORDER BY created_at DESC LIMIT 3`).all(userId, since);
+    for (const order of rows) {
+        const provider = Payments.provider(order.provider);
+        if (!provider || typeof provider.reconcile !== "function" || !provider.available()) continue;
+        const now = nowIso();
+        if (order.updated_at && Date.parse(order.updated_at) > Date.now() - 30000) continue;
+        await db.prepare("UPDATE membership_orders SET updated_at = ? WHERE id = ? AND status = 'pending'").run(now, order.id);
+        try {
+            const event = await provider.reconcile(order);
+            if (event) await applyEvent(order.provider, { ...event, orderId: order.id });
+        } catch (error) {
+            console.error("Order check failed: provider=%s code=%s", order.provider, error.code || error.name || "none");
+        }
+    }
 };
 
 const checkout = async (user, { duration, idempotencyKey }) => {
@@ -468,6 +494,6 @@ const overview = async () => {
 };
 
 module.exports = {
-    CURRENCY, DURATIONS, STEPS, quote, publicQuote, entitlement, hasAccess, checkoutState, checkout, applyEvent, applyProviderEvents, confirmPayment, sandboxPay,
+    CURRENCY, DURATIONS, STEPS, quote, publicQuote, entitlement, hasAccess, checkoutState, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
     orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor, idCheckAdvice
 };

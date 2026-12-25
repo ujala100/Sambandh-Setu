@@ -72,6 +72,8 @@ function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; o
   if (!state.checkout.available) return null;
   const sandbox = state.checkout.sandbox;
   const d = state.quote.durations.find((x) => x.key === duration)!;
+  const minimum = state.checkout.minimum || 1;
+  const belowMinimum = (price: number) => price < minimum;
 
   const choose = (k: MembershipDuration['key']) => { setDuration(k); setPending(null); setNote(null); key.current = newKey(); };
 
@@ -121,7 +123,18 @@ function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; o
     setError(null);
     setNote(null);
     setBusy(true);
-    try { await payWithProvider(pending); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+    try {
+      // A payment made before the window closed counts once the server has checked it: never ask twice.
+      const mine = (await MembershipApi.orders()).items.find((o) => o.id === pending.orderId);
+      if (mine && mine.status !== 'pending') {
+        setPending(null);
+        key.current = newKey();
+        if (mine.status === 'paid') toast.show('Payment received. Your membership is active.');
+        onPaid();
+        return;
+      }
+      await payWithProvider(pending);
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   const payInSandbox = async () => {
     if (!pending) return;
@@ -145,12 +158,17 @@ function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; o
       ) : (
         <View style={{ marginBottom: space.sm }}>
           {state.quote.durations.map((x) => (
-            <RadioRow key={x.key} label={DURATION_NAMES[x.key]} description={money(x.price, state.quote.currency)} selected={duration === x.key} onPress={() => choose(x.key)} />
+            <RadioRow key={x.key} label={DURATION_NAMES[x.key]} description={`${money(x.price, state.quote.currency)}${belowMinimum(x.price) ? ', below the card minimum' : ''}`} selected={duration === x.key} onPress={() => choose(x.key)} />
           ))}
         </View>
       )}
       <Text style={styles.body}>{DURATION_NAMES[d.key]} for {money(d.price, state.quote.currency)}{d.perMonthEquivalent ? `, billed as one payment (${money(d.perMonthEquivalent, state.quote.currency)} a month)` : ''}. If you already have a membership, the new period starts when the current one ends.</Text>
-      {!sandbox && state.checkout.provider === 'razorpay' ? <Text style={[styles.small, { marginTop: space.sm }]}>Payment is handled by Razorpay in its own secure window. Sambandh never sees your card details.</Text> : null}
+      {!sandbox && state.checkout.provider === 'razorpay' ? (
+        <Text style={[styles.small, { marginTop: space.sm }]}>Payment is handled by Razorpay in its own secure window; Sambandh never sees your card details. Prices are in Swiss francs, so your bank may add a currency conversion fee, and your statement may show the name of the Razorpay account that collects payments for Sambandh.</Text>
+      ) : null}
+      {belowMinimum(d.price) ? (
+        <InfoNote icon="information-circle-outline" text={`Card payments start at ${money(minimum, state.quote.currency)}. Your price for ${DURATION_NAMES[d.key]} is below that, so choose a longer duration.`} style={{ marginTop: space.md }} />
+      ) : null}
       {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: space.md }} /> : null}
       {note ? <InfoNote icon="time-outline" text={note} style={{ marginTop: space.md }} /> : null}
       {!sandbox && state.checkout.provider === 'razorpay' && !razorpaySupported ? (
@@ -160,7 +178,7 @@ function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; o
           : pending.kind === 'razorpay' ? <Button title="Continue to payment" onPress={resume} loading={busy} style={{ marginTop: space.md }} />
           : <InfoNote icon="time-outline" text="Your order is waiting for the payment provider." style={{ marginTop: space.md }} />
       ) : (
-        <Button title={`Continue with ${money(d.price, state.quote.currency)}`} onPress={start} loading={busy} style={{ marginTop: space.md }} />
+        <Button title={`Continue with ${money(d.price, state.quote.currency)}`} onPress={start} loading={busy} disabled={belowMinimum(d.price)} style={{ marginTop: space.md }} />
       )}
     </Card>
   );

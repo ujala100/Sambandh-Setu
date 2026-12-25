@@ -91,11 +91,29 @@ const rzpCall = async (method, path, body) => {
 /** The event both confirmation paths produce for a captured payment (one id per payment). */
 const rzpCaptured = (p) => ({ id: `${p.id}:captured`, type: "payment.succeeded", providerRef: String(p.order_id || ""), amountMinor: Number(p.amount), currency: String(p.currency || "") });
 
+/** A payment of this order, captured for the exact amount: capture an authorised one first. Null otherwise. */
+const settleExact = async (order, p) => {
+    if (!p || p.order_id !== order.provider_ref) return null;
+    if (Number(p.amount) !== Number(order.amount_minor) || p.currency !== order.currency) return null;
+    let paid = p;
+    if (paid.status === "authorized") {
+        try {
+            paid = await rzpCall("POST", `/v1/payments/${paid.id}/capture`, { amount: Number(paid.amount), currency: paid.currency });
+        } catch {
+            // Captured meanwhile (automatic capture), or Razorpay is slow: read it again.
+            paid = await rzpCall("GET", `/v1/payments/${paid.id}`);
+        }
+    }
+    return paid.status === "captured" ? rzpCaptured(paid) : null;
+};
+
 const razorpay = {
     key: "razorpay",
     name: "Razorpay",
     available: rzpConfigured,
-    minimumMinor: { CHF: 1 },
+    // Razorpay refuses CHF orders under CHF 0.50 (checked against the live account on 25 Dec 2026:
+    // 50 rappen accepted, 49 refused), so shorter durations at their lowest prices cannot be paid by card.
+    minimumMinor: { CHF: 50 },
     /** Creates the Razorpay order. Our order id is the receipt, which Razorpay keeps unique. */
     createPayment: async (order) => {
         const created = await rzpCall("POST", "/v1/orders", {
@@ -126,18 +144,24 @@ const razorpay = {
         if (!sameHex(String(signature), hmacHex(rzpKeySecret(), `${order.provider_ref}|${paymentId}`))) {
             throw new ApiError(400, "BAD_SIGNATURE", "This payment could not be confirmed. If money left your account, contact support with your order number.");
         }
-        let p = await rzpCall("GET", `/v1/payments/${paymentId}`);
+        const p = await rzpCall("GET", `/v1/payments/${paymentId}`);
         if (p.order_id !== order.provider_ref) throw ApiError.badRequest("This payment does not belong to this order");
-        const exact = Number(p.amount) === Number(order.amount_minor) && p.currency === order.currency;
-        if (p.status === "authorized" && exact) {
-            try {
-                p = await rzpCall("POST", `/v1/payments/${paymentId}/capture`, { amount: Number(p.amount), currency: p.currency });
-            } catch {
-                // Captured meanwhile (automatic capture), or Razorpay is slow: read it again.
-                p = await rzpCall("GET", `/v1/payments/${paymentId}`);
-            }
+        return settleExact(order, p);
+    },
+    /**
+     * Looks the order up at Razorpay (a tab closed before Checkout returned, or no webhook yet): the first
+     * payment captured, or authorised, for the exact amount settles it. Null if nothing is paid yet.
+     */
+    reconcile: async (order) => {
+        if (!order.provider_ref) return null;
+        const list = await rzpCall("GET", `/v1/orders/${order.provider_ref}/payments`);
+        const items = Array.isArray(list?.items) ? list.items : [];
+        const ranked = [...items.filter((p) => p.status === "captured"), ...items.filter((p) => p.status === "authorized")];
+        for (const p of ranked) {
+            const event = await settleExact(order, p);
+            if (event) return event;
         }
-        return p.status === "captured" ? rzpCaptured(p) : null;
+        return null;
     },
     webhookReady: () => Boolean(rzpWebhookSecret()),
     verifyWebhook: (req) => {
