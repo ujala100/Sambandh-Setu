@@ -117,6 +117,10 @@ router.post("/privacy/candidates/:candidateId/lift-restriction", can("privacy.ma
 router.get("/privacy/retention", can("privacy.manage"), a(h.retentionDue));
 router.post("/privacy/retention/run", can("privacy.manage"), a(h.runRetention));
 
+// Talent community: people who joined to hear about future roles (not hiring partners; every view is logged)
+router.get("/talent", can("applications.manage"), a(h.listTalent));
+router.get("/talent/:candidateId/cv-link", can("applications.manage"), a(h.talentCvLink));
+
 // Saved views, audit log, settings
 router.get("/views", staff, a(h.listViews));
 router.post("/views", staff, a(h.saveView));

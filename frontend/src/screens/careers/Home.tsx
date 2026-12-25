@@ -172,6 +172,30 @@ export function CareersHome({ route, navigation }: any) {
         </View>
       ) : null}
 
+      {/* Job alerts and the talent community */}
+      <View {...anchor('stay')}>
+        <Section title="Hear about new roles">
+          <View style={styles.grid}>
+            <View style={[styles.area, width(Math.min(cols, 2))]}>
+              <View style={styles.iconDot}><Ionicons name="notifications-outline" size={20} color={colors.primaryText} /></View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={careersStyles.h3}>Job alerts</Text>
+                <Text style={careersStyles.body}>Search the open roles, then save the search. Roles published after that are listed in your careers account.</Text>
+                <NavLink screen="CareersJobs" style={{ alignSelf: 'flex-start', marginTop: space.xs }}><Text style={careersStyles.link}>Search open roles</Text></NavLink>
+              </View>
+            </View>
+            <View style={[styles.area, width(Math.min(cols, 2))]}>
+              <View style={styles.iconDot}><Ionicons name="people-circle-outline" size={20} color={colors.primaryText} /></View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={careersStyles.h3}>Talent community</Text>
+                <Text style={careersStyles.body}>Not seeing the right role? Tell us the kind of work you would like to do. If a role that fits opens, a recruiter may contact you.</Text>
+                <NavLink screen="CareersDashboard" params={{ tab: 'talent' }} style={{ alignSelf: 'flex-start', marginTop: space.xs }}><Text style={careersStyles.link}>Join the talent community</Text></NavLink>
+              </View>
+            </View>
+          </View>
+        </Section>
+      </View>
+
       {/* What people work on */}
       <View {...anchor('work')}>
         <Section title="What people here work on" subtitle="The parts of Sambandh Setu the team builds, runs and looks after.">

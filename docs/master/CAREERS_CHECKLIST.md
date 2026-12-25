@@ -58,9 +58,9 @@ Defaults the owner should confirm (all editable in Hiring → Roles): work mode 
 | Saved roles (bookmark) for signed-in candidates | done (existing) |
 | Share a role | done (system share sheet, else copies the link) |
 | Related roles | done (similar roles on each role page, plus all open roles in its department) |
-| Recently published | partly (home page shows the newest roles) |
-| Job alerts | open |
-| Talent community | open |
+| Recently published | done (the jobs page lists the newest first when there are no search words, and has a Newest sort; the careers home shows the newest roles; each role says when it was posted) |
+| Job alerts | done, not yet released (25 Dec): "Get alerts for this search" on the jobs page (signed out it goes through sign-in or a new account and back to the same search); up to 10 per candidate; the account's Job alerts tab counts the open roles published since the candidate last looked, lists the newest, and has rename, delete and an email switch. Emails stay **off** until a person switches on "Email job alerts" in hiring settings and email delivery is set up; then at most one a day per candidate (the `job-alerts` cron, 10:00 IST), only to confirmed addresses of people who signed in within 12 months and did not turn email off, inside the mailbox's team allowance, each with a link that stops it without signing in |
+| Talent community | done, not yet released (25 Dec): the account's Talent community tab (departments, levels, work modes, countries, a note and a CV link, consent to the privacy notice with its version); lasts 12 months, then retention removes it; leave at any time. Console → Talent community for recruiters, recruiting admins and owners only (not partners, hiring managers, interviewers or auditors); every list view and CV link opened is in the audit log; nobody is ranked or contacted automatically |
 | Department pages | done (`/careers/departments/<key>`, server-rendered, only for departments hiring now) |
 | Experience filter | partly (level filter) |
 
@@ -92,10 +92,15 @@ Careers is linked from the website header and from the app; the dating platform 
 
 ## 10. Production verification
 
-Open until the release: careers opens, roles appear, search and each filter, role pages, Apply, CV link, application stored and visible to the hiring team, status change, mobile and desktop, Chrome, Edge, Firefox and WebKit.
+| Item | Status | Evidence / note |
+| --- | --- | --- |
+| Careers opens, roles appear, search and filters, role and department pages, mobile and desktop, Chrome, Edge, Firefox, WebKit | done | 25 Dec, live release 9de3884 (setu-ddjquig8a) on www.sambandh.online: careers-browser 28/28 in Chromium 1440, Edge 1440, Firefox 1440 and WebKit 390 (touch) on www.sambandh.online, and in Chromium 390 (touch) through sambandh.online; read-only production check 21/21; server-rendered pages and feeds 20/20 (sitemap 43 addresses) |
+| Apply with a CV link, application stored, visible to the team, status change | partly | Passed end to end on a local copy in five browser set-ups (section 6). On production it needs a real or clearly labelled test application (owner item) |
+| Job alerts and talent community | done locally, not yet released | 25 Dec, local copy with the exported app: careers-alerts-browser 30/30 in Chromium 1440, Edge 1440, Firefox 1440, WebKit 390 (touch) and Chromium 390 (touch): sign-in round trip, save, no duplicate, new-role count, rename, open and mark seen, stop link (wrong link refused, opening changes nothing, stop), join with validation, the owner sees the member and opens the CV link (both logged), another department's filter leaves them out, leave, delete. Backend: full suite 208/208 on SQLite and on Postgres. The apply journey still passes (16/16, Chromium 1440 and WebKit 390) |
 
 ## Owner and outside items
 
 - Confirm or change the defaults above; approve pay ranges and confirmed benefits where they should be shown.
 - Google Search Console property access and a service account for the Indexing API.
 - Permission for a clearly labelled test application on production (or a real candidate's first application) to verify the stored-application step end to end.
+- When to switch on email: "Email candidates" (copies of messages) and "Email job alerts" are both off in hiring settings. Alert emails use the platform mailbox's team allowance; rotate the mailbox password before switching either on.

@@ -2,6 +2,18 @@
 
 ## Production (live since 24 Dec 2026)
 
+**Current release (25 Dec 2026):** setu-ddjquig8a (dpl_GQ578dxDeAnas3ShYjc4P662QKwe), commit 9de3884, promoted to www.sambandh.online; sambandh.online redirects to it. Checked after promotion: both domains serve the same bundle; read-only production check 21/21; careers pages and feeds 20/20; careers in real browsers 28/28 (Chromium, Edge, Firefox, WebKit; desktop and phone). Rollback: `vercel promote` the previous deployment.
+
+| Deployment | Commit | Date (IST) | State |
+|---|---|---|---|
+| setu-ddjquig8a | 9de3884 (application background step, careers pages without the API's content policy) | 25 Dec 10:42 | **live** |
+| setu-imq4oserq | 3940ed8 (role taxonomy as templates) | 25 Dec 10:18 | superseded |
+| setu-dspdpphfv | 3d3b078 (server-rendered careers pages, feeds) | 25 Dec 09:53 | superseded |
+| setu-1z2h9rmia | ccc8551 (departments, the 25 named roles) | 25 Dec 09:28 | superseded |
+| setu-i20uk1ub2 | ab3c6c4 (P0: the site starts and its controls work) | 24 Dec 23:05 | superseded |
+
+The table below is the first release, kept for its record.
+
 | Piece | Where | State |
 |---|---|---|
 | Website and API | Vercel project setu-app (team edurankai-s-projects, Hobby), deployment **setu-866ei3mdz** (dpl_E1AJhRkiyJ5CDX6AUYsYM7CBMewQ), commit 7e03e32, functions in **bom1**, promoted to www.sambandh.online (sambandh.online redirects 308; setu-app-xi.vercel.app also serves it) | **live**, checked 24 Dec: release check 33/33 on the deployment before promotion (two temporary members created, used and deleted; afterwards 0 users, 0 publications, 0 chats in the database); after promotion www.sambandh.online /, /login, /signup, /careers, /pen, /pen/sitemap.xml, /robots.txt, /api/health, /api/auth/config, /api/pen/config, /api/careers/roles all 200 from bom1; the live bundle is the checked one and calls same-origin /api (no onrender address); an unknown address is refused after the Render check |

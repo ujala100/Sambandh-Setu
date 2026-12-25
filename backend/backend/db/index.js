@@ -633,7 +633,11 @@ const MIGRATIONS = [
     { table: "applications", column: "cv_link", ddl: "TEXT NOT NULL DEFAULT ''" },
     { table: "candidates", column: "cv_link", ddl: "TEXT NOT NULL DEFAULT ''" },
     // Background asked in the application (education, work history, notice period, work authorisation...), as JSON.
-    { table: "applications", column: "details", ddl: "TEXT NOT NULL DEFAULT '{}'" }
+    { table: "applications", column: "details", ddl: "TEXT NOT NULL DEFAULT '{}'" },
+    // Talent community (services/hiring/talent.js): what the candidate is interested in, when they joined, and until when.
+    { table: "candidates", column: "talent_interests", ddl: "TEXT NOT NULL DEFAULT '{}'" },
+    { table: "candidates", column: "talent_joined_at", ddl: "TEXT" },
+    { table: "candidates", column: "talent_until", ddl: "TEXT" }
 ];
 
 /**

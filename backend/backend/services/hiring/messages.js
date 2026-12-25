@@ -12,6 +12,8 @@ const H = require("../../utils/helpers");
 const { audit, notify, getSettings } = require("./common");
 
 const appUrl = () => String(process.env.APP_URL || "").replace(/\/+$/, "");
+/** The candidate's own page for an application, in their careers account. */
+const applicationLink = (id) => (appUrl() ? `${appUrl()}/careers/me/applications/${id}` : "");
 
 /** Sends the email copy if every condition is met. Returns what happened, for the staff view. */
 const emailCopy = async (application, subject, body) => {
@@ -21,7 +23,7 @@ const emailCopy = async (application, subject, body) => {
     const candidate = await getDb().prepare("SELECT c.comm_prefs, a.email FROM candidates c LEFT JOIN careers_accounts a ON a.id = c.account_id WHERE c.id = ?").get(application.candidate_id);
     if (!candidate?.email) return "unavailable";
     if (H.parseJson(candidate.comm_prefs, {}).email === false) return "opted_out";
-    const link = appUrl() ? `\n\nReply or see your application: ${appUrl()}/careers/applications/${application.id}` : "";
+    const link = applicationLink(application.id) ? `\n\nReply or see your application: ${applicationLink(application.id)}` : "";
     try {
         await sendEmail({ to: candidate.email, subject, text: `${body}${link}\n\nSambandh Setu never asks applicants for money, ID documents or bank details by message.` });
         return "sent";
@@ -110,4 +112,4 @@ const fill = (template, values) => {
     return { key: template.key, name: template.name, subject: put(template.subject), body: put(template.body) };
 };
 
-module.exports = { cleanMessage, send, saveDraft, confirmation, templates, saveTemplate, fill, view, emailCopy };
+module.exports = { cleanMessage, send, saveDraft, confirmation, templates, saveTemplate, fill, view, emailCopy, applicationLink };

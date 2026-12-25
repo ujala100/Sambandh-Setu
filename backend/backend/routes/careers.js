@@ -1,10 +1,12 @@
 /**
  * Careers API, mounted at /api/careers by routes/index.js (before the dating sign-in).
  *
- * Public listings, careers accounts, the candidate's own applications and data, invitations to the
- * hiring team and signed file links. The 'careers' feature flag pauses listings, saved roles and new
- * applications; sign-in, following and withdrawing applications, messages, privacy rights and
- * invitations keep working, and so does the hiring console (routes/hiring.js).
+ * Public listings, careers accounts, the candidate's own applications and data, job alerts, the
+ * talent community, invitations to the hiring team and signed file links. The 'careers' feature flag
+ * pauses listings, saved roles, new alerts, joining the talent community and new applications;
+ * sign-in, following and withdrawing applications, messages, privacy rights, deleting alerts,
+ * stopping alert emails, leaving the talent community and invitations keep working, and so does the
+ * hiring console (routes/hiring.js).
  * See docs/CAREERS.md for every route.
  */
 const express = require("express");
@@ -32,6 +34,7 @@ const authEmail = RateLimit.createRateLimiter({
     windowMs: QUARTER_HOUR, limit: positiveInt(process.env.RATE_LIMIT_CAREERS_AUTH_EMAIL_MAX, 20), keyGenerator: RateLimit.emailKeyGenerator
 });
 const reportLimit = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: positiveInt(process.env.RATE_LIMIT_CAREERS_REPORT_MAX, 10) });
+const stopLimit = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: positiveInt(process.env.RATE_LIMIT_CAREERS_STOP_MAX, 30) });
 const auth = [noStore, authIp, authEmail];
 
 router.use(withCatalog);
@@ -62,6 +65,10 @@ router.post("/invitations/:token/accept", noStore, requireAccount, a(c.acceptInv
 // ----- Files: a signed two-minute link, no Authorization header -----
 router.get("/files/:id", a(c.file));
 
+// ----- The link in a job alert email: stops that alert's emails, no sign-in (never paused) -----
+router.get("/alerts/:id/stop", noStore, a(c.alertStopInfo));
+router.post("/alerts/:id/stop", noStore, stopLimit, a(c.alertStop));
+
 // ----- The signed-in candidate -----
 router.use("/me", noStore, ...requireCandidate);
 router.get("/me", a(c.getMe));
@@ -82,6 +89,14 @@ router.post("/me/interviews/:id/respond", a(c.respondInterview));
 router.get("/me/saved-roles", paused, a(c.listSaved));
 router.post("/me/saved-roles", paused, a(c.saveRole));
 router.delete("/me/saved-roles/:roleId", a(c.unsaveRole));
+router.get("/me/alerts", paused, a(c.listAlerts));
+router.post("/me/alerts", paused, a(c.createAlert));
+router.patch("/me/alerts/:id", a(c.updateAlert));
+router.post("/me/alerts/:id/seen", paused, a(c.alertSeen));
+router.delete("/me/alerts/:id", a(c.deleteAlert));
+router.get("/me/talent", a(c.talent));
+router.put("/me/talent", paused, a(c.joinTalent));
+router.delete("/me/talent", a(c.leaveTalent));
 router.get("/me/notifications", a(c.notifications));
 router.post("/me/notifications/read", a(c.readNotifications));
 router.get("/me/export", a(c.exportData));

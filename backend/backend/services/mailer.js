@@ -21,7 +21,12 @@ const isEmailConfigured = () => {
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const sendEmail = async ({ to, subject, text, html, purpose = "" }) => {
+/**
+ * `bulk` is for mail many people get from one scheduled run, such as job alert emails: through the
+ * platform mailbox it stops MAIL_SYSTEM_RESERVE short of the daily limit, like team mail, so it can
+ * never use up what is kept for sign-in codes.
+ */
+const sendEmail = async ({ to, subject, text, html, purpose = "", bulk = false }) => {
     if (!isEmailConfigured()) {
         const error = new Error("Email is not configured");
         error.code = "EMAIL_UNAVAILABLE";
@@ -29,7 +34,7 @@ const sendEmail = async ({ to, subject, text, html, purpose = "" }) => {
     }
     if (provider() === "smtp") {
         await Mail.send(Mail.systemMailbox(), {
-            kind: "system", purpose, to: [String(to).trim().toLowerCase()], subject, text,
+            kind: bulk ? "team" : "system", purpose, to: [String(to).trim().toLowerCase()], subject, text,
             html: html || `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>`
         });
         return;

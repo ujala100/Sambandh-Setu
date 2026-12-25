@@ -187,6 +187,27 @@ export type CandidateApplicationItem = {
 };
 
 export type SavedRole = RoleCard & { roleId: string; savedAt: string };
+
+/** The search a job alert saves: the same keys as the jobs page (GET /careers/roles). */
+export type AlertFilters = Partial<Record<'q' | 'family' | 'team' | 'level' | 'type' | 'mode' | 'country' | 'currency' | 'payMin', string>>;
+export type JobAlert = {
+  id: string; name: string; filters: AlertFilters; search: string; email: boolean;
+  /** Roles published since the candidate last looked, and the newest few of them. */
+  newRoles: number; latest: RoleCard[]; seenAt: string; emailedAt: string | null; createdAt: string; updatedAt: string;
+};
+/** Whether alert emails reach this candidate, or why not (services/hiring/alerts.js emailState). */
+export type AlertEmailState = 'on' | 'not_offered' | 'restricted' | 'turned_off' | 'unconfirmed';
+export type JobAlerts = { items: JobAlert[]; max: number; email: AlertEmailState; existing?: string; created?: string };
+
+export type Named = { key: string; name: string };
+export type TalentInterests = { families: Named[]; levels: Named[]; modes: Named[]; countries: Named[]; note: string };
+export type TalentMine = {
+  member: boolean; months: number; noticeVersion: string; interests: TalentInterests | null; joinedAt: string | null; until: string | null; cvLink: string;
+};
+export type StaffTalent = {
+  candidateId: string; name: string; email: string; phone: string; country: string; timezone: string; links: string[];
+  hasCvLink: boolean; cvService: string; interests: TalentInterests; joinedAt: string; until: string; applications: number;
+};
 export type Notification = { id: string; type: string; title: string; body: string; refType: string; refId: string; read: boolean; createdAt: string };
 
 export type PrivacyKind = { key: 'access' | 'correct' | 'restrict' | 'delete' | string; name: string; description: string; open: boolean };
@@ -380,7 +401,7 @@ export type AuditEntry = {
   detail: Record<string, unknown>;
 };
 
-export type HiringSettings = { contactEmail: string; emailCandidates: boolean; closingSoonDays: number; retentionMonths: number; privacyResponseDays: number };
+export type HiringSettings = { contactEmail: string; emailCandidates: boolean; alertEmails: boolean; closingSoonDays: number; retentionMonths: number; privacyResponseDays: number };
 export type SettingsView = { settings: HiringSettings; canEdit: boolean; emailConfigured: boolean };
 
 export type SavedView = { id: string; screen: 'roles' | 'applications'; name: string; filters: Record<string, string>; createdAt?: string; [key: string]: unknown };

@@ -20,7 +20,7 @@ const list = (values) => values.map((v) => `'${v}'`).join(", ");
 const CAREERS_TABLES = [
     "hiring_views", "listing_reports", "hiring_audit", "hiring_notifications", "privacy_requests", "candidate_consents",
     "candidate_messages", "candidate_documents", "scorecards", "interview_panel", "interviews", "application_notes",
-    "application_history", "application_answers", "saved_roles", "applications", "candidates",
+    "application_history", "application_answers", "job_alerts", "saved_roles", "applications", "candidates",
     "job_role_translations", "job_role_team", "job_role_criteria", "job_role_questions", "job_role_stages",
     "job_compensations", "job_role_locations", "job_roles", "role_imports", "job_templates", "message_templates",
     "job_teams", "job_families", "hiring_members", "hiring_partners", "careers_accounts"
@@ -321,6 +321,23 @@ CREATE TABLE IF NOT EXISTS saved_roles (
     created_at TEXT NOT NULL,
     PRIMARY KEY (candidate_id, role_id)
 );
+
+-- A search a candidate saved from the jobs page (services/hiring/alerts.js). Roles published after
+-- seen_at count as new in the careers account; after since_at they go in the next email.
+CREATE TABLE IF NOT EXISTS job_alerts (
+    id TEXT PRIMARY KEY,
+    candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    filters TEXT NOT NULL DEFAULT '{}',
+    email INTEGER NOT NULL DEFAULT 1,
+    seen_at TEXT NOT NULL,
+    since_at TEXT NOT NULL,
+    emailed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_job_alerts_candidate ON job_alerts(candidate_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_job_alerts_email ON job_alerts(email, emailed_at);
 
 CREATE TABLE IF NOT EXISTS applications (
     id TEXT PRIMARY KEY,

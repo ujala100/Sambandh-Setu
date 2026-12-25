@@ -562,6 +562,27 @@ test("messages: templates fill in the details, unfinished text is refused, draft
         assert.deepEqual([saved.settings.emailCandidates, saved.emailConfigured], [true, false]);
         app = must(await send({ subject: "Interview dates", body: "We will share interview dates next week." }), 201, "send with copies on");
         assert.equal(app.messages.find((m) => m.subject === "Interview dates").emailStatus, "unavailable");
+
+        // With a provider, the copy goes out and links to the candidate's own page for the application.
+        const before = { provider: process.env.EMAIL_PROVIDER, url: process.env.APP_URL };
+        const printed = [];
+        const info = console.info;
+        process.env.EMAIL_PROVIDER = "console";
+        process.env.APP_URL = "https://www.sambandh.online/";
+        console.info = (...args) => { printed.push(args.join(" ")); };
+        try {
+            app = must(await send({ subject: "Interview venue", body: "The interview will be held online." }), 201, "send with a provider");
+        } finally {
+            console.info = info;
+            for (const [key, value] of [["EMAIL_PROVIDER", before.provider], ["APP_URL", before.url]]) {
+                if (value === undefined) delete process.env[key]; else process.env[key] = value;
+            }
+        }
+        assert.equal(app.messages.find((m) => m.subject === "Interview venue").emailStatus, "sent");
+        const mail = printed.find((line) => line.includes('subject="Interview venue"'));
+        assert.ok(mail, "the email copy was sent");
+        assert.ok(mail.includes(`https://www.sambandh.online/careers/me/applications/${ritu.appId}`), "it links to the page the app serves");
+        assert.ok(!mail.includes("/careers/applications/"), "never the old path, which the app does not serve");
     } finally {
         must(await api.call("PUT", "/hiring/settings", { token, body: { emailCandidates: false } }), 200, "switch off");
     }

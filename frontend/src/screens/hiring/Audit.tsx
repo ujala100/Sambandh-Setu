@@ -22,12 +22,13 @@ const ACTION_GROUPS: Record<string, string> = {
   role: 'Roles', roles: 'Role imports, exports and bulk changes', pay: 'Pay ranges', application: 'Applications', applications: 'Application exports',
   interview: 'Interviews', scorecard: 'Scorecards', message: 'Messages to candidates', template: 'Message templates', document: 'Candidate files',
   candidate: 'Candidate data', privacy_request: 'Privacy requests', retention: 'Retention runs', listing: 'Listing reports and holds', partner: 'Hiring partners',
-  team: 'Hiring team', settings: 'Settings', audit: 'Audit log exports', catalog: 'Teams within job families',
+  team: 'Hiring team', settings: 'Settings', audit: 'Audit log exports', catalog: 'Teams within job families', talent: 'Talent community',
 };
 const OBJECT_TYPES: Record<string, string> = {
   role: 'Role', application: 'Application', candidate: 'Candidate', privacy_request: 'Privacy request', role_import: 'Role import', interview: 'Interview',
   member: 'Team member', partner: 'Hiring partner', listing_report: 'Listing report', team: 'Team', settings: 'Settings', role_export: 'Role export',
   application_export: 'Application export', retention: 'Retention', message_template: 'Message template', document: 'File', audit: 'Audit log',
+  talent: 'Talent community',
 };
 // The wording privacy.js uses for the activity log in a candidate's full copy.
 const ACTION_NAMES: Record<string, string> = {
@@ -41,6 +42,8 @@ const ACTION_NAMES: Record<string, string> = {
   'candidate.export': 'Copy of careers data downloaded', 'candidate.staff_export': 'Full copy prepared', 'privacy_request.create': 'Privacy request received',
   'privacy_request.view': 'Privacy request opened', 'privacy_request.complete': 'Privacy request completed', 'privacy_request.decline': 'Privacy request declined',
   'candidate.restrict': 'Use of data restricted', 'candidate.restriction_lift': 'Restriction lifted', 'candidate.correct': 'Data corrected',
+  'talent.join': 'Joined the talent community', 'talent.update': 'Talent community interests changed or renewed', 'talent.leave': 'Left the talent community',
+  'talent.view': 'Talent community list viewed', 'talent.cv_link': 'CV link opened from the talent community',
 };
 const ACTORS = [{ value: '', label: 'Anyone' }, { value: 'staff', label: 'The hiring team' }, { value: 'candidate', label: 'Candidates' }, { value: 'system', label: 'The system' }];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

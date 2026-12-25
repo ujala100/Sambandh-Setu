@@ -4,15 +4,17 @@ import type { ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, radius, space } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
-import { SelectField, Sheet, TextLink } from '../../ui';
+import { useNavigation } from '@react-navigation/native';
+import { SelectField, Sheet, TextLink, useToast } from '../../ui';
 import { Careers, errorMessage } from '../../careers/api';
+import { useCareers } from '../../careers/CareersContext';
 import { formatRange } from '../../careers/format';
 import { SITE, useDocumentMeta } from '../../careers/meta';
-import type { Overview, PublicRole, RoleSearchQuery } from '../../careers/types';
+import type { AlertFilters, Overview, PublicRole, RoleSearchQuery } from '../../careers/types';
 import {
   Banner, Button, CareersLayout, EmptyState, ErrorState, NavLink, Pager, Panel, Paused, RoleCard, SearchBar, Skeleton, TextField, careersStyles, isPaused,
 } from '../../careers/ui';
-import { CareersPage, careersOverview, SavedRoles, useAnchors, useRemote, useSavedRoles } from '../../careers/ui/public-kit';
+import { CareersPage, careersOverview, SavedRoles, signInTarget, useAnchors, useRemote, useSavedRoles } from '../../careers/ui/public-kit';
 import { isNotFound, RoleDetail, RoleSkeleton, useRoleDetail } from './Role';
 
 // ---------------- Address parameters ----------------
@@ -55,6 +57,47 @@ const defaultSort = (p: JobParams) => (p.q ? 'relevance' : 'newest');
 const sortOf = (p: JobParams) => (p.sort && (p.sort !== 'relevance' || p.q) ? p.sort : defaultSort(p));
 
 const payText = (p: JobParams) => (payOn(p) ? formatRange({ min: Number(p.payMin), max: null, currency: p.currency || '', period: 'year' }) : 'Any pay');
+
+/** The search a job alert saves (services/hiring/alerts.js cleanFilters): the words and filters, not the page or sort. */
+function alertFilters(p: JobParams): AlertFilters {
+  const f: AlertFilters = {};
+  for (const k of ['q', 'family', 'team', 'level', 'type', 'mode', 'country'] as const) if (p[k]) f[k] = p[k];
+  if (payOn(p)) { f.currency = p.currency; f.payMin = p.payMin; }
+  return f;
+}
+
+/**
+ * Saves the search on screen as a job alert. Signed out, it goes to sign-in and comes back to the same
+ * search, where one more press saves it.
+ */
+function AlertButton({ p, variant = 'outline' }: { p: JobParams; variant?: 'outline' | 'ghost' }) {
+  const nav = useNavigation<any>();
+  const toast = useToast();
+  const { account } = useCareers();
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const filters = alertFilters(p);
+    if (!account) {
+      nav.navigate('CareersSignIn', signInTarget('CareersJobs', filters));
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await Careers.createAlert({ filters });
+      toast.show(r.existing
+        ? 'You already have an alert for this search. It is under Job alerts in your careers account.'
+        : 'Alert saved. New roles for this search will be under Job alerts in your careers account.', r.existing ? 'info' : 'success');
+    } catch (e) {
+      toast.show(errorMessage(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button title="Get alerts for this search" icon="notifications-outline" variant={variant} size="sm" full={false} loading={busy} onPress={save}
+      accessibilityLabel={account ? 'Get alerts for this search' : 'Sign in to get alerts for this search'} />
+  );
+}
 
 // ---------------- Filter options (from GET /careers/overview) ----------------
 
@@ -128,16 +171,27 @@ function ResultsSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-function EmptyResults({ filtered, beyond, onClear, onFirstPage }: { filtered: boolean; beyond: boolean; onClear: () => void; onFirstPage: () => void }) {
+function EmptyResults({ filtered, beyond, onClear, onFirstPage, p }: { filtered: boolean; beyond: boolean; onClear: () => void; onFirstPage: () => void; p: JobParams }) {
   if (beyond) {
     return <EmptyState icon="document-outline" title="No roles on this page" text="There are fewer results than this page number." action="Go to the first page" onAction={onFirstPage} />;
   }
   if (filtered) {
-    return <EmptyState icon="search-outline" title="No roles match your search" text="Try other words, or fewer filters." action="Clear filters" onAction={onClear} />;
+    return (
+      <View>
+        <EmptyState icon="search-outline" title="No roles match your search" text="Try other words or fewer filters, or get an alert when a role like this is published." action="Clear filters" onAction={onClear} />
+        <View style={{ alignItems: 'center', marginTop: -space.md, marginBottom: space.lg }}><AlertButton p={p} variant="ghost" /></View>
+      </View>
+    );
   }
   return (
-    <EmptyState icon="briefcase-outline" title="There are no open roles right now"
-      text="When we're hiring, the roles are listed on this page. Please check back later." />
+    <View>
+      <EmptyState icon="briefcase-outline" title="There are no open roles right now"
+        text="When we're hiring, the roles are listed on this page. Get an alert, or join the talent community to tell us what you would like to do." />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, marginTop: -space.md, marginBottom: space.lg }}>
+        <AlertButton p={p} variant="ghost" />
+        <NavLink screen="CareersDashboard" params={{ tab: 'talent' }} style={styles.talentLink}><Text style={careersStyles.link}>Join the talent community</Text></NavLink>
+      </View>
+    </View>
   );
 }
 
@@ -357,7 +411,7 @@ export function CareersJobs({ route, navigation }: any) {
     <Banner tone="warning" text="The filter lists could not be loaded. Search still works." action="Try again" onAction={overview.reload} style={{ marginBottom: space.md }} />
   ) : null;
   const emptyState = (
-    <EmptyResults filtered={filtered} beyond={total > 0} onClear={clearAll} onFirstPage={() => goPage(1)} />
+    <EmptyResults filtered={filtered} beyond={total > 0} onClear={clearAll} onFirstPage={() => goPage(1)} p={p} />
   );
   const cards = items.map((r) => (
     <RoleCard key={r.slug} role={r}
@@ -379,6 +433,7 @@ export function CareersJobs({ route, navigation }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, marginBottom: space.md }}>
             <Text style={styles.titleWide} accessibilityRole="header">Open roles</Text>
             <SearchBar value={text} onChangeText={onText} onSubmit={submit} style={{ flex: 1 }} placeholder="Search by title, skill, team or place" />
+            <AlertButton p={p} />
           </View>
           {filtersFailed}
           <View style={styles.filterRow} accessibilityLabel="Filters">
@@ -455,6 +510,7 @@ export function CareersJobs({ route, navigation }: any) {
         <Text style={[styles.count, { flex: 1 }]} accessibilityLiveRegion="polite">{results.loading ? 'Searching…' : countText}</Text>
         {filtered ? <TextLink title="Clear filters" onPress={clearAll} size={13.5} /> : null}
       </View>
+      {!empty ? <View style={{ alignItems: 'flex-start', marginTop: -space.xs, marginBottom: space.md }}><AlertButton p={p} variant="ghost" /></View> : null}
       {results.loading ? <ResultsSkeleton rows={3} /> : results.error ? (
         <Panel><ErrorState message={errorMessage(results.error)} onRetry={results.reload} /></Panel>
       ) : empty ? (
@@ -491,4 +547,5 @@ const styles = StyleSheet.create({
   filterCount: { backgroundColor: colors.primary, borderRadius: 9, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   filterCountText: { fontFamily: fonts.bold, fontSize: 11, color: '#fff' },
   phoneCount: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs, marginBottom: space.md, minHeight: 32 },
+  talentLink: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.sm },
 });

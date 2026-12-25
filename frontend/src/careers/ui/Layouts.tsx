@@ -138,13 +138,15 @@ export function CareersFooter() {
 
 // ---------------- Hiring console ----------------
 
-export type ConsoleSection = { key: string; label: string; screen: string; icon: IconName; perms: HiringPermission[] | 'any' };
+/** `notFor`: hiring scopes that never see the section, whatever their permissions (hiring partners never see the talent community). */
+export type ConsoleSection = { key: string; label: string; screen: string; icon: IconName; perms: HiringPermission[] | 'any'; notFor?: StaffMe['actor']['scope'][] };
 
 export const CONSOLE_SECTIONS: ConsoleSection[] = [
   { key: 'home', label: 'Dashboard', screen: 'ConsoleHome', icon: 'grid-outline', perms: 'any' },
   { key: 'roles', label: 'Roles', screen: 'ConsoleRoles', icon: 'briefcase-outline', perms: ['roles.view'] },
   { key: 'applications', label: 'Applications', screen: 'ConsoleApplications', icon: 'people-outline', perms: ['applications.view'] },
   { key: 'interviews', label: 'Interviews', screen: 'ConsoleInterviews', icon: 'calendar-outline', perms: 'any' },
+  { key: 'talent', label: 'Talent community', screen: 'ConsoleTalent', icon: 'people-circle-outline', perms: ['applications.manage'], notFor: ['partner'] },
   { key: 'imports', label: 'Imports', screen: 'ConsoleImports', icon: 'cloud-upload-outline', perms: ['roles.bulk'] },
   { key: 'team', label: 'Team', screen: 'ConsoleTeam', icon: 'person-add-outline', perms: ['team.manage'] },
   { key: 'partners', label: 'Partners', screen: 'ConsolePartners', icon: 'business-outline', perms: ['partners.manage'] },
@@ -155,7 +157,7 @@ export const CONSOLE_SECTIONS: ConsoleSection[] = [
 ];
 
 export const sectionsFor = (staff: StaffMe | null | undefined) =>
-  !staff ? [] : CONSOLE_SECTIONS.filter((s) => s.perms === 'any' || s.perms.some((p) => staff.permissions.includes(p)));
+  !staff ? [] : CONSOLE_SECTIONS.filter((s) => !s.notFor?.includes(staff.actor.scope) && (s.perms === 'any' || s.perms.some((p) => staff.permissions.includes(p))));
 
 /**
  * Frame for every hiring console screen. Loads the staff identity; people who are not on a hiring team

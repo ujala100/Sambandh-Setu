@@ -61,6 +61,8 @@ const DEFAULT_SETTINGS = Object.freeze({
     contactEmail: "",
     /** Email copies of candidate messages. Off until a person decides to switch it on. */
     emailCandidates: false,
+    /** Daily emails about new roles to candidates with a job alert (alerts.js). Off until a person switches it on. */
+    alertEmails: false,
     closingSoonDays: 7,
     /** Months an application is kept after it closes. Needs legal review for each country. */
     retentionMonths: 12,
@@ -81,9 +83,10 @@ const updateSettings = async (actor, input) => {
     const current = await getSettings();
     const next = { ...current };
     if (input.contactEmail !== undefined) next.contactEmail = input.contactEmail ? H.email(input.contactEmail, "contactEmail") : "";
-    if (input.emailCandidates !== undefined) {
-        if (typeof input.emailCandidates !== "boolean") throw ApiError.badRequest("emailCandidates must be true or false", [{ field: "emailCandidates" }]);
-        next.emailCandidates = input.emailCandidates;
+    for (const key of ["emailCandidates", "alertEmails"]) {
+        if (input[key] === undefined) continue;
+        if (typeof input[key] !== "boolean") throw ApiError.badRequest(`${key} must be true or false`, [{ field: key }]);
+        next[key] = input[key];
     }
     if (input.closingSoonDays !== undefined) next.closingSoonDays = wholeNumber(input.closingSoonDays, "closingSoonDays", 1, 30);
     if (input.retentionMonths !== undefined) next.retentionMonths = wholeNumber(input.retentionMonths, "retentionMonths", 1, 60);

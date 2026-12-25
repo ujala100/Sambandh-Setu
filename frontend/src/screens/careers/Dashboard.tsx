@@ -1,7 +1,8 @@
 /**
- * CareersDashboard (/careers/me/:tab?): the candidate's applications, saved roles, notifications,
- * and account and privacy (details, email copies, data download, privacy requests, sign out).
- * The tab lives in the route (tab: applications | saved | notifications | account).
+ * CareersDashboard (/careers/me/:tab?): the candidate's applications, saved roles, job alerts, the
+ * talent community, notifications, and account and privacy (details, email copies, data download,
+ * privacy requests, sign out). The tab lives in the route
+ * (tab: applications | saved | alerts | talent | notifications | account).
  */
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -18,11 +19,14 @@ import type { CandidateApplicationItem, Notification, PrivacyKind, PrivacyReques
 import { Banner, CareersLayout, NoteDialog, Panel, Paused, RoleCard, Section, StatusPill, careersStyles, fieldError, isCode, isPaused } from '../../careers/ui';
 import { SignInGate, nextLink } from '../../careers/ui/candidate-auth';
 import { CountryField, PHONE_ERROR, PHONE_HINT, type Resource, TimeZoneField, isTimeZone, phoneOk, useMeta, useResource } from '../../careers/ui/candidate-kit';
+import { AlertsTab, TalentTab } from './AlertsTalent';
 
-type TabKey = 'applications' | 'saved' | 'notifications' | 'account';
+type TabKey = 'applications' | 'saved' | 'alerts' | 'talent' | 'notifications' | 'account';
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'applications', label: 'Applications' },
   { key: 'saved', label: 'Saved roles' },
+  { key: 'alerts', label: 'Job alerts' },
+  { key: 'talent', label: 'Talent community' },
   { key: 'notifications', label: 'Notifications' },
   { key: 'account', label: 'Account and privacy' },
 ];
@@ -42,8 +46,11 @@ export function CareersDashboard() {
   if (!account) {
     return (
       <CareersLayout active="me">
-        <SignInGate title="Sign in to see your applications" next={{ name: 'CareersDashboard', params: route.params?.tab ? { tab } : undefined }}
-          text="Your applications, saved roles and messages from the hiring team are in your careers account." />
+        <SignInGate title={tab === 'talent' ? 'Sign in to join the talent community' : tab === 'alerts' ? 'Sign in to see your job alerts' : 'Sign in to see your applications'}
+          next={{ name: 'CareersDashboard', params: route.params?.tab ? { tab } : undefined }}
+          text={tab === 'talent'
+            ? 'The talent community is part of your careers account: tell us the kind of work you would like, and a recruiter may contact you if a role fits.'
+            : 'Your applications, saved roles, job alerts and messages from the hiring team are in your careers account.'} />
       </CareersLayout>
     );
   }
@@ -71,8 +78,10 @@ export function CareersDashboard() {
       <UnderlineTabs options={options} value={tab} onChange={(k) => nav.setParams({ tab: k })} style={{ marginBottom: space.xl }} />
       {tab === 'applications' ? <ApplicationsTab />
         : tab === 'saved' ? <SavedTab />
-          : tab === 'notifications' ? <NotificationsTab res={notes} />
-            : <AccountTab />}
+          : tab === 'alerts' ? <AlertsTab />
+            : tab === 'talent' ? <TalentTab />
+              : tab === 'notifications' ? <NotificationsTab res={notes} />
+                : <AccountTab />}
     </CareersLayout>
   );
 }

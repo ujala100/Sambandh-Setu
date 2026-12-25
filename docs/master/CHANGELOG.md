@@ -2,6 +2,13 @@
 
 Newest first. Dates are IST. "Preview" means a protected Vercel preview; production is unchanged unless stated.
 
+## 25 Dec 2026
+- **Job alerts** (not yet released): "Get alerts for this search" on the careers jobs page saves the search; the careers account's Job alerts tab shows the roles published since the candidate last looked. Emails are off until switched on in hiring settings ("Email job alerts") and email delivery is set up; then at most one a day, each with a link that stops it without signing in.
+- **Talent community** (not yet released): candidates can say which departments, levels, work modes and countries interest them, for 12 months, and leave at any time. Recruiters, recruiting administrators and owners see them in the hiring console under Talent community; every view and CV link opened is logged.
+- Email copies of messages to candidates now link to the candidate's own application page (`/careers/me/applications/<id>`); the old address did not exist.
+- Candidate privacy notice version 2026-12-25.1: alerts, the talent community and the background step.
+- Released 9de3884 (setu-ddjquig8a): the application's Background step, careers pages without the API's content policy. Earlier today: ccc8551 (departments, the 25 named roles, pay only where approved), 3d3b078 (server-rendered careers pages and feeds), 3940ed8 (role taxonomy as templates). 25 roles open, 130 proposed drafts waiting for approval.
+
 ## 24 Dec 2026
 - **Production release.** www.sambandh.online now runs this code (deployment setu-866ei3mdz, commit 7e03e32) on its own Supabase database in Mumbai, with the API in Mumbai too. Careers, membership (checkout closed), authenticator app, Pen and the dating fixes are live. Members who joined on the Render API keep their accounts: they move at their first sign-in. Release check 33/33 before the domain moved; Render is still running.
 - Release preparation (5cd6366): members who joined while the API ran on Render keep their account. At their first sign-in here (or if they sign up again with the same email and password) the old API checks the password and their account, profile, settings and photo move under the same id; interest requests, connections, chats with both members' messages, and blocks follow once the other member has moved too. Database TLS comes from PGSSL_CA / PGSSL_REJECT_UNAUTHORIZED (a URL's sslmode no longer overrides it). Functions run in Mumbai (bom1), next to the new database. Production secrets and settings added in Vercel. Waiting for the owner to accept the Supabase terms so the database can be created. Preview setu-5w473ozht.

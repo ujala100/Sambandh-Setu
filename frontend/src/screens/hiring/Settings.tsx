@@ -9,12 +9,12 @@ import type { HiringSettings, MessageTemplate, StaffMe } from '../../careers/typ
 import { Banner, Button, ConsoleLayout, DataRow, EmptyState, ErrorState, Panel, Section, SkeletonList, TextField, careersStyles, fieldError } from '../../careers/ui';
 import { Badge, Columns, FormSheet, Inline, RowList, formError, holds, permissionName } from '../../careers/ui/admin-kit';
 
-type Form = { contactEmail: string; emailCandidates: boolean; closingSoonDays: string; retentionMonths: string; privacyResponseDays: string };
+type Form = { contactEmail: string; emailCandidates: boolean; alertEmails: boolean; closingSoonDays: string; retentionMonths: string; privacyResponseDays: string };
 type NumberField = 'closingSoonDays' | 'retentionMonths' | 'privacyResponseDays';
 
 /** The ranges common.js updateSettings accepts. */
 const RANGES: Record<NumberField, [number, number]> = { closingSoonDays: [1, 30], retentionMonths: [1, 60], privacyResponseDays: [1, 90] };
-const SETTING_FIELDS = ['contactEmail', 'emailCandidates', 'closingSoonDays', 'retentionMonths', 'privacyResponseDays'];
+const SETTING_FIELDS = ['contactEmail', 'emailCandidates', 'alertEmails', 'closingSoonDays', 'retentionMonths', 'privacyResponseDays'];
 const PLACEHOLDERS: { token: string; what: string }[] = [
   { token: '{{name}}', what: "the candidate's first name" },
   { token: '{{role}}', what: "the role's title" },
@@ -24,7 +24,7 @@ const PLACEHOLDERS: { token: string; what: string }[] = [
 const KEY_PATTERN = /^[a-z][a-z0-9_]{2,39}$/;
 
 const toForm = (s: HiringSettings): Form => ({
-  contactEmail: s.contactEmail || '', emailCandidates: !!s.emailCandidates, closingSoonDays: String(s.closingSoonDays),
+  contactEmail: s.contactEmail || '', emailCandidates: !!s.emailCandidates, alertEmails: !!s.alertEmails, closingSoonDays: String(s.closingSoonDays),
   retentionMonths: String(s.retentionMonths), privacyResponseDays: String(s.privacyResponseDays),
 });
 const same = (a: Form, b: Form) => JSON.stringify(a) === JSON.stringify(b);
@@ -93,7 +93,7 @@ function SettingsForm({ staff }: { staff: StaffMe }) {
     setError(null);
     try {
       const r = await Hiring.saveSettings({
-        contactEmail: email, emailCandidates: form.emailCandidates, closingSoonDays: Number(form.closingSoonDays),
+        contactEmail: email, emailCandidates: form.emailCandidates, alertEmails: form.alertEmails, closingSoonDays: Number(form.closingSoonDays),
         retentionMonths: Number(form.retentionMonths), privacyResponseDays: Number(form.privacyResponseDays),
       });
       view.setData(r);
@@ -127,15 +127,18 @@ function SettingsForm({ staff }: { staff: StaffMe }) {
 
       <Section title="Email to candidates">
         <Panel style={{ gap: space.sm }}>
-          <ToggleRow title="Email candidates a copy of each message" value={form.emailCandidates} onChange={set('emailCandidates')} disabled={!canEdit} last
+          <ToggleRow title="Email candidates a copy of each message" value={form.emailCandidates} onChange={set('emailCandidates')} disabled={!canEdit}
             description="Messages always appear in the candidate's careers account. When this is on, a copy is also emailed to candidates who have not turned email off. It is off by default." />
+          <ToggleRow title="Email job alerts" value={form.alertEmails} onChange={set('alertEmails')} disabled={!canEdit} last
+            description="Candidates who saved a job alert always see new matching roles in their careers account. When this is on, a daily run also emails them, at most once a day, if their address is confirmed and they have not turned email off. These emails stop short of the mailbox's daily reserve for sign-in codes. It is off by default." />
           {emailConfigured ? (
             <Text style={careersStyles.caption}>Email delivery is set up for this site.</Text>
           ) : (
-            <Banner tone={form.emailCandidates ? 'warning' : 'info'}
-              text="Email delivery is not set up for this site, so no copies are emailed, even with this on. Messages still appear in candidates' careers accounts." />
+            <Banner tone={form.emailCandidates || form.alertEmails ? 'warning' : 'info'}
+              text="Email delivery is not set up for this site, so nothing is emailed, even with these on. Messages and new roles still appear in candidates' careers accounts." />
           )}
           {err('emailCandidates') ? <Text style={styles.error}>{err('emailCandidates')}</Text> : null}
+          {err('alertEmails') ? <Text style={styles.error}>{err('alertEmails')}</Text> : null}
         </Panel>
       </Section>
 

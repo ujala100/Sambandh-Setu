@@ -961,9 +961,11 @@ const cardsFor = async (rows, settings, db = getDb()) => {
 const CARD_SELECT = `SELECT r.*, f.name AS family_name, t.name AS team_name, pr.name AS partner_name FROM job_roles r JOIN job_families f ON f.key = r.family_key
     LEFT JOIN job_teams t ON t.id = r.team_id LEFT JOIN hiring_partners pr ON pr.id = r.partner_id`;
 
-const searchPublic = async (query = {}) => {
-    await expireDue();
-    const p = pageOf(query, 20, 500);
+/**
+ * Conditions (on job_roles r) of the public search: listed now, plus the filters in `query` (q, family,
+ * team, level, type, mode, country, currency with payMin). Shared with job alerts (alerts.js).
+ */
+const publicConditions = (query = {}) => {
     const { where, params } = filterClauses(query);
     const all = [PUBLIC_WHERE, ...where];
     const args = [today(), ...params];
@@ -977,6 +979,13 @@ const searchPublic = async (query = {}) => {
         all.push("EXISTS (SELECT 1 FROM job_compensations c WHERE c.role_id = r.id AND c.is_public = 1 AND c.status = 'approved' AND c.currency = ? AND c.annual_max >= ?)");
         args.push(currency, payMin);
     }
+    return { all, args };
+};
+
+const searchPublic = async (query = {}) => {
+    await expireDue();
+    const p = pageOf(query, 20, 500);
+    const { all, args } = publicConditions(query);
     const first = String(query.q || "").toLowerCase().trim().slice(0, 100);
     const sort = ["newest", "closing"].includes(query.sort) ? query.sort : first ? "relevance" : "newest";
     const order = sort === "closing" ? "r.deadline, r.id" : "r.published_at DESC, r.id";
@@ -1099,7 +1108,7 @@ const sitemapRoles = () => getDb().prepare(`SELECT r.slug, r.updated_at FROM job
 module.exports = {
     LISTS, COLUMNS, TRANSITIONS, FIELD_LABELS, PAY_LATER, cleanRole, cleanPay, insertRole, findRole, related, readiness, findDuplicates, editLevel,
     createRole, duplicateRole, updateRole, deleteDraft, savePay, approvePay, saveStages, saveQuestions, saveCriteria, saveTeam, saveTranslation,
-    transition, allowedActions, expireDue, getRole, listRoles, searchPublic, publicOverview, publicRole, publicBySlug, publicDetail, previewRole, sitemapRoles,
+    transition, allowedActions, expireDue, getRole, listRoles, searchPublic, publicConditions, publicOverview, publicRole, publicBySlug, publicDetail, previewRole, sitemapRoles,
     clearPublicCache, viewStage, viewQuestion, viewCriterion, viewPay, cardsFor, CARD_SELECT, PUBLIC_WHERE, nameMap,
     // Shared with bulk import, export and status changes (services/hiring/imports.js).
     ownership, checkTransition, applyTransition, listFilters, statusFilter, ROLE_SORTS

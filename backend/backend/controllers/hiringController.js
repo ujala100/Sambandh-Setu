@@ -18,6 +18,7 @@ const Messages = require("../services/hiring/messages");
 const Privacy = require("../services/hiring/privacy");
 const Staff = require("../services/hiring/staff");
 const Imports = require("../services/hiring/imports");
+const Talent = require("../services/hiring/talent");
 const { listNotifications, markNotificationsRead, audit } = require("../services/hiring/common");
 
 const ok = H.ok;
@@ -189,6 +190,12 @@ const liftRestriction = async (req, res) => ok(res, await Privacy.liftRestrictio
 const retentionDue = async (req, res) => ok(res, await Privacy.retentionDue(req.actor));
 const runRetention = async (req, res) => ok(res, await Privacy.runRetention(req.actor));
 
+// ---------------- Talent community ----------------
+
+/** query: family, level, mode, country, q, page. Logged. */
+const listTalent = async (req, res) => ok(res, await Talent.listForStaff(req.actor, plainQuery(req.query)));
+const talentCvLink = async (req, res) => ok(res, await Talent.cvLinkFor(req.actor, req.params.candidateId));
+
 // ---------------- Saved views, audit, settings ----------------
 
 const listViews = async (req, res) => ok(res, await Staff.listViews(req.actor, typeof req.query.screen === "string" ? req.query.screen : ""));
@@ -217,6 +224,6 @@ module.exports = {
     listMembers, inviteMember, resendInvite, updateMember, removeMember,
     listPartners, getPartner, createPartner, updatePartner, setPartnerStatus,
     listReports, resolveReport,
-    listPrivacyRequests, getPrivacyRequest, resolvePrivacyRequest, liftRestriction, retentionDue, runRetention,
+    listPrivacyRequests, getPrivacyRequest, resolvePrivacyRequest, liftRestriction, retentionDue, runRetention, listTalent, talentCvLink,
     listViews, saveView, deleteView, listAudit, exportAudit, getSettings, saveSettings
 };

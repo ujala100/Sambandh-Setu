@@ -180,6 +180,31 @@ Downloads use `/api/careers/files/:id?for=…&by=…&exp=…&sig=…`, an HMAC l
 
 This is not an antivirus. Set `FILE_SCAN_URL` to add one: the server POSTs the raw file and expects `{"clean": true}`. While a scanner is configured but not answering, uploads are refused. Without a scanner, staff see that a file was not scanned.
 
+## Job alerts and the talent community
+
+**Job alerts** (`/careers/me/alerts`). "Get alerts for this search" on the jobs page saves the current search: the same filters as the public search, without the sort order or page. A visitor who is signed out is asked to sign in, then comes back to the same search.
+
+- A candidate can keep up to 10 alerts. Saving a search they already have keeps the one alert.
+- In the careers account each alert shows how many open roles were published since the candidate last looked, with the newest five. Opening them marks the alert as seen.
+- Changing an alert's search starts the count again from that moment.
+
+**Alert emails** are off until someone switches on "Email job alerts" in hiring settings (`alertEmails`). After that, the `job-alerts` job sends each candidate at most one email a day, covering all their alerts. It sends only when all of these hold:
+
+- email delivery is set up, and the careers feature is not paused;
+- the candidate's address is confirmed, they have not turned email off, the use of their data is not restricted, and they signed in within the last 12 months;
+- the alert has email on, and new roles match it.
+
+Through the platform mailbox, alert emails count as team mail, so they never use the last `MAIL_SYSTEM_RESERVE` messages of the day that are kept for sign-in codes. A run stops after 20 seconds, after `JOB_ALERT_EMAILS_PER_RUN` emails (default 100), or when the mailbox has no room left; the rest go in the next run. Every email has a link for each alert that stops its emails without signing in. Opening the link changes nothing, because mail scanners open links: the page asks the person to confirm.
+
+**The talent community** (`/careers/me/talent`). Someone who would like to hear about future roles chooses at least one department, and can add levels, work modes, countries, a note of up to 500 characters and a CV link. Joining needs consent to the current privacy notice, which is stored with its version, as for an application.
+
+- Membership lasts 12 months from joining or the last change, then retention removes it. The candidate can leave at any time.
+- Recruiters, recruiting administrators and owners see the members in the console under Talent community. They can filter by department, level, work mode, country or words in the note, and the list is in the order people joined. Hiring partners, hiring managers, interviewers and auditors cannot see it.
+- Every list view and every CV link opened is written to the audit log.
+- Nothing ranks or contacts members automatically. A recruiter decides whom to contact about a role.
+
+Alerts and talent details are in the candidate's data copy, and erasing the candidate removes both.
+
 ## Privacy and retention
 
 **Candidate requests** (`/careers/me/privacy-requests`):
@@ -238,6 +263,7 @@ The retention period needs legal review for each country (see `docs/LEGAL_REVIEW
 | `roles-expire` | Closes open roles past their deadline | `/api/cron/roles-expire`, 03:00 daily | Every 5 minutes (`server.js` → `jobs.js`) |
 | `hiring-retention` | Runs retention | `/api/cron/hiring-retention`, 03:30 daily | Every 24 hours |
 | `member-retention` | The dating retention rules (`services/retention.js`) | `/api/cron/member-retention`, 04:00 daily | Its own timer |
+| `job-alerts` | Emails candidates the new roles that match their job alerts, when `alertEmails` is on | `/api/cron/job-alerts`, 04:30 daily | Every 24 hours |
 
 The cron routes need `Authorization: Bearer <CRON_SECRET>`:
 
@@ -252,9 +278,11 @@ The cron routes need `Authorization: Bearer <CRON_SECRET>`:
 - public listings;
 - the sitemap;
 - saved roles;
-- starting, editing and submitting applications.
+- starting, editing and submitting applications;
+- listing and saving job alerts, and their emails;
+- joining the talent community.
 
-These keep working: sign-in, following and withdrawing applications, messages, interview replies, the privacy notice and privacy rights, invitations, and the whole hiring console.
+These keep working: sign-in, following and withdrawing applications, messages, interview replies, renaming and deleting alerts and turning their emails off (in the account or from the link in an email), seeing and leaving the talent community, the privacy notice and privacy rights, invitations, and the whole hiring console.
 
 ## Environment variables
 
@@ -269,6 +297,8 @@ These keep working: sign-in, following and withdrawing applications, messages, i
 | `RATE_LIMIT_CAREERS_AUTH_IP_MAX` | optional | Careers sign-in attempts per IP address per 15 minutes. The default is `RATE_LIMIT_AUTH_IP_MAX`, then 30. |
 | `RATE_LIMIT_CAREERS_AUTH_EMAIL_MAX` | optional | Attempts per email address per 15 minutes (default 20). |
 | `RATE_LIMIT_CAREERS_REPORT_MAX` | optional | Listing reports per IP address per hour (default 10). |
+| `RATE_LIMIT_CAREERS_STOP_MAX` | optional | Uses of job alert stop links per IP address per hour (default 30). |
+| `JOB_ALERT_EMAILS_PER_RUN` | optional | The most job alert emails one run of `job-alerts` sends (default 100). |
 
 ## Data model
 
@@ -288,7 +318,8 @@ The tables are created by `backend/backend/db/careersSchema.js`, which the serve
 | `job_role_team` | Each role's hiring team and their duties |
 | `job_role_translations` | Listing translations |
 | `role_imports` | CSV imports: preview rows, status, who applied or rolled them back |
-| `candidates` | A candidate profile per careers account (restriction, erasure) |
+| `candidates` | A candidate profile per careers account (restriction, erasure, talent community interests and dates) |
+| `job_alerts` | Saved searches: filters, email on or off, when the candidate last looked and when an email last went out |
 | `saved_roles` | Roles a candidate saved |
 | `applications` | Applications: contact copy, stage, status, decision, retention date |
 | `application_answers` | Answers to role questions |
@@ -319,6 +350,7 @@ Run from `backend/backend`. Each file starts its own server on an in-memory SQLi
 | `test/careers-candidate.test.js` | Accounts, applying, files and signed links, messages, saved roles, the data export, deletion, the feature flag |
 | `test/careers-pipeline.test.js` | Stages, interviews, scorecards, decisions, messages, assignment, reopening, the dashboard |
 | `test/careers-data.test.js` | CSV import, rollback, exports, bulk tokens, staff privacy handling, restriction, retention, cron |
+| `test/careers-alerts.test.js` | Job alerts, their daily email and stop link, the talent community and who sees it, both in the data copy, erasure and retention |
 | `test/careers-support.js` | Shared setup (not a test file) |
 
 ```sh
@@ -369,6 +401,8 @@ Routes under `/api/careers/me` need a careers session; the router adds it for ev
 | GET | `/api/careers/invitations/:token` | – | invitation |
 | POST | `/api/careers/invitations/:token/accept` | requireAccount | acceptInvitation |
 | GET | `/api/careers/files/:id` | – | file |
+| GET | `/api/careers/alerts/:id/stop` | – | alertStopInfo |
+| POST | `/api/careers/alerts/:id/stop` | stopLimit | alertStop |
 | GET | `/api/careers/me` | – | getMe |
 | PATCH | `/api/careers/me` | – | updateMe |
 | GET | `/api/careers/me/applications` | – | myApplications |
@@ -387,6 +421,14 @@ Routes under `/api/careers/me` need a careers session; the router adds it for ev
 | GET | `/api/careers/me/saved-roles` | paused | listSaved |
 | POST | `/api/careers/me/saved-roles` | paused | saveRole |
 | DELETE | `/api/careers/me/saved-roles/:roleId` | – | unsaveRole |
+| GET | `/api/careers/me/alerts` | paused | listAlerts |
+| POST | `/api/careers/me/alerts` | paused | createAlert |
+| PATCH | `/api/careers/me/alerts/:id` | – | updateAlert |
+| POST | `/api/careers/me/alerts/:id/seen` | paused | alertSeen |
+| DELETE | `/api/careers/me/alerts/:id` | – | deleteAlert |
+| GET | `/api/careers/me/talent` | – | talent |
+| PUT | `/api/careers/me/talent` | paused | joinTalent |
+| DELETE | `/api/careers/me/talent` | – | leaveTalent |
 | GET | `/api/careers/me/notifications` | – | notifications |
 | POST | `/api/careers/me/notifications/read` | – | readNotifications |
 | GET | `/api/careers/me/export` | – | exportData |
@@ -473,6 +515,8 @@ Routes under `/api/careers/me` need a careers session; the router adds it for ev
 | POST | `/api/hiring/privacy/candidates/:candidateId/lift-restriction` | privacy.manage | liftRestriction |
 | GET | `/api/hiring/privacy/retention` | privacy.manage | retentionDue |
 | POST | `/api/hiring/privacy/retention/run` | privacy.manage | runRetention |
+| GET | `/api/hiring/talent` | applications.manage | listTalent |
+| GET | `/api/hiring/talent/:candidateId/cv-link` | applications.manage | talentCvLink |
 | GET | `/api/hiring/views` | staff | listViews |
 | POST | `/api/hiring/views` | staff | saveView |
 | DELETE | `/api/hiring/views/:id` | staff | deleteView |

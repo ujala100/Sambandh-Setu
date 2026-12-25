@@ -11,8 +11,9 @@
  * Erasure removes a person's data for good and keeps a record without it: ids, references, the
  * role, dates, stages, source and decision code stay, so hiring statistics and the audit log stay
  * true. Retention erases closed applications once `retain_until` has passed, and drafts nobody has
- * changed for DRAFT_DAYS days. A candidate who restricted the use of their data, or who is waiting
- * for a full copy of it, is held back from retention.
+ * changed for DRAFT_DAYS days, and removes talent community membership that ran out (talent.js).
+ * A candidate who restricted the use of their data, or who is waiting for a full copy of it, is held
+ * back from the erasure of applications.
  *
  * The retention period, the response time and what a full copy must contain still need review by
  * a qualified person for each country (docs/CAREERS.md).
@@ -24,6 +25,8 @@ const C = require("./catalog");
 const Roles = require("./roles");
 const Apps = require("./applications");
 const Notice = require("./privacyNotice");
+const Alerts = require("./alerts");
+const Talent = require("./talent");
 const { HIRING_ROLE_DEFS, need, candidateOf, accountById } = require("./access");
 const {
     audit, asCandidate, notify, notifyStaff, staffWithRole, code, getSettings, today, addDays, addMonths, likeEscape, marks, count, pageOf, paged, cleanLinks, phone, cvLink
@@ -77,11 +80,14 @@ const ACTIVITY = {
     "interview.conflict": "Interviewer declared a conflict of interest", "scorecard.submit": "Scorecard submitted", "message.send": "Message sent",
     "candidate.export": "Copy of careers data downloaded", "candidate.staff_export": "Full copy prepared", "privacy_request.create": "Privacy request received",
     "privacy_request.view": "Privacy request opened", "privacy_request.complete": "Privacy request completed", "privacy_request.decline": "Privacy request declined",
-    "candidate.restrict": "Use of data restricted", "candidate.restriction_lift": "Restriction lifted", "candidate.correct": "Data corrected"
+    "candidate.restrict": "Use of data restricted", "candidate.restriction_lift": "Restriction lifted", "candidate.correct": "Data corrected",
+    "talent.join": "Joined the talent community", "talent.update": "Talent community interests changed or renewed", "talent.leave": "Left the talent community",
+    "talent.cv_link": "CV link opened by the hiring team from the talent community"
 };
+const CONSENT_NAMES = { application_privacy_notice: "Privacy notice for applicants", talent_community: "Talent community, under the privacy notice for applicants" };
 
 const ABOUT_CANDIDATE = [
-    "This is a copy of the data in your Sambandh Setu careers account: your account and profile, saved roles, your applications with your answers, messages and interviews, the consents you gave, your privacy requests and your notifications.",
+    "This is a copy of the data in your Sambandh Setu careers account: your account and profile, saved roles, job alerts, your talent community details, your applications with your answers, messages and interviews, the consents you gave, your privacy requests and your notifications.",
     "Files you uploaded are listed by name and size, not included. You can download each one from its application while the application is kept.",
     "It does not include the hiring team's internal notes, scorecards or decision notes. To get those, ask for a full copy in the privacy section of your careers account."
 ];
@@ -213,9 +219,11 @@ const collect = async (candidate, account, { staff = false } = {}) => {
             restricted: Boolean(candidate.restricted_at), restrictedAt: candidate.restricted_at, erasedAt: candidate.erased_at
         },
         savedRoles: saved.map((s) => ({ ref: s.ref, title: s.title, savedAt: s.created_at })),
+        jobAlerts: await Alerts.exportFor(candidate.id),
+        talentCommunity: Talent.exportFor(candidate),
         applications: apps.map(application),
         consents: consents.map((c) => ({
-            what: c.kind === "application_privacy_notice" ? "Privacy notice for applicants" : c.kind, noticeVersion: c.version, given: Boolean(c.granted),
+            what: CONSENT_NAMES[c.kind] || c.kind, noticeVersion: c.version, given: Boolean(c.granted),
             application: refOf[c.application_id] || "", at: c.created_at
         })),
         privacyRequests: requests.map((p) => ({
@@ -689,6 +697,7 @@ const eraseCandidate = async (candidateId, { actor = "system", reason = "request
         for (const a of apps) if ((await eraseApplication(a.id, { actor, reason: why }, tx)).erased) erased += 1;
         const now = nowIso();
         await tx.prepare("DELETE FROM saved_roles WHERE candidate_id = ?").run(cid);
+        await tx.prepare("DELETE FROM job_alerts WHERE candidate_id = ?").run(cid);
         await tx.prepare("DELETE FROM hiring_notifications WHERE audience = 'candidate' AND recipient_id = ?").run(cid);
         await tx.prepare("DELETE FROM candidate_documents WHERE candidate_id = ?").run(cid);
         // A listing report keeps what it says about the listing, not how to reach the person who sent it.
@@ -697,7 +706,7 @@ const eraseCandidate = async (candidateId, { actor = "system", reason = "request
             await tx.prepare(`UPDATE listing_reports SET reporter_email = '' WHERE reporter_email <> '' AND (${by.join(" OR ")})`).run(...emails, ...(account ? [`account:${account.id}`] : []));
         }
         await tx.prepare(`UPDATE candidates SET account_id = NULL, full_name = '', email = '', phone = '', country = '', timezone = '', links = '[]', cv_link = '', comm_prefs = '{}',
-            restricted_at = NULL, erased_at = COALESCE(erased_at, ?), updated_at = ? WHERE id = ?`).run(now, now, cid);
+            talent_interests = '{}', talent_joined_at = NULL, talent_until = NULL, restricted_at = NULL, erased_at = COALESCE(erased_at, ?), updated_at = ? WHERE id = ?`).run(now, now, cid);
         const open = await tx.prepare("SELECT id, ref, kind FROM privacy_requests WHERE candidate_id = ? AND status = 'received'").all(cid);
         for (const p of open) {
             await tx.prepare("UPDATE privacy_requests SET status = 'completed', handled_by = ?, completed_at = ? WHERE id = ? AND status = 'received'").run(isStaffActor(actor) ? actor.id : null, now, p.id);
@@ -787,7 +796,9 @@ const runRetention = async (actor = "system") => {
         }
     }
     const held = await count(`SELECT COUNT(*) AS n FROM applications a WHERE ((${a.closed.sql}) OR (${a.drafts.sql})) AND ${a.hold}`, ...a.closed.params, ...a.drafts.params);
-    if (actor !== "system" || result.applications || result.drafts || result.failed) {
+    // Talent community membership ends TALENT_MONTHS after joining or the last renewal.
+    result.talent = await Talent.expire();
+    if (actor !== "system" || result.applications || result.drafts || result.failed || result.talent) {
         await audit(actor, "retention.run", { type: "retention", id: "applications", detail: { ...result, held } });
     }
     return { ...result, held, more };

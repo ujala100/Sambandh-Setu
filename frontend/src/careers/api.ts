@@ -308,6 +308,21 @@ export const Careers = {
   unsaveRole: (roleId: string) => c.del<{ items: T.SavedRole[]; hidden: number }>(`/me/saved-roles/${id(roleId)}`),
   notifications: () => c.get<{ items: T.Notification[]; unread: number }>('/me/notifications'),
   readNotifications: () => c.post<{ read: boolean }>('/me/notifications/read'),
+
+  alerts: () => c.get<T.JobAlerts>('/me/alerts'),
+  /** The same search twice is not saved twice: the answer then carries `existing`. */
+  createAlert: (body: { filters: T.AlertFilters; name?: string; email?: boolean }) => c.post<T.JobAlerts>('/me/alerts', body),
+  updateAlert: (alertId: string, body: { name?: string; email?: boolean; filters?: T.AlertFilters }) => c.patch<T.JobAlerts>(`/me/alerts/${id(alertId)}`, body),
+  alertSeen: (alertId: string) => c.post<T.JobAlerts>(`/me/alerts/${id(alertId)}/seen`),
+  deleteAlert: (alertId: string) => c.del<T.JobAlerts>(`/me/alerts/${id(alertId)}`),
+  /** The link in an alert email (no sign-in): GET says which alert, POST stops its emails. */
+  alertStopInfo: (alertId: string, token: string) => c.get<{ name: string; email: boolean }>(`/alerts/${id(alertId)}/stop${qs({ t: token })}`),
+  alertStop: (alertId: string, token: string) => c.post<{ name: string; email: boolean; stopped: boolean }>(`/alerts/${id(alertId)}/stop`, { token }),
+
+  talent: () => c.get<T.TalentMine>('/me/talent'),
+  joinTalent: (body: { families: string[]; levels?: string[]; modes?: string[]; countries?: string[]; note?: string; cvLink?: string; consent: boolean; noticeVersion: string }) =>
+    careersRequest<T.TalentMine>('PUT', '/me/talent', body),
+  leaveTalent: () => c.del<T.TalentMine>('/me/talent'),
   /** Web: downloads the JSON file. */
   exportData: () => downloadFile('careers', 'GET', '/me/export', undefined, 'sambandh-setu-careers-data.json'),
   privacyRequests: () => c.get<T.MyPrivacyRequests>('/me/privacy-requests'),
@@ -433,6 +448,9 @@ export const Hiring = {
   audit: (query: Query = {}) => h.get<T.Paged<T.AuditEntry>>(`/audit${qs(query)}`),
   /** { purpose, ...filters }. The export itself is logged. */
   exportAudit: (body: Body) => downloadFile('hiring', 'POST', '/audit/export', body, 'audit.csv'),
+  /** The talent community (owners, recruiting administrators and recruiters). Every view is logged. */
+  talent: (query: Query = {}) => h.get<T.Paged<T.StaffTalent>>(`/talent${qs(query)}`),
+  talentCvLink: (candidateId: string) => h.get<{ url: string; service: string }>(`/talent/${id(candidateId)}/cv-link`),
   settings: () => h.get<T.SettingsView>('/settings'),
   saveSettings: (body: Partial<T.HiringSettings>) => h.put<T.SettingsView>('/settings', body),
 };

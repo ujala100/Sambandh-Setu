@@ -32,6 +32,8 @@ const Documents = require("../services/hiring/documents");
 const Privacy = require("../services/hiring/privacy");
 const Staff = require("../services/hiring/staff");
 const Notice = require("../services/hiring/privacyNotice");
+const Alerts = require("../services/hiring/alerts");
+const Talent = require("../services/hiring/talent");
 const { getSettings, listNotifications, markNotificationsRead, audit, asCandidate, phone, cleanLinks, marks } = require("../services/hiring/common");
 
 const PUBLIC_PAGE_SIZE = 50;
@@ -339,6 +341,25 @@ const unsaveRole = async (req, res) => {
     H.ok(res, await savedList(req.candidate));
 };
 
+// ---------------- Job alerts and the talent community ----------------
+
+const listAlerts = async (req, res) => H.ok(res, await Alerts.list(req.candidate, req.account));
+/** body: { filters, name?, email? }. 201 for a new alert; 200 with `existing` when the same search is already saved. */
+const createAlert = async (req, res) => {
+    const result = await Alerts.create(req.candidate, req.account, req.body || {});
+    H.ok(res, result, result.existing ? 200 : 201);
+};
+const updateAlert = async (req, res) => H.ok(res, await Alerts.update(req.candidate, req.account, req.params.id, req.body || {}));
+const alertSeen = async (req, res) => H.ok(res, await Alerts.markSeen(req.candidate, req.account, req.params.id));
+const deleteAlert = async (req, res) => H.ok(res, await Alerts.remove(req.candidate, req.account, req.params.id));
+/** The link in an alert email: GET says which alert it is about, POST stops its emails. No sign-in. */
+const alertStopInfo = async (req, res) => H.ok(res, await Alerts.stopInfo(req.params.id, req.query.t));
+const alertStop = async (req, res) => H.ok(res, await Alerts.stopEmails(req.params.id, req.body?.token));
+
+const talent = async (req, res) => H.ok(res, Talent.mine(req.candidate));
+const joinTalent = async (req, res) => H.ok(res, await Talent.join(req.candidate, req.body || {}));
+const leaveTalent = async (req, res) => H.ok(res, await Talent.leave(req.candidate));
+
 // ---------------- Notifications and privacy ----------------
 
 const notifications = async (req, res) => H.ok(res, await listNotifications("candidate", req.candidate.id));
@@ -370,6 +391,7 @@ module.exports = {
     register, login, requestCode, signInWithCode, verifyEmail, forgotPassword, resetPassword, logout,
     getMe, updateMe, myApplications, startApplication, getApplication, saveApplication, deleteApplication,
     addDocument, removeDocument, documentLink, submit, withdraw, reply, markMessagesRead, respondInterview,
-    listSaved, saveRole, unsaveRole, notifications, readNotifications, exportData, privacyRequests, createPrivacyRequest,
+    listSaved, saveRole, unsaveRole, listAlerts, createAlert, updateAlert, alertSeen, deleteAlert, alertStopInfo, alertStop, talent, joinTalent, leaveTalent,
+    notifications, readNotifications, exportData, privacyRequests, createPrivacyRequest,
     invitation, acceptInvitation, file
 };

@@ -41,6 +41,8 @@ const job = (name) => a(async (req, res) => {
 
 router.get("/roles-expire", job("roles-expire"));
 router.get("/hiring-retention", job("hiring-retention"));
+// Job alert emails: sends nothing unless alert emails are switched on in hiring settings (services/hiring/alerts.js).
+router.get("/job-alerts", job("job-alerts"));
 // Member retention rules: Setu Guide history, verification photos and the apps' error reports older
 // than 30 days (services/retention.js; result.clientErrors is the number of reports removed).
 router.get("/member-retention", a(async (req, res) => {

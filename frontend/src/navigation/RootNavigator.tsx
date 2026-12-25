@@ -59,6 +59,8 @@ import { CareersForgot, CareersJoin, CareersSignIn, CareersVerify } from '../scr
 import { CareersDashboard } from '../screens/careers/Dashboard';
 import { CareersApplication } from '../screens/careers/Application';
 import { CareersInvite } from '../screens/careers/Invite';
+import { CareersAlertStop } from '../screens/careers/AlertStop';
+import { ConsoleTalent } from '../screens/hiring/Talent';
 import { ConsoleHome } from '../screens/hiring/Home';
 import { ConsoleRoles } from '../screens/hiring/Roles';
 import { ConsoleRole } from '../screens/hiring/RoleEditor';
@@ -113,6 +115,7 @@ const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path
   { name: 'CareersApplication', component: CareersApplication, path: 'careers/me/applications/:id', title: 'Your application · Careers · Sambandh Setu' },
   { name: 'CareersDashboard', component: CareersDashboard, path: 'careers/me/:tab?', title: 'Your applications · Careers · Sambandh Setu' },
   { name: 'CareersInvite', component: CareersInvite, path: 'careers/invite/:token', title: 'Hiring team invitation · Sambandh Setu' },
+  { name: 'CareersAlertStop', component: CareersAlertStop, path: 'careers/alerts/:id/stop', title: 'Stop job alert emails · Careers · Sambandh Setu' },
   { name: 'ConsoleHome', component: ConsoleHome, path: 'careers/console', title: 'Hiring console · Sambandh Setu' },
   { name: 'ConsoleRoles', component: ConsoleRoles, path: 'careers/console/roles', title: 'Roles · Hiring console' },
   { name: 'ConsoleRole', component: ConsoleRole, path: 'careers/console/roles/:id/:section?', title: 'Role · Hiring console' },
@@ -125,6 +128,7 @@ const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path
   { name: 'ConsolePartners', component: ConsolePartners, path: 'careers/console/partners', title: 'Partners · Hiring console' },
   { name: 'ConsoleReports', component: ConsoleReports, path: 'careers/console/reports', title: 'Listing reports · Hiring console' },
   { name: 'ConsolePrivacy', component: ConsolePrivacy, path: 'careers/console/privacy', title: 'Privacy · Hiring console' },
+  { name: 'ConsoleTalent', component: ConsoleTalent, path: 'careers/console/talent', title: 'Talent community · Hiring console' },
   { name: 'ConsoleAudit', component: ConsoleAudit, path: 'careers/console/audit', title: 'Audit log · Hiring console' },
   { name: 'ConsoleSettings', component: ConsoleSettings, path: 'careers/console/settings', title: 'Settings · Hiring console' },
 ];

@@ -129,8 +129,9 @@ export function countryName(code: string, countries?: Country[] | null) {
 // ---------------- Fields ----------------
 
 /** Country picker with a search box (the list has about 250 entries). Worldwide is not offered. */
-export function CountryField({ label = 'Country', value, onChange, countries, required, optional, error, helper }: {
+export function CountryField({ label = 'Country', value, onChange, countries, required, optional, error, helper, placeholder = 'Choose your country' }: {
   label?: string; value: string; onChange: (code: string) => void; countries?: Country[] | null; required?: boolean; optional?: boolean; error?: string | null; helper?: string;
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -149,7 +150,7 @@ export function CountryField({ label = 'Country', value, onChange, countries, re
         accessibilityLabel={`${label}: ${current || 'not chosen'}. ${unavailable ? 'The list of countries is not available right now.' : 'Change'}`}
         style={({ hovered }: any) => [styles.box, hovered && !unavailable && { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }, !!error && { borderColor: colors.danger }]}>
         <Ionicons name="earth-outline" size={18} color={colors.faint} style={{ marginRight: 10 }} />
-        <Text style={[styles.value, !current && { color: colors.faint }]} numberOfLines={1}>{current || (unavailable ? 'Loading countries…' : 'Choose your country')}</Text>
+        <Text style={[styles.value, !current && { color: colors.faint }]} numberOfLines={1}>{current || (unavailable ? 'Loading countries…' : placeholder)}</Text>
         <Ionicons name="chevron-down" size={18} color={colors.muted} />
       </Pressable>
       {error ? (
