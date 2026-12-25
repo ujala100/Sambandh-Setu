@@ -21,7 +21,10 @@ export type Article = {
   related?: string[];
 };
 
-/** The date of the current Terms of Service and Privacy Policy (backend services/consents.js versions). */
+/**
+ * The date most help pages last changed. The Terms of Service and Privacy Policy carry their own dates,
+ * which match the backend's consent versions (services/consents.js TERMS_VERSION, PRIVACY_POLICY_VERSION).
+ */
 const UPDATED = '2026-12-22';
 
 const ARTICLE_LIST = {
@@ -220,7 +223,7 @@ const ARTICLE_LIST = {
   'privacy-policy': {
     title: 'Privacy Policy',
     subtitle: 'What we collect, why, who can see it and the choices you have.',
-    icon: 'document-text-outline', tint: 'slate', updated: '2026-12-25',
+    icon: 'document-text-outline', tint: 'slate', updated: '2026-12-26',
     sections: [
       { body: 'This policy explains how Sambandh handles your information on the website and in the Android and iOS apps.' },
       { heading: 'What we collect', bullets: [
@@ -229,6 +232,7 @@ const ARTICLE_LIST = {
         'What you do in the service: interest requests, connections, journey progress, Reflect answers, chats, saved and skipped profiles, and which profiles you view, save or skip in Discover.',
         'Reports, support requests and requests for review that you send us.',
         'Verification documents, if you choose to submit them, and the domain and a masked copy of a work email address you confirm.',
+        'Membership payments: the duration, amount and status of each payment and the payment provider\'s reference for it. Card, UPI and bank details are entered with Razorpay, our payment provider, and never reach Sambandh.',
         'Setu Guide conversations, if you keep history on.',
         'Records of what you agreed to and when: these terms and this policy at sign-up, and later choices such as Family Access sharing, verification review and what Setu Guide may use.',
         'Technical information needed to run the service, such as when you were last active and the sign-ins on your account.',
@@ -248,7 +252,7 @@ const ARTICLE_LIST = {
         'Your connections: your messages to them and the Reflect answers you choose to share.',
         'Family members you invite: only what you choose to share with them. Anyone who has an invitation link can see what you shared through it, so send it only to that person.',
         'Our team: what each person\'s role needs, for example verification documents or reported content. Opening verification documents and report screenshots is recorded.',
-        'Service providers we use to host Sambandh, send emails and run the AI model behind Setu Guide.',
+        'Service providers we use to host Sambandh, send emails and run the AI model behind Setu Guide, and Razorpay, which handles membership payments.',
         'We don\'t sell your data and we don\'t show ads.',
       ] },
       { heading: 'How long we keep it', bullets: [
@@ -257,7 +261,7 @@ const ARTICLE_LIST = {
         'Verification document photos are deleted once a decision is made, and at the latest 30 days after upload. See About verification for what is kept.',
         'You can delete Setu Guide history, photos and verification requests that are not yet verified at any time.',
         'One-time codes expire after 10 minutes.',
-        'When you delete your account, your information is deleted from the service. Reports other members made about you are kept but no longer linked to your account, and our team\'s record of the actions it took is kept.',
+        'When you delete your account, your information is deleted from the service. Reports other members made about you are kept but no longer linked to your account, and our team\'s record of the actions it took is kept. Records of membership payments are kept but no longer linked to your account.',
       ] },
       { heading: 'Your choices', bullets: [
         'Choose who sees your profile and what they see in Settings > Privacy & Visibility.',
@@ -278,7 +282,7 @@ const ARTICLE_LIST = {
   terms: {
     title: 'Terms of Service',
     subtitle: 'The rules for using Sambandh.',
-    icon: 'document-text-outline', tint: 'slate', updated: UPDATED,
+    icon: 'document-text-outline', tint: 'slate', updated: '2026-12-26',
     sections: [
       { body: 'These terms apply when you use Sambandh on the website or in the Android and iOS apps. By creating an account you agree to them and to the Privacy Policy.' },
       { heading: 'Who can use Sambandh', bullets: ['You must be 18 or older.', 'Use your real identity and keep only one account.', 'Sambandh is for people looking for a serious relationship. Don\'t use it for business, advertising or selling.'] },
@@ -286,6 +290,14 @@ const ARTICLE_LIST = {
       { heading: 'What you share', bullets: ['You are responsible for what you post and send. Only share information and photos you have the right to share.', 'We show your profile to other members only as your privacy settings allow.', 'Follow the Community Guidelines in everything you share.'] },
       { heading: 'What is not allowed', bullets: ['Asking anyone for money, gifts, investments or financial details.', 'Harassment, threats, hate or discrimination.', 'Sexual content involving anyone under 18.', 'Fake profiles, impersonation, spam or advertising.', 'Collecting other members\' information, or trying to get around blocks, limits or security features.'] },
       { heading: 'How we enforce these terms', bullets: ['We may warn you, remove content, or suspend or close your account if you break these terms or the Community Guidelines.', 'A person on our team makes these decisions. We tell you which guideline was broken, and you can ask us to review the decision.', 'A suspended account can\'t be used while the suspension lasts.'] },
+      { heading: 'Membership and payments', bullets: [
+        'Your first month is free. For new members it starts when they join; for members who joined before membership payments opened, it starts the first time they use Sambandh after that.',
+        'After the free month, discovering people, sending interest and sending messages need a membership. Safety tools, reporting, blocking, privacy settings, your account, reading your chats, answering interest and the journey with your connections stay free.',
+        'There is one membership, the same for everyone. You choose how long it lasts (24 hours, 7 days, 1 month or 3 months) and see your price in Swiss francs before you pay. Completed verification steps lower the price; nothing else changes it.',
+        'Payments are handled by Razorpay. Sambandh never sees your card details. Your bank may add a currency conversion fee, and your statement may show the name of the Razorpay account that collects payments for Sambandh.',
+        'A membership is one payment for the time shown. Nothing renews by itself. A membership bought before the current one ends starts when the current one ends.',
+        'Refunds: a double charge, or a payment whose membership did not start, is refunded in full. Any other refund request is reviewed by a person on our team. A refund ends the membership it paid for. Ask from Settings > Help & Support.',
+      ] },
       { heading: 'Setu Guide', body: 'Setu Guide is an AI assistant. Its suggestions can be wrong or incomplete. It is not professional, legal, medical or psychological advice, and it does not make decisions for you.' },
       { heading: 'Family Access', body: 'If you invite family members, you choose what they can see and you can change or remove their access at any time. Anyone who has an invitation link can see what you shared through it.' },
       { heading: 'Ending your account', body: 'You can deactivate your account (logging in again reactivates it) or delete it permanently at any time. See Deleting your account.' },

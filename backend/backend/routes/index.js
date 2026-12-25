@@ -10,6 +10,7 @@ const { requireMember } = require("../middleware/requireMember");
 const { otpIpRateLimiter, otpEmailRateLimiter, authIpLimiter, createUserRateLimiter } = require("../middleware/rateLimit");
 const RateLimit = require("../middleware/rateLimit");
 const { maintenanceGuard } = require("../middleware/maintenance");
+const { membershipGate } = require("../middleware/membershipGate");
 const { requireFeature: feature, evaluate } = require("../services/features");
 const realtime = require("../services/realtime");
 const { asyncHandler: a, ok } = require("../utils/helpers");
@@ -214,7 +215,8 @@ router.delete("/me", a(me.deleteAccount));
 
 router.get("/home", a(home.getHome));
 
-router.get("/discover", feature("discover"), a(people.discover));
+// After the free first month: discovering people, sending interest and sending messages need a membership.
+router.get("/discover", feature("discover"), membershipGate, a(people.discover));
 router.get("/bookmarks", a(people.listBookmarks));
 router.get("/people/:userId", a(people.getPerson));
 router.post("/people/:userId/bookmark", a(people.bookmark));
@@ -224,7 +226,7 @@ router.delete("/people/:userId/skip", a(people.unskip));
 router.get("/skips", a(people.listSkips));
 
 router.get("/requests", a(conn.listRequests));
-router.post("/requests", a(conn.sendRequest));
+router.post("/requests", membershipGate, a(conn.sendRequest));
 router.post("/requests/:requestId/accept", a(conn.acceptRequest));
 router.post("/requests/:requestId/decline", a(conn.declineRequest));
 router.delete("/requests/:requestId", a(conn.withdrawRequest));
@@ -243,7 +245,7 @@ router.post("/connections/:connectionId/reflect/sharing", feature("reflect"), a(
 
 router.get("/chats", feature("chat"), a(chat.listChats));
 router.get("/chats/:chatId/messages", feature("chat"), a(chat.listMessages));
-router.post("/chats/:chatId/messages", feature("chat"), a(chat.sendMessage));
+router.post("/chats/:chatId/messages", feature("chat"), membershipGate, a(chat.sendMessage));
 router.post("/chats/:chatId/read", feature("chat"), a(chat.markRead));
 router.put("/chats/:chatId/mute", feature("chat"), a(chat.setMuted));
 router.get("/chats/:chatId/profile", feature("chat"), a(chat.chatProfile));

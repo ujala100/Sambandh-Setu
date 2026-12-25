@@ -18,6 +18,7 @@ const Users = require("../models/users");
 const Settings = require("../models/settings");
 const Access = require("../services/access");
 const Rec = require("../services/recommender");
+const Membership = require("../services/membership");
 const { personCard, personProfile } = require("../services/views");
 const { canBeShown } = require("../services/eligibility");
 const ApiError = require("../utils/ApiError");
@@ -155,6 +156,9 @@ const getPerson = async (req, res) => {
     const myProfile = Users.expandProfile(await Users.getProfile(me.id));
     const t = await Access.loadTarget(me, targetId);
     if (!t || !(await Access.canViewProfile(me, myProfile, t))) throw ApiError.notFound("This profile is not available");
+    // Profiles of people the member is not connected with and has no request with are discovery: after the
+    // free first month they need a membership. Requesters, connections and earlier connections stay free.
+    if (t.relation === "none") await Membership.assertAccess(me);
     const db = getDb();
     const verified = await Access.isVerified(targetId);
     const bookmarked = Boolean(await db.prepare("SELECT 1 AS x FROM bookmarks WHERE user_id = ? AND target_id = ?").get(me.id, targetId));

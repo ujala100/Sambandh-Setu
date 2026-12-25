@@ -4,6 +4,7 @@
  *
  * - memberships is the single entitlement: one row per period of access, bought or granted. There are
  *   no tiers, plans or feature packages anywhere in the data model; durations are billing options.
+ *   The free first month is a row with source 'introductory' (at most one per account).
  * - membership_orders keeps the server-side quote that was charged (amounts in integer minor units,
  *   rappen for CHF), the pricing policy version and the idempotency key of the checkout request.
  * - payment_events records every provider event once (provider + event id), so a repeated webhook
@@ -52,6 +53,7 @@ CREATE TABLE IF NOT EXISTS memberships (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id, ends_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_memberships_intro ON memberships(user_id) WHERE source = 'introductory';
 
 CREATE TABLE IF NOT EXISTS payment_events (
     id TEXT PRIMARY KEY,

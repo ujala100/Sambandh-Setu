@@ -16,6 +16,9 @@ const TEXT = {
     family_accepted: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} accepted your invitation`, body: "They can now view the information you selected.", target: "family" }),
     family_declined: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} declined the invitation`, body: "You can invite them again later.", target: "family" }),
     report_reviewed: (n, p) => reportReviewed(p),
+    // Free first month (services/membership.js).
+    membership_intro: (n, p) => ({ title: "Your first month on Sambandh is free", body: `It lasts ${Number(p.days) || 30} days. After that, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.`, target: "membership" }),
+    membership_ending: (n, p) => ({ title: p.intro ? "Your free month ends soon" : "Your membership ends soon", body: "After it ends, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.", target: "membership" }),
     support_reply: (n, p) => ({ title: `Support update on ${p.reference || "your request"}`, body: p.reply || "Your support request has been resolved.", target: "support" }),
     // Only identity verification shows a badge to other members.
     verification_update: (n, p) => ({ title: p.status === "verified" ? "Your verification is complete" : "Your verification needs attention", body: p.status !== "verified" ? "Open Verification to see what to do next." : p.type === "identity" || !p.type ? "A person from our team checked your document. A verified badge now shows on your profile." : "A person from our team checked the document you sent.", target: "verification" }),

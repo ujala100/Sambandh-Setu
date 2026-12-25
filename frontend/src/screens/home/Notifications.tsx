@@ -15,6 +15,7 @@ const ICON: Record<string, [any, keyof typeof colors.tint]> = {
   connection_paused: ['pause-circle-outline', 'amber'], connection_resumed: ['play-circle-outline', 'green'],
   family_accepted: ['people-circle-outline', 'teal'], family_declined: ['people-circle-outline', 'slate'], verification_update: ['shield-checkmark-outline', 'green'],
   report_reviewed: ['flag-outline', 'green'], moderation_action: ['alert-circle-outline', 'amber'], appeal_decided: ['scale-outline', 'blue'],
+  membership_intro: ['card-outline', 'pink'], membership_ending: ['card-outline', 'amber'],
 };
 
 export default function Notifications({ navigation }: any) {
@@ -31,6 +32,7 @@ export default function Notifications({ navigation }: any) {
     // A warning, a removal or a decision on a request for review: where the member can ask for a review.
     else if (n.target === 'appeal') navigation.navigate('Appeals', n.type === 'moderation_action' && n.refId ? { actionId: n.refId } : undefined);
     else if (n.target === 'safety') navigation.navigate('ReportSafety');
+    else if (n.target === 'membership') navigation.navigate('Membership');
     // Pen: by handle and publication, never by account.
     else if (n.target === 'pen_author' && (n.payload?.handle || n.refId)) navigation.navigate('PenAuthor', { handle: n.payload?.handle || n.refId });
     else if (n.target === 'pen_publication' && n.refId) navigation.navigate('PenPublication', { slug: n.refId });

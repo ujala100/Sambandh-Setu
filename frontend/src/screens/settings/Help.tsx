@@ -56,8 +56,8 @@ export function FAQDetail({ route, navigation }: any) {
   );
 }
 
-// Sambandh has no payments, so "Payments & Billing" (still accepted by the API) is not offered.
-const SUPPORT = ['Account & Login', 'Profile & Verification', 'Connections & Chat', 'Setu Guide', 'Privacy & Safety', 'Other'];
+// "Payments & Billing" is where members ask about a membership payment or a refund (Terms > Membership and payments).
+const SUPPORT = ['Account & Login', 'Profile & Verification', 'Connections & Chat', 'Setu Guide', 'Privacy & Safety', 'Payments & Billing', 'Other'];
 const PROBLEMS = ["Something isn't working", 'App is slow or crashing', 'Problem with my profile', 'Problem with chat or connections', 'Problem with verification', 'Other'];
 
 function TicketForm({ kind, navigation }: { kind: 'support' | 'problem'; navigation: any }) {

@@ -20,8 +20,8 @@ const KINDS = Object.freeze({
 });
 
 const versions = () => ({
-    terms_of_service: process.env.TERMS_VERSION || "2026-12-22",
-    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-25",
+    terms_of_service: process.env.TERMS_VERSION || "2026-12-26",
+    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-26",
     family_access: "family-access-2026-12",
     verification_review: "verification-2026-12",
     work_email_check: "work-email-2026-12",

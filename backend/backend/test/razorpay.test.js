@@ -74,6 +74,12 @@ after(async () => { if (api) await api.stop(); if (fake) await new Promise((r) =
 const { getDb } = require("../db");
 const Payments = require("../services/payments");
 
+/** Periods the member bought (current or still to come): the free first month runs first, so a purchase follows it. */
+const purchased = async (m, data) => {
+    const d = data || (await api.call("GET", "/membership", { token: m.token })).data;
+    return [d.active, ...d.upcoming].filter((x) => x && x.source === "purchase").length;
+};
+
 let boss = null;
 const superAdmin = async () => {
     if (boss) return boss;
@@ -164,7 +170,7 @@ test("a payment counts only with Razorpay's signature and after the server reads
     assert.equal(ok.data.outcome, "applied");
     assert.equal(ok.data.order.status, "paid");
     assert.equal(payments.get(p.id).status, "captured", "the authorised payment was captured");
-    assert.ok((await api.call("GET", "/membership", { token: m.token })).data.active);
+    assert.equal(await purchased(m), 1);
 
     const repeat = await api.call("POST", url, { token: m.token, body: { providerOrderId: order.id, paymentId: p.id, signature: checkoutSignature(order.id, p.id) } });
     assert.equal(repeat.data.outcome, "already_paid");
@@ -210,7 +216,7 @@ test("webhooks: signed only, the closed-tab case, failed attempts, partial and f
     const applied = await hook(paymentEvent("payment.captured", captured));
     assert.equal(applied.status, 200);
     assert.equal(applied.body.data.outcome, "applied");
-    assert.ok((await api.call("GET", "/membership", { token: m.token })).data.active);
+    assert.equal(await purchased(m), 1);
     assert.equal((await hook(paymentEvent("order.paid", captured))).body.data.outcome, "duplicate");
 
     const stranger = await hook(paymentEvent("payment.captured", { ...captured, id: "pay_notours000001", order_id: "order_notours00001" }));
@@ -219,9 +225,9 @@ test("webhooks: signed only, the closed-tab case, failed attempts, partial and f
 
     const refund = (p) => ({ entity: "event", event: "refund.processed", contains: ["refund", "payment"], payload: { refund: { entity: { id: "rfnd_x", payment_id: p.id, amount: p.amount_refunded } }, payment: { entity: p } } });
     assert.equal((await hook(refund({ ...captured, amount_refunded: 100, refund_status: "partial" }))).body.data.outcome, "ignored", "a partial refund is left to the team");
-    assert.ok((await api.call("GET", "/membership", { token: m.token })).data.active);
+    assert.equal(await purchased(m), 1);
     assert.equal((await hook(refund({ ...captured, amount_refunded: captured.amount, refund_status: "full" }))).body.data.outcome, "refunded");
-    assert.equal((await api.call("GET", "/membership", { token: m.token })).data.active, null);
+    assert.equal(await purchased(m), 0, "a full refund ends the membership it paid for");
     await checkoutOn(false);
 });
 
@@ -257,12 +263,12 @@ test("a payment made in a tab that closed is settled when the member comes back,
     const lookups = () => seen.filter((s) => s === `GET /v1/orders/${order.id}/payments`).length;
 
     // Within 30 seconds of the last change the order is not looked up (Checkout may still be open).
-    assert.equal((await api.call("GET", "/membership", { token: m.token })).data.active, null);
+    assert.equal(await purchased(m), 0);
     assert.equal(lookups(), 0);
     await age();
     const back = await api.call("GET", "/membership", { token: m.token });
     assert.equal(lookups(), 1);
-    assert.ok(back.data.active, "the authorised payment of the exact amount was captured and applied");
+    assert.equal(await purchased(m, back.data), 1, "the authorised payment of the exact amount was captured and applied");
     assert.equal(payments.get(p.id).status, "captured");
     assert.deepEqual((await api.call("GET", "/membership/orders", { token: m.token })).data.items.map((o) => o.status), ["paid"]);
     assert.equal(lookups(), 1, "a paid order is not looked up again");

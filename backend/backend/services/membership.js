@@ -15,6 +15,8 @@
  *   is left. Staff see it when they handle a price review.
  * - Checkout is off until payments are approved (flag `membership_checkout`, default off). Providers are
  *   in services/payments.js: Razorpay (live keys only in production) and the sandbox (never in production).
+ * - Free first month, then discovery, new interest and messages need a membership, only while checkout
+ *   is open (see "Free first month" below; owner decision 25 Dec 2026).
  */
 const { getDb, generateId, nowIso } = require("../db");
 const ApiError = require("../utils/ApiError");
@@ -23,6 +25,7 @@ const { isEmailConfigured } = require("./mailer");
 const Features = require("./features");
 const Payments = require("./payments");
 const Mfa = require("./mfa");
+const { notify } = require("./notify");
 
 const CURRENCY = "CHF";
 const POLICY_KEY = "membership.policy";
@@ -265,11 +268,109 @@ const refreshPending = async (userId) => {
     }
 };
 
+// ---------------- Free first month, and what needs a membership ----------------
+
+/**
+ * Owner decision, 25 Dec 2026: every current member and every new member gets their first month free;
+ * after that, discovering people, sending interest and sending messages need a membership. Safety,
+ * reporting, blocking, privacy, account tools, reading existing chats, answering interest and the
+ * journey with existing connections stay free.
+ *
+ * A membership is needed only while one can be bought (checkout open and a provider configured). While
+ * checkout is off nobody is asked to pay and no free month starts, so switching checkout off never locks
+ * anyone out. The free month starts the first time the member's access is looked at while checkout is
+ * open: at sign-up for new members, and on their next visit for current members.
+ */
+const INTRO_SOURCE = "introductory";
+const INTRO_DAYS = 30;
+const MEMBERSHIP_REQUIRED_MESSAGE = "Discovering people, sending interest and sending messages need a membership. Your chats, answering interest, safety tools and your account stay free.";
+
+/** The member's free first month: created once per account, never again (unique index). */
+const ensureIntro = async (userId) => {
+    const db = getDb();
+    const find = () => db.prepare("SELECT * FROM memberships WHERE user_id = ? AND source = ?").get(userId, INTRO_SOURCE);
+    const existing = await find();
+    if (existing) return existing;
+    const now = nowIso();
+    const id = generateId();
+    try {
+        await db.prepare(`INSERT INTO memberships (id, user_id, order_id, source, duration, starts_at, ends_at, status, note, created_by, created_at)
+            VALUES (?, ?, NULL, ?, 'intro', ?, ?, 'active', 'Free first month', NULL, ?)`)
+            .run(id, userId, INTRO_SOURCE, now, addDays(now, INTRO_DAYS), now);
+    } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        return find();
+    }
+    // Told in the app (owner decision): what the free month is and what follows it.
+    await notify(userId, { type: "membership_intro", refId: id, payload: { days: INTRO_DAYS }, essential: true });
+    return find();
+};
+
+/**
+ * The member's access: whether a membership is needed now, whether they have one, and until when
+ * (the end of the current period and any that follow it without a gap). `lastPeriodId` is the period
+ * that ends at `until`; `introOnly` says whether that is the free month.
+ */
+const accessState = async (user) => {
+    if (!(await checkoutState(user)).available) return { required: false, active: true, endedIntro: false, until: null, source: null, intro: null, introOnly: false, lastPeriodId: null };
+    const intro = await ensureIntro(user.id);
+    const db = getDb();
+    const now = nowIso();
+    const rows = await db.prepare("SELECT * FROM memberships WHERE user_id = ? AND status = 'active' AND ends_at > ? ORDER BY starts_at, ends_at").all(user.id, now);
+    const current = rows.filter((m) => m.starts_at <= now);
+    let until = null;
+    let last = null;
+    if (current.length) {
+        last = current.reduce((a, b) => (b.ends_at > a.ends_at ? b : a));
+        until = last.ends_at;
+        for (const m of rows) if (m.starts_at <= until && m.ends_at > until) { until = m.ends_at; last = m; }
+    }
+    // When nothing covers now: whether the period that ended last was the free month.
+    const ended = current.length ? null : await db.prepare("SELECT source FROM memberships WHERE user_id = ? AND status = 'active' AND ends_at <= ? ORDER BY ends_at DESC LIMIT 1").get(user.id, now);
+    return {
+        required: true,
+        active: Boolean(current.length),
+        endedIntro: Boolean(ended && ended.source === INTRO_SOURCE),
+        until,
+        source: last ? last.source : null,
+        intro: intro ? { startsAt: intro.starts_at, endsAt: intro.ends_at } : null,
+        introOnly: Boolean(last && last.source === INTRO_SOURCE),
+        lastPeriodId: last ? last.id : null
+    };
+};
+
+/** Throws 402 MEMBERSHIP_REQUIRED when a membership is needed and the member has none. */
+const assertAccess = async (user) => {
+    const state = await accessState(user);
+    if (state.required && !state.active) {
+        throw new ApiError(402, "MEMBERSHIP_REQUIRED", MEMBERSHIP_REQUIRED_MESSAGE, [{ introEndedAt: state.intro ? state.intro.endsAt : null }]);
+    }
+    return state;
+};
+
+/**
+ * Home: a notification once when access is about to end (three days or less), for the period that
+ * ends then. Never throws.
+ */
+const remindIfEnding = async (userId, state) => {
+    try {
+        if (!state || !state.required || !state.active || !state.until || !state.lastPeriodId) return;
+        if (Date.parse(state.until) - Date.now() > 3 * 86400000) return;
+        const sent = await getDb().prepare("SELECT 1 AS x FROM notifications WHERE recipient_id = ? AND type = 'membership_ending' AND ref_id = ?").get(userId, state.lastPeriodId);
+        if (sent) return;
+        await notify(userId, { type: "membership_ending", refId: state.lastPeriodId, payload: { intro: state.introOnly }, essential: true });
+    } catch (error) {
+        console.error("Membership reminder failed: code=%s", error.code || error.name || "none");
+    }
+};
+
 const checkout = async (user, { duration, idempotencyKey }) => {
     const state = await checkoutState(user);
     if (!state.available) throw new ApiError(403, "CHECKOUT_UNAVAILABLE", state.reason);
     if (!DURATION_KEYS.includes(duration)) throw ApiError.badRequest(`duration must be one of: ${DURATION_KEYS.join(", ")}`, [{ field: "duration" }]);
     if (!/^[A-Za-z0-9_-]{8,80}$/.test(String(idempotencyKey || ""))) throw ApiError.badRequest("idempotencyKey is required (8–80 letters, digits, - or _)", [{ field: "idempotencyKey" }]);
+    // The free month exists before anything is bought, so a purchase always starts after it ends.
+    await ensureIntro(user.id);
     const db = getDb();
     const existing = await db.prepare("SELECT * FROM membership_orders WHERE user_id = ? AND idempotency_key = ?").get(user.id, idempotencyKey);
     if (existing) return repeatOrder(existing);
@@ -494,6 +595,6 @@ const overview = async () => {
 };
 
 module.exports = {
-    CURRENCY, DURATIONS, STEPS, quote, publicQuote, entitlement, hasAccess, checkoutState, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
+    CURRENCY, DURATIONS, STEPS, INTRO_DAYS, quote, publicQuote, entitlement, hasAccess, checkoutState, accessState, assertAccess, ensureIntro, remindIfEnding, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
     orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor, idCheckAdvice
 };

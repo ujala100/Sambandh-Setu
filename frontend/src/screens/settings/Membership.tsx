@@ -8,11 +8,14 @@ import { Button, Card, ErrorState, InfoNote, Loading, RadioRow, Segmented, TextF
 import { formatDate } from '../../utils/format';
 import { payWithRazorpay, razorpaySupported } from '../../utils/razorpay';
 import { SettingsPage } from './SettingsHome';
+import { MEMBERSHIP_STAYS_FREE } from '../../components/MembershipNeeded';
 
 /** Amounts arrive in minor units (centimes). */
 const money = (minor: number, currency = 'CHF') => `${currency} ${(minor / 100).toFixed(2)}`;
 
-const DURATION_NAMES: Record<MembershipDuration['key'], string> = { day: '24 hours', week: '7 days', month: '1 month', quarter: '3 months' };
+const DURATION_NAMES: Record<MembershipDuration['key'] | 'intro', string> = { day: '24 hours', week: '7 days', month: '1 month', quarter: '3 months', intro: 'Free first month' };
+/** What needs a membership after the free first month, and what stays free (backend services/membership.js). */
+const NEEDS = 'Discovering people, sending interest and sending messages need a membership.';
 
 const METHOD: Record<string, string> = {
   email_code: 'confirmed with an email code',
@@ -230,7 +233,9 @@ export function Membership({ navigation }: any) {
     <>
       <Card style={{ marginBottom: space.lg }}>
         <Text style={styles.over}>Your membership</Text>
-        {data.active ? (
+        {data.active?.source === 'introductory' ? (
+          <Text style={styles.status}>Free first month, until {formatDate(data.active.endsAt)}</Text>
+        ) : data.active ? (
           <Text style={styles.status}>Active until {formatDate(data.active.endsAt)}</Text>
         ) : (
           <Text style={styles.status}>No membership</Text>
@@ -238,6 +243,13 @@ export function Membership({ navigation }: any) {
         {data.upcoming.map((p) => (
           <Text key={p.id} style={styles.small}>Then {DURATION_NAMES[p.duration]} from {formatDate(p.startsAt)} to {formatDate(p.endsAt)}.</Text>
         ))}
+        {data.access?.required ? (
+          <Text style={[styles.body, { marginTop: space.sm }]}>
+            {data.active?.source === 'introductory'
+              ? `When it ends, ${NEEDS.charAt(0).toLowerCase()}${NEEDS.slice(1)} ${MEMBERSHIP_STAYS_FREE} A membership you buy now starts when your free month ends.`
+              : data.active ? MEMBERSHIP_STAYS_FREE : `${data.access.endedIntro ? 'Your free month has ended. ' : ''}${NEEDS} ${MEMBERSHIP_STAYS_FREE}`}
+          </Text>
+        ) : null}
         {!data.checkout.available ? <Text style={[styles.body, { marginTop: space.sm }]}>{data.checkout.reason}</Text> : null}
       </Card>
 
@@ -311,6 +323,15 @@ export function Membership({ navigation }: any) {
           ))}
         </Card>
       ) : null}
+
+      <Card style={{ marginBottom: space.lg }}>
+        <Text style={styles.h} accessibilityRole="header">Refunds</Text>
+        <Text style={styles.body}>
+          A double charge, or a payment whose membership did not start, is refunded in full. Any other refund request is reviewed by a person on our
+          team; a refund ends the membership it paid for. Nothing renews by itself: each membership is one payment for the time shown. Ask for a refund
+          from Help & Support.
+        </Text>
+      </Card>
 
       <PriceReview />
     </>

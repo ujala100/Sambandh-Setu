@@ -3,7 +3,8 @@ import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { ApiError, Chats as Api, Message, errorMessage } from '../../api';
+import { ApiError, Chats as Api, MEMBERSHIP_REQUIRED, Message, errorMessage } from '../../api';
+import { MembershipComposerNote } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { useLiveRefresh } from '../../context/LiveContext';
@@ -30,6 +31,7 @@ export function ChatThread({ route, navigation }: any) {
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [needsMembership, setNeedsMembership] = useState(false);
   const [kb, setKb] = useState(0);
   const { height: winH } = useWindowDimensions();
 const [cardTop, setCardTop] = useState(0);
@@ -108,6 +110,8 @@ const cardRef = useRef<any>(null);
       setMessages((m) => m.filter((x) => x.id !== tmp.id));
       if (isClosedChat(e)) { setClosed(true); return; }
       setText(body);
+      // After the free first month, sending needs a membership; reading stays free.
+      if (e instanceof ApiError && e.code === MEMBERSHIP_REQUIRED) { setNeedsMembership(true); return; }
       toast.show(errorMessage(e), 'error');
     } finally { setSending(false); }
   };
@@ -218,6 +222,7 @@ for (const m of messages) {
           </View>
         ) : null}
       </ScrollView>
+      {needsMembership ? <MembershipComposerNote navigation={navigation} /> : null}
       <View style={styles.composer}>
         {ideas.length > 0 && !paused ? (
           <IconButton icon={showIdeas ? 'bulb' : 'bulb-outline'} label={showIdeas ? 'Hide conversation ideas' : 'Show conversation ideas'} size={40} color={colors.primary} onPress={() => setIdeasOpen(!showIdeas)} />

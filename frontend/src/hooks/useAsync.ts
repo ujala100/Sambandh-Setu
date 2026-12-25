@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { errorMessage } from '../api';
+import { ApiError, errorMessage } from '../api';
 
 /**
  * Loads data for a screen and reloads it whenever the screen comes back into focus.
@@ -9,6 +9,8 @@ import { errorMessage } from '../api';
 export function useLoad<T>(loader: () => Promise<T>, deps: any[] = [], { onFocus = true } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The API's error code with the last error (for example MEMBERSHIP_REQUIRED), when there was one. */
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const seq = useRef(0);
@@ -24,9 +26,11 @@ export function useLoad<T>(loader: () => Promise<T>, deps: any[] = [], { onFocus
       if (id !== seq.current) return;
       setData(d);
       setError(null);
+      setErrorCode(null);
     } catch (e) {
       if (id !== seq.current) return;
       setError(errorMessage(e));
+      setErrorCode(e instanceof ApiError ? e.code : null);
     } finally {
       if (id === seq.current) {
         setLoading(false);
@@ -43,7 +47,7 @@ export function useLoad<T>(loader: () => Promise<T>, deps: any[] = [], { onFocus
     if (onFocus) load('silent');
   }, [load, onFocus]));
 
-  return { data, setData, error, loading, refreshing, reload: () => load('silent'), refresh: () => load('refresh') };
+  return { data, setData, error, errorCode, loading, refreshing, reload: () => load('silent'), refresh: () => load('refresh') };
 }
 
 /** Runs an action with a busy flag and an error message. */

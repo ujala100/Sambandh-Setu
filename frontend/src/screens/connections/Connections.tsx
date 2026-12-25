@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ConnectionItem, Connections as ConnApi, DiscoverQuery, People, Person, RequestItem, Requests, errorMessage } from '../../api';
+import { ConnectionItem, Connections as ConnApi, DiscoverQuery, MEMBERSHIP_REQUIRED, People, Person, RequestItem, Requests, errorMessage } from '../../api';
+import { MembershipNeeded } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, space } from '../../theme';
@@ -56,7 +57,7 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<string | null>(null);
-  const { data, setData, error, loading, reload, refreshing, refresh } = useLoad(() => People.discover(query), [JSON.stringify(query)]);
+  const { data, setData, error, errorCode, loading, reload, refreshing, refresh } = useLoad(() => People.discover(query), [JSON.stringify(query)]);
   const bookmark = useBookmark();
   useEffect(() => { if (initialQ !== undefined) { setQ(initialQ); setQuery((s) => ({ ...s, q: initialQ, page: 1 })); } }, [initialQ]);
   useEffect(() => { if (wide && data?.items.length && !data.items.find((p) => p.id === selected)) setSelected(data.items[0].id); }, [data, wide]);
@@ -169,7 +170,9 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
     </View>
   ) : null;
 
-  const list = loading && !data ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? (
+  const list = loading && !data ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && !data ? (
+    errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Discovering people needs a membership" navigation={navigation} /> : <ErrorState message={error} onRetry={reload} />
+  ) : !data?.items.length ? (
     <Card><EmptyState icon="compass-outline" tint="blue" title={query.q || activeFilters ? 'No profiles match your search' : 'No new profiles right now'} text={query.q || activeFilters ? 'Try a different search or fewer filters.' : 'New members join every day. Check back soon, widen your partner preferences, or look again at profiles you skipped (Saved, then Not interested).'} action={query.q || activeFilters ? 'Clear search & filters' : 'Edit preferences'} onAction={() => (query.q || activeFilters ? (setQ(''), setQuery({ page: 1, sort: query.sort })) : navigation.navigate('PreferencesReview'))} /></Card>
   ) : (
     <View style={{ gap: space.lg }} ref={listTop}>
@@ -238,12 +241,14 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
 }
 
 function PreviewPanel({ userId, navigation, onChanged, onSkipped }: { userId: string; navigation: any; onChanged: () => void; onSkipped: (p: Person) => void }) {
-  const { data, error, loading, reload } = useLoad(() => People.get(userId), [userId], { onFocus: false });
+  const { data, error, errorCode, loading, reload } = useLoad(() => People.get(userId), [userId], { onFocus: false });
   const { bar, menu, dialog } = usePersonActions(data, () => { reload(); onChanged(); }, navigation, { onSkipped });
   return (
     <View>
       <Card>
-        {loading && !data ? <Loading label="Loading profile" /> : error && !data ? <ErrorState title="This profile is not available" message={error} onRetry={reload} /> : data ? (
+        {loading && !data ? <Loading label="Loading profile" /> : error && !data ? (
+          errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
+        ) : data ? (
           <>
             <ProfileDetail p={data} compact headerRight={menu} />
             <View style={{ marginTop: space.lg }}>{bar}</View>

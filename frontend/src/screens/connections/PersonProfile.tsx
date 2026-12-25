@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { People, PersonProfile as P, Requests, errorMessage } from '../../api';
+import { MEMBERSHIP_REQUIRED, People, PersonProfile as P, Requests, errorMessage } from '../../api';
+import { MembershipNeeded } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { space } from '../../theme';
@@ -77,7 +78,7 @@ export function usePersonActions(p: P | null | undefined, after: () => void, nav
 
 export default function PersonProfile({ route, navigation }: any) {
   const userId = route.params?.userId;
-  const { data, error, loading, reload } = useLoad(() => People.get(userId), [userId]);
+  const { data, error, errorCode, loading, reload } = useLoad(() => People.get(userId), [userId]);
   const { wide } = useLayout();
   const { bar, menu, dialog } = usePersonActions(data, reload, navigation, { stacked: wide });
   const aside = data ? (
@@ -90,7 +91,9 @@ export default function PersonProfile({ route, navigation }: any) {
   return (
     <Screen title={data ? nameAge(data) : 'Profile'} variant="center" back="Main" maxWidth={720} aside={aside}
       headerRight={menu} footer={!wide && data ? bar : undefined}>
-      {loading && !data ? <Loading /> : error && !data ? <ErrorState title="This profile is not available" message={error} onRetry={reload} /> : data ? (
+      {loading && !data ? <Loading /> : error && !data ? (
+        errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
+      ) : data ? (
         <View style={{ paddingBottom: space.lg }}>
           <ProfileDetail p={data} tab={route.params?.tab} />
         </View>

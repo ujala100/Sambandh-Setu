@@ -279,13 +279,24 @@ export type MembershipStep = {
   status: 'done' | 'todo' | 'expired' | 'unavailable'; method: string | null; validUntil: string | null;
   unavailableReason: string | null; worthOnMonth: number;
 };
-export type MembershipPeriod = { id: string; duration: MembershipDuration['key']; source: string; startsAt: string; endsAt: string; status: string };
+export type MembershipPeriod = { id: string; duration: MembershipDuration['key'] | 'intro'; source: string; startsAt: string; endsAt: string; status: string };
+/**
+ * Free first month, then discovery, new interest and sending messages need a membership: only while
+ * membership checkout is open (`required`). `until`: the end of the current period and any that follow it.
+ */
+export type MembershipAccess = {
+  required: boolean; active: boolean; endedIntro: boolean; until: string | null; source: string | null; introOnly: boolean;
+  intro: { startsAt: string; endsAt: string } | null;
+};
+/** The API's answer when an action needs a membership (HTTP 402). */
+export const MEMBERSHIP_REQUIRED = 'MEMBERSHIP_REQUIRED';
 export type MembershipOrder = {
   id: string; duration: MembershipDuration['key']; amount: number; standard: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded';
   provider: string; policyVersion: number; createdAt: string; paidAt: string | null; refundedAt: string | null;
 };
 export type MembershipState = {
   active: MembershipPeriod | null; upcoming: MembershipPeriod[];
+  access?: MembershipAccess;
   /** `minimum`: the smallest amount the provider can charge, in minor units (Razorpay: CHF 0.50). */
   checkout: { available: false; reason: string } | { available: true; provider: string; sandbox: boolean; minimum?: number };
   quote: { currency: string; policyVersion: number; durations: MembershipDuration[]; steps: MembershipStep[]; explanation: string };

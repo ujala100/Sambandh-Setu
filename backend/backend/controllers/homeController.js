@@ -56,6 +56,21 @@ const getHome = async (req, res) => {
         attention.push({ key: "verify", icon: "verify", title: "Verify your identity", description: "Highly recommended after paying for a membership. It is not required.", target: "verification" });
     }
 
+    // Free first month (services/membership.js): told when it starts, before it ends, and once it has ended.
+    const access = await Membership.accessState(me);
+    if (access.required) {
+        await Membership.remindIfEnding(me.id, access);
+        const daysLeft = access.until ? Math.max(0, Math.ceil((Date.parse(access.until) - Date.now()) / 86400000)) : 0;
+        const what = "discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.";
+        if (!access.active) {
+            attention.unshift({ key: "membership", icon: "membership", title: access.endedIntro ? "Your free month has ended" : "Your membership has ended", description: `Now ${what}`, target: "membership" });
+        } else if (daysLeft <= 5) {
+            attention.unshift({ key: "membership", icon: "membership", title: `${access.introOnly ? "Your free month" : "Your membership"} ends ${daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}`, description: `After that, ${what}`, target: "membership" });
+        } else if (access.introOnly && access.intro && Date.now() - Date.parse(access.intro.startsAt) < 7 * 86400000) {
+            attention.push({ key: "membership", icon: "membership", title: "Your first month is free", description: `${daysLeft} days left. After that, ${what}`, target: "membership" });
+        }
+    }
+
     const profile = Users.expandProfile(await Users.getProfile(me.id));
     const comp = Users.completeness(me, profile);
     if (!profile.avatarPhotoId && !profile.pendingPhotoId) attention.push({ key: "photo", icon: "photo", title: "Add a profile photo", description: "A clear photo helps people get to know you.", target: "photo" });

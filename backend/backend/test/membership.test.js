@@ -161,16 +161,21 @@ test("checkout stays closed until the flag is on; then the server sets the amoun
 
     const paid = await api.call("POST", `/membership/orders/${first.data.order.id}/sandbox-pay`, { token: m.token });
     assert.equal(paid.data.outcome, "applied");
+    // The free first month runs first; the month bought starts when it ends.
     const access = await api.call("GET", "/membership", { token: m.token });
-    assert.ok(access.data.active);
-    assert.equal(access.data.active.duration, "month");
+    assert.equal(access.data.active.source, "introductory");
+    assert.equal(access.data.upcoming.length, 1);
+    assert.equal(access.data.upcoming[0].duration, "month");
+    assert.equal(access.data.upcoming[0].startsAt, access.data.active.endsAt);
+    assert.equal(access.data.access.until, access.data.upcoming[0].endsAt);
 
     // A second purchase starts when the first ends (one entitlement, extended).
     const second = await api.call("POST", "/membership/checkout", { token: m.token, body: { duration: "day", idempotencyKey: "order-key-0003" } });
     await api.call("POST", `/membership/orders/${second.data.order.id}/sandbox-pay`, { token: m.token });
     const later = await api.call("GET", "/membership", { token: m.token });
-    assert.equal(later.data.upcoming.length, 1);
-    assert.equal(later.data.upcoming[0].startsAt, access.data.active.endsAt);
+    assert.equal(later.data.upcoming.length, 2);
+    assert.equal(later.data.upcoming[1].startsAt, access.data.upcoming[0].endsAt);
+    assert.equal(later.data.access.until, later.data.upcoming[1].endsAt);
     const history = await api.call("GET", "/membership/orders", { token: m.token });
     assert.deepEqual(history.data.items.map((o) => o.status), ["paid", "paid"]);
     await api.call("PATCH", "/admin/features/membership_checkout", { token: admin.token, body: { enabled: false } });
@@ -202,11 +207,16 @@ test("webhooks need a valid signature, apply once, check the amount and handle r
     assert.equal(dup.body.data.outcome, "duplicate");
     const rows = await getDb().prepare("SELECT COUNT(*) AS n FROM memberships WHERE order_id = ?").get(order.id);
     assert.equal(Number(rows.n), 1);
-    assert.ok((await api.call("GET", "/membership", { token: m.token })).data.active);
+    const before = (await api.call("GET", "/membership", { token: m.token })).data;
+    assert.equal(before.active.source, "introductory");
+    assert.deepEqual(before.upcoming.map((p) => p.duration), ["week"]);
 
+    // A refund ends the membership it paid for (here: it never starts); the free month stays.
     const refund = await post({ id: "evt_2", type: "payment.refunded", orderId: order.id });
     assert.equal(refund.body.data.outcome, "refunded");
-    assert.equal((await api.call("GET", "/membership", { token: m.token })).data.active, null);
+    const after = (await api.call("GET", "/membership", { token: m.token })).data;
+    assert.equal(after.active.source, "introductory");
+    assert.deepEqual(after.upcoming, []);
     await api.call("PATCH", "/admin/features/membership_checkout", { token: admin.token, body: { enabled: false } });
 });
 

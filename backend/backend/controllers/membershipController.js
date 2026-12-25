@@ -12,14 +12,19 @@ const audit = (req, action, refId, note = "") => getDb()
     .prepare("INSERT INTO admin_audit (id, actor_id, action, ref_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .run(generateId(), req.staff?.id || null, action, refId, String(note).slice(0, 300), nowIso());
 
-/** GET /membership (first settles an unfinished payment the member may have made in a closed tab). */
+/**
+ * GET /membership (first settles an unfinished payment the member may have made in a closed tab).
+ * `access`: whether a membership is needed now and until when the member has one (free first month).
+ */
 const get = async (req, res) => {
     await Membership.refreshPending(req.user.id);
-    const [quote, access, checkout, idCheck] = await Promise.all([
+    const access = await Membership.accessState(req.user);
+    const [quote, periods, checkout, idCheck] = await Promise.all([
         Membership.quote(req.user.id), Membership.entitlement(req.user.id), Membership.checkoutState(req.user), Membership.idCheckAdvice(req.user.id)
     ]);
     res.set("Cache-Control", "no-store");
-    H.ok(res, { ...access, checkout, idCheck, quote: Membership.publicQuote(quote) });
+    const { lastPeriodId, ...shown } = access;
+    H.ok(res, { ...periods, access: shown, checkout, idCheck, quote: Membership.publicQuote(quote) });
 };
 
 /** POST /membership/checkout { duration, idempotencyKey }: the amount always comes from the server. */
