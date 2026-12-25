@@ -18,6 +18,7 @@ Side services: Setu Guide (Python, setu_ai) over HTTP; email (Brevo adapter toda
 - Access control: dating routes need `requireAuth` + `requireMember` (confirmed email when codes are on, onboarding done, 18+). Team console uses permission-based roles (`services/rbac.js`); every staff action is written to `admin_audit`. Careers uses its own accounts and token audience.
 - Feature flags (`services/features.js`) switch areas on and off live, with per-role and percentage rollout.
 - Functions run in Mumbai (`regions: ["bom1"]` in vercel.json), next to the production database (Supabase, Mumbai).
+- Web layout: `useLayout()` gives `wide` (the desktop design: top bar, side navigation, side panels) from 1024 CSS pixels, and also when a phone shows the "desktop site" (a page about 980 wide). `src/web/viewport.ts`, imported first by `index.ts`, makes react-native-web report the page's layout size in that mode (it otherwise reports the device's width). The side navigation starts narrow below 1200 pixels; screens with a side panel (`Screen` `aside`) share any shortfall between the panel and the main column.
 - Accounts from the Render API (`services/legacyImport.js`): with LEGACY_API_URL set, a sign-in or sign-up for an email unknown here asks the old API to check the password; if it agrees, the account moves under the same id, and what two members share is added once both have moved (`legacy_imports`). See SECURITY_REVIEW S-10.
 
 ## Domains (module boundaries)
@@ -26,7 +27,7 @@ Each domain owns its tables, service module and routes, so a heavy domain can la
 
 | Domain | Code | Tables |
 |---|---|---|
-| Identity and auth | controllers/authController, services/otpService, loginAttempts | users, otps, login_failures (+ W0.3 mfa_factors, recovery codes) |
+| Identity and auth | controllers/authController, services/otpService, loginAttempts, trustedDevices | users, otps, login_failures (+ W0.3 mfa_factors, recovery codes; W0.5a trusted_devices, email_links, email_send_counts) |
 | Profiles and discovery | meController, peopleController, recommender | profiles, photos, bookmarks, skips, rec_events |
 | Connections, journey, chat | connectionController, chatController, journey | connection_requests, connections, chats, messages, reflection_answers |
 | Trust and safety | safetyController, moderationController, safety | reports, blocks, appeals, moderation_actions, safety_signals |
