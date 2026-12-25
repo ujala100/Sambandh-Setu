@@ -98,6 +98,24 @@ Careers is linked from the website header and from the app; the dating platform 
 | Apply with a CV link, application stored, visible to the team, status change | partly | Passed end to end on a local copy in five browser set-ups (section 6). On production it needs a real or clearly labelled test application (owner item) |
 | Job alerts and talent community | done | Live since 25 Dec (setu-l5a9nexbx, then setu-ipy645saj): signed-out button, careers home section, a stop link that is not genuine refused, the alerts tab asks to sign in (Chromium 1440, WebKit 390). Signing up and saving on production was not done (no test accounts on production). Full journey on a local copy with the exported app: careers-alerts-browser 30/30 in Chromium 1440, Edge 1440, Firefox 1440, WebKit 390 (touch) and Chromium 390 (touch): sign-in round trip, save, no duplicate, new-role count, rename, open and mark seen, stop link (wrong link refused, opening changes nothing, stop), join with validation, the owner sees the member and opens the CV link (both logged), another department's filter leaves them out, leave, delete. Backend: full suite 208/208 on SQLite and on Postgres. The apply journey still passes (16/16, Chromium 1440 and WebKit 390) |
 
+## 11. Universal recruitment specification (25 Dec)
+
+The owner's "Hiring.md" ([DIRECTIVE_2026-12-25_UNIVERSAL_RECRUITMENT.md](DIRECTIVE_2026-12-25_UNIVERSAL_RECRUITMENT.md)). Starts after the pending work: offer approvals (in progress, uncommitted) and the sign-in requests (W0.5 in IMPLEMENTATION_STATUS.md). Phases, in order:
+
+| Phase | Work | Status |
+| --- | --- | --- |
+| U1 | Seats: total, joined, reserved, available per role; offers reserve a seat in a transaction, release on expiry or withdrawal, no overbooking, waitlist when full; close only by headcount joined or a logged admin reason; pause, resume, resize, cohorts, replacement, reopen; counts in sync on pages, API, JobPosting and sitemaps | open (offer approvals are being built with this in mind) |
+| U2 | Engagements and levels: intern, employee, part-time, contractor, freelancer, consultant, partner; structured levels; Assistant 18 months preferred, Associate and above 24 verified relevant months; overlapping dates merged, hours shown apart, doubtful cases to review | open |
+| U3 | Internships: one listing per specialisation with 8 seats (17 HR specialisations = 136 seats) as drafts with their blockers (work, supervisor, budget, compliance) until the owner confirms; 3–6 months, 40 hours a week with training; unpaid only where lawful (legal review); mentorship, goals, reviews, completion record, withdrawal, grievances | open; publishing needs the owner |
+| U4 | Pay: approved ranges shown before Apply; research store with sources, dates, currency, period, confidence, review date; stale bands flagged; fixed, variable (can be zero), commission, benefits, target, maximum; unpaid shown clearly | open; figures need the owner's approval |
+| U5 | Accountability: task weights, evidence, deadlines, reviewer, partial credit, payout rules set in advance; earned pay never erased; blockers, appeals, corrections; human review | open |
+| U6 | Adaptive forms: versioned, composed from profile + engagement + department + role + level + conditions; drafts on mobile; confirmed answers reused | open |
+| U7 | CV reading: temporary PDF, DOCX, text and scans, OCR where needed, flagged uncertainties, confirmed facts kept, files purged; Resume A (from the CV) and Resume B (from answers) compared side by side. The owner's rule that a CV is shared as a link stays; an upload would be optional and deleted after confirmation | open; to confirm with the owner |
+| U8 | Evidence: competency questions from gaps, role scenarios and rubrics, safe portfolio access (never passwords), returned items with reason and deadline, no automatic rejection for technical failures | open |
+| U9 | Availability and acknowledgements: joining date, time zone, weekly slots in the candidate's words, totals checked; separate unticked, versioned, timed acknowledgements (schedule, duties, pay, possible zero incentive, evidence, data use) | open |
+| U10 | Operations: onboarding hand-off, question banks, comparison, appeals, schedules to tasks and payroll (only necessary data), scoped APIs and webhooks, dry-run bulk changes | open |
+| U11 | Report: actual role and seat counts, published against blocked, tests, migrations, release links, blockers | open |
+
 ## Owner and outside items
 
 - Confirm or change the defaults above; approve pay ranges and confirmed benefits where they should be shown.
