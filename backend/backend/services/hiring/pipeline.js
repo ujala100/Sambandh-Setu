@@ -25,6 +25,15 @@ const DAY = 864e5;
 /** When the candidate asked to restrict the use of their data (services/hiring/privacy.js), or null. */
 const RESTRICTED = "(SELECT c.restricted_at FROM candidates c WHERE c.id = a.candidate_id) AS restricted_at";
 
+/** The application's background for reviewers: choices by name, and the free text the candidate gave. */
+const background = (app) => {
+    const d = Apps.detailsOf(app);
+    return {
+        workAuthorisation: C.nameOf(C.WORK_AUTHORISATION, d.workAuthorisation), noticePeriod: C.nameOf(C.NOTICE_PERIODS, d.noticePeriod),
+        availability: d.availability, education: d.education, employment: d.employment, publications: d.publications, certifications: d.certifications
+    };
+};
+
 const loadApplication = async (actor, id, db = getDb()) => {
     const scope = applicationScope(actor);
     const row = await db.prepare(`SELECT a.*, r.title AS role_title, r.ref AS role_ref, r.slug AS role_slug, r.partner_id, r.status AS role_status, r.openings, ${RESTRICTED}
@@ -221,7 +230,10 @@ const getApplication = async (actor, id) => {
         role: { id: app.role_id, title: app.role_title, ref: app.role_ref, slug: app.role_slug, status: app.role_status },
         candidate: content ? {
             name: app.full_name, country: C.countryName(app.country), timezone: app.timezone, links: H.parseJson(app.links, []), experience: app.experience,
-            ...(contact ? { email: app.email, phone: app.phone } : {}), ...(contact && can(actor, "applications.manage") ? { adjustments: app.adjustments } : {})
+            background: background(app),
+            ...(contact ? { email: app.email, phone: app.phone } : {}),
+            // Adjustments and pay expectations stay with the people arranging the process, not the interview panel.
+            ...(contact && can(actor, "applications.manage") ? { adjustments: app.adjustments, payExpectation: Apps.detailsOf(app).payExpectation } : {})
         } : { name: actor.scope === "panel" ? "Hidden until you answer the conflict question" : personName(actor, app) },
         contactHidden: !contact, answers: answers.map((a) => ({ question: a.prompt, type: a.type, value: a.value })), documents,
         // The link itself comes from cvLink below, which logs that it was opened.

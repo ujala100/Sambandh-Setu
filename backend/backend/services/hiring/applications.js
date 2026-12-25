@@ -18,6 +18,32 @@ const { audit, asCandidate, notifyStaff, code, getSettings, addMonths, cleanLink
 const FINAL = ["hired", "not_selected", "offer_declined", "withdrawn"];
 const bad = (message, field) => ApiError.badRequest(message, field ? [{ field }] : []);
 
+/** The background part of an application: two choices and free text, all optional except work authorisation at submission. */
+const DETAIL_TEXT = { availability: 300, payExpectation: 200, education: 2000, employment: 3000, publications: 2000, certifications: 1000 };
+const DETAIL_CHOICES = { workAuthorisation: () => C.WORK_AUTHORISATION, noticePeriod: () => C.NOTICE_PERIODS };
+const detailsOf = (app) => {
+    const d = H.parseJson(app.details, {});
+    const out = {};
+    for (const k of Object.keys(DETAIL_CHOICES)) out[k] = typeof d[k] === "string" ? d[k] : "";
+    for (const k of Object.keys(DETAIL_TEXT)) out[k] = typeof d[k] === "string" ? d[k] : "";
+    return out;
+};
+const cleanDetails = (body, current) => {
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw bad("details must be an object", "details");
+    const out = { ...current };
+    for (const [k, list] of Object.entries(DETAIL_CHOICES)) {
+        if (body[k] === undefined) continue;
+        const v = body[k] === null ? "" : String(body[k]);
+        if (v && !list().some((o) => o.key === v)) throw bad("Choose one of the options", `details.${k}`);
+        out[k] = v;
+    }
+    for (const [k, max] of Object.entries(DETAIL_TEXT)) {
+        if (body[k] === undefined) continue;
+        out[k] = H.str(body[k] ?? "", `details.${k}`, { max, optional: true }) || "";
+    }
+    return out;
+};
+
 const ownApplication = async (candidate, id) => {
     const app = await getDb().prepare("SELECT * FROM applications WHERE id = ? AND candidate_id = ? AND erased_at IS NULL").get(H.id(id, "applicationId"), candidate.id);
     if (!app) throw ApiError.notFound("Application not found");
@@ -78,7 +104,8 @@ const listMine = async (candidate) => {
 
 const formOf = (app, answers) => ({
     fullName: app.full_name, email: app.email, phone: app.phone, country: app.country, timezone: app.timezone, links: H.parseJson(app.links, []),
-    cvLink: app.cv_link || "", cvService: cloudService(app.cv_link || ""), experience: app.experience, adjustments: app.adjustments, source: app.source, answers
+    cvLink: app.cv_link || "", cvService: cloudService(app.cv_link || ""), experience: app.experience, adjustments: app.adjustments, source: app.source, answers,
+    details: detailsOf(app)
 });
 
 const candidateView = async (candidate, id) => {
@@ -169,6 +196,7 @@ const saveDraft = async (candidate, id, body) => {
     if (b.links !== undefined) f.links = JSON.stringify(cleanLinks(b.links) || []);
     if (b.cvLink !== undefined) f.cv_link = cvLink(b.cvLink);
     if (b.source !== undefined) f.source = H.oneOf(b.source || "careers_page", "source", C.keysOf(C.SOURCES));
+    if (b.details !== undefined) f.details = JSON.stringify(cleanDetails(b.details, detailsOf(app)));
     const db = getDb();
     const questions = b.answers === undefined ? [] : await db.prepare("SELECT * FROM job_role_questions WHERE role_id = ? AND removed_at IS NULL").all(app.role_id);
     const answers = questions.filter((q) => b.answers?.[q.id] !== undefined).map((q) => [q.id, checkAnswer(q, b.answers[q.id], { final: false })]);
@@ -228,6 +256,7 @@ const missingFor = (app, role, questions, answers, documents) => {
     if (app.experience.length < 40) missing.push({ field: "experience", message: "A few sentences about your relevant experience" });
     // The CV is a link to the candidate's own cloud storage; a file uploaded before links replaced uploads also counts.
     if (role.cv_required && !app.cv_link && !documents.some((d) => d.kind === "cv")) missing.push({ field: "cvLink", message: "A link to your CV" });
+    if (!detailsOf(app).workAuthorisation) missing.push({ field: "details.workAuthorisation", message: "Whether you have the right to work where this role is based" });
     for (const q of questions) if (q.required && !answers[q.id]) missing.push({ field: `answers.${q.id}`, message: q.prompt });
     return missing;
 };
@@ -326,6 +355,6 @@ const respondInterview = async (candidate, interviewId, body) => {
 };
 
 module.exports = {
-    FINAL, INTERVIEW_MODES, ownApplication, addHistory, stagesById, labelOf, timeline, listMine, candidateView, startApplication, saveDraft, addDocument, removeDocument,
+    FINAL, INTERVIEW_MODES, detailsOf, ownApplication, addHistory, stagesById, labelOf, timeline, listMine, candidateView, startApplication, saveDraft, addDocument, removeDocument,
     documentLink, deleteDraft, submit, withdraw, reply, markMessagesRead, respondInterview
 };

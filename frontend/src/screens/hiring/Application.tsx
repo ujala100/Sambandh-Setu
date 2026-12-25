@@ -18,7 +18,15 @@ import {
 // ---------------- What GET /hiring/applications/:id sends ----------------
 // (services/hiring/pipeline.js getApplication; a few fields differ from careers/types.ts)
 
-type Candidate = { name: string; country?: string; timezone?: string; links?: string[]; experience?: string; email?: string; phone?: string; adjustments?: string };
+type Background = { workAuthorisation: string; noticePeriod: string; availability: string; education: string; employment: string; publications: string; certifications: string };
+type Candidate = {
+  name: string; country?: string; timezone?: string; links?: string[]; experience?: string; email?: string; phone?: string; adjustments?: string;
+  background?: Background; payExpectation?: string;
+};
+const BACKGROUND_ROWS: [keyof Background, string][] = [
+  ['workAuthorisation', 'Right to work where the role is based'], ['noticePeriod', 'When they could start'], ['availability', 'Availability'],
+  ['education', 'Education'], ['employment', 'Work history'], ['publications', 'Research and publications'], ['certifications', 'Certifications'],
+];
 type Seat = { memberId: string; name: string; conflict: string; conflictNote?: string };
 type Interview = Omit<StaffInterview, 'panel'> & { panel: Seat[] };
 type Message = StaffMessage & { author?: string };
@@ -378,6 +386,19 @@ function OverviewTab({ app, staff }: { app: App; staff: StaffMe }) {
         <Panel><Text style={styles.pre} selectable>{c.experience || 'The candidate did not add a summary of their experience.'}</Text></Panel>
       </Section>
 
+      {c.background ? (
+        <Section title="Background">
+          <Panel style={{ gap: space.md }}>
+            {BACKGROUND_ROWS.map(([k, label]) => (
+              <View key={k} style={{ gap: 2 }}>
+                <Text style={careersStyles.label}>{label}</Text>
+                <Text style={[styles.pre, !c.background?.[k] && { color: colors.faint }]} selectable>{c.background?.[k] || 'Not given'}</Text>
+              </View>
+            ))}
+          </Panel>
+        </Section>
+      ) : null}
+
       {links.length ? (
         <Section title="Links">
           <Panel style={{ gap: space.sm }}>
@@ -400,6 +421,12 @@ function OverviewTab({ app, staff }: { app: App; staff: StaffMe }) {
               </View>
             ))}
           </Panel>
+        </Section>
+      ) : null}
+
+      {c.payExpectation ? (
+        <Section title="Pay expectations" subtitle="Shown only to people who manage applications, not to interview panels.">
+          <Panel><Text style={styles.pre} selectable>{c.payExpectation}</Text></Panel>
         </Section>
       ) : null}
 

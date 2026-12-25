@@ -108,7 +108,7 @@ const kit = (api) => {
         const at = `/careers/me/applications/${draft.id}`;
         must(await api.call("PATCH", at, {
             token: c.token,
-            body: { phone: `+91 98${String(10000000 + next()).slice(-8)}`, country: "IN", timezone: "Asia/Kolkata", experience: "Five years building and running web services in Node.js and PostgreSQL for consumer products." }
+            body: { phone: `+91 98${String(10000000 + next()).slice(-8)}`, country: "IN", timezone: "Asia/Kolkata", experience: "Five years building and running web services in Node.js and PostgreSQL for consumer products.", details: { workAuthorisation: "yes" } }
         }), 200, "save application");
         must(await api.call("POST", `${at}/submit`, { token: c.token, body: { consent: true, noticeVersion } }), 200, "submit application");
         return { ...c, appId: draft.id };

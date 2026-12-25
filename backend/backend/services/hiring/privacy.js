@@ -145,6 +145,7 @@ const collect = async (candidate, account, { staff = false } = {}) => {
             stage: a.status === "active" ? Apps.labelOf(stages[a.stage_id]) : "",
             contact: { fullName: a.full_name, email: a.email, phone: a.phone, country: C.countryName(a.country), timezone: a.timezone },
             links: H.parseJson(a.links, []), cvLink: a.cv_link || "", experience: a.experience, adjustments: a.adjustments, heardAboutUs: C.nameOf(C.SOURCES, a.source), withdrawReason: a.withdraw_reason,
+            background: (({ workAuthorisation, noticePeriod, ...text }) => ({ workAuthorisation: C.nameOf(C.WORK_AUTHORISATION, workAuthorisation), noticePeriod: C.nameOf(C.NOTICE_PERIODS, noticePeriod), ...text }))(Apps.detailsOf(a)),
             answers: of(answers, a.id).map((x) => ({ question: x.prompt, answer: x.value })),
             documents: of(documents, a.id).map(viewDocument),
             history: Apps.timeline(of(history, a.id), stages, a.role_title).items.map((h) => ({ step: h.title, at: h.at })),
@@ -638,7 +639,7 @@ const eraseApplication = async (applicationId, { actor = "system", reason = "req
         }
         if (onlyDraft) return { id, ref: app.ref, erased: false };
         const claimed = await tx.prepare(`UPDATE applications SET full_name = '', email = '', phone = '', country = '', timezone = '', links = '[]', cv_link = '', experience = '',
-                adjustments = '', next_action = '', next_action_at = NULL, decision_note = '', handoff = '{}', withdraw_reason = '',
+                adjustments = '', details = '{}', next_action = '', next_action_at = NULL, decision_note = '', handoff = '{}', withdraw_reason = '',
                 status = CASE WHEN status = 'active' THEN 'withdrawn' ELSE status END, closed_at = CASE WHEN status = 'active' THEN ? ELSE closed_at END,
                 erased_at = ?, updated_at = ?
             WHERE id = ? AND status <> 'draft' AND erased_at IS NULL${extra}`).run(now, now, now, id, ...extraParams);

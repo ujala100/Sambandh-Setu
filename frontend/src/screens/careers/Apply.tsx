@@ -5,8 +5,9 @@
  * application for the role is started or resumed (POST /careers/me/applications returns the one that
  * already exists); one that was already sent shows its status instead.
  *
- * The form has up to five steps: contact details, experience and CV, the role's questions,
- * adjustments, and review and consent. The CV is a link to a file in the candidate's own cloud storage
+ * The form has up to six steps: contact details, experience and CV, background (right to work, notice
+ * period, education, work history, publications, certifications, pay expectations), the role's
+ * questions, adjustments, and review and consent. The CV is a link to a file in the candidate's own cloud storage
  * (Google Drive, OneDrive, Dropbox and the like), shared so that anyone with the link can view it. What is on screen is the source of truth: changes are saved in
  * the background (PATCH, debounced), a value the API would refuse stays on screen with the reason and is
  * not sent, and a failed save keeps everything that was typed and tries again.
@@ -25,7 +26,7 @@ import { ApiError, Careers, errorMessage } from '../../careers/api';
 import { useCareers } from '../../careers/CareersContext';
 import { useDocumentMeta } from '../../careers/meta';
 import { formatDate, formatLocations } from '../../careers/format';
-import type { CandidateApplication, CandidateDocument, PrivacyNotice, RoleQuestion } from '../../careers/types';
+import type { ApplicationDetails, CandidateApplication, CandidateDocument, PrivacyNotice, RoleQuestion } from '../../careers/types';
 import { Banner, BulletList, CONTENT_MAX, CareersFooter, CareersLayout, NavLink, Panel, Paused, Select, StatusPill, careersStyles, fieldError, isCode, isPaused } from '../../careers/ui';
 import { AuthSwitch, type JoinResult, SeparateNote, SignInForm, VerifyEmailPanel } from '../../careers/ui/candidate-auth';
 import {
@@ -34,10 +35,27 @@ import {
 
 // ---------------- The form and the API's checks ----------------
 
-type StepKey = 'contact' | 'experience' | 'questions' | 'adjustments' | 'review';
+type StepKey = 'contact' | 'experience' | 'background' | 'questions' | 'adjustments' | 'review';
 const STEP_LABELS: Record<StepKey, string> = {
-  contact: 'Contact details', experience: 'Experience and CV', questions: 'Questions', adjustments: 'Adjustments', review: 'Review and send',
+  contact: 'Contact details', experience: 'Experience and CV', background: 'Background', questions: 'Questions', adjustments: 'Adjustments', review: 'Review and send',
 };
+
+/** The background step. Same keys and limits as the API (services/hiring/applications.js DETAIL_TEXT). */
+const DETAIL_LIMITS: Record<keyof ApplicationDetails, number> = {
+  workAuthorisation: 40, noticePeriod: 40, availability: 300, payExpectation: 200, education: 2000, employment: 3000, publications: 2000, certifications: 1000,
+};
+const DETAIL_KEYS = Object.keys(DETAIL_LIMITS) as (keyof ApplicationDetails)[];
+const EMPTY_DETAILS: ApplicationDetails = { workAuthorisation: '', noticePeriod: '', availability: '', payExpectation: '', education: '', employment: '', publications: '', certifications: '' };
+/** Used if the lists cannot be loaded; the API's own lists (services/hiring/catalog.js) are the same. */
+const WORK_AUTHORISATION = [
+  { key: 'yes', name: 'Yes, I already have the right to work there' },
+  { key: 'needs_permit', name: 'I would need a visa or work permit' },
+  { key: 'unsure', name: "I'm not sure" },
+];
+const NOTICE_PERIODS = [
+  { key: 'now', name: 'I can start straight away' }, { key: '2_weeks', name: 'Up to 2 weeks' }, { key: '1_month', name: 'About 1 month' },
+  { key: '2_months', name: 'About 2 months' }, { key: '3_months', name: 'About 3 months' }, { key: 'longer', name: 'More than 3 months' },
+];
 
 /** Files uploaded before CV links replaced uploads: shown so they can be removed, never asked for. */
 const DOC_NAMES: Record<string, string> = { cv: 'CV', cover_letter: 'Cover letter', portfolio: 'Portfolio' };
@@ -85,7 +103,7 @@ const ADJUSTMENTS_PROMPT = 'Tell us about any adjustments that would help you du
 
 type Form = {
   fullName: string; phone: string; country: string; timezone: string; links: string[]; cvLink: string; experience: string; adjustments: string; source: string;
-  answers: Record<string, string>;
+  answers: Record<string, string>; details: ApplicationDetails;
 };
 type Missing = { field: string; message: string };
 
@@ -100,6 +118,7 @@ const formFrom = (app: CandidateApplication): Form => ({
   adjustments: app.form.adjustments || '',
   source: app.form.source || '',
   answers: Object.fromEntries(Object.entries(app.form.answers || {}).map(([k, v]) => [k, String(v ?? '')])),
+  details: { ...EMPTY_DETAILS, ...Object.fromEntries(DETAIL_KEYS.map((k) => [k, String(app.form.details?.[k] ?? '')])) },
 });
 
 const cleanLinkList = (links: string[]) => links.map((l) => l.trim()).filter(Boolean);
@@ -107,6 +126,7 @@ const cleanLinkList = (links: string[]) => links.map((l) => l.trim()).filter(Boo
 /** The value the API receives for one form key ('phone', 'links', 'answers.<id>'...). */
 const valueOf = (f: Form, key: string): unknown => {
   if (key.startsWith('answers.')) return f.answers[key.slice(8)] ?? '';
+  if (key.startsWith('details.')) return f.details[key.slice(8) as keyof ApplicationDetails] ?? '';
   if (key === 'links') return cleanLinkList(f.links);
   return (f as unknown as Record<string, unknown>)[key] ?? '';
 };
@@ -115,12 +135,15 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const toBody = (snap: Record<string, unknown>) => {
   const body: Record<string, unknown> = {};
   const answers: Record<string, unknown> = {};
+  const details: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(snap)) {
     const t = typeof v === 'string' ? v.trim() : v;
     if (k.startsWith('answers.')) answers[k.slice(8)] = t;
+    else if (k.startsWith('details.')) details[k.slice(8)] = t;
     else body[k] = t;
   }
   if (Object.keys(answers).length) body.answers = answers;
+  if (Object.keys(details).length) body.details = details;
   return body;
 };
 
@@ -143,6 +166,11 @@ const localError = (key: string, f: Form, questions: RoleQuestion[]): string => 
     case 'experience': return f.experience.trim().length > 4000 ? 'Keep this under 4,000 characters' : '';
     case 'adjustments': return f.adjustments.trim().length > 600 ? 'Keep this under 600 characters' : '';
     default: break;
+  }
+  if (key.startsWith('details.')) {
+    const k = key.slice(8) as keyof ApplicationDetails;
+    const max = DETAIL_LIMITS[k] || 300;
+    return (f.details[k] || '').trim().length > max ? `Keep this under ${max.toLocaleString('en')} characters` : '';
   }
   if (key.startsWith('answers.')) {
     const id = key.slice(8);
@@ -168,12 +196,14 @@ const missingFor = (f: Form, app: CandidateApplication): Missing[] => {
   if (!f.timezone.trim()) out.push({ field: 'timezone', message: 'Your time zone' });
   if (f.experience.trim().length < 40) out.push({ field: 'experience', message: 'A few sentences about your relevant experience' });
   if (app.role.cvRequired && !f.cvLink.trim() && !app.documents.some((d) => d.kind === 'cv')) out.push({ field: 'cvLink', message: 'A link to your CV' });
+  if (!f.details.workAuthorisation) out.push({ field: 'details.workAuthorisation', message: 'Whether you have the right to work where this role is based' });
   for (const q of app.questions) if (q.required && !String(f.answers[q.id] ?? '').trim()) out.push({ field: `answers.${q.id}`, message: q.prompt });
   return out;
 };
 
 const stepOf = (field: string): StepKey => {
   if (field.startsWith('answers.')) return 'questions';
+  if (field.startsWith('details.')) return 'background';
   if (['fullName', 'phone', 'country', 'timezone', 'email'].includes(field)) return 'contact';
   if (['experience', 'links', 'cvLink', 'cv', 'cover_letter', 'portfolio', 'file', 'source'].includes(field)) return 'experience';
   if (field === 'adjustments') return 'adjustments';
@@ -488,7 +518,7 @@ function SignedOut({ slug, onJoined }: { slug: string; onJoined: (r: JoinResult)
       </Text>
       <View style={{ marginTop: space.sm }}>
         <BulletList icon="checkmark-circle-outline" color={colors.success} items={[
-          'A few short steps: contact details, your experience and CV, any questions from the hiring team, adjustments, and a final check.',
+          'A few short steps: contact details, your experience and CV, your background, any questions from the hiring team, adjustments, and a final check.',
           r?.cvRequired
             ? 'Have a link to your CV ready: put it in Google Drive, OneDrive, Dropbox or similar, and share it so that anyone with the link can view it.'
             : 'You can add a link to your CV in Google Drive, OneDrive, Dropbox or similar, shared so that anyone with the link can view it.',
@@ -690,6 +720,7 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
   };
   const set = (key: 'fullName' | 'phone' | 'country' | 'timezone' | 'cvLink' | 'experience' | 'adjustments' | 'source') => (v: string) => update(key, { [key]: v } as Partial<Form>);
   const setAnswer = (id: string) => (v: string) => update(`answers.${id}`, (f) => ({ ...f, answers: { ...f.answers, [id]: v } }));
+  const setDetail = (k: keyof ApplicationDetails) => (v: string) => update(`details.${k}`, (f) => ({ ...f, details: { ...f.details, [k]: v } }));
   const touch = (key: string) => () => setTouched((t) => (t[key] ? t : { ...t, [key]: true }));
 
   // Fill in what we already know: this device's time zone, and the account name.
@@ -704,12 +735,13 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
   }, []);
 
   const questions = app.questions;
-  const steps: StepKey[] = questions.length ? ['contact', 'experience', 'questions', 'adjustments', 'review'] : ['contact', 'experience', 'adjustments', 'review'];
+  const steps: StepKey[] = questions.length ? ['contact', 'experience', 'background', 'questions', 'adjustments', 'review'] : ['contact', 'experience', 'background', 'adjustments', 'review'];
   const current: StepKey = steps.includes(step) ? step : 'adjustments';
   const index = steps.indexOf(current);
   const keysOf = (k: StepKey): string[] => (k === 'contact' ? ['fullName', 'phone', 'country', 'timezone']
     : k === 'experience' ? ['experience', 'cvLink', 'links', 'source']
-      : k === 'questions' ? questions.map((q) => `answers.${q.id}`)
+      : k === 'background' ? DETAIL_KEYS.map((d) => `details.${d}`)
+        : k === 'questions' ? questions.map((q) => `answers.${q.id}`)
         : k === 'adjustments' ? ['adjustments'] : []);
   const missing = missingFor(form, app);
   const stepDone = (k: StepKey) => k !== 'review' && !missing.some((m) => stepOf(m.field) === k) && !keysOf(k).some((key) => localError(key, form, questions));
@@ -882,6 +914,32 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
     </View>
   );
 
+  const workOptions = (meta?.workAuthorisation?.length ? meta.workAuthorisation : WORK_AUTHORISATION).map((o) => ({ value: o.key, label: o.name }));
+  const noticeOptions = (meta?.noticePeriods?.length ? meta.noticePeriods : NOTICE_PERIODS).map((o) => ({ value: o.key, label: o.name }));
+  const workName = workOptions.find((o) => o.value === form.details.workAuthorisation)?.label || '';
+  const noticeName = noticeOptions.find((o) => o.value === form.details.noticePeriod)?.label || '';
+  const detailField = (k: keyof ApplicationDetails, label: string, placeholder: string, multiline = true) => (
+    <TextField label={label} optional multiline={multiline} value={form.details[k]} onChangeText={setDetail(k)} onBlur={touch(`details.${k}`)}
+      maxLength={DETAIL_LIMITS[k]} counter={multiline ? DETAIL_LIMITS[k] : undefined} error={err(`details.${k}`)} placeholder={placeholder} />
+  );
+  const background = (
+    <View>
+      <StepHead title="Background" text="Only the question about the right to work is needed. Fill in the rest if your CV does not already cover it." />
+      <ChoiceGroup label={`Do you have the right to work where this role is based${formatLocations(app.role.locations) ? ` (${formatLocations(app.role.locations)})` : ''}?`}
+        required options={workOptions} value={form.details.workAuthorisation} onChange={setDetail('workAuthorisation')} error={err('details.workAuthorisation')}
+        help="We ask so that we can tell you early if a role needs something you don't have. We never ask for ID documents in an application." />
+      <Select label="When could you start?" optional value={form.details.noticePeriod} options={noticeOptions} onChange={setDetail('noticePeriod')} placeholder="Choose one"
+        error={err('details.noticePeriod')} style={{ marginBottom: space.lg }} />
+      {detailField('availability', 'Anything else about your availability', 'For example: available from 1 March, or only for part of the week until then.', false)}
+      {detailField('payExpectation', 'Pay expectations', 'For example: a range, or "open to discussion".', false)}
+      <Text style={[styles.helper, { marginTop: -space.sm, marginBottom: space.lg }]}>Optional. Only the people running the process see this, not the interviewers. We never ask what you earn now.</Text>
+      {detailField('education', 'Education', 'Qualifications, where you studied, and when.')}
+      {detailField('employment', 'Work history', 'Recent jobs: the organisation, your role, and when.')}
+      {detailField('publications', 'Research and publications', 'Papers, talks, patents or other published work, with links if you have them.')}
+      {detailField('certifications', 'Certifications', 'Professional certifications or licences, and when you got them.')}
+    </View>
+  );
+
   const questionStep = (
     <View>
       <StepHead title="Questions from the hiring team" text="Answer in your own words. Questions marked with * need an answer before you can send your application." />
@@ -924,6 +982,16 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
         ...app.documents.map((d) => ({ label: `${DOC_NAMES[d.kind] || d.kind} (uploaded earlier)`, value: d.filename })),
         ...(sourceOptions.length ? [{ label: 'How you heard about this role', value: sourceName }] : []),
       ]} />
+      <SummaryCard title="Background" onEdit={() => go('background')} items={[
+        { label: 'Right to work where the role is based', value: workName },
+        { label: 'When you could start', value: noticeName },
+        { label: 'Availability', value: form.details.availability.trim() },
+        { label: 'Pay expectations', value: form.details.payExpectation.trim() },
+        { label: 'Education', value: form.details.education.trim(), long: true },
+        { label: 'Work history', value: form.details.employment.trim(), long: true },
+        { label: 'Research and publications', value: form.details.publications.trim(), long: true },
+        { label: 'Certifications', value: form.details.certifications.trim(), long: true },
+      ]} />
       {questions.length ? (
         <SummaryCard title="Questions" onEdit={() => go('questions')} items={questions.map((q) => ({ label: q.prompt, value: answerText(q, form.answers[q.id]), long: q.type === 'long_text' }))} />
       ) : null}
@@ -953,7 +1021,8 @@ function Wizard({ initial, existing, codeSent, scrollTop, onSubmitted, onConflic
     </View>
   );
 
-  const body = current === 'contact' ? contact : current === 'experience' ? experience : current === 'questions' ? questionStep : current === 'adjustments' ? adjustments : review;
+  const body = current === 'contact' ? contact : current === 'experience' ? experience : current === 'background' ? background
+    : current === 'questions' ? questionStep : current === 'adjustments' ? adjustments : review;
   const signedOut = !account || saver.view.state === 'signedOut';
 
   const banners = (

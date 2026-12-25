@@ -73,6 +73,10 @@ app.get("/careers/sitemap.xml", globalLimiter, require("./controllers/careersCon
 // content and structured data in it. If anything fails, the plain app page is served instead.
 const careersPages = require("./services/hiring/pages");
 const careersPage = (fn) => async (req, res) => {
+    // These are the web app's own page with the role text in it, so they get the same headers as the
+    // app's static pages: the API's content security policy (no images from storage, no error reporting)
+    // would otherwise follow a visitor who lands here into the rest of the app.
+    res.removeHeader("Content-Security-Policy");
     try {
         await ensureReady();
         await fn(req, res);

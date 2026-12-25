@@ -631,7 +631,9 @@ const MIGRATIONS = [
     { table: "blocks", column: "source", ddl: "TEXT NOT NULL DEFAULT ''" },
     // Careers: the CV as a link to the candidate's own cloud storage (services/hiring/applications.js).
     { table: "applications", column: "cv_link", ddl: "TEXT NOT NULL DEFAULT ''" },
-    { table: "candidates", column: "cv_link", ddl: "TEXT NOT NULL DEFAULT ''" }
+    { table: "candidates", column: "cv_link", ddl: "TEXT NOT NULL DEFAULT ''" },
+    // Background asked in the application (education, work history, notice period, work authorisation...), as JSON.
+    { table: "applications", column: "details", ddl: "TEXT NOT NULL DEFAULT '{}'" }
 ];
 
 /**

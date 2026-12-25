@@ -122,7 +122,7 @@ const apply = async (role, first) => {
         token: c.token,
         body: {
             phone: `+91 98${String(10000000 + next()).slice(-8)}`, country: "IN", timezone: "Asia/Kolkata",
-            experience: "Five years building and running web services in Node.js and PostgreSQL for consumer products."
+            experience: "Five years building and running web services in Node.js and PostgreSQL for consumer products.", details: { workAuthorisation: "yes" }
         }
     }), 200, "save application");
     must(await api.call("POST", `${at}/submit`, { token: c.token, body: { consent: true, noticeVersion } }), 200, "submit application");

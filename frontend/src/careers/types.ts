@@ -22,6 +22,8 @@ export type PublicMeta = {
   reportReasons: KeyName[];
   countries: Country[];
   languages: KeyName[];
+  workAuthorisation?: KeyName[];
+  noticePeriods?: KeyName[];
   families?: Family[];
 };
 
@@ -139,6 +141,13 @@ export type ApplicationForm = {
   source: string; answers: Record<string, string>;
   /** A link to the CV in the candidate's own cloud storage, and the service it is in ("" when not one we know). */
   cvLink?: string; cvService?: string;
+  details?: Partial<ApplicationDetails>;
+};
+
+/** The background part of an application. Work authorisation is needed to send it; the rest is optional. */
+export type ApplicationDetails = {
+  workAuthorisation: string; noticePeriod: string; availability: string; payExpectation: string;
+  education: string; employment: string; publications: string; certifications: string;
 };
 
 export type CandidateApplication = {
@@ -285,7 +294,13 @@ export type HistoryEntry = { id: string; type: string; from: string; to: string;
 export type StaffApplication = {
   id: string; ref: string; status: string; statusName: string; erased: boolean; restricted: boolean;
   role: { id: string; title: string; ref: string; slug: string; status: string };
-  candidate: { name: string; country: string; timezone: string; links: string[]; experience: string; email?: string; phone?: string; adjustments?: string };
+  candidate: {
+    name: string; country: string; timezone: string; links: string[]; experience: string; email?: string; phone?: string; adjustments?: string;
+    /** Choices by name and the candidate's own text; absent when the viewer may not see the application's content. */
+    background?: { workAuthorisation: string; noticePeriod: string; availability: string; education: string; employment: string; publications: string; certifications: string };
+    /** Only for people who manage applications, not interview panels. */
+    payExpectation?: string;
+  };
   contactHidden: boolean;
   answers: { question: string; type: string; value: string }[];
   documents: CandidateDocument[];

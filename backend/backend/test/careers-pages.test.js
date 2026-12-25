@@ -29,7 +29,7 @@ after(async () => { await api.stop(); fs.rmSync(shellFile, { force: true }); });
 
 const page = async (p) => {
     const res = await fetch(origin + p);
-    return { status: res.status, type: res.headers.get("content-type") || "", html: await res.text() };
+    return { status: res.status, type: res.headers.get("content-type") || "", csp: res.headers.get("content-security-policy"), html: await res.text() };
 };
 const ldOf = (html) => [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
 
@@ -43,6 +43,7 @@ test("an open role's page is the app page with the role in it: title, descriptio
     assert.match(r.html, new RegExp(`<link rel="canonical" href="https://[^"]+/careers/roles/${role.slug}">`));
     assert.match(r.html, /<meta property="og:title"/);
     assert.match(r.html, /index-abc123\.js/, "the app still starts");
+    assert.equal(r.csp, null, "the same headers as the app's static pages, so the rest of the app keeps working after landing here");
     assert.match(r.html, /<h1>Recommendation Systems Engineer<\/h1>/, "the role's text is in the first response");
     assert.match(r.html, /Design, build and run backend services/);
     assert.match(r.html, new RegExp(`href="/careers/roles/${role.slug}/apply"`));

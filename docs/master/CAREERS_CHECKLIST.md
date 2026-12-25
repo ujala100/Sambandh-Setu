@@ -46,7 +46,7 @@ The persistent checklist for the directive of 24 Dec 2026 ([DIRECTIVE_2026-12-24
 | Compensation where approved; benefits where confirmed | done | Not invented: shown only once approved / confirmed |
 | Working arrangements, reporting line, selection process, deadline, Apply | done | Remote within India, IST hours; reporting line; hiring steps; 31 Mar 2027 closing date; Apply |
 | The 25 owner roles live on production | done | 25 Dec: SR-RKMMKEV … SR-R2366DK published through the hiring API (submit, approve, publish, each audited with the owner's instruction); public count 25 across 16 departments |
-| Further proposed roles as drafts for approval | partly | One draft per track (130) at its usual level, created with `propose-drafts` after the release; not submitted, approved or published |
+| Further proposed roles as drafts for approval | done | 25 Dec: 130 drafts on production, one per track at its usual level, made from the templates through the hiring API (Remote within India, closing 31 Mar 2027, 1 opening, CV link required, each with the note "Proposed on 25 Dec 2026 from Sambandh's role taxonomy, for the owner's approval"). None submitted, approved or published; the public count stayed 25. Production now holds 25 open, 130 draft, 355 archived |
 
 Defaults the owner should confirm (all editable in Hiring → Roles): work mode **Remote, India** (no office address was invented), closing date **31 March 2027**, **1 opening** each, contact **connect@sambandh.online**, CV link required.
 
@@ -66,7 +66,11 @@ Defaults the owner should confirm (all editable in Hiring → Roles): work mode 
 
 ## 6. Application system
 
-Existing (21 to 24 Dec): careers accounts separate from dating, CV as a cloud link, links (LinkedIn, GitHub, portfolio), role questions, save and continue, review, acknowledgement, tracking, interviews, assessments, offers, withdrawal. To check against the directive: education, employment history, publications, certifications, availability and notice period, compensation expectations, work authorisation. **open**
+Existing (21 to 24 Dec): careers accounts separate from dating, CV as a cloud link, links (LinkedIn, GitHub, portfolio), role questions, save and continue, review, acknowledgement, tracking, interviews, assessments, offers, withdrawal.
+
+Added 25 Dec, a **Background** step: right to work where the role is based (needed to send), when the candidate could start, availability, pay expectations, education, work history, research and publications, certifications (all optional; current pay is never asked). Stored with the application (`applications.details`), shown to reviewers, pay expectations only to people who manage applications (not interview panels or auditors), included in the candidate's data export, cleared when the application is erased. Not in the reporting CSV, like answers. **done**
+
+Tested end to end on a local copy (in-memory database, the exported app): role page, Apply, new careers account, every step, the missing right-to-work answer listed at review and linked back, send, stored with the CV link and background, the hiring team moves it, the candidate sees the new stage. 16/16 in Chromium 1440, Edge 1440, Firefox 1440, WebKit 390 (touch) and Chromium 390 (touch). On production this needs a real or clearly labelled test application (owner item).
 
 ## 7. Administration
 

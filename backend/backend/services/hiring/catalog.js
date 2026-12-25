@@ -132,6 +132,22 @@ const SOURCES = [
     { key: "other", name: "Somewhere else" }
 ];
 
+/** Asked of every applicant (the roles say who may apply); kept with the application, not the profile. */
+const WORK_AUTHORISATION = [
+    { key: "yes", name: "Yes, I already have the right to work there" },
+    { key: "needs_permit", name: "I would need a visa or work permit" },
+    { key: "unsure", name: "I'm not sure" }
+];
+
+const NOTICE_PERIODS = [
+    { key: "now", name: "I can start straight away" },
+    { key: "2_weeks", name: "Up to 2 weeks" },
+    { key: "1_month", name: "About 1 month" },
+    { key: "2_months", name: "About 2 months" },
+    { key: "3_months", name: "About 3 months" },
+    { key: "longer", name: "More than 3 months" }
+];
+
 const REPORT_REASONS = [
     { key: "asks_for_money", name: "Asks for money or payment details" },
     { key: "fake", name: "Looks fake or misleading" },
@@ -328,7 +344,7 @@ const addTeam = async ({ family, name }) => {
 const publicMeta = () => ({
     levels: LEVELS, employmentTypes: EMPLOYMENT_TYPES.map(({ key, name }) => ({ key, name })), workModes: WORK_MODES,
     payPeriods: PAY_PERIODS.map(({ key, name }) => ({ key, name })), payKinds: PAY_KINDS.map(({ key, name }) => ({ key, name })), sources: SOURCES,
-    reportReasons: REPORT_REASONS, countries: COUNTRIES, languages: LANGUAGES
+    reportReasons: REPORT_REASONS, countries: COUNTRIES, languages: LANGUAGES, workAuthorisation: WORK_AUTHORISATION, noticePeriods: NOTICE_PERIODS
 });
 const staffMeta = () => ({
     ...publicMeta(),
@@ -340,7 +356,7 @@ const staffMeta = () => ({
 
 module.exports = {
     FAMILIES, LEVELS, EMPLOYMENT_TYPES, WORK_MODES, PAY_KINDS, PAY_PERIODS, REGIONS, PARTNER_KINDS, ROLE_STATUS_NAMES, PUBLIC_STATUS_NAMES,
-    APPLICATION_STATUS_NAMES, DEFAULT_STAGES, STAGE_KIND_NAMES, NOT_SELECTED_REASONS, OFFER_DECLINED_REASONS, SOURCES, REPORT_REASONS,
+    APPLICATION_STATUS_NAMES, DEFAULT_STAGES, STAGE_KIND_NAMES, NOT_SELECTED_REASONS, OFFER_DECLINED_REASONS, SOURCES, REPORT_REASONS, WORK_AUTHORISATION, NOTICE_PERIODS,
     QUESTION_TYPES, RECOMMENDATIONS, LANGUAGES, COUNTRY_CODES, COUNTRIES, COUNTRY_NAMES, WORLDWIDE, CURRENCIES,
     countryName, isTimeZone, nameOf, keysOf, nameKey, sensitiveQuestion, listingProblems,
     ensureCatalog, resetSeed, families, teams, addTeam, publicMeta, staffMeta, templateId, CATALOG_VERSION

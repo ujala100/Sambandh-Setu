@@ -39,7 +39,7 @@ const draftFor = async (c, role) => {
     const draft = must(await call("POST", "/careers/me/applications", { token: c.token, body: { roleSlug: role.slug } }), 201, "start application");
     must(await call("PATCH", mine(c, draft.id), {
         token: c.token,
-        body: { phone: "+91 98765 43210", country: "IN", timezone: "Asia/Kolkata", experience: "Six years of backend work on payments and messaging systems in Node.js." }
+        body: { phone: "+91 98765 43210", country: "IN", timezone: "Asia/Kolkata", experience: "Six years of backend work on payments and messaging systems in Node.js.", details: { workAuthorisation: "yes" } }
     }), 200, "save draft");
     return draft.id;
 };
@@ -156,13 +156,13 @@ test("applying: open roles only, one live application per role, answers checked,
     refused(await submit({ consent: true, noticeVersion: "2001-01-01" }), 400, null, "an old notice version");
     const incomplete = refused(await submit({ consent: true, noticeVersion: version }), 400, "INCOMPLETE", "nothing filled in");
     const missing = incomplete.details.map((d) => d.field);
-    for (const field of ["phone", "country", "timezone", "experience", `answers.${workQ.id}`, `answers.${areaQ.id}`]) assert.ok(missing.includes(field), `lists ${field}`);
+    for (const field of ["phone", "country", "timezone", "experience", `answers.${workQ.id}`, `answers.${areaQ.id}`, "details.workAuthorisation"]) assert.ok(missing.includes(field), `lists ${field}`);
     assert.ok(!missing.includes(`answers.${yearsQ.id}`), "an optional question is not required");
 
     const saved = must(await save({
         phone: "+91 98765 43210", country: "IN", timezone: "Asia/Kolkata", links: ["https://example.com/asha"],
         experience: "Seven years building payment and messaging services in Node.js and PostgreSQL.",
-        answers: { [workQ.id]: true, [areaQ.id]: "Payments", [yearsQ.id]: 5 }
+        answers: { [workQ.id]: true, [areaQ.id]: "Payments", [yearsQ.id]: 5 }, details: { workAuthorisation: "yes" }
     }), 200, "fill in");
     assert.equal(saved.form.answers[workQ.id], "yes");
     assert.equal(saved.form.answers[yearsQ.id], "5");
@@ -385,6 +385,55 @@ test("a CV link: secure links to cloud storage only, required when the role asks
     assert.equal(Number(left.n), 0);
     assert.ok(!(await getDb().prepare("SELECT id FROM candidates WHERE cv_link <> '' AND id = ?").get(await candidateIdOf(id))));
     refused(await call("GET", `/hiring/applications/${id}/cv-link`, { token }), 404, null, "no link after deletion");
+});
+
+test("background: work authorisation is required, notice period and the rest are optional; reviewers see it, pay expectations stay with the people running the process, and it is exported and erased", async () => {
+    const { token } = await k.owner();
+    const manager = await k.staff("Hari", "hiring_manager");
+    const role = await k.openRole({ members: [{ memberId: manager.memberId, duty: "hiring_manager" }] });
+    const c = await k.account("Mira");
+    const draft = must(await call("POST", "/careers/me/applications", { token: c.token, body: { roleSlug: role.slug } }), 201, "start");
+    const id = draft.id;
+    assert.deepEqual(draft.form.details, { workAuthorisation: "", noticePeriod: "", availability: "", payExpectation: "", education: "", employment: "", publications: "", certifications: "" });
+    const save = (body) => call("PATCH", mine(c, id), { token: c.token, body });
+    must(await save({ phone: "+91 98765 11111", country: "IN", timezone: "Asia/Kolkata", experience: "Four years running member support and safety operations for a consumer app." }), 200, "contact");
+
+    assert.equal(refused(await save({ details: { workAuthorisation: "citizen" } }), 400, null, "unknown choice").details[0].field, "details.workAuthorisation");
+    assert.equal(refused(await save({ details: { noticePeriod: "tomorrow" } }), 400, null, "unknown notice").details[0].field, "details.noticePeriod");
+    assert.equal(refused(await save({ details: { education: "x".repeat(2001) } }), 400, null, "too long").details[0].field, "details.education");
+    refused(await save({ details: "yes" }), 400, null, "not an object");
+
+    const version = await notice();
+    const submit = () => call("POST", `${mine(c, id)}/submit`, { token: c.token, body: { consent: true, noticeVersion: version } });
+    assert.deepEqual(refused(await submit(), 400, "INCOMPLETE", "no work authorisation").details.map((d) => d.field), ["details.workAuthorisation"]);
+
+    // Saved a piece at a time, as the form does: earlier answers stay.
+    must(await save({ details: { workAuthorisation: "needs_permit", noticePeriod: "1_month" } }), 200, "choices");
+    const saved = must(await save({ details: { education: "B.Tech, Computer Science, Jadavpur University, 2019", employment: "Support lead, 2021 to now", payExpectation: "To discuss" } }), 200, "text");
+    assert.equal(saved.form.details.workAuthorisation, "needs_permit");
+    assert.equal(saved.form.details.noticePeriod, "1_month");
+    assert.equal(saved.form.details.education, "B.Tech, Computer Science, Jadavpur University, 2019");
+    must(await submit(), 200, "submit");
+
+    const owner = must(await call("GET", `/hiring/applications/${id}`, { token }), 200, "owner view").candidate;
+    assert.equal(owner.background.workAuthorisation, "I would need a visa or work permit");
+    assert.equal(owner.background.noticePeriod, "About 1 month");
+    assert.equal(owner.background.employment, "Support lead, 2021 to now");
+    assert.equal(owner.payExpectation, "To discuss");
+    const theirs = must(await call("GET", `/hiring/applications/${id}`, { token: manager.token }), 200, "hiring manager view").candidate;
+    assert.equal(theirs.background.education, "B.Tech, Computer Science, Jadavpur University, 2019");
+    assert.equal(theirs.payExpectation, undefined, "a hiring manager does not see pay expectations");
+    const auditor = await k.staff("Ayan", "auditor");
+    assert.equal(must(await call("GET", `/hiring/applications/${id}`, { token: auditor.token }), 200, "auditor view").candidate.background, undefined, "an auditor sees no content");
+
+    const data = must(await call("GET", "/careers/me/export", { token: c.token }), 200, "export");
+    const mineOut = data.applications.find((a) => a.ref === saved.ref || a.background?.payExpectation === "To discuss");
+    assert.equal(mineOut.background.workAuthorisation, "I would need a visa or work permit");
+    assert.equal(mineOut.background.payExpectation, "To discuss");
+
+    const asked = must(await call("POST", "/careers/me/privacy-requests", { token: c.token, body: { kind: "delete" } }), 201, "ask for deletion");
+    must(await call("POST", `/hiring/privacy/requests/${asked.request.id}/resolve`, { token, body: { action: "complete", note: "Deleted as you asked." } }), 200, "complete the deletion");
+    assert.equal((await getDb().prepare("SELECT details FROM applications WHERE id = ?").get(id)).details, "{}");
 });
 
 test("messages and notifications: replies after submitting, a daily limit, and read receipts", async () => {
