@@ -48,7 +48,7 @@ The persistent checklist for the directive of 24 Dec 2026 ([DIRECTIVE_2026-12-24
 | The 25 owner roles live on production | done | 25 Dec: SR-RKMMKEV … SR-R2366DK published through the hiring API (submit, approve, publish, each audited with the owner's instruction); public count 25 across 16 departments |
 | Further proposed roles as drafts for approval | done | 25 Dec: 130 drafts on production, one per track at its usual level, made from the templates through the hiring API (Remote within India, closing 31 Mar 2027, 1 opening, CV link required, each with the note "Proposed on 25 Dec 2026 from Sambandh's role taxonomy, for the owner's approval"). None submitted, approved or published; the public count stayed 25. Production now holds 25 open, 130 draft, 355 archived |
 
-Defaults the owner should confirm (all editable in Hiring → Roles): work mode **Remote, India** (no office address was invented), closing date **31 March 2027**, **1 opening** each, contact **connect@sambandh.online**, CV link required.
+Defaults the owner should confirm (all editable in Hiring → Roles): work mode **Remote, India** (no office address was invented), closing date **31 March 2027**, **1 opening** each, CV link required. Contact: since 25 Dec every role uses the hiring settings address careers@sambandh.online (owner request; the drafts' connect@ and the open roles' careers.<role>@ addresses were cleared, each change audited).
 
 ## 5. Careers experience
 
