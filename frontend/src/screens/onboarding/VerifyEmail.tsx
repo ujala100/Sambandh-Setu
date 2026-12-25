@@ -45,18 +45,20 @@ export default function VerifyEmail() {
         { icon: 'lock-closed', title: 'How We Use Your Email', text: 'We use it to send you sign-in and password reset codes.' },
         { icon: 'people', title: 'You Stay in Control', text: 'You choose what other members can see on your profile.' },
       ]}
-      mobileTitle="Verify your email"
-      mobileSubtitle={`We've sent a 6-digit code to ${maskEmail(user?.email || '')}`}
+      // The heading and the address are shown once, in the block below, at every width. An empty
+      // mobileTitle turns off the shared layout's own phone heading for this page only.
+      mobileTitle=""
     >
-      <View style={{ alignItems: 'center', marginBottom: space.xl }}>
+      <View style={styles.head}>
         <View style={styles.icon}><Ionicons name="mail-outline" size={26} color={colors.primary} /></View>
-        <Text style={styles.title}>Let's verify it's you.</Text>
-        <Text style={styles.sub}>We've sent a 6-digit verification code to <Text style={{ fontFamily: fonts.semibold, color: colors.text }}>{maskEmail(user?.email || '')}</Text>.</Text>
+        <Text style={styles.title} accessibilityRole="header">Verify your email</Text>
+        <Text style={styles.sub}>{"We've sent a 6-digit code to "}<Text style={styles.email}>{maskEmail(user?.email || '')}</Text></Text>
       </View>
       <OtpInput value={code} onChange={setCode} error={!!error} />
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginVertical: space.lg }}>
-        <Text style={styles.sub}>Didn't receive the code? </Text>
-        {cooldown > 0 ? <Text style={[styles.sub, { fontFamily: fonts.semibold }]}>Resend ({`00:${String(cooldown).padStart(2, '0')}`})</Text> : <TextLink title="Resend" size={13.5} onPress={resend} />}
+      {/* Baseline-aligned. Each part is 32px high, the height of the Resend link, so the line stays put when the countdown becomes the link. */}
+      <View style={styles.resendRow}>
+        <Text style={styles.resendText}>{"Didn't receive the code? "}</Text>
+        {cooldown > 0 ? <Text style={[styles.resendText, { fontFamily: fonts.semibold }]}>Resend ({`00:${String(cooldown).padStart(2, '0')}`})</Text> : <TextLink title="Resend" size={14} onPress={resend} />}
       </View>
       {config.emailDelivery === 'console' ? <InfoNote tone="amber" icon="code-slash-outline" text="Development mode: no email is sent. The code is printed in the API server log." style={{ marginBottom: space.lg }} /> : null}
       {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.lg }} /> : null}
@@ -67,7 +69,12 @@ export default function VerifyEmail() {
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  title: { fontFamily: fonts.bold, fontSize: 24, color: colors.text, textAlign: 'center' },
-  sub: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center', marginTop: 4 },
+  // About 24px between the parts of the page: logo, this block, the code boxes, Resend, the button, sign out.
+  head: { alignItems: 'center', marginBottom: space.xl },
+  icon: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: space.lg },
+  title: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 32, color: colors.text, textAlign: 'center' },
+  sub: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21, color: colors.muted, textAlign: 'center', marginTop: space.sm },
+  email: { fontFamily: fonts.semibold, color: colors.text },
+  resendRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'baseline', marginVertical: space.lg },
+  resendText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 32, color: colors.muted },
 });
