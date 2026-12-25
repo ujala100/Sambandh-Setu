@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
@@ -81,6 +81,14 @@ function RoleActions({ role, saved, onSave }: { role: PublicRole; saved: SavedRo
   const isSaved = saved.signedIn && saved.isSaved(role.slug);
   const copy = async () => {
     const url = roleUrl(role.slug);
+    // The system share sheet where there is one (phones, most desktop browsers); otherwise, or if it
+    // fails for any reason other than being closed, the link is copied.
+    const n: any = Platform.OS === 'web' ? (globalThis as any).navigator : null;
+    if (n?.share) {
+      try { await n.share({ title: `${role.title} · Sambandh Setu careers`, url }); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
+    } else if (Platform.OS !== 'web') {
+      try { await Share.share({ message: `${role.title}: ${url}`, url, title: role.title }); return; } catch { /* fall back to copying */ }
+    }
     try {
       const ok = await Clipboard.setStringAsync(url);
       if (ok === false) toast.show(`Copy this link: ${url}`, 'info');
@@ -97,7 +105,7 @@ function RoleActions({ role, saved, onSave }: { role: PublicRole; saved: SavedRo
         <Button title={isSaved ? 'Saved' : 'Save'} variant="outline" icon={isSaved ? 'bookmark' : 'bookmark-outline'} full={false}
           loading={saved.busy === role.slug} disabled={!saved.ready} onPress={onSave}
           accessibilityLabel={isSaved ? `Saved. Remove ${role.title} from your saved roles` : saved.signedIn ? `Save ${role.title}` : `Save ${role.title}. Sign in first`} />
-        <Button title="Copy link" variant="ghost" icon="link-outline" full={false} onPress={copy} accessibilityLabel={`Copy the link to ${role.title}`} />
+        <Button title="Share" variant="ghost" icon="share-social-outline" full={false} onPress={copy} accessibilityLabel={`Share ${role.title}`} />
       </View>
       {!role.canApply ? (
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }} accessibilityLiveRegion="polite">

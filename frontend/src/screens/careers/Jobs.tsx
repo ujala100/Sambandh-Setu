@@ -63,7 +63,7 @@ type Options = { family: Opt[]; team: Opt[]; country: Opt[]; mode: Opt[]; type: 
 
 const counted = (name: string, n?: number) => (n ? `${name} (${n})` : name);
 
-/** Teams with open roles, within the chosen area of work if there is one. Two teams with one name show their area. */
+/** Teams with open roles, within the chosen department if there is one. Two teams with one name show their department. */
 function teamOptions(ov: Overview | null, family?: string, selected?: string): Opt[] {
   const all = ov?.teams || [];
   const areaName = (key: string) => ov?.families?.find((f) => f.key === key)?.name || key;
@@ -74,7 +74,7 @@ function teamOptions(ov: Overview | null, family?: string, selected?: string): O
   return [{ value: '', label: 'All teams' }, ...list];
 }
 
-/** Choosing an area of work drops a chosen team from another area. */
+/** Choosing a department drops a chosen team from another department. */
 function withFamily(ov: Overview | null, family: string, team?: string): JobParams {
   const t = team ? ov?.teams?.find((x) => x.id === team) : undefined;
   return family && t && t.family !== family ? { family, team: undefined } : { family };
@@ -98,7 +98,7 @@ function filterOptions(ov: Overview | null, p: JobParams): Options {
     ...(meta?.countries || []).filter((c) => !seen.has(c.code)).map((c) => ({ value: c.code, label: c.name })),
   ];
   return {
-    family: ensure([{ value: '', label: 'All areas' }, ...families], p.family),
+    family: ensure([{ value: '', label: 'All departments' }, ...families], p.family),
     team: teamOptions(ov, p.family, p.team),
     country: ensure([{ value: '', label: 'Anywhere' }, ...countries], p.country),
     mode: ensure([{ value: '', label: 'Any work mode' }, ...fromMeta(meta?.workModes, ov?.byMode, p.mode)], p.mode),
@@ -203,7 +203,7 @@ function FiltersSheet({ visible, onClose, p, ov, options, onApply }: {
   return (
     <Sheet visible={visible} onClose={onClose} title="Filters">
       <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
-        <SelectField label="Area of work" value={draft.family || ''} options={options.family}
+        <SelectField label="Department" value={draft.family || ''} options={options.family}
           onChange={(v) => setDraft((d) => ({ ...d, ...withFamily(ov, v, d.team), family: v || undefined }))} />
         {offersTeams(teams, draft.team) ? (
           <SelectField label="Team" value={draft.team || ''} options={teams} onChange={(v) => put('team', v)} />
@@ -293,7 +293,7 @@ export function CareersJobs({ route, navigation }: any) {
 
   useDocumentMeta({
     title: 'Open roles · Careers · Sambandh Setu',
-    description: 'Open roles at Sambandh Setu. Search by keyword, and filter by area of work, team, location, work mode, employment type and level.',
+    description: 'Open roles at Sambandh Setu. Search by keyword, and filter by department, team, location, work mode, employment type and level.',
     canonical: `${SITE}/careers/jobs`,
   });
 
@@ -382,7 +382,7 @@ export function CareersJobs({ route, navigation }: any) {
           </View>
           {filtersFailed}
           <View style={styles.filterRow} accessibilityLabel="Filters">
-            <Picker title="Area of work" value={p.family || ''} options={options.family} onChange={(v) => set(withFamily(overview.data, v, p.team))} />
+            <Picker title="Department" value={p.family || ''} options={options.family} onChange={(v) => set(withFamily(overview.data, v, p.team))} />
             {offersTeams(options.team, p.team) ? (
               <Picker title="Team" value={p.team || ''} options={options.team} onChange={(v) => set({ team: v })} />
             ) : null}

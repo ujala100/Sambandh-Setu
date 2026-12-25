@@ -80,7 +80,7 @@ const board = async (req, res) => ok(res, await Pipeline.board(req.actor, req.pa
 /** Starting points for new roles. They hold no pay, location or deadline: staff add the real ones. */
 const roleTemplates = async (req, res) => {
     const rows = await getDb().prepare(`SELECT t.id, t.name, t.family_key, t.level, t.data, t.built_in, f.name AS family_name FROM job_templates t
-        JOIN job_families f ON f.key = t.family_key WHERE t.deleted_at IS NULL ORDER BY f.position, t.name`).all();
+        JOIN job_families f ON f.key = t.family_key AND f.active = 1 WHERE t.deleted_at IS NULL ORDER BY f.position, t.name`).all();
     ok(res, {
         items: rows.map((t) => {
             const data = H.parseJson(t.data, {});

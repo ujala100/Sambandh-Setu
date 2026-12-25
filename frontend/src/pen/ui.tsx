@@ -268,7 +268,11 @@ export function useShare() {
     try {
       if (Platform.OS === 'web') {
         const n: any = (globalThis as any).navigator;
-        if (n?.share) { await n.share({ title, url }); return; }
+        if (n?.share) {
+          // A closed share sheet is an AbortError. Any other failure (no share target, not allowed in
+          // this browser or frame) falls back to copying the link, so the button always does something.
+          try { await n.share({ title, url }); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
+        }
         if (n?.clipboard?.writeText) { await n.clipboard.writeText(url); toast.show(`Link copied.${note}`); return; }
         toast.show(url, 'info');
         return;

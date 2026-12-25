@@ -202,8 +202,10 @@ const readiness = async (role, rel, db = getDb()) => {
     const owner = role.owner_id ? await memberById(role.owner_id) : null;
     if (!owner || owner.status !== "active") miss("owner");
 
-    // Every published role states its pay: a draft without an approved range cannot go live.
-    if (!rel.pay.length) miss("pay");
+    // Pay is shown only where a range has been approved ("compensation where approved"). A role without
+    // one says "Compensation shared during the hiring process"; a range that was entered must be approved
+    // (or removed) before the role goes live, so an unapproved figure can never be published.
+    if (!rel.pay.length) warnings.push("No pay range: the listing will say compensation is shared during the hiring process.");
     else if (rel.pay.some((p) => p.status !== "approved")) blockers.push("Compensation is waiting for approval.");
     if (rel.pay.some((p) => Number(p.max_amount) > Number(p.min_amount) * 3)) warnings.push("The pay range is very wide. A narrower range is more useful to candidates.");
     if (rel.pay.length && rel.pay.every((p) => !p.is_public)) warnings.push("Pay will not be shown. Some places require a pay range in job adverts: check local rules.");
@@ -321,6 +323,7 @@ const createRole = async (actor, body, { request = false } = {}) => {
     await C.ensureCatalog();
     let base = {};
     let criteria = [];
+    let questions = [];
     if (body?.templateId) {
         const t = await getDb().prepare("SELECT * FROM job_templates WHERE id = ? AND deleted_at IS NULL").get(H.id(body.templateId, "templateId"));
         if (!t) throw ApiError.notFound("Template not found");
@@ -329,12 +332,19 @@ const createRole = async (actor, body, { request = false } = {}) => {
         criteria = (data.criteria || []).map((c) => (typeof c === "string" ? { name: c } : c));
         const team = data.teamId ? data.teamId : undefined;
         if (team) base.teamId = team;
+        // Built-in templates name their team: ids differ from one database to the next.
+        if (!team && data.team && body.teamId === undefined) {
+            const row = await getDb().prepare("SELECT id FROM job_teams WHERE family_key = ? AND name_key = ?").get(t.family_key, C.nameKey(data.team));
+            if (row) base.teamId = row.id;
+        }
+        questions = (Array.isArray(data.questions) ? data.questions : []).slice(0, 12).map(cleanQuestion);
     }
     const { fields, locations } = await cleanRole({ ...base, ...body }, { creating: true });
     Object.assign(fields, await ownership(actor, body || {}));
     if (request && (fields.request_reason || "").length < 20) throw bad("Say why this role is needed (at least 20 characters)", "requestReason");
     const created = await getDb().transaction(async (tx) => {
         const r = await insertRole(actor, { fields, locations, criteria, status: request ? "requested" : "draft", source: body?.templateId ? "template" : "manual" }, tx);
+        for (const [i, q] of questions.entries()) await insertQuestion(r.id, q, i, tx);
         await audit(actor, request ? "role.request" : "role.create", { type: "role", id: r.id, roleId: r.id, partnerId: fields.partner_id || null, detail: { ref: r.ref, title: fields.title, from: body?.templateId ? "template" : "blank" } }, tx);
         return r;
     });

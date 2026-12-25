@@ -104,7 +104,7 @@ const DUTY_ROLES: Record<string, string[]> = {
 const OWNER_ROLES = ['owner', 'recruiting_admin', 'recruiter', 'hiring_manager', 'partner'];
 /** Columns named in a role.edit audit entry (roles.js COLUMNS). */
 const COLUMN_LABELS: Record<string, string> = {
-  external_id: 'External ID', title: 'Job title', family_key: 'Role family', team_id: 'Team', level: 'Level', employment_type: 'Employment type', work_mode: 'Remote policy',
+  external_id: 'External ID', title: 'Job title', family_key: 'Department', team_id: 'Team', level: 'Level', employment_type: 'Employment type', work_mode: 'Remote policy',
   region: 'Region', language: 'Main language', summary: 'Summary', responsibilities: 'Responsibilities', outcomes: 'Outcomes', requirements: 'Essential qualifications',
   preferred: 'Preferred qualifications', skills: 'Skills', benefits: 'Benefits', benefits_confirmed: 'Benefits confirmed', reports_to: 'Reports to', eligibility: 'Who can apply',
   duration: 'Contract duration', hours: 'Expected hours', start_timing: 'Start timing', openings: 'Openings', cv_required: 'CV required', contact_email: 'Hiring contact',
@@ -303,7 +303,7 @@ function NewRoleForm({ staff, template }: { staff: StaffMe; template: string }) 
       ) : null}
       <Panel>
         <TextField label="Job title" required value={title} onChangeText={setTitle} maxLength={120} placeholder="For example: Backend engineer" error={errs.title} />
-        <Select label="Role family" required value={family} options={opts(m?.families)} onChange={setFamily} placeholder="Choose a family" error={errs.family} />
+        <Select label="Department" required value={family} options={opts(m?.families)} onChange={setFamily} placeholder="Choose a department" error={errs.family} />
         <Select label="Level" optional value={level} options={opts(m?.levels)} onChange={setLevel} placeholder="Choose later" error={errs.level} />
         <Select label="Employment type" optional value={type} options={opts(m?.employmentTypes)} onChange={setType} placeholder="Choose later" error={errs.employmentType} />
         <Select label="Remote policy" optional value={mode} options={opts(m?.workModes)} onChange={setMode} placeholder="Choose later" error={errs.workMode} />
@@ -875,7 +875,7 @@ function BasicsSection({ ctx }: { ctx: Ctx }) {
         <PanelTitle title="The role" />
         <Grid>
           <Field label="Job title" required value={b.title} onChange={set('title')} locked={lockAll} maxLength={120} error={err('title')} />
-          <Pick label="Role family" required value={b.family} options={opts(meta?.families)} onChange={setFamily} locked={lockAll} placeholder="Choose a family" error={err('family')} />
+          <Pick label="Department" required value={b.family} options={opts(meta?.families)} onChange={setFamily} locked={lockAll} placeholder="Choose a department" error={err('family')} />
           <Pick label="Team" optional value={b.teamId} options={teamOpts} onChange={set('teamId')} locked={lockAll} placeholder="No team" error={err('teamId')} />
           <Pick label="Level" value={b.level} options={opts(meta?.levels)} onChange={set('level')} locked={lockAll} placeholder="Choose a level" error={err('level')} />
           <Pick label="Employment type" value={b.employmentType} options={opts(meta?.employmentTypes)} onChange={set('employmentType')} locked={lockAll} placeholder="Choose a type" error={err('employmentType')} />

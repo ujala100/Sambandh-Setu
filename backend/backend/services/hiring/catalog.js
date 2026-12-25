@@ -4,26 +4,12 @@
  * Families, teams and templates are starting points for staff. They are never shown as vacancies:
  * only an approved, published row in job_roles is public.
  */
+const crypto = require("crypto");
 const { getDb, generateId, nowIso } = require("../../db");
 const ApiError = require("../../utils/ApiError");
 
-const FAMILIES = [
-    { key: "product", name: "Product and programme management", description: "Product management, product operations and programme management.", teams: ["Product management", "Product operations", "Programme management"] },
-    { key: "engineering", name: "Software engineering", description: "Frontend, backend, full-stack, mobile and quality engineering.", teams: ["Web", "Mobile", "Backend", "Full-stack", "Quality engineering"] },
-    { key: "platform", name: "Platform and reliability", description: "Cloud, infrastructure, site reliability, search and developer experience.", teams: ["Platform", "Site reliability", "Developer experience", "Search infrastructure"] },
-    { key: "forward_deployed", name: "Forward-deployed engineering", description: "Implementation and integrations with customers and partners.", teams: ["Partner implementation", "Integrations"] },
-    { key: "ai_data", name: "AI, data and recommendations", description: "Applied AI and machine learning, matching and recommendation systems, data engineering, research, evaluation and responsible AI.", teams: ["Recommendations", "Applied AI", "Data engineering", "Analytics", "Evaluation and responsible AI"] },
-    { key: "security_privacy", name: "Security, privacy and identity", description: "Application security, privacy engineering, identity and abuse prevention.", teams: ["Security engineering", "Privacy engineering", "Identity"] },
-    { key: "trust_safety", name: "Trust and safety", description: "Moderation, fraud and scam prevention, identity checks and community policy.", teams: ["Moderation", "Fraud and scam prevention", "Community policy"] },
-    { key: "design_research", name: "Design, research and content", description: "Product design, service design, user research, accessibility and content design.", teams: ["Product design", "Service design", "User research", "Accessibility", "Content design"] },
-    { key: "support_community", name: "Member support and community", description: "Customer support, community operations and incident response.", teams: ["Member support", "Community operations", "Incident response"] },
-    { key: "partnerships", name: "Partnerships and business development", description: "Partnerships, integrations, institutional relations and strategic alliances.", teams: ["Partnerships", "Business development", "Institutional relations"] },
-    { key: "legal_policy", name: "Legal, policy and compliance", description: "Legal operations, policy, governance and compliance.", teams: ["Legal", "Policy", "Compliance"] },
-    { key: "people", name: "People and recruiting", description: "Recruiting, people operations, learning and development.", teams: ["Recruiting", "People operations", "Learning and development"] },
-    { key: "finance_ops", name: "Finance and operations", description: "Finance, administration and regional operations.", teams: ["Finance", "Administration", "Regional operations"] },
-    { key: "marketing", name: "Marketing and communications", description: "Brand, growth, content and communications.", teams: ["Marketing", "Communications"] },
-    { key: "leadership", name: "Executive leadership", description: "Company-wide leadership, including C-level posts.", teams: ["Executive team"] }
-];
+/** Departments and their teams: see ./departments.js (the owner's list of 24 Dec 2026 and researched additions). */
+const { DEPARTMENTS: FAMILIES, RETIRED_TEAMS } = require("./departments");
 
 /**
  * Families added on 24 Dec 2026 from an organisation plan that was not Sambandh's hiring list, and
@@ -249,32 +235,70 @@ const resetSeed = () => { seeded = null; };
 
 const nameKey = (s) => String(s).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+/** Built-in templates get ids from their content key, so every instance writes the same rows. */
+const templateId = (t) => crypto.createHash("sha256").update(`template|${t.family}|${t.level}|${t.name}`).digest("hex").slice(0, 24);
+
+/** Changes whenever the departments, teams or built-in templates in the code change. */
+const CATALOG_VERSION = crypto.createHash("sha256")
+    .update(JSON.stringify([FAMILIES, RETIRED_FAMILIES, RETIRED_TEAMS, TEMPLATES.ROLE_TEMPLATES, TEMPLATES.MESSAGE_TEMPLATES]))
+    .digest("hex").slice(0, 16);
+const CATALOG_KEY = "hiring.catalog";
+
+/**
+ * Brings the database's departments, teams and built-in templates in line with the code. Runs once per
+ * catalogue version: a cold start then costs one small read. Every write is idempotent (upserts on fixed
+ * keys), so two instances starting together end in the same state.
+ *
+ * - Departments: name, description, order and active flag follow the code; retired ones stay as rows.
+ * - Teams: missing ones are added. Teams that moved elsewhere (RETIRED_TEAMS) are removed only when no
+ *   role points at them. Teams staff added stay.
+ * - Built-in role templates are owned by the code and replaced; templates staff saved (built_in = 0) stay.
+ * - Built-in message templates are added when missing; staff edits are kept.
+ */
 const seed = async () => {
     const db = getDb();
+    const stored = await db.prepare("SELECT value FROM app_config WHERE key = ?").get(CATALOG_KEY);
+    if (stored?.value === CATALOG_VERSION) return true;
     const now = nowIso();
-    await db.prepare(`UPDATE job_families SET active = 0 WHERE active = 1 AND key IN (${RETIRED_FAMILIES.map(() => "?").join(", ")})`).run(...RETIRED_FAMILIES);
-    const have = new Set((await db.prepare("SELECT key FROM job_families").all()).map((r) => r.key));
-    if (FAMILIES.some((f) => !have.has(f.key))) {
-        await db.transaction(async (tx) => {
-            for (const [i, f] of FAMILIES.entries()) {
-                await tx.prepare("INSERT INTO job_families (key, name, description, position, active, created_at) VALUES (?, ?, ?, ?, 1, ?) ON CONFLICT (key) DO NOTHING")
-                    .run(f.key, f.name, f.description, i, now);
-                if (have.has(f.key)) continue;
-                for (const t of f.teams) {
-                    await tx.prepare("INSERT INTO job_teams (id, family_key, name, name_key, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (family_key, name_key) DO NOTHING")
-                        .run(generateId(), f.key, t, nameKey(t), now);
-                }
+    await db.transaction(async (tx) => {
+        for (const [i, f] of FAMILIES.entries()) {
+            await tx.prepare(`INSERT INTO job_families (key, name, description, position, active, created_at) VALUES (?, ?, ?, ?, 1, ?)
+                ON CONFLICT (key) DO UPDATE SET name = excluded.name, description = excluded.description, position = excluded.position, active = 1`)
+                .run(f.key, f.name, f.description, i, now);
+            for (const t of f.teams) {
+                await tx.prepare("INSERT INTO job_teams (id, family_key, name, name_key, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (family_key, name_key) DO NOTHING")
+                    .run(generateId(), f.key, t, nameKey(t), now);
             }
-            for (const t of TEMPLATES.ROLE_TEMPLATES.filter((x) => !have.has(x.family))) {
-                await tx.prepare("INSERT INTO job_templates (id, name, family_key, level, data, built_in, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)")
-                    .run(generateId(), t.name, t.family, t.level, JSON.stringify(t.data), now, now);
+        }
+        await tx.prepare(`UPDATE job_families SET active = 0 WHERE active = 1 AND key IN (${RETIRED_FAMILIES.map(() => "?").join(", ")})`).run(...RETIRED_FAMILIES);
+        for (const [family, names] of Object.entries(RETIRED_TEAMS)) {
+            for (const name of names) {
+                await tx.prepare(`DELETE FROM job_teams WHERE family_key = ? AND name_key = ?
+                    AND NOT EXISTS (SELECT 1 FROM job_roles r WHERE r.team_id = job_teams.id)`).run(family, nameKey(name));
             }
-            for (const m of TEMPLATES.MESSAGE_TEMPLATES) {
-                await tx.prepare("INSERT INTO message_templates (key, name, subject, body, built_in, updated_at) VALUES (?, ?, ?, ?, 1, ?) ON CONFLICT (key) DO NOTHING")
-                    .run(m.key, m.name, m.subject, m.body, now);
-            }
-        });
-    }
+        }
+        const ids = [];
+        for (const t of TEMPLATES.ROLE_TEMPLATES) {
+            const id = templateId(t);
+            ids.push(id);
+            await tx.prepare(`INSERT INTO job_templates (id, name, family_key, level, data, built_in, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+                ON CONFLICT (id) DO UPDATE SET name = excluded.name, family_key = excluded.family_key, level = excluded.level, data = excluded.data,
+                built_in = 1, deleted_at = NULL, updated_at = excluded.updated_at`)
+                .run(id, t.name, t.family, t.level, JSON.stringify(t.data), now, now);
+        }
+        const keep = new Set(ids);
+        const old = (await tx.prepare("SELECT id FROM job_templates WHERE built_in = 1").all()).filter((r) => !keep.has(r.id));
+        for (let i = 0; i < old.length; i += 200) {
+            const chunk = old.slice(i, i + 200).map((r) => r.id);
+            await tx.prepare(`DELETE FROM job_templates WHERE built_in = 1 AND id IN (${chunk.map(() => "?").join(", ")})`).run(...chunk);
+        }
+        for (const m of TEMPLATES.MESSAGE_TEMPLATES) {
+            await tx.prepare("INSERT INTO message_templates (key, name, subject, body, built_in, updated_at) VALUES (?, ?, ?, ?, 1, ?) ON CONFLICT (key) DO NOTHING")
+                .run(m.key, m.name, m.subject, m.body, now);
+        }
+        await tx.prepare(`INSERT INTO app_config (key, value, updated_by, updated_at) VALUES (?, ?, NULL, ?)
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`).run(CATALOG_KEY, CATALOG_VERSION, now);
+    });
     return true;
 };
 
@@ -319,5 +343,5 @@ module.exports = {
     APPLICATION_STATUS_NAMES, DEFAULT_STAGES, STAGE_KIND_NAMES, NOT_SELECTED_REASONS, OFFER_DECLINED_REASONS, SOURCES, REPORT_REASONS,
     QUESTION_TYPES, RECOMMENDATIONS, LANGUAGES, COUNTRY_CODES, COUNTRIES, COUNTRY_NAMES, WORLDWIDE, CURRENCIES,
     countryName, isTimeZone, nameOf, keysOf, nameKey, sensitiveQuestion, listingProblems,
-    ensureCatalog, resetSeed, families, teams, addTeam, publicMeta, staffMeta
+    ensureCatalog, resetSeed, families, teams, addTeam, publicMeta, staffMeta, templateId, CATALOG_VERSION
 };

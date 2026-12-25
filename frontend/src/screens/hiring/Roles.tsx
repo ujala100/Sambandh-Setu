@@ -187,7 +187,7 @@ function RolesBody({ staff, sheet, setSheet }: { staff: StaffMe; sheet: SheetKin
   const partnerOptions = withCurrent([{ value: '', label: 'Any partner' }, ...(partners.data?.items || []).map((p) => ({ value: p.id, label: p.name }))], filters.partner, 'The chosen partner');
   const fields = (
     <>
-      <Select label="Role family" value={filters.family} options={opt(m?.families, 'Any family')} onChange={(v) => set({ family: v })} style={styles.filter} />
+      <Select label="Department" value={filters.family} options={opt(m?.families, 'Any department')} onChange={(v) => set({ family: v })} style={styles.filter} />
       <Select label="Level" value={filters.level} options={opt(m?.levels, 'Any level')} onChange={(v) => set({ level: v })} style={styles.filter} />
       <Select label="Employment type" value={filters.type} options={opt(m?.employmentTypes, 'Any type')} onChange={(v) => set({ type: v })} style={styles.filter} />
       <Select label="Remote policy" value={filters.mode} options={opt(m?.workModes, 'Any')} onChange={(v) => set({ mode: v })} style={styles.filter} />
@@ -675,7 +675,7 @@ function RequestSheet({ visible, onClose, meta }: { visible: boolean; onClose: (
           Recruiting administrators are told about your request. They can approve it, which turns it into a draft to complete, or decline it with a reason.
         </Text>
         <TextField label="Job title" required value={title} onChangeText={setTitle} maxLength={120} placeholder="For example: Backend engineer" error={errs.title} />
-        <Select label="Role family" required value={family} options={opt(meta?.families)} onChange={setFamily} placeholder="Choose a family" error={errs.family} />
+        <Select label="Department" required value={family} options={opt(meta?.families)} onChange={setFamily} placeholder="Choose a department" error={errs.family} />
         <TextField label="Why is this role needed?" required value={reason} onChangeText={setReason} multiline maxLength={1000} counter={1000}
           helper="At least 20 characters: the problem it solves and why now." error={errs.requestReason} />
         <Select label="Level" optional value={level} options={opt(meta?.levels)} onChange={setLevel} placeholder="Not sure yet" error={errs.level} />
