@@ -2,11 +2,13 @@
 
 ## Production (live since 24 Dec 2026)
 
-**Current release (25 Dec 2026):** setu-ddjquig8a (dpl_GQ578dxDeAnas3ShYjc4P662QKwe), commit 9de3884, promoted to www.sambandh.online; sambandh.online redirects to it. Checked after promotion: both domains serve the same bundle; read-only production check 21/21; careers pages and feeds 20/20; careers in real browsers 28/28 (Chromium, Edge, Firefox, WebKit; desktop and phone). Rollback: `vercel promote` the previous deployment.
+**Current release (25 Dec 2026):** setu-ipy645saj (dpl_58xPoUCpKpeQ35mP8beyrWCGPo6j), commit 16d905c, promoted to www.sambandh.online; sambandh.online redirects to it. Checked before promotion (read-only check 21/21, careers pages and feeds 20/20; the new careers routes answer as designed: a stop link that is not genuine 404, the alerts, talent and console talent routes 401 without a session, the job-alerts cron 401 without its secret; as the hiring owner, settings show both email switches off and the talent list answers from the new columns) and after (both domains serve the same bundle and the new boot script; 21/21; 20/20; careers in real browsers 28/28 in Chromium 1440, Edge 1440, Firefox 1440, WebKit 390 touch on www and Chromium 390 touch through sambandh.online; a read-only look at the new alert and talent pieces in Chromium 1440 and WebKit 390, four rounds, all passed, two of them after WebKit's damaged stored copy was repaired). Rollback: `vercel promote` the previous deployment.
 
 | Deployment | Commit | Date (IST) | State |
 |---|---|---|---|
-| setu-ddjquig8a | 9de3884 (application background step, careers pages without the API's content policy) | 25 Dec 10:42 | **live** |
+| setu-ipy645saj | 16d905c (start-up repair of a damaged stored app script) | 25 Dec | **live** |
+| setu-l5a9nexbx | a56d53a (job alerts, talent community) | 25 Dec | superseded the same hour: WebKit sometimes stored the app script cut short, found by the live probe; the repair above followed |
+| setu-ddjquig8a | 9de3884 (application background step, careers pages without the API's content policy) | 25 Dec 10:42 | superseded |
 | setu-imq4oserq | 3940ed8 (role taxonomy as templates) | 25 Dec 10:18 | superseded |
 | setu-dspdpphfv | 3d3b078 (server-rendered careers pages, feeds) | 25 Dec 09:53 | superseded |
 | setu-1z2h9rmia | ccc8551 (departments, the 25 named roles) | 25 Dec 09:28 | superseded |

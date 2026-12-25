@@ -4,8 +4,8 @@
 
 ## Where things are
 
-- Code: worktree `Desktop/Sambandh-Setu-careers`, branch `feat/careers-and-hiring` (from `karan/frontend` @ ad29293). Commits are local only; nothing pushed.
-- Live: www.sambandh.online runs setu-ddjquig8a (commit 9de3884, 25 Dec) on the Supabase project `sambandh` (Mumbai). See `DEPLOYMENT_STATUS.md`.
+- Code: worktree `Desktop/Sambandh-Setu-careers`, branch `feat/careers-and-hiring` (from `karan/frontend` @ ad29293). Pushed to origin 25 Dec.
+- Live: www.sambandh.online runs setu-ipy645saj (commit 16d905c, 25 Dec) on the Supabase project `sambandh` (Mumbai). See `DEPLOYMENT_STATUS.md`. Branch pushed to origin (ujala100/Sambandh-Setu) as `feat/careers-and-hiring`.
 - Careers and recruitment (directive of 24 Dec): the checklist is `CAREERS_CHECKLIST.md`; the system is described in `docs/CAREERS.md`.
 - Tests: `cd backend/backend && npm test` (SQLite). Postgres run: `TEST_DATABASE_URL=postgres://…` against a throwaway local server (embedded-postgres), never a shared database.
 - Local run for browser checks: API `PORT=5000 NODE_ENV=development SQLITE_DB_PATH=<scratch file> JWT_SECRET=… OTP_HMAC_SECRET=… ADMIN_API_KEY=<24+ chars> PAYMENTS_SANDBOX_SECRET=… node server.js` (no `.env` in this worktree, so nothing remote is reachable); web from `expo export -p web` on another port (local web calls :5000).
