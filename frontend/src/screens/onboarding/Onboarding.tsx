@@ -2,19 +2,22 @@ import React, { useEffect, useState } from 'react';
 import { validateBio } from '../../utils/validate';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { MeApi, assetUrl, errorMessage } from '../../api';
+import { MatchingApi, MeApi, assetUrl, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useFeature } from '../../context/LiveContext';
 import { AUTH_APP_PALETTE, AuthLayout } from '../../layout/AuthLayout';
 import { colors, fonts, radius, space } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
 import { Button, ButtonRow, CheckRow, Chip, DateField, InfoNote, OptionTile, RadioRow, ResultView, SelectField, StepBar, TextField, TextLink } from '../../ui';
-import { CITIES, COMM_CHANNELS, COMM_CONFLICT, COMM_STYLES, EDUCATION, GENDERS, INTENTS, LANGUAGES, OCCUPATIONS, VALUE_OPTIONS } from '../../content/forms';
+import { CITIES, COMM_CHANNELS, COMM_CONFLICT, COMM_STYLES, EDUCATION, GENDERS, LANGUAGES, OCCUPATIONS, OFFERED_INTENTS, VALUE_OPTIONS, intentLabel } from '../../content/forms';
+import { FRIENDS_GENDERS, friendsAgesFor, friendsSummary, toggleFriendsGender } from '../../content/matching';
 import { pickImage } from '../../utils/image';
+import { goTab, navigationRef } from '../../navigation/navRef';
 import { ProfileSection } from '../../components/ProfileSection';
 
 const STEPS = [
   { title: 'Basic Profile', text: 'Tell us about yourself' },
-  { title: 'Relationship Intent', text: "Let us know what you're looking for" },
+  { title: 'What you are looking for', text: "Let us know what you're looking for" },
   { title: 'Values & Priorities', text: 'Share what matters to you' },
   { title: 'Partner Preferences', text: 'Choose your preferences (optional)' },
   { title: 'Communication Style', text: 'Tell us how you communicate' },
@@ -22,7 +25,7 @@ const STEPS = [
 ];
 const PANEL: Record<number, { heading: string; highlight: string; intro: string }> = {
   1: { heading: "Let's create", highlight: 'your profile', intro: 'Share a few details about yourself. This helps us understand you better and show more relevant connections.' },
-  2: { heading: 'What are you', highlight: 'looking for?', intro: 'Tell us about your relationship intentions so we can suggest better matches and guidance.' },
+  2: { heading: 'What are you', highlight: 'looking for?', intro: 'Choose what you are here for. You can change it at any time in Settings > Matching.' },
   3: { heading: 'What matters', highlight: 'to you?', intro: 'Share the values that are most important to you in a relationship.' },
   4: { heading: 'Tell us your', highlight: 'partner preferences', intro: 'Help us understand what you are looking for. These preferences help us suggest more relevant matches.' },
   5: { heading: 'How do you', highlight: 'like to communicate?', intro: 'Tell us about your communication style. This helps us suggest compatible matches and better guidance.' },
@@ -49,11 +52,15 @@ export function Onboarding({ navigation, route }: any) {
   const fieldPalette = pink ? AUTH_APP_PALETTE : undefined;
   const step = Math.min(6, Math.max(1, Number(route.params?.step) || 1));
   const p = user!.profile;
+  // Friends can be paused: then only "Dating and marriage" is offered, already chosen.
+  const friendsOn = useFeature('friends_mode');
   const [f, setF] = useState(() => ({
     fullName: user!.name || '', dateOfBirth: p.dateOfBirth || '', gender: p.gender || '', location: p.location || '', education: p.education || '',
     profession: p.profession || '', bio: p.bio || '', languages: p.languages || [], intent: p.intent || '', values: p.values || [],
     prefs: { ageMin: p.preferences?.basic?.ageMin, ageMax: p.preferences?.basic?.ageMax, height: p.preferences?.basic?.height || '', education: p.preferences?.basic?.education || '', profession: p.preferences?.basic?.profession || '', location: p.preferences?.basic?.location || '', relocate: p.preferences?.additional?.relocation || '', familyType: p.preferences?.family?.familyType || '', lifestyle: (p.preferences?.lifestyle?.tags as string[]) || [] },
     channels: p.communication?.channels || [], styles: p.communication?.styles || [], conflict: p.communication?.conflict || [],
+    // Step 2: Date and Friends (PUT /me/matching). Members who have not chosen yet have Date on.
+    dateMode: p.dateMode !== false, friendsMode: !!p.friendsMode, friendsGenders: (p.matching?.friends?.genders as string[]) || [],
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -62,6 +69,11 @@ export function Onboarding({ navigation, route }: any) {
   const set = (k: string, v: any) => { setF((s) => ({ ...s, [k]: v })); setErrors((e) => ({ ...e, [k]: '' })); };
   const setPref = (k: string, v: any) => setF((s) => ({ ...s, prefs: { ...s.prefs, [k]: v } }));
   const toggle = (k: 'values' | 'channels' | 'styles' | 'conflict' | 'languages', v: string) => set(k, (f[k] as string[]).includes(v) ? (f[k] as string[]).filter((x) => x !== v) : [...(f[k] as string[]), v]);
+  const toggleMode = (k: 'dateMode' | 'friendsMode') => { set(k, !f[k]); setErrors((e) => ({ ...e, modes: '' })); };
+  // What step 2 saves: with Friends paused, Date only.
+  const dateChosen = friendsOn ? f.dateMode : true;
+  const friendsChosen = friendsOn && f.friendsMode;
+  const friendsAges = friendsAgesFor(ageFrom(f.dateOfBirth) ?? p.age);
   const go = (n: number) => navigation.setParams({ step: n });
   // Why a member is sent here: Discover, connections and chat were refused (403 ONBOARDING_REQUIRED
   // or AGE_REQUIREMENT), or the date of birth on file is under 18 (then onboardingCompleted is false).
@@ -99,7 +111,11 @@ export function Onboarding({ navigation, route }: any) {
       if (!f.profession) e.profession = 'Select your occupation';
       { const bioProblem = validateBio(f.bio); if (bioProblem || !f.bio.trim()) e.bio = bioProblem || 'Tell us a little about yourself'; }
     }
-    if (step === 2 && !f.intent) e.intent = 'Choose one option';
+    if (step === 2) {
+      if (!dateChosen && !friendsChosen) e.modes = 'Choose at least one.';
+      if (dateChosen && !OFFERED_INTENTS.some((i) => i.value === f.intent)) e.intent = 'Choose one option.';
+      if (friendsChosen && !f.friendsGenders.length) e.friends = 'Choose who you would like to meet.';
+    }
     if (step === 3 && f.values.length < 2) e.values = 'Choose at least two values';
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -109,7 +125,15 @@ export function Onboarding({ navigation, route }: any) {
       if (step === 1) {
         await MeApi.updateAccount({ fullName: f.fullName.trim(), dateOfBirth: f.dateOfBirth, gender: f.gender, location: f.location });
         r = await MeApi.updateProfile({ education: f.education, profession: f.profession, bio: f.bio.trim(), location: f.location, languages: f.languages });
-      } else if (step === 2) r = await MeApi.updateProfile({ intent: f.intent });
+      } else if (step === 2) {
+        await MatchingApi.update({
+          modes: friendsOn ? { date: dateChosen, friends: friendsChosen } : { date: true },
+          ...(dateChosen ? { lookingFor: f.intent } : {}),
+          ...(friendsChosen ? { friends: { genders: f.friendsGenders, ageMin: friendsAges.ageMin, ageMax: friendsAges.ageMax } } : {}),
+          reviewed: true,
+        });
+        r = await MeApi.get();
+      }
       else if (step === 3) r = await MeApi.updateProfile({ values: f.values });
       else if (step === 4) {
         const P = f.prefs;
@@ -121,27 +145,36 @@ export function Onboarding({ navigation, route }: any) {
       if (r?.user) setUser({ ...r.user, onboardingCompleted: false });
       if (step < 6) go(step + 1);
     } catch (err: any) {
-      if (err?.field) setErrors({ [err.field]: err.message }); else setError(errorMessage(err));
+      const field = String(err?.field || '');
+      if (step === 2 && err?.code === 'MODE_REQUIRED') setErrors({ modes: err.message });
+      else if (step === 2 && (err?.code === 'FRIENDS_PREFS_REQUIRED' || field.startsWith('friends'))) setErrors({ friends: err.message });
+      else if (step === 2 && field === 'lookingFor') setErrors({ intent: err.message });
+      else if (err?.field && step !== 2) setErrors({ [err.field]: err.message }); else setError(errorMessage(err));
     } finally { setBusy(false); }
   };
 
   const panel = PANEL[step];
+  const errorNote = error ? (
+    <View accessibilityLiveRegion="polite"><InfoNote tone="red" icon="alert-circle" text={error} style={step === 2 ? { marginTop: space.md } : { marginBottom: space.lg }} /></View>
+  ) : null;
+  // Side by side on wide screens. On phones the labels do not fit in half the width, so the main
+  // action comes first, full width, with Back under it.
+  const pair = (back: React.ReactNode, next: React.ReactNode) => (wide
+    ? <ButtonRow>{back}{next}</ButtonRow>
+    : <View style={{ gap: 10 }}>{next}{back}</View>);
   const actions = (
     <View style={{ marginTop: space.lg }}>
-      {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginBottom: space.lg }} /> : null}
-      {step === 6 ? (
-        <ButtonRow>
-          <Button title="Back" variant="outline" tone={pink ? 'green' : undefined} onPress={() => go(5)} />
-          <Button title="Complete Profile" arrow tone={pink ? 'pink' : undefined} onPress={() => navigation.navigate('OnboardingDone')} />
-        </ButtonRow>
+      {step !== 2 ? errorNote : null}
+      {step === 6 ? pair(
+        <Button title="Back" variant="outline" tone={pink ? 'green' : undefined} onPress={() => go(5)} />,
+        <Button title="Complete Profile" arrow tone={pink ? 'pink' : undefined} onPress={() => navigation.navigate('OnboardingDone')} />,
       ) : step === 1 ? (
         <Button title="Save & Continue" arrow tone={pink ? 'pink' : undefined} onPress={save} loading={busy} />
-      ) : (
-        <ButtonRow>
-          <Button title="Back" variant="outline" tone={pink ? 'green' : undefined} onPress={() => go(step - 1)} />
-          <Button title={step === 4 && !Object.values(f.prefs).some((v) => (Array.isArray(v) ? v.length : v)) ? 'Skip for now' : 'Save & Continue'} arrow tone={pink ? 'pink' : undefined} onPress={save} loading={busy} />
-        </ButtonRow>
+      ) : pair(
+        <Button title="Back" variant="outline" tone={pink ? 'green' : undefined} onPress={() => go(step - 1)} />,
+        <Button title={step === 4 && !Object.values(f.prefs).some((v) => (Array.isArray(v) ? v.length : v)) ? 'Skip for now' : 'Save & Continue'} arrow tone={pink ? 'pink' : undefined} onPress={save} loading={busy} />,
       )}
+      {step === 2 ? errorNote : null}
       <TextLink title="Log out" size={13} color={pink ? colors.primaryText : colors.muted} style={{ alignSelf: 'center', marginTop: space.lg }} onPress={() => signOut()} />
     </View>
   );
@@ -194,11 +227,31 @@ export function Onboarding({ navigation, route }: any) {
 
       {step === 2 ? (
         <View>
-          <ProfileSection pink={pink} icon="heart-outline" title="Relationship intent" subtitle="Choose the kind of connection you hope to build.">
-            {INTENTS.map((i) => <RadioRow key={i.value} label={i.label} description={i.text} icon={i.icon as any} tint={pink ? colors.primaryText : colors.dangerStrong} pink={pink} selected={f.intent === i.value} onPress={() => set('intent', i.value)} />)}
-            {errors.intent ? <Text style={styles.err}>{errors.intent}</Text> : null}
+          <ProfileSection pink={pink} icon="people-outline" title="I am here for" subtitle={friendsOn ? 'Choose one or both.' : 'Dating and marriage'}>
+            {friendsOn ? (
+              <>
+                <CheckRow label="Dating and marriage" description="Meet people for a relationship or marriage. The Setu journey starts here." pink={pink} checked={f.dateMode} onPress={() => toggleMode('dateMode')} />
+                <CheckRow label="Friends" description="Meet people for friendship only. People you meet in Friends never see your dating profile." pink={pink} checked={f.friendsMode} onPress={() => toggleMode('friendsMode')} />
+                {errors.modes ? <Text style={styles.err} accessibilityLiveRegion="polite">{errors.modes}</Text> : null}
+              </>
+            ) : (
+              <Text style={[styles.reviewLine, styles.fixedChoice]}>Meet people for a relationship or marriage. The Setu journey starts here.</Text>
+            )}
           </ProfileSection>
-          <InfoNote tone={pink ? 'green' : 'blue'} icon="shield-checkmark" title="Why we ask this?" text="Your intent helps us suggest more relevant matches, content, and guidance throughout your journey." />
+          {dateChosen ? (
+            <ProfileSection pink={pink} icon="heart-outline" title="Looking for" subtitle="Choose the kind of connection you hope to build.">
+              {OFFERED_INTENTS.map((i) => <RadioRow key={i.value} label={i.label} description={i.text} icon={i.icon as any} tint={pink ? colors.primaryText : colors.dangerStrong} pink={pink} selected={f.intent === i.value} onPress={() => set('intent', i.value)} />)}
+              {errors.intent ? <Text style={styles.err} accessibilityLiveRegion="polite">{errors.intent}</Text> : null}
+            </ProfileSection>
+          ) : null}
+          {friendsChosen ? (
+            <ProfileSection pink={pink} icon="people-circle-outline" title="I would like to meet as friends" subtitle="Choose one or more.">
+              {FRIENDS_GENDERS.map((g) => <CheckRow key={g.value} label={g.label} pink={pink} checked={f.friendsGenders.includes(g.value)} onPress={() => { set('friendsGenders', toggleFriendsGender(f.friendsGenders, g.value)); setErrors((e) => ({ ...e, friends: '' })); }} />)}
+              {errors.friends ? <Text style={styles.err} accessibilityLiveRegion="polite">{errors.friends}</Text> : null}
+              <Text style={styles.reviewLine}>Ages {friendsAges.ageMin} to {friendsAges.ageMax}. You can change this later.</Text>
+            </ProfileSection>
+          ) : null}
+          <InfoNote tone={pink ? 'green' : 'blue'} icon="shield-checkmark" title="Why we ask" text="We suggest people who want the same kind of connection as you. People looking for something different do not see you." />
         </View>
       ) : null}
 
@@ -269,18 +322,22 @@ export function Onboarding({ navigation, route }: any) {
         </View>
       ) : null}
 
-      {step === 6 ? <Review f={f} onEdit={go} pink={pink} /> : null}
+      {step === 6 ? <Review f={f} onEdit={go} pink={pink} matching={{ date: dateChosen, friends: friendsChosen, ages: friendsAges }} /> : null}
       {actions}
     </AuthLayout>
   );
 }
 
-function Review({ f, onEdit, pink = false }: { f: any; onEdit: (n: number) => void; pink?: boolean }) {
-  const intent = INTENTS.find((i) => i.value === f.intent);
+function Review({ f, onEdit, pink = false, matching }: { f: any; onEdit: (n: number) => void; pink?: boolean; matching: { date: boolean; friends: boolean; ages: { ageMin: number; ageMax: number } } }) {
+  const hereFor = [matching.date ? 'Dating and marriage' : '', matching.friends ? 'Friends' : ''].filter(Boolean).join(', ');
   const age = f.dateOfBirth ? (() => { const d = new Date(f.dateOfBirth); const n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a; })() : null;
   const rows = [
     { step: 1, icon: 'person-outline', title: 'Basic Profile', lines: [[f.fullName, age ? `${age} years` : '', f.gender].filter(Boolean).join(', '), `${f.education} · ${f.profession}`, f.location] },
-    { step: 2, icon: 'heart-outline', title: 'Relationship Intent', lines: [intent?.label || 'Not set', intent?.text || ''] },
+    { step: 2, icon: 'heart-outline', title: 'What you are looking for', lines: [
+      `Here for: ${hereFor || 'Not set'}`,
+      matching.date ? `Looking for: ${intentLabel(f.intent) || 'Not set'}` : '',
+      matching.friends ? `Friends: ${friendsSummary({ genders: f.friendsGenders, ...matching.ages }) || 'Not set'}` : '',
+    ] },
     { step: 3, icon: 'leaf-outline', title: 'Values & Priorities', lines: [f.values.slice(0, 4).join(', ') + (f.values.length > 4 ? ` +${f.values.length - 4} more` : '')] },
     { step: 4, icon: 'options-outline', title: 'Partner Preferences', lines: [[f.prefs.ageMin && f.prefs.ageMax ? `Age: ${f.prefs.ageMin} - ${f.prefs.ageMax} years` : '', f.prefs.location, f.prefs.relocate ? `Willing to relocate: ${f.prefs.relocate}` : ''].filter(Boolean).join(' | ') || 'Not set (optional)'] },
     { step: 5, icon: 'chatbubbles-outline', title: 'Communication Style', lines: [f.channels.join(', ') || 'Not set', [...f.styles, ...f.conflict].slice(0, 3).join(' | ')] },
@@ -309,10 +366,18 @@ export function OnboardingDone({ navigation }: any) {
   const [done, setDone] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { MeApi.completeOnboarding().then((r) => setDone(r.user)).catch((e) => setError(errorMessage(e))); }, []);
-  const finish = (screen: string, params?: any) => {
+  const finish = (screen: 'Home' | 'Connections', params?: any) => {
     if (!done) return;
     setUser(done);
-    setTimeout(() => navigation.navigate('Main', { screen, params }), 0);
+    // The signed-in screens are added only once the new user state has rendered; until then a
+    // navigation to Main is dropped and the member lands on Home. So wait for Main to exist (up to 2 s).
+    let tries = 0;
+    const open = () => {
+      const names: string[] = navigationRef.isReady() ? navigationRef.getRootState()?.routeNames || [] : [];
+      if (names.includes('Main')) goTab(screen, params);
+      else if ((tries += 1) < 40) setTimeout(open, 50);
+    };
+    setTimeout(open, 0);
   };
   const items = [
     { icon: 'people', tint: colors.tint.blue, title: 'Get compatible matches', text: "We'll suggest profiles that align with your preferences." },
@@ -362,6 +427,7 @@ const styles = StyleSheet.create({
   fieldLabel: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.text, marginBottom: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   err: { fontFamily: fonts.medium, fontSize: 12, color: colors.danger, marginVertical: 8 },
+  fixedChoice: { paddingVertical: 4 },
   reviewRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   reviewIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   reviewIconPink: { backgroundColor: colors.primarySoft },

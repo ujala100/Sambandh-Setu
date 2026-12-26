@@ -28,7 +28,8 @@ export default function GuideHome({ navigation }: any) {
   const { wide } = useLayout();
   const { data, error, loading, reload, refreshing, refresh } = useLoad(async () => {
     const list = await Connections.list();
-    const c = list.active[0];
+    // Setu Guide helps with the Setu journey only: friends and casual connections are left out.
+    const c = list.active.find((x) => (x.kind || 'setu') === 'setu');
     return { count: list.active.length, journey: c ? await Connections.journey(c.id) : null };
   });
   const j = data?.journey;

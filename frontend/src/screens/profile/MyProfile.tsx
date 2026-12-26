@@ -11,8 +11,9 @@ import { PenApi } from '../../pen/api';
 import { FeatherIcon } from '../../pen/FeatherIcon';
 import { serif } from '../../pen/Markdown';
 import { colors, fonts, radius, space } from '../../theme';
-import { Avatar, Button, Card, IconButton, InfoNote, KeyValue, ListRow, ProgressBar, Screen, StatePill, Tag, UnderlineTabs, useToast } from '../../ui';
-import { LIFESTYLE, LIFESTYLE_ORDER, PREFERENCES, PREFERENCE_ORDER, INTENTS } from '../../content/forms';
+import { Avatar, Button, Card, IconButton, InfoNote, KeyValue, ListRow, ProgressBar, Screen, StatePill, Tag, TextLink, UnderlineTabs, useToast } from '../../ui';
+import { LIFESTYLE, LIFESTYLE_ORDER, PREFERENCES, PREFERENCE_ORDER, intentLabel } from '../../content/forms';
+import { modesLabel } from '../../content/matching';
 import { summarise } from '../../components/SchemaForm';
 import { cmToFeet } from '../../utils/format';
 import { pickImage } from '../../utils/image';
@@ -127,7 +128,10 @@ const completeness = Math.max(0, Math.min(100, Number(user.completeness?.percent
       </Card>
       <Card style={{ marginTop: space.lg }} tone="soft">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="trail-sign-outline" size={18} color={colors.primary} /><Text style={[styles.h, { flex: 1 }]}>My Journey</Text><Pressable onPress={() => navigation.navigate('Connections', { tab: 'active' })} accessibilityRole="link"><Text style={styles.link}>See all →</Text></Pressable></View>
-        <Text style={[styles.body, { marginTop: 6 }]}>{INTENTS.find((i) => i.value === p.intent)?.text || 'Currently exploring meaningful connections at my own pace.'} Open to conversations with like-minded individuals.</Text>
+        {/* What you are here for and looking for are chosen in Settings > Matching. */}
+        <Text style={[styles.body, { marginTop: 6 }]}>Here for: {modesLabel(p)}</Text>
+        {p.dateMode !== false ? <Text style={[styles.body, { marginTop: 2 }]}>Looking for: {intentLabel(p.intent) || 'Not chosen yet'}</Text> : null}
+        <TextLink title="Change in Matching" size={13.5} onPress={() => navigation.navigate('MatchingSettings')} style={{ marginTop: 4, alignSelf: 'flex-start' }} />
       </Card>
       {!wide ? (
         <>

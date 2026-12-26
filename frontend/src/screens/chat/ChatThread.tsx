@@ -11,10 +11,18 @@ import { useLiveRefresh } from '../../context/LiveContext';
 import { colors, fonts, radius, shadow, space } from '../../theme';
 import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, InfoNote, ListRow, Loading, Screen, StatePill, Tag, Txt, useGoBack, useToast } from '../../ui';
 import { ActionMenu, useBlock, useCloseConnection } from '../../components/People';
+import { MATCHING_TEXT } from '../../content/matching';
 
 /** The server answers 410 CHAT_CLOSED once a connection is closed: the chat has ended for both people. */
 const isClosedChat = (e: unknown) => e instanceof ApiError && e.code === 'CHAT_CLOSED';
 import { dayLabel, formatDate, formatTime, timeAgo } from '../../utils/format';
+
+/** Friends and casual connections have no Setu stages: their chats say what kind of connection it is. */
+const KIND_LINE: Record<string, { label: string; icon: React.ComponentProps<typeof Ionicons>['name']; title: string; text: string }> = {
+  friends: { label: 'Friends', icon: 'people-outline', title: 'Connected as friends', text: 'Friendship only. Say hello when you are ready.' },
+  casual: { label: 'Casual', icon: 'cafe-outline', title: "You're connected", text: 'Casual. Say hello when you are ready.' },
+};
+const kindLine = (kind?: string | null) => (kind && kind !== 'setu' ? KIND_LINE[kind] || null : null);
 
 /** Fallback interval; new messages normally arrive through the realtime stream. */
 const POLL_MS = 20000;
@@ -118,6 +126,7 @@ const cardRef = useRef<any>(null);
 
   const p = info?.person;
   const paused = info?.connectionStatus === 'paused';
+  const kind = kindLine(info?.kind);
   const ideas = info?.connectionStatus === 'active' ? info?.ideas || [] : [];
   const showIdeas = !paused && ideas.length > 0 && (ideasOpen ?? (loaded && !messages.length));
   useEffect(() => { if (ideasOpen) setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 60); }, [ideasOpen]);
@@ -158,12 +167,18 @@ for (const m of messages) {
           <Avatar uri={p?.photoUrl} name={p?.name} size={40} online={p?.online} />
           <View>
             <Text style={styles.name}>{p?.name || ''}</Text>
-            <Text style={styles.status}>{p?.online ? 'Online' : info?.lastActive ? `Active ${timeAgo(info.lastActive)}` : info?.stageTitle ? `Setu: ${info.stageTitle}` : ''}</Text>
+            <Text style={styles.status}>{p?.online ? 'Online' : info?.lastActive ? `Active ${timeAgo(info.lastActive)}` : kind ? kind.label : info?.stageTitle ? `Setu: ${info.stageTitle}` : ''}</Text>
           </View>
         </Pressable>
         {menu}
       </View>
-      {info ? (
+      {info && kind ? (
+        <View style={styles.connected}>
+          <Ionicons name={kind.icon} size={22} color={colors.primary} />
+          <View style={{ flex: 1 }}><Text style={styles.connT}>{paused ? 'This connection is paused' : kind.title}</Text><Text style={styles.connS}>{paused ? 'Resume the connection to send messages.' : kind.text}</Text></View>
+          <Button title="Your connection" variant="outline" size="sm" full={false} onPress={() => navigation.navigate('Journey', { connectionId: info.connectionId })} />
+        </View>
+      ) : info ? (
         <View style={styles.connected}>
           <Ionicons name="infinite" size={22} color={colors.primary} />
           <View style={{ flex: 1 }}><Text style={styles.connT}>{paused ? 'This connection is paused' : "You're connected"}</Text><Text style={styles.connS}>{paused ? 'Resume the connection to send messages.' : 'Continue your Setu journey together.'}</Text></View>
@@ -171,6 +186,8 @@ for (const m of messages) {
         </View>
       ) : null}
       <ScrollView ref={scroller} style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ padding: 16, gap: 8 }} keyboardShouldPersistTaps="handled">
+        {/* Casual chats always start with the same short note. It is fixed text: nothing is scanned for it. */}
+        {info?.kind === 'casual' ? <InfoNote tone="amber" icon="shield-outline" text={MATCHING_TEXT.casualChatNote} /> : null}
         {hasMore ? <Pressable onPress={loadOlder} style={{ alignSelf: 'center', padding: 8 }} accessibilityRole="button"><Text style={styles.link}>Load earlier messages</Text></Pressable> : null}
         {error && !messages.length ? <ErrorState message={error} onRetry={fetchLatest} /> : null}
         {!messages.length && !error ? <Text style={[styles.connS, { textAlign: 'center', marginTop: 24 }]}>Say hello to {p?.name || 'your connection'}. Take your time; there is no rush.</Text> : null}
@@ -281,12 +298,15 @@ if (wide) {
 }
 
 function ChatSide({ info, navigation }: { info: any; navigation: any }) {
+  const kind = kindLine(info.kind);
   return (
     <>
       <Card>
         <Text style={styles.h}>Connection overview</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginVertical: 6 }}><View style={styles.greenDot} /><Text style={[styles.connS, { color: colors.success }]}>{info.connectionStatus === 'active' ? 'Connected' : 'Paused'}</Text></View>
-        <ListRow icon="infinite" title="Setu Journey" value={info.stageTitle} onPress={() => navigation.navigate('Journey', { connectionId: info.connectionId })} />
+        {kind
+          ? <ListRow icon={kind.icon} title="Your connection" value={kind.label} onPress={() => navigation.navigate('Journey', { connectionId: info.connectionId })} />
+          : <ListRow icon="infinite" title="Setu Journey" value={info.stageTitle} onPress={() => navigation.navigate('Journey', { connectionId: info.connectionId })} />}
         <ListRow icon="calendar-outline" title="Connected on" value={formatDate(info.connectedOn)} last />
       </Card>
       {info.sharedInterests.length ? (
@@ -307,6 +327,7 @@ export function ChatProfile({ route, navigation }: any) {
   const { data, error, loading, reload } = useLoad(() => Api.profile(chatId), [chatId]);
   const block = useBlock(() => navigation.navigate('Main', { screen: 'Chats' }));
   const close = useCloseConnection(() => navigation.navigate('Main', { screen: 'Chats' }));
+  const kind = kindLine(data?.kind);
   const toggleMute = async () => {
     if (!data) return;
     try {
@@ -326,10 +347,11 @@ export function ChatProfile({ route, navigation }: any) {
           <Card style={{ alignItems: 'center' }}>
             <Avatar uri={data.person.photoUrl} name={data.person.name} size={96} online={data.person.online} />
             <Txt variant="title" style={{ marginTop: 10 }}>{data.person.name}{data.person.age ? `, ${data.person.age}` : ''}</Txt>
-            <Txt variant="caption">{[data.person.profession, data.person.location?.split(',')[0]].filter(Boolean).join(' · ')}</Txt>
-            <Pressable onPress={() => navigation.navigate('Journey', { connectionId: data.connectionId })} style={styles.connBox} accessibilityRole="button" accessibilityLabel={`Setu Journey, ${data.stageTitle}`}>
-              <Ionicons name="infinite" size={24} color={colors.primary} />
-              <View style={{ flex: 1 }}><Text style={styles.connT}>{data.connectionStatus === 'active' ? 'Connected' : 'Paused'}</Text><Text style={styles.connS}>Setu Journey · {data.stageTitle}</Text></View>
+            {/* Friends never see the dating profile, so no profession. */}
+            <Txt variant="caption">{[data.kind === 'friends' ? '' : data.person.profession, data.person.location?.split(',')[0]].filter(Boolean).join(' · ')}</Txt>
+            <Pressable onPress={() => navigation.navigate('Journey', { connectionId: data.connectionId })} style={styles.connBox} accessibilityRole="button" accessibilityLabel={kind ? `Your connection, ${kind.label}` : `Setu Journey, ${data.stageTitle}`}>
+              <Ionicons name={kind ? kind.icon : 'infinite'} size={24} color={colors.primary} />
+              <View style={{ flex: 1 }}><Text style={styles.connT}>{data.connectionStatus === 'active' ? 'Connected' : 'Paused'}</Text><Text style={styles.connS}>{kind ? kind.label : `Setu Journey · ${data.stageTitle}`}</Text></View>
               <Ionicons name="chevron-forward" size={18} color={colors.primary} />
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: space.md, alignSelf: 'stretch' }}>
@@ -340,13 +362,15 @@ export function ChatProfile({ route, navigation }: any) {
           </Card>
           <Card padded={false}>
             <ListRow icon="person-outline" title="View Profile" onPress={() => navigation.navigate('PersonProfile', { userId: data.person.id })} />
-            <ListRow icon="infinite" title="Setu Journey" value={data.stageTitle} onPress={() => navigation.navigate('Journey', { connectionId: data.connectionId })} />
+            {kind
+              ? <ListRow icon={kind.icon} title="Your connection" value={kind.label} onPress={() => navigation.navigate('Journey', { connectionId: data.connectionId })} />
+              : <ListRow icon="infinite" title="Setu Journey" value={data.stageTitle} onPress={() => navigation.navigate('Journey', { connectionId: data.connectionId })} />}
             <ListRow icon="heart-outline" title="Shared Interests" value={data.sharedInterests.slice(0, 3).join(', ') || 'None yet'} />
             <ListRow icon="settings-outline" title="Chat Settings" onPress={() => navigation.navigate('ChatSettings')} />
             <ListRow icon="close-circle-outline" title="Close connection" onPress={() => close.ask(data.connectionId, data.person.name)} />
             <ListRow icon="ban-outline" title="Block" danger onPress={() => block.ask(data.person.id, data.person.name)} last />
           </Card>
-          <InfoNote icon="lock-closed" text="Chats are private between the two of you. Setu Guide only reads them if you turn on 'Use chat context' in Settings." />
+          <InfoNote icon="lock-closed" text={kind ? 'Chats are private between the two of you.' : "Chats are private between the two of you. Setu Guide only reads them if you turn on 'Use chat context' in Settings."} />
         </View>
       ) : null}
       {block.dialog}

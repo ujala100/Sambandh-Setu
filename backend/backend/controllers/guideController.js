@@ -22,6 +22,7 @@ const Settings = require("../models/settings");
 const Engine = require("../services/guideEngine");
 const Retention = require("../services/retention");
 const { callService } = require("../services/guideService");
+const Matching = require("../services/matching");
 const { myConnection, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -57,6 +58,10 @@ const chat = async (req, res) => {
     if (req.body?.connectionId) {
         req.params.connectionId = req.body.connectionId;
         const conn = await myConnection(req);
+        // Setu Guide follows the Setu journey only: never friends or casual connections.
+        if (!Matching.usesJourney(conn.kind)) {
+            throw new ApiError(409, "GUIDE_NOT_FOR_KIND", "Setu Guide helps with the Setu journey. It is not used for friends or casual connections.");
+        }
         connectionId = conn.id;
         stage = conn.stage;
         const partnerId = otherId(conn, req.user.id);

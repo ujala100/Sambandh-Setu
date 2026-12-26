@@ -29,6 +29,7 @@ const admin = require("../controllers/adminController");
 const mod = require("../controllers/moderationController");
 const membership = require("../controllers/membershipController");
 const security = require("../controllers/securityController");
+const matching = require("../controllers/matchingController");
 const { servePhoto } = require("../services/photos");
 
 const router = express.Router();
@@ -41,6 +42,9 @@ const appealLimiters = [
     RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_APPEAL_IP_MAX", 10) }),
     RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_APPEAL_EMAIL_MAX", 5), keyGenerator: RateLimit.emailKeyGenerator })
 ];
+// Settings > Matching and Free this week (controllers/matchingController.js): changes per member per hour.
+const matchingLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_MATCHING_MAX", 30), keyGenerator: RateLimit.memberKeyGenerator });
+const availabilityLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_AVAILABILITY_MAX", 20), keyGenerator: RateLimit.memberKeyGenerator });
 
 // ----- Error reports from the apps (public) -----
 // No sign-in and never linked to a member (controllers/clientErrorsController.js); 30 reports per
@@ -106,6 +110,8 @@ router.get("/admin/signals", P("reports.review"), a(mod.listSignals));
 router.post("/admin/signals/:id/review", P("reports.review"), a(mod.reviewSignal));
 router.post("/admin/members/:userId/warn", P("reports.review"), a(mod.warnMember));
 router.post("/admin/members/:userId/hold", P("reports.review"), a(mod.setVisibilityHold));
+router.post("/admin/members/:userId/casual-restriction", P("reports.review"), a(mod.restrictCasual));
+router.delete("/admin/members/:userId/casual-restriction", P("reports.review"), a(mod.liftCasualRestriction));
 router.get("/admin/tickets", P("tickets.handle"), a(admin.listTickets));
 router.post("/admin/tickets/:id/close", P("tickets.handle"), a(admin.closeTicket));
 router.get("/admin/members", P("members.view"), a(admin.listMembers));
@@ -123,6 +129,7 @@ router.get("/admin/features", P("features.manage"), a(admin.listFeatures));
 router.patch("/admin/features/:key", P("features.manage"), a(admin.updateFeature));
 router.get("/admin/recommendations", P("recommendations.manage", "analytics.view"), a(admin.getRecommender));
 router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.updateRecommender));
+router.get("/admin/matching", P("analytics.view", "recommendations.manage"), a(admin.matchingOverview));
 router.get("/admin/audit", P("audit.view"), a(admin.listAudit));
 router.get("/admin/client-errors", P("audit.view", "analytics.view"), a(clientErrors.list));
 
@@ -170,7 +177,7 @@ router.use(require("../services/retention").sweepWhenDue);
 // of birth that makes the member 18 or over (middleware/requireMember.js). Add new dating routes
 // here. Account, settings, notifications, export, deletion, verification, safety, Guide history and
 // onboarding routes are left out so a member can always manage or leave their account.
-const DATING_PATHS = ["/home", "/discover", "/bookmarks", "/skips", "/people", "/requests", "/connections", "/chats", "/family/invites", "/guide/chat"];
+const DATING_PATHS = ["/home", "/discover", "/bookmarks", "/skips", "/people", "/requests", "/connections", "/chats", "/family/invites", "/guide/chat", "/me/matching/casual", "/me/availability"];
 router.use(DATING_PATHS, requireMember);
 
 router.post("/auth/verify-email", ...otp, a(auth.verifyEmail));
@@ -204,6 +211,14 @@ router.post("/membership/orders/:id/sandbox-pay", a(membership.sandboxPay));
 router.post("/membership/orders/:id/confirm", a(membership.confirm));
 router.post("/membership/review", a(membership.review));
 router.patch("/me/settings", a(me.updateSettings));
+// Matching (controllers/matchingController.js): onboarding uses GET and PUT, so only the Casual
+// agreement and Free this week are dating routes (DATING_PATHS).
+router.get("/me/matching", a(matching.getMatching));
+router.put("/me/matching", matchingLimiter, a(matching.updateMatching));
+router.post("/me/matching/casual", a(matching.startCasual));
+router.delete("/me/matching/casual", a(matching.stopCasual));
+router.put("/me/availability", availabilityLimiter, a(matching.setAvailability));
+router.delete("/me/availability", a(matching.clearAvailability));
 router.post("/me/onboarding/complete", a(me.completeOnboarding));
 router.post("/me/email/change", ...otp, a(me.requestEmailChange));
 router.post("/me/email/confirm", ...otp, a(me.confirmEmailChange));
@@ -237,6 +252,10 @@ router.get("/connections/:connectionId", a(conn.getConnection));
 router.post("/connections/:connectionId/pause", a(conn.pauseConnection));
 router.post("/connections/:connectionId/resume", a(conn.resumeConnection));
 router.post("/connections/:connectionId/close", a(conn.closeConnection));
+// Friends and casual connections can start the Setu journey when both agree (5.13).
+router.post("/connections/:connectionId/journey-invite", a(conn.inviteJourney));
+router.post("/connections/:connectionId/journey-invite/accept", a(conn.acceptJourneyInvite));
+router.delete("/connections/:connectionId/journey-invite", a(conn.cancelJourneyInvite));
 router.get("/connections/:connectionId/journey", a(conn.getJourney));
 router.post("/connections/:connectionId/stages/:stage/complete", a(conn.completeStage));
 router.get("/connections/:connectionId/reflect", feature("reflect"), a(conn.getReflect));

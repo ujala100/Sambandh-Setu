@@ -78,6 +78,7 @@ test("data export: every section is present, readable, and holds only what the m
     assert.equal(data.account.email, a.email);
     assert.equal(data.account.password_hash, undefined);
     assert.ok(data.settings.privacy && data.profile.dateOfBirth);
+    assert.ok(data.matching && data.matching.modes && Array.isArray(data.matching.activities), "the matching section is exported");
 
     const kinds = data.consents.map((c) => c.kind);
     assert.ok(kinds.includes("terms_of_service") && kinds.includes("privacy_policy"), "sign-up consents are recorded");

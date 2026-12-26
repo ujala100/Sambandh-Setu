@@ -17,6 +17,7 @@ const careers = require("./careersSchema");
 const membership = require("./membershipSchema");
 const pen = require("./penSchema");
 const signin = require("./signinSchema");
+const matching = require("./matchingSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -127,6 +128,7 @@ function createSqliteAdapter(sqliteDb) {
 
 // Schema. Portable SQL: TEXT ids, ISO-8601 TEXT timestamps, INTEGER booleans, JSON stored as TEXT.
 const TABLES = [
+    ...matching.MATCHING_TABLES,
     ...pen.PEN_TABLES,
     ...membership.MEMBERSHIP_TABLES,
     ...careers.CAREERS_TABLES,
@@ -597,7 +599,8 @@ CREATE INDEX IF NOT EXISTS idx_safety_signals_chat ON safety_signals(chat_id, su
 ${careers.CAREERS_DDL}
 ${membership.MEMBERSHIP_DDL}
 ${pen.PEN_DDL}
-${signin.SIGNIN_DDL}`;
+${signin.SIGNIN_DDL}
+${matching.MATCHING_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [
@@ -640,7 +643,21 @@ const MIGRATIONS = [
     // Talent community (services/hiring/talent.js): what the candidate is interested in, when they joined, and until when.
     { table: "candidates", column: "talent_interests", ddl: "TEXT NOT NULL DEFAULT '{}'" },
     { table: "candidates", column: "talent_joined_at", ddl: "TEXT" },
-    { table: "candidates", column: "talent_until", ddl: "TEXT" }
+    { table: "candidates", column: "talent_until", ddl: "TEXT" },
+    // Matching (services/matching.js): modes, Casual, activities, the mode of a request, the kind of a connection.
+    { table: "profiles", column: "date_mode", ddl: "INTEGER NOT NULL DEFAULT 1" },
+    { table: "profiles", column: "friends_mode", ddl: "INTEGER NOT NULL DEFAULT 0" },
+    { table: "profiles", column: "open_to_casual", ddl: "INTEGER NOT NULL DEFAULT 0" },
+    { table: "profiles", column: "activities", ddl: "TEXT NOT NULL DEFAULT '[]'" },
+    { table: "profiles", column: "matching", ddl: "TEXT NOT NULL DEFAULT '{}'" },
+    { table: "connection_requests", column: "mode", ddl: "TEXT NOT NULL DEFAULT 'date'" },
+    { table: "connection_requests", column: "activity", ddl: "TEXT NOT NULL DEFAULT ''" },
+    { table: "connections", column: "kind", ddl: "TEXT NOT NULL DEFAULT 'setu'" },
+    { table: "connections", column: "journey_invite_by", ddl: "TEXT" },
+    { table: "connections", column: "journey_invite_at", ddl: "TEXT" },
+    { table: "connections", column: "journey_invite_status", ddl: "TEXT NOT NULL DEFAULT ''" },
+    { table: "bookmarks", column: "mode", ddl: "TEXT NOT NULL DEFAULT 'date'" },
+    { table: "rec_events", column: "mode", ddl: "TEXT NOT NULL DEFAULT 'date'" }
 ];
 
 /**
@@ -664,7 +681,7 @@ END $$;`;
 
 /** Changes whenever the schema the code expects changes. Stored in app_config after a full set-up. */
 const SCHEMA_VERSION = crypto.createHash("sha256")
-    .update([SCHEMA_DDL, JSON.stringify(MIGRATIONS), careers.AUDIT_GUARD_PG, RLS_SQL].join("\n"))
+    .update([SCHEMA_DDL, JSON.stringify(MIGRATIONS), matching.MATCHING_POST_DDL, careers.AUDIT_GUARD_PG, RLS_SQL].join("\n"))
     .digest("hex").slice(0, 16);
 
 /**
@@ -710,6 +727,7 @@ const setUpPg = async (pool) => {
         `SELECT pg_advisory_xact_lock(${SCHEMA_LOCK});`,
         SCHEMA_DDL,
         ...MIGRATIONS.map((m) => `ALTER TABLE ${m.table} ADD COLUMN IF NOT EXISTS ${m.column} ${m.ddl};`),
+        matching.MATCHING_POST_DDL,
         careers.AUDIT_GUARD_PG,
         RLS_SQL,
         `INSERT INTO app_config (key, value, updated_by, updated_at) VALUES ('schema.version', '${SCHEMA_VERSION}', 'system', '${new Date().toISOString()}')
@@ -809,6 +827,7 @@ const initDb = (target) => {
     }
     sqlite.exec(SCHEMA_DDL);
     migrateSqlite(sqlite);
+    sqlite.exec(matching.MATCHING_POST_DDL);
     sqlite.exec(careers.AUDIT_GUARD_SQLITE);
     dbInstance = createSqliteAdapter(sqlite);
     readyPromise = Promise.resolve(true);

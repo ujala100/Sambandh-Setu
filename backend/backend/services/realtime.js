@@ -26,10 +26,10 @@ const snapshot = async (user) => {
         AND ${Access.notBlockedSql("m.sender_id")}`).get(user.id, user.id, user.id, user.id, user.id);
     const lastMsg = await db.prepare(`SELECT MAX(ch.last_message_at) AS latest FROM chats ch JOIN connections c ON c.id = ch.connection_id
         WHERE c.participant_a = ? OR c.participant_b = ?`).get(user.id, user.id);
-    // Counted like the Requests list: not from blocked people, or people who hid their profile or left.
-    const senders = (await db.prepare("SELECT sender_id FROM connection_requests WHERE recipient_id = ? AND status = 'pending'").all(user.id)).map((r) => r.sender_id);
-    const hiddenFrom = senders.length ? new Set([...(await Access.blockedIdsFor(user.id)), ...(await Access.unavailableAmong(senders))]) : new Set();
-    const reqs = { n: senders.filter((id) => !hiddenFrom.has(id)).length };
+    // Counted like the Requests list (Access.requestsShownTo): not from blocked people, or people who hid
+    // their profile or left, and only requests both people still fit in the request's mode.
+    const pending = await db.prepare("SELECT id, sender_id, recipient_id, mode FROM connection_requests WHERE recipient_id = ? AND status = 'pending'").all(user.id);
+    const reqs = { n: pending.length ? (await Access.requestsShownTo(user, pending)).rows.length : 0 };
     const ev = await Features.evaluate(user);
     return {
         notifications: { unread: Number(notif?.n || 0), latest: notif?.latest || null },

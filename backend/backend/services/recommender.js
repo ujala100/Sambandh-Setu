@@ -17,17 +17,22 @@
 const { getDb, generateId, nowIso } = require("../db");
 const { parseJson } = require("../utils/helpers");
 const ApiError = require("../utils/ApiError");
+const Matching = require("./matching");
 
 const DEFAULT_WEIGHTS = {
     reciprocal: 0.22, values: 0.14, interests: 0.10, lifestyle: 0.08, location: 0.10, intent: 0.08,
-    language: 0.04, activity: 0.06, completeness: 0.04, verified: 0.03, taste: 0.07, collaborative: 0.04
+    language: 0.04, activity: 0.06, completeness: 0.04, verified: 0.03, taste: 0.07, collaborative: 0.04,
+    sharedActivities: 0.05, freeThisWeek: 0.02
 };
 const DEFAULT_TUNING = { diversity: 0.25, freshDays: 7, freshBoost: 0.04, exploreEvery: 5, popularityDamping: 0.15 };
 const WEIGHT_LABELS = {
     reciprocal: "Both fit each other's preferences", values: "Shared values", interests: "Shared interests", lifestyle: "Lifestyle compatibility",
-    location: "Location", intent: "Same relationship intent", language: "Shared languages", activity: "Recently active",
-    completeness: "Profile completeness", verified: "Verified identity", taste: "Learned from your activity", collaborative: "Liked by people with similar taste"
+    location: "Location", intent: "Looking for something close", language: "Shared languages", activity: "Recently active",
+    completeness: "Profile completeness", verified: "Verified identity", taste: "Learned from your activity", collaborative: "Liked by people with similar taste",
+    sharedActivities: "Activities both enjoy", freeThisWeek: "Free this week"
 };
+/** Weights that use dating details or dating history: not used in Friends (services/matching.js). */
+const DATE_ONLY_WEIGHTS = ["reciprocal", "lifestyle", "intent", "taste", "collaborative"];
 const EVENT_WEIGHTS = { interest: 1, accept: 1, bookmark: 0.6, view: 0.15, skip: -0.8 };
 
 // ---------------- Config ----------------
@@ -69,15 +74,16 @@ const setConfig = async (input, actorId) => {
 
 // ---------------- Events ----------------
 
-const logEvent = async (userId, targetId, type) => {
+/** Signals are kept per mode, so what happens in Friends never changes Date suggestions (and the other way). */
+const logEvent = async (userId, targetId, type, mode = "date") => {
     try {
-        await getDb().prepare("INSERT INTO rec_events (id, user_id, target_id, type, created_at) VALUES (?, ?, ?, ?, ?)")
-            .run(generateId(), String(userId), String(targetId), type, nowIso());
+        await getDb().prepare("INSERT INTO rec_events (id, user_id, target_id, type, created_at, mode) VALUES (?, ?, ?, ?, ?, ?)")
+            .run(generateId(), String(userId), String(targetId), type, nowIso(), mode === "friends" ? "friends" : "date");
     } catch { /* analytics must never break a request */ }
 };
 
-const logImpressions = async (userId, targetIds) => {
-    for (const id of targetIds) await logEvent(userId, id, "impression");
+const logImpressions = async (userId, targetIds, mode = "date") => {
+    for (const id of targetIds) await logEvent(userId, id, "impression", mode);
 };
 
 // ---------------- Features ----------------
@@ -94,16 +100,23 @@ const jaccard = (a, b) => {
 };
 
 const hobbiesOf = (p) => p.lifestyle?.hobbies?.items || [];
-const dietOf = (p) => lc(p.lifestyle?.food?.diet || "");
-const VEG = new Set(["vegetarian", "vegan", "jain", "satvik"]);
+const { dietOf, VEG } = Matching;
+const activitiesOf = (p) => (Array.isArray(p?.activities) ? p.activities : []);
 
-/** Tokens describing a profile; used for taste learning, diversity and collaborative overlap. */
-const tokensOf = (p) => {
+/**
+ * Tokens describing a profile; used for taste learning, diversity and collaborative overlap. In
+ * Friends only what the Friends profile shows is used (no profession, education, Looking for, diet
+ * or lifestyle).
+ */
+const tokensOf = (p, { mode = "date" } = {}) => {
     const t = new Set();
+    const friends = mode === "friends";
     for (const v of p.values || []) t.add(`v:${lc(v)}`);
-    for (const v of [...(p.interests || []), ...hobbiesOf(p)]) t.add(`i:${lc(v)}`);
+    for (const v of [...(p.interests || []), ...(friends ? [] : hobbiesOf(p))]) t.add(`i:${lc(v)}`);
     for (const v of p.languages || []) t.add(`l:${lc(v)}`);
     if (p.location) { t.add(`c:${cityOf(p.location)}`); if (stateOf(p.location)) t.add(`s:${stateOf(p.location)}`); }
+    for (const a of activitiesOf(p)) t.add(`a:${a}`);
+    if (friends) return t;
     if (p.profession) t.add(`p:${lc(p.profession)}`);
     if (p.education) t.add(`e:${lc(p.education)}`);
     if (p.intent) t.add(`n:${p.intent}`);
@@ -146,7 +159,7 @@ const prefFit = (seeker, other) => {
     const edu = eduLevelOk(b.education, other.education);
     if (edu !== null) checks.push(edu);
     const food = lc(prefs.lifestyle?.food);
-    const wantsVeg = food.startsWith("vegetarian") || food === "vegan" || food === "jain" || (prefs.lifestyle?.tags || []).map(lc).includes("vegetarian");
+    const wantsVeg = Matching.wantsVegetarian(prefs);
     if (wantsVeg && dietOf(other)) checks.push(VEG.has(dietOf(other)) ? 1 : food.includes("open") ? 0.6 : 0);
     const famPref = lc(prefs.family?.familyType);
     if (famPref && !famPref.includes("doesn") && !famPref.includes("open") && lc(other.family?.familyType)) checks.push(lc(other.family.familyType).startsWith(famPref.split(" ")[0]) ? 1 : 0.3);
@@ -157,13 +170,6 @@ const prefFit = (seeker, other) => {
 };
 
 const harmonic = (a, b) => (a + b > 0 ? (2 * a * b) / (a + b) : 0);
-
-const intentScore = (a, b) => {
-    if (!a || !b) return 0.5;
-    if (a === b) return 1;
-    const serious = new Set(["marriage", "serious"]);
-    return serious.has(a) && serious.has(b) ? 0.8 : 0.4;
-};
 
 const locationScore = (a, b) => {
     if (!a || !b) return 0.3;
@@ -198,12 +204,13 @@ const activityScore = (user) => {
 
 // ---------------- Signals ----------------
 
-/** Loads learned taste and collaborative counts for one viewer. */
-const loadSignals = async (viewerId, candidateIds, profilesOf) => {
+/** Loads learned taste and collaborative counts for one viewer, from signals in this mode only. */
+const loadSignals = async (viewerId, candidateIds, profilesOf, { mode = "date" } = {}) => {
     const db = getDb();
+    const m = mode === "friends" ? "friends" : "date";
     const since = new Date(Date.now() - 180 * 864e5).toISOString();
     const events = await db.prepare(`SELECT target_id, type FROM rec_events WHERE user_id = ? AND type IN ('interest', 'accept', 'bookmark', 'view', 'skip')
-        AND created_at >= ? ORDER BY created_at DESC LIMIT 300`).all(viewerId, since);
+        AND created_at >= ? AND mode = ? ORDER BY created_at DESC LIMIT 300`).all(viewerId, since, m);
     const taste = new Map();
     const touched = [...new Set(events.map((e) => e.target_id))];
     const touchedProfiles = touched.length ? await profilesOf(touched) : {};
@@ -211,18 +218,18 @@ const loadSignals = async (viewerId, candidateIds, profilesOf) => {
         const p = touchedProfiles[e.target_id];
         if (!p) continue;
         const w = EVENT_WEIGHTS[e.type] || 0;
-        for (const tok of tokensOf(p)) taste.set(tok, (taste.get(tok) || 0) + w);
+        for (const tok of tokensOf(p, { mode: m })) taste.set(tok, (taste.get(tok) || 0) + w);
     }
     // Collaborative: people who sent interest to the same members as me; what else did they like?
-    const mine = (await db.prepare("SELECT DISTINCT recipient_id FROM connection_requests WHERE sender_id = ? LIMIT 100").all(viewerId)).map((r) => r.recipient_id);
+    const mine = (await db.prepare("SELECT DISTINCT recipient_id FROM connection_requests WHERE sender_id = ? AND mode = ? LIMIT 100").all(viewerId, m)).map((r) => r.recipient_id);
     const co = new Map();
     if (mine.length && candidateIds.length) {
         const ph = mine.map(() => "?").join(",");
-        const peers = (await db.prepare(`SELECT DISTINCT sender_id FROM connection_requests WHERE recipient_id IN (${ph}) AND sender_id <> ? LIMIT 300`).all(...mine, viewerId)).map((r) => r.sender_id);
+        const peers = (await db.prepare(`SELECT DISTINCT sender_id FROM connection_requests WHERE recipient_id IN (${ph}) AND sender_id <> ? AND mode = ? LIMIT 300`).all(...mine, viewerId, m)).map((r) => r.sender_id);
         if (peers.length) {
             const pp = peers.map(() => "?").join(",");
             const cp = candidateIds.map(() => "?").join(",");
-            const rows = await db.prepare(`SELECT recipient_id AS id, COUNT(*) AS n FROM connection_requests WHERE sender_id IN (${pp}) AND recipient_id IN (${cp}) GROUP BY recipient_id`).all(...peers, ...candidateIds);
+            const rows = await db.prepare(`SELECT recipient_id AS id, COUNT(*) AS n FROM connection_requests WHERE sender_id IN (${pp}) AND recipient_id IN (${cp}) AND mode = ? GROUP BY recipient_id`).all(...peers, ...candidateIds, m);
             for (const r of rows) co.set(r.id, Number(r.n));
         }
     }
@@ -230,7 +237,7 @@ const loadSignals = async (viewerId, candidateIds, profilesOf) => {
     const pending = new Map();
     if (candidateIds.length) {
         const cp = candidateIds.map(() => "?").join(",");
-        const rows = await db.prepare(`SELECT recipient_id AS id, COUNT(*) AS n FROM connection_requests WHERE status = 'pending' AND recipient_id IN (${cp}) GROUP BY recipient_id`).all(...candidateIds);
+        const rows = await db.prepare(`SELECT recipient_id AS id, COUNT(*) AS n FROM connection_requests WHERE status = 'pending' AND recipient_id IN (${cp}) AND mode = ? GROUP BY recipient_id`).all(...candidateIds, m);
         for (const r of rows) pending.set(r.id, Number(r.n));
     }
     return { taste, co, pending, historySize: events.length };
@@ -238,12 +245,21 @@ const loadSignals = async (viewerId, candidateIds, profilesOf) => {
 
 // ---------------- Explanations ----------------
 
-const INTENT_REASONS = {
-    marriage: "You are both looking for marriage",
-    serious: "You both want a serious relationship",
-    getting_to_know: "You both want to get to know someone first",
-    friendship: "You are both open to friendship first",
-    exploring: "You are both still exploring what you want"
+const COMMITTED = new Set(["marriage", "serious"]);
+
+/**
+ * The Looking for reason, only when the viewer may see the candidate's value (typeVisible) and the
+ * values are the same or close. "Open to something casual" is only ever said inside the Casual pool:
+ * one person chose Casual and the other is in the pool, so neither learns anything they cannot see.
+ */
+const typeReason = (me, p, { typeVisible = true, flags } = {}) => {
+    if (!typeVisible || !me.intent || !p.intent) return null;
+    if (me.intent === p.intent) return Matching.TYPE_REASONS[p.intent] || null;
+    if ((me.intent === "casual" && Matching.inCasualPool(p, flags)) || (p.intent === "casual" && Matching.inCasualPool(me, flags))) {
+        return "You are both open to something casual";
+    }
+    if (!Matching.closeTypes(me.intent, p.intent)) return null;
+    return COMMITTED.has(me.intent) && COMMITTED.has(p.intent) ? "You both want something committed" : "You are looking for similar things";
 };
 
 /** The candidate's own spelling of the items both lists share ("Honesty", not "honesty"). */
@@ -291,33 +307,53 @@ const preferenceReason = (me, p, sharing) => {
 };
 
 /**
- * Plain reasons for showing candidate `c` ({ user, profile, settings }) to a viewer whose profile is
- * `me`, most relevant first (at most three). Built only from what both people added and the
- * candidate shows on their profile: values, interests, relationship intent, languages, food
- * preference, and location, age or education only when the candidate shares them. Never a score,
- * never the candidate's own partner preferences, last-active time or anything else private.
+ * Plain reasons for showing candidate `c` ({ user, profile, settings, availability }) to a viewer
+ * whose profile is `me`, most relevant first (at most three). Built only from what both people added
+ * and the candidate shows on their card or profile in this mode: values, interests, Looking for,
+ * languages, food preference, activities, Free this week, and location, age or education only when
+ * the candidate shares them. In Friends there is no Looking for, partner preference or food reason,
+ * because the Friends profile does not show them. Never a score, never the candidate's own partner
+ * preferences, last-active time or anything else private.
+ * Options: `activities` false while that feature is off; `typeVisible` false when the viewer may not
+ * see the candidate's Looking for; `flags` from Matching.flagsFor.
  */
-const explain = (me, c, { weights = DEFAULT_WEIGHTS, freshDays = DEFAULT_TUNING.freshDays } = {}) => {
+const explain = (me, c, { weights = DEFAULT_WEIGHTS, freshDays = DEFAULT_TUNING.freshDays, mode = "date", activities = true, typeVisible = true, flags } = {}) => {
     if (!me || !c?.profile) return [];
     const p = c.profile;
+    const friends = mode === "friends";
+    const w = (k) => (Number.isFinite(weights[k]) ? weights[k] : DEFAULT_WEIGHTS[k]);
     const sharing = c.settings?.privacy?.sharing || {};
     const out = [];
     const sv = sharedItems(me.values, p.values);
-    if (sv.length) out.push([weights.values * (1 + sv.length), `You both value ${listOf(sv.slice(0, 2))}`]);
-    const ownValues = set(me.values);
-    const wanted = sharedItems(me.preferences?.values?.valueTags, p.values).filter((v) => !ownValues.has(lc(v)));
-    if (wanted.length) out.push([weights.values * wanted.length, `Values ${listOf(wanted.slice(0, 2))}, which you look for in a partner`]);
-    const si = sharedItems([...(me.interests || []), ...hobbiesOf(me)], [...(p.interests || []), ...hobbiesOf(p)]);
-    if (si.length) out.push([weights.interests * (1 + si.length), `You both enjoy ${listOf(si.slice(0, 2))}`]);
-    if (me.intent && me.intent === p.intent && INTENT_REASONS[p.intent]) out.push([weights.intent * 2, INTENT_REASONS[p.intent]]);
-    const fit = preferenceReason(me, p, sharing);
-    if (fit) out.push([weights.reciprocal, fit]);
+    if (sv.length) out.push([w("values") * (1 + sv.length), `You both value ${listOf(sv.slice(0, 2))}`]);
+    if (!friends) {
+        const ownValues = set(me.values);
+        const wanted = sharedItems(me.preferences?.values?.valueTags, p.values).filter((v) => !ownValues.has(lc(v)));
+        if (wanted.length) out.push([w("values") * wanted.length, `Values ${listOf(wanted.slice(0, 2))}, which you look for in a partner`]);
+    }
+    const si = friends ? sharedItems(me.interests, p.interests) : sharedItems([...(me.interests || []), ...hobbiesOf(me)], [...(p.interests || []), ...hobbiesOf(p)]);
+    if (si.length) out.push([w("interests") * (1 + si.length), `You both enjoy ${listOf(si.slice(0, 2))}`]);
+    if (!friends) {
+        const tr = typeReason(me, p, { typeVisible, flags });
+        if (tr) out.push([w("intent") * 2, tr]);
+        const fit = preferenceReason(me, p, sharing);
+        if (fit) out.push([w("reciprocal"), fit]);
+    }
     if (sharing.location !== false && p.location && me.location && cityOf(p.location) && cityOf(p.location) === cityOf(me.location)) {
-        out.push([weights.location * 2, `You are both in ${String(p.location).split(",")[0].trim()}`]);
+        out.push([w("location") * 2, `You are both in ${String(p.location).split(",")[0].trim()}`]);
     }
     const sl = sharedItems(me.languages, p.languages);
-    if (sl.length) out.push([weights.language * (1 + sl.length), `You both speak ${listOf(sl.slice(0, 2))}`]);
-    if (dietOf(me) && dietOf(me) === dietOf(p)) out.push([weights.lifestyle, `You share a food preference: ${String(p.lifestyle.food.diet).trim()}`]);
+    if (sl.length) out.push([w("language") * (1 + sl.length), `You both speak ${listOf(sl.slice(0, 2))}`]);
+    if (!friends && dietOf(me) && dietOf(me) === dietOf(p)) out.push([w("lifestyle"), `You share a food preference: ${String(p.lifestyle.food.diet).trim()}`]);
+    if (activities) {
+        const sa = sharedItems(activitiesOf(me), activitiesOf(p)).map(Matching.activityPhrase).filter(Boolean);
+        if (sa.length) out.push([w("sharedActivities") * (1 + sa.length), `Activities you both enjoy: ${listOf(sa.slice(0, 2))}`]);
+        const free = c.availability ? c.availability.activities.map(Matching.activityPhrase).filter(Boolean) : [];
+        if (free.length) {
+            const overlap = sharedItems(activitiesOf(me), c.availability.activities).length > 0;
+            out.push([w("freeThisWeek") * 3, `Free this week for ${listOf(free)}${overlap ? ", which you enjoy too" : ""}`]);
+        }
+    }
     if (c.user?.created_at && Date.now() - Date.parse(c.user.created_at) < freshDays * 864e5) out.push([0.001, "New on Sambandh"]);
     return out.sort((a, b) => b[0] - a[0]).map(([, text]) => text).slice(0, 3);
 };
@@ -334,44 +370,52 @@ const tasteScore = (taste, toks) => {
 
 /**
  * @param viewer {user, profile, settings}
- * @param candidates [{user, profile, settings, verified, completeness}]
- * @param signals from loadSignals
+ * @param candidates [{user, profile, settings, verified, completeness, availability}]
+ * @param signals from loadSignals (for the same mode)
+ * @param opts { mode, activities, flags }: in Friends the weights that use dating details or dating
+ *   history are 0; with the "activities" feature off, activities and Free this week count for nothing.
  * @returns candidates sorted, each with .rec = { score, reasons[] }
  */
-const rank = async (viewer, candidates, signals) => {
+const rank = async (viewer, candidates, signals, { mode = "date", activities = true, flags } = {}) => {
     const { weights: baseWeights, tuning } = await getConfig();
-    const weights = { ...baseWeights };
+    const weights = { ...DEFAULT_WEIGHTS, ...baseWeights };
+    const friends = mode === "friends";
     const bias = viewer.settings?.discovery?.profileSuggestions;
     if (bias === "values") weights.values *= 2;
     if (bias === "nearby") weights.location *= 2.5;
+    if (friends) for (const k of DATE_ONLY_WEIGHTS) weights[k] = 0;
+    if (!activities) { weights.sharedActivities = 0; weights.freeThisWeek = 0; }
     const totalW = Object.values(weights).reduce((a, x) => a + x, 0) || 1;
     const me = viewer.profile;
-    const myValues = set([...(me.values || []), ...(me.preferences?.values?.valueTags || [])]);
-    const myInterests = set([...(me.interests || []), ...hobbiesOf(me)]);
+    const myValues = set([...(me.values || []), ...(friends ? [] : me.preferences?.values?.valueTags || [])]);
+    const myInterests = set([...(me.interests || []), ...(friends ? [] : hobbiesOf(me))]);
     const myLangs = set(me.languages);
+    const myActivities = set(activitiesOf(me));
     const freshMs = tuning.freshDays * 864e5;
 
     const scored = candidates.map((c) => {
         const p = c.profile;
-        const fitA = prefFit(me, p);
-        const fitB = prefFit(p, me);
+        const fitA = friends ? null : prefFit(me, p);
+        const fitB = friends ? null : prefFit(p, me);
         const theirValues = set(p.values);
-        const theirInterests = set([...(p.interests || []), ...hobbiesOf(p)]);
+        const theirInterests = set([...(p.interests || []), ...(friends ? [] : hobbiesOf(p))]);
         const theirLangs = set(p.languages);
-        const toks = tokensOf(p);
+        const toks = tokensOf(p, { mode });
         const f = {
             reciprocal: harmonic(fitA ?? 0.7, fitB ?? 0.7),
             values: Math.min(1, jaccard(myValues, theirValues) * 2),
             interests: Math.min(1, jaccard(myInterests, theirInterests) * 2),
-            lifestyle: lifestyleScore(me, p),
+            lifestyle: friends ? 0 : lifestyleScore(me, p),
             location: locationScore(me.location, p.location),
-            intent: intentScore(me.intent, p.intent),
+            intent: friends ? 0 : Matching.typeScore(me.intent, p.intent),
             language: myLangs.size && theirLangs.size ? Math.min(1, jaccard(myLangs, theirLangs) * 2) : 0.3,
             activity: activityScore(c.user),
             completeness: (c.completeness ?? 50) / 100,
             verified: c.verified ? 1 : 0,
             taste: tasteScore(signals.taste, toks),
-            collaborative: 1 - Math.exp(-(signals.co.get(c.user.id) || 0) / 2)
+            collaborative: 1 - Math.exp(-(signals.co.get(c.user.id) || 0) / 2),
+            sharedActivities: Math.min(1, jaccard(myActivities, set(activitiesOf(p))) * 2),
+            freeThisWeek: c.availability ? (sharedItems(activitiesOf(me), c.availability.activities).length ? 1 : 0.5) : 0
         };
         let score = 0;
         for (const k of Object.keys(weights)) score += weights[k] * (f[k] ?? 0);
@@ -383,7 +427,7 @@ const rank = async (viewer, candidates, signals) => {
         // Reasons, most important first. Built by explain() from shared, visible data only: the
         // score also uses private signals (their preferences, activity, your history) that a
         // reason must never reveal.
-        const reasons = explain(me, c, { weights, freshDays: tuning.freshDays });
+        const reasons = explain(me, c, { weights, freshDays: tuning.freshDays, mode, activities, flags });
         return { c, toks, isNew, score, features: f, reasons };
     });
 
@@ -420,6 +464,17 @@ const metrics = async (days = 30) => {
     const rate = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
     const accepted = Number((await getDb().prepare("SELECT COUNT(*) AS n FROM connection_requests WHERE status = 'accepted' AND updated_at >= ?").get(since)).n);
     const decided = Number((await getDb().prepare("SELECT COUNT(*) AS n FROM connection_requests WHERE status IN ('accepted', 'declined') AND updated_at >= ?").get(since)).n);
+    // The same funnel per mode (Date and Friends are separate pools with separate signals).
+    const byType = {};
+    for (const r of await getDb().prepare("SELECT mode, type, COUNT(*) AS n FROM rec_events WHERE created_at >= ? GROUP BY mode, type").all(since)) {
+        (byType[r.mode] = byType[r.mode] || {})[r.type] = Number(r.n);
+    }
+    const acceptedBy = Object.fromEntries((await getDb().prepare("SELECT mode, COUNT(*) AS n FROM connection_requests WHERE status = 'accepted' AND updated_at >= ? GROUP BY mode").all(since))
+        .map((r) => [r.mode, Number(r.n)]));
+    const countsFor = (m) => {
+        const x = byType[m] || {};
+        return { impressions: x.impression || 0, views: x.view || 0, interests: x.interest || 0, bookmarks: x.bookmark || 0, skips: x.skip || 0, accepted: acceptedBy[m] || 0 };
+    };
     return {
         days,
         counts: { impressions: n.impression || 0, views: n.view || 0, interests: n.interest || 0, bookmarks: n.bookmark || 0, skips: n.skip || 0, accepted },
@@ -428,7 +483,8 @@ const metrics = async (days = 30) => {
             interestRate: rate(n.interest || 0, n.impression || 0),
             skipRate: rate(n.skip || 0, n.impression || 0),
             acceptanceRate: rate(accepted, decided)
-        }
+        },
+        byMode: { date: countsFor("date"), friends: countsFor("friends") }
     };
 };
 

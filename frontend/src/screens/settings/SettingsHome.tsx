@@ -7,6 +7,7 @@ import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, space, TintName } from '../../theme';
 import { Group, IconName, ListRow, Screen, StatePill, Txt } from '../../ui';
 import { maskPhone } from '../../utils/format';
+import { modesLabel } from '../../content/matching';
 
 type Item = { key: string; route: string; params?: any; icon: IconName; tint: TintName; title: string; subtitle: string; value?: (ctx: any) => string | undefined; badge?: (ctx: any) => React.ReactNode };
 
@@ -26,6 +27,7 @@ const GROUPS: { label: string; icon: IconName; items: Item[] }[] = [
     { key: 'ai', route: 'AIPrivacy', icon: 'hardware-chip-outline', tint: 'blue', title: 'AI & Privacy', subtitle: 'Control what AI can access' },
   ] },
   { label: 'Preferences', icon: 'options-outline', items: [
+    { key: 'matching', route: 'MatchingSettings', icon: 'options-outline', tint: 'green', title: 'Matching', subtitle: 'Looking for, Date and Friends', value: ({ user }) => modesLabel(user?.profile) },
     { key: 'notifications', route: 'NotificationSettings', icon: 'notifications-outline', tint: 'amber', title: 'Notifications', subtitle: 'Manage your notification preferences', value: ({ settings }) => (settings ? (settings.notifications.inApp ? 'In-app' : 'Off') : undefined) },
     { key: 'chat', route: 'ChatSettings', icon: 'chatbox-outline', tint: 'blue', title: 'Chat', subtitle: 'Chat settings and privacy', value: ({ settings }) => settings ? `Read receipts: ${settings.chat.readReceipts ? 'On' : 'Off'}` : undefined },
     { key: 'discovery', route: 'DiscoverySettings', icon: 'compass-outline', tint: 'purple', title: 'Discovery Settings', subtitle: 'Manage how you appear and who you can discover' },

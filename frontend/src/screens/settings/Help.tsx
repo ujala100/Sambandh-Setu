@@ -13,6 +13,7 @@ export function Help({ navigation }: any) {
     <SettingsPage active="help" title="Help & Support" subtitle="FAQs, contact us, and support resources.">
       <Card padded={false}>
         <ListRow icon="help-circle-outline" tint="green" title="FAQs" subtitle="Answers to common questions" onPress={() => navigation.navigate('FAQs')} />
+        <ListRow icon="options-outline" tint="green" title="Looking for, Date and Friends" subtitle="How Sambandh decides who you see, and who sees you" onPress={() => navigation.navigate('Info', { slug: 'matching' })} />
         <ListRow icon="chatbubbles-outline" tint="blue" title="Contact Support" subtitle="Send a message to our support team" onPress={() => navigation.navigate('ContactSupport')} />
         <ListRow icon="bug-outline" tint="orange" title="Report a Problem" subtitle="Tell us when something isn't working" onPress={() => navigation.navigate('ReportProblem')} last />
       </Card>

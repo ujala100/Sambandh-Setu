@@ -7,7 +7,7 @@ import { Button, Card, EmptyState, ErrorState, InfoNote, Loading, StatePill, Tex
 import { formatDate } from '../../utils/format';
 import { SettingsPage } from './SettingsHome';
 
-const DECISION: Record<string, string> = { warning: 'Warning', content_removed: 'Content removed', suspension: 'Suspension', suspended: 'Suspension', banned: 'Account closed' };
+const DECISION: Record<string, string> = { warning: 'Warning', content_removed: 'Content removed', suspension: 'Suspension', suspended: 'Suspension', banned: 'Account closed', casual_restricted: 'Removed from Casual' };
 const STATUS: Record<AppealItem['status'], { label: string; state: string }> = {
   pending: { label: 'Waiting for a decision', state: 'pending' },
   upheld: { label: 'Decision kept', state: 'closed' },

@@ -4,9 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { MeApi, assetUrl, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { colors, fonts, radius, space } from '../../theme';
-import { Button, ButtonRow, Card, Chip, ChipGroup, InfoNote, OptionTile, RadioRow, ResultView, Screen, SelectField, StepBar, TextField, TextLink, ToggleRow, useGoBack, useToast } from '../../ui';
+import { Button, ButtonRow, Card, Chip, ChipGroup, InfoNote, ListRow, OptionTile, RadioRow, ResultView, Screen, SelectField, StepBar, TextField, TextLink, ToggleRow, useGoBack, useToast } from '../../ui';
 import { SchemaFields, summarise } from '../../components/SchemaForm';
-import { BUILDER, EDUCATION, INTENTS, LANGUAGES, LIFESTYLE, OCCUPATIONS, PREFERENCES, PREFERENCE_ORDER, VALUE_OPTIONS } from '../../content/forms';
+import { BUILDER, EDUCATION, LANGUAGES, LIFESTYLE, OCCUPATIONS, PREFERENCES, PREFERENCE_ORDER, VALUE_OPTIONS, intentLabel } from '../../content/forms';
 import { pickImage } from '../../utils/image';
 import { useLayout } from '../../hooks/useLayout';
 import { ProfileSection } from '../../components/ProfileSection';
@@ -14,13 +14,14 @@ import { validateBio } from '../../utils/validate';
 
 const INTEREST_OPTIONS = ['Travel', 'Reading', 'Music', 'Movies', 'Cooking', 'Photography', 'Art', 'Fitness', 'Nature', 'Cricket', 'Yoga', 'Dance', 'Gaming', 'Tech', 'Spirituality', 'Volunteering', 'Food', 'Writing'];
 
-/** Edit Profile: photo, introduction, career, languages, interests, values, intent. */
+/** Edit Profile: photo, introduction, career, languages, interests and values. Looking for is changed in Settings > Matching. */
 export function EditAbout({ navigation }: any) {
   const { user, refresh, setUser } = useAuth();
   const { wide } = useLayout();
   const toast = useToast();
   const p = user!.profile;
-  const [f, setF] = useState({ bio: p.bio, education: p.education, profession: p.profession, languages: p.languages, interests: p.interests, values: p.values, intent: p.intent });
+  // Looking for is not saved from here: Casual needs the agreement in Settings > Matching first.
+  const [f, setF] = useState({ bio: p.bio, education: p.education, profession: p.profession, languages: p.languages, interests: p.interests, values: p.values });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bioError, setBioError] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function EditAbout({ navigation }: any) {
 if (bioProblem) { setBioError(bioProblem); setError(bioProblem); return; }
 setBusy(true); setError(null);
     try {
-      const r = await MeApi.updateProfile({ ...f, intent: f.intent || undefined });
+      const r = await MeApi.updateProfile({ ...f });
       setUser(r.user); toast.show('Profile saved'); back();
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
@@ -84,7 +85,8 @@ setBusy(true); setError(null);
             <SelectField label="Profession" value={f.profession} options={OCCUPATIONS} onChange={(v) => set('profession', v)} icon="briefcase-outline" />
           </View>
         </View>
-        <SelectField label="Looking for" value={f.intent} options={INTENTS.map((i) => ({ value: i.value, label: i.label, description: i.text }))} onChange={(v) => set('intent', v)} icon="heart-outline" />
+        {/* The choice is in the title, which wraps: as a value beside it, the longer choices squeezed the title on phones. */}
+        <ListRow icon="heart-outline" tint="pink" title={`Looking for: ${p.dateMode === false ? 'Friends only' : intentLabel(p.intent) || 'Not chosen yet'}`} subtitle="Change it in Settings > Matching" onPress={() => navigation.navigate('MatchingSettings')} last />
       </ProfileSection>
       <ProfileSection icon="sparkles-outline" title="Interests and values" subtitle="Choose the things that feel most like you.">
         <Text style={styles.label}>Languages you speak</Text>

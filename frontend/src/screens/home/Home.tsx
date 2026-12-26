@@ -37,6 +37,8 @@ const ATTN_ICON: Record<string, { icon: any; tint: 'rose' | 'green' }> = {
   photo: { icon: 'camera-outline', tint: 'rose' },
   verify: { icon: 'shield-checkmark-outline', tint: 'green' },
   membership: { icon: 'card-outline', tint: 'rose' },
+  // "Check what you are looking for" (Settings > Matching), while the matching check-in is open.
+  matching: { icon: 'options-outline', tint: 'green' },
 };
 
 const BLURB: Record<string, { title: string; text: string }> = {
@@ -72,6 +74,7 @@ export default function Home({ navigation }: any) {
     else if (a.target === 'photo') navigation.navigate('EditAbout');
     else if (a.target === 'verification') navigation.navigate('VerificationFlow', { type: 'identity' });
     else if (a.target === 'membership') navigation.navigate('Membership');
+    else if (a.target === 'matching') navigation.navigate('MatchingSettings');
   };
 
   const greetingBlock = wide ? (

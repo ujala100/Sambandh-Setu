@@ -39,7 +39,9 @@ export default function GuideChat({ route, navigation }: any) {
         if (connectionId) name = (await Connections.get(connectionId)).person.name;
         else {
           const list = await Connections.list();
-          if (list.active[0]) { setConnectionId(list.active[0].id); name = list.active[0].person.name; }
+          // Only a Setu journey connection gives the Guide its context (friends and casual are not used).
+          const c = list.active.find((x) => (x.kind || 'setu') === 'setu');
+          if (c) { setConnectionId(c.id); name = c.person.name; }
         }
       } catch { /* general guidance */ }
       setPartner(name);

@@ -5,9 +5,10 @@ import { Connections, Journey as JourneyT, errorMessage } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, space } from '../../theme';
-import { Avatar, Button, Card, CheckItem, ConfirmDialog, ErrorState, InfoNote, ListRow, Loading, ProgressBar, Screen, StageList, StatusDot, UnderlineTabs, useToast } from '../../ui';
+import { Avatar, Button, ButtonRow, Card, CheckItem, ConfirmDialog, ErrorState, InfoNote, ListRow, Loading, ProgressBar, Screen, StageList, StatusDot, UnderlineTabs, useToast } from '../../ui';
 import { ActionMenu, VerifiedTick } from '../../components/People';
-import { nameAge } from '../../utils/format';
+import { useAuth } from '../../context/AuthContext';
+import { dayInWords, nameAge } from '../../utils/format';
 
 function useConnectionMenu(j: JourneyT | null | undefined, navigation: any, reload: () => void) {
   const toast = useToast();
@@ -39,12 +40,99 @@ function useConnectionMenu(j: JourneyT | null | undefined, navigation: any, relo
   return { menu, dialog };
 }
 
+/**
+ * Friends and casual connections (3.10) have no stages. Either person can suggest starting the Setu
+ * journey, and it starts when the other agrees. A refusal names only your own settings, never theirs.
+ */
+function JourneyNotUsed({ j, navigation, onChange, reload }: { j: JourneyT; navigation: any; onChange: (next: JourneyT) => void; reload: () => void }) {
+  const toast = useToast();
+  const { user } = useAuth();
+  const { wide } = useLayout();
+  const [busy, setBusy] = useState<string | null>(null);
+  const c = j.connection;
+  const name = c.person.name;
+  const kind = j.kind || c.kind;
+  const inv = c.journeyInvite || null;
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    try { await fn(); } catch (e) { toast.show(errorMessage(e), 'error'); reload(); } finally { setBusy(null); }
+  };
+  const withConnection = (next: typeof c) => onChange({ ...j, connection: { ...c, ...next } });
+  const suggest = () => run('suggest', async () => withConnection(await Connections.inviteJourney(c.id)));
+  const withdraw = () => run('withdraw', async () => { withConnection(await Connections.cancelJourneyInvite(c.id)); toast.show('Suggestion withdrawn', 'info'); });
+  const decline = () => run('decline', async () => withConnection(await Connections.cancelJourneyInvite(c.id)));
+  const accept = () => run('accept', async () => { onChange(await Connections.acceptJourneyInvite(c.id)); toast.show(`You and ${name} started the Setu journey`); });
+
+  // Only your own settings are ever given as the reason.
+  const me = user?.profile;
+  const ownReason = me?.dateMode === false || !me?.intent ? 'Turn on Date and choose what you are looking for first.'
+    : me.intent === 'casual' ? 'Choose something other than Casual first.' : '';
+
+  // After your own suggestion was declined, the 14-day wait is named only while it is still running
+  // (the server sends canInviteFrom only then); once it is over, any other reason it cannot be
+  // suggested is shown as below.
+  const retryFrom = inv?.status === 'declined' && inv.byMe ? inv.canInviteFrom || '' : '';
+  const waiting = !!retryFrom;
+
+  let state: React.ReactNode = null;
+  if (c.status !== 'active') state = null;
+  else if (inv?.status === 'pending' && inv.byMe) {
+    state = (
+      <>
+        <Text style={styles.body}>You suggested starting the Setu journey on {dayInWords(inv.at)}. {name} has not answered yet.</Text>
+        <Button title="Withdraw suggestion" variant="outline" full={false} onPress={withdraw} loading={busy === 'withdraw'} style={{ marginTop: space.md }} />
+      </>
+    );
+  } else if (inv?.status === 'pending') {
+    state = (
+      <>
+        <Text style={styles.body}>{name} suggested starting the Setu journey together.</Text>
+        {wide ? (
+          <ButtonRow style={{ marginTop: space.md }}>
+            <Button title="Not now" variant="outline" onPress={decline} loading={busy === 'decline'} disabled={!!busy && busy !== 'decline'} />
+            <Button title="Start the journey" onPress={accept} loading={busy === 'accept'} disabled={!!busy && busy !== 'accept'} />
+          </ButtonRow>
+        ) : (
+          // On phones the two labels do not fit side by side, so the main action comes first, full width.
+          <View style={{ gap: 10, marginTop: space.md }}>
+            <Button title="Start the journey" onPress={accept} loading={busy === 'accept'} disabled={!!busy && busy !== 'accept'} />
+            <Button title="Not now" variant="outline" onPress={decline} loading={busy === 'decline'} disabled={!!busy && busy !== 'decline'} />
+          </View>
+        )}
+      </>
+    );
+  } else if (waiting && !inv?.canInvite) {
+    state = <Text style={styles.body}>{`Not started. You can suggest it again from ${dayInWords(retryFrom)}.`}</Text>;
+  } else if (inv && inv.canInvite === false) {
+    state = ownReason ? (
+      <>
+        <Text style={styles.body}>{ownReason}</Text>
+        <Button title="Open Matching settings" variant="outline" full={false} onPress={() => navigation.navigate('MatchingSettings')} style={{ marginTop: space.md }} />
+      </>
+    ) : <Text style={styles.body}>This is not possible at the moment.</Text>;
+  } else {
+    state = <Button title="Suggest starting the Setu journey" full={!wide} onPress={suggest} loading={busy === 'suggest'} />;
+  }
+
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Ionicons name="trail-sign-outline" size={18} color={colors.primary} /><Text style={styles.h}>The Setu journey</Text></View>
+      <Text style={[styles.body, { marginTop: 6 }]}>{kind === 'casual'
+        ? 'Casual connections do not use the Setu journey. If you both want something more, you can start it together.'
+        : 'Friends connections do not use the Setu journey. If you both want to see whether this could become a relationship, you can start it together.'}</Text>
+      {state ? <View style={{ marginTop: space.md }} accessibilityLiveRegion="polite">{state}</View> : null}
+    </Card>
+  );
+}
+
 /** "Your Setu journey with Rohan" (App active journey page / Web Active Journey). Setu is the name of the shared stages. */
 export function Journey({ route, navigation }: any) {
   const id = route.params?.connectionId;
   const { wide } = useLayout();
   const toast = useToast();
-  const { data: j, error, loading, reload, refreshing, refresh } = useLoad(() => Connections.journey(id), [id]);
+  const { data: j, setData, error, loading, reload, refreshing, refresh } = useLoad(() => Connections.journey(id), [id]);
+  // Friends and casual connections: the panel instead of the stages, and no Setu Guide.
+  const usesJourney = !j || (j.kind || j.connection.kind || 'setu') === 'setu';
   const { menu, dialog } = useConnectionMenu(j, navigation, reload);
   const current = j?.stages.find((s) => s.status === 'current');
   const openStage = (key: string) => (key === 'reflect' || key === 'reflect_again' ? navigation.navigate('Reflect', { connectionId: id, mode: 'intro', stage: key }) : navigation.navigate('Stage', { connectionId: id, stage: key }));
@@ -96,7 +184,7 @@ export function Journey({ route, navigation }: any) {
   ) : null;
 
   return (
-    <Screen title={j ? `Your Setu journey with ${name}` : 'Your Setu journey'} variant="center" back="Main" aside={rail} refreshing={refreshing} onRefresh={refresh} maxWidth={760}>
+    <Screen title={j ? (usesJourney ? `Your Setu journey with ${name}` : `Your connection with ${name}`) : 'Your Setu journey'} variant="center" back="Main" aside={usesJourney ? rail : undefined} refreshing={refreshing} onRefresh={refresh} maxWidth={760}>
       {loading && !j ? <Loading /> : error && !j ? <ErrorState message={error} onRetry={reload} /> : j ? (
         <View style={{ gap: space.lg }}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -113,6 +201,13 @@ export function Journey({ route, navigation }: any) {
               {j.connection.pausedByMe ? <Button title="Resume connection" size="sm" full={false} style={{ marginTop: 10 }} onPress={async () => { try { await Connections.resume(id); reload(); } catch (e) { toast.show(errorMessage(e), 'error'); } }} /> : null}
             </InfoNote>
           ) : null}
+          {!usesJourney ? (
+            <>
+              <JourneyNotUsed j={j} navigation={navigation} onChange={setData} reload={reload} />
+              {j.connection.chatId && j.connection.status !== 'closed' ? <Button title={`Message ${name}`} variant="outline" icon="chatbubble-ellipses-outline" onPress={() => navigation.navigate('ChatThread', { chatId: j.connection.chatId })} /> : null}
+            </>
+          ) : null}
+          {usesJourney ? (<>
           <View style={styles.banner}>
             <View style={{ flex: 1, padding: 18 }}>
               <Text style={styles.bannerT}>Every meaningful relationship grows step by step.</Text>
@@ -125,6 +220,7 @@ export function Journey({ route, navigation }: any) {
           </Card>
           <View style={styles.note}><Ionicons name="infinite" size={18} color={colors.primary} /><Text style={[styles.body, { flex: 1 }]}>You can pause, take more time, or revisit any stage. There is no rush.</Text></View>
           {!wide && current && j.connection.status === 'active' ? <Button title={`Continue: ${current.title}`} arrow onPress={() => openStage(current.key)} /> : null}
+          </>) : null}
         </View>
       ) : null}
       {dialog}

@@ -16,7 +16,7 @@ const SITE_PAGES = [
     ["/", "weekly", "1.0"], ["/careers", "daily", "0.9"], ["/careers/jobs", "daily", "0.9"],
     ["/about", "monthly", "0.6"], ["/verification", "monthly", "0.5"], ["/safety", "monthly", "0.5"],
     ["/safety/meeting-safely", "yearly", "0.4"], ["/safety/scams", "yearly", "0.4"], ["/safety/privacy", "yearly", "0.4"], ["/safety/helplines", "yearly", "0.4"],
-    ["/community-guidelines", "monthly", "0.5"], ["/support", "monthly", "0.5"], ["/privacy", "monthly", "0.4"], ["/terms", "monthly", "0.4"],
+    ["/community-guidelines", "monthly", "0.5"], ["/help/matching", "monthly", "0.4"], ["/support", "monthly", "0.5"], ["/privacy", "monthly", "0.4"], ["/terms", "monthly", "0.4"],
     ["/setu-guide/privacy", "yearly", "0.3"], ["/setu-guide/how-data-is-used", "yearly", "0.3"], ["/help/delete-account", "yearly", "0.3"]
 ];
 

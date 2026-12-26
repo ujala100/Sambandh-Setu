@@ -14,6 +14,7 @@ const Eligibility = require("../services/eligibility");
 const Consents = require("../services/consents");
 const Retention = require("../services/retention");
 const MemberExport = require("../services/memberExport");
+const Matching = require("../services/matching");
 const { session } = require("./authController");
 const jwt = require("jsonwebtoken");
 const { bearer, RENEWABLE_FOR_SECONDS } = require("../middleware/requireAuth");
@@ -23,7 +24,8 @@ const { validateBio } = require("../utils/validateBio");
 
 const GENDERS = ["Woman", "Man", "Non-binary", "Prefer to self-describe", "Prefer not to say"];
 const MARITAL = ["Never Married", "Divorced", "Widowed", "Awaiting Divorce", "Annulled"];
-const INTENTS = ["marriage", "serious", "getting_to_know", "friendship", "exploring"];
+// Looking for (services/matching.js TYPES). Still exported: services/legacyImport.js loaded it before.
+const INTENTS = Matching.TYPE_KEYS;
 
 const verificationSummary = async (userId) => {
     const rows = await getDb().prepare("SELECT type, status, doc_type, updated_at FROM verifications WHERE user_id = ? ORDER BY updated_at DESC").all(String(userId));
@@ -78,7 +80,6 @@ const updateProfile = async (req, res) => {
     const bioProblem = validateBio(f.bio);
     if (bioProblem) throw ApiError.badRequest(bioProblem, [{ field: "bio" }]);
 }
-    if (b.intent !== undefined) f.intent = H.oneOf(b.intent, "intent", INTENTS);
     if (b.languages !== undefined) f.languages = H.strArray(b.languages, "languages", { maxItems: 15 });
     if (b.interests !== undefined) f.interests = H.strArray(b.interests, "interests", { maxItems: 30 });
     if (b.values !== undefined) f.values_list = H.strArray(b.values, "values", { maxItems: 20 });
@@ -101,6 +102,12 @@ const updateProfile = async (req, res) => {
     for (const section of ["lifestyle", "family", "preferences", "communication"]) {
         if (f[section] && b.replace !== true) f[section] = Settings.deepMerge(current[section] || {}, f[section]);
     }
+    // Looking for follows the rules of Settings > Matching (Matching.applyType): Casual only through the
+    // agreement, and leaving it records the withdrawal. Friendship is still accepted from older apps.
+    if (b.intent !== undefined) {
+        const next = Matching.checkType(b.intent, current.intent || "", { field: "intent", legacy: true });
+        await Matching.applyType(req.user, current, next, { via: "profile" });
+    }
     await Users.updateProfile(req.user.id, f);
     H.ok(res, { user: await buildMe(req.user) });
 };
@@ -112,7 +119,9 @@ const updateProfile = async (req, res) => {
  */
 const uploadPhoto = async (req, res) => {
     const current = await Users.getProfile(req.user.id);
-    const preReview = await Features.isEnabled("photo_prereview", req.user);
+    // Members in the Casual pool always have photo pre-review (services/matching.js).
+    const preReview = await Features.isEnabled("photo_prereview", req.user)
+        || Matching.inCasualPool(Users.expandProfile(current), await Matching.flagsFor(req.user));
     const photoId = await Photos.savePhoto(req.user.id, "avatar", req.body?.dataUrl, { moderationStatus: preReview ? "pending" : "approved" });
     if (preReview) {
         await getDb().prepare("UPDATE profiles SET pending_photo_id = ?, updated_at = ? WHERE user_id = ?").run(photoId, nowIso(), req.user.id);

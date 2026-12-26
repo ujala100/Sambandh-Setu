@@ -9,9 +9,18 @@ import type { IconName } from './Basics';
 
 const webInput: any = Platform.OS === 'web' ? { outlineStyle: 'none' } : null;
 
-/** Bottom sheet on phones, centred dialog on desktop. */
-export function Sheet({ visible, onClose, children, title, maxWidth = 460 }: { visible: boolean; onClose: () => void; children: React.ReactNode; title?: string; maxWidth?: number }) {
+/**
+ * Bottom sheet on phones, centred dialog on desktop. `focusTitle`: on the web, focus moves to the
+ * title when the sheet opens (the dialog already keeps focus inside it), so a screen reader starts there.
+ */
+export function Sheet({ visible, onClose, children, title, maxWidth = 460, focusTitle }: { visible: boolean; onClose: () => void; children: React.ReactNode; title?: string; maxWidth?: number; focusTitle?: boolean }) {
   const { wide } = useLayout();
+  const titleRef = useRef<any>(null);
+  useEffect(() => {
+    if (!visible || !focusTitle || Platform.OS !== 'web') return;
+    const t = setTimeout(() => titleRef.current?.focus?.(), 60);
+    return () => clearTimeout(t);
+  }, [visible, focusTitle]);
   return (
     <Modal visible={visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={onClose}>
       <View style={[styles.backdrop, wide ? styles.center : styles.bottom]}>
@@ -19,7 +28,7 @@ export function Sheet({ visible, onClose, children, title, maxWidth = 460 }: { v
         <View style={[styles.sheet, wide ? [styles.dialog, { maxWidth }] : styles.bottomSheet]} accessibilityViewIsModal>
           {title ? (
             <View style={styles.sheetHead}>
-              <Text style={styles.sheetTitle}>{title}</Text>
+              <Text ref={titleRef} style={styles.sheetTitle} {...(focusTitle ? ({ accessibilityRole: 'header', tabIndex: -1 } as any) : null)}>{title}</Text>
               <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={styles.close}><Ionicons name="close" size={22} color={colors.muted} /></Pressable>
             </View>
           ) : null}

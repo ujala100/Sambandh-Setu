@@ -2,11 +2,23 @@ const { getDb, nowIso } = require("../db");
 const Users = require("../models/users");
 const Access = require("../services/access");
 const J = require("../services/journey");
+const Matching = require("../services/matching");
 const H = require("../utils/helpers");
 
+/** " They suggested a walk." when a request suggested one of the recipient's activities. */
+const suggested = (p) => (p.activity && Matching.activityPhrase(p.activity) ? ` They suggested ${Matching.activityPhrase(p.activity)}.` : "");
+
 const TEXT = {
-    request_received: (n) => ({ title: `${n} is interested in you`, body: "View their profile and respond when you are ready.", target: "requests" }),
-    request_accepted: (n) => ({ title: `${n} accepted your interest`, body: "You are now connected. Say hello when you are ready.", target: "connection" }),
+    // A request's mode decides the words: interest in Date, a friend request in Friends.
+    request_received: (n, p) => (p.mode === "friends"
+        ? { title: `${n} would like to be friends`, body: `View their profile and respond when you are ready.${suggested(p)}`, target: "requests" }
+        : { title: `${n} is interested in you`, body: `View their profile and respond when you are ready.${suggested(p)}`, target: "requests" }),
+    request_accepted: (n, p) => (p.mode === "friends"
+        ? { title: `${n} accepted your friend request`, body: `You are connected as friends. Say hello when you are ready.${suggested(p)}`, target: "connection" }
+        : { title: `${n} accepted your interest`, body: `You are now connected. Say hello when you are ready.${suggested(p)}`, target: "connection" }),
+    // Starting the Setu journey together from a friends or casual connection.
+    journey_invite: (n) => ({ title: `${n} suggested starting the Setu journey`, body: "Open your connection to answer.", target: "connection" }),
+    journey_started: (n) => ({ title: `You and ${n} started the Setu journey`, body: "The Connect stage is open.", target: "journey" }),
     message: (n) => ({ title: `New message from ${n}`, body: "Open the chat to reply.", target: "chat" }),
     stage_completed: (n, p) => ({ title: `${n} completed the ${stageTitle(p.stage)} stage`, body: "Complete it too when you are ready to move on together.", target: "journey" }),
     stage_advanced: (n, p) => ({ title: `You both moved to ${stageTitle(p.stage)}`, body: "A new stage of your journey is open.", target: "journey" }),
@@ -48,6 +60,8 @@ const REVIEW_HINT = "If you think this is a mistake, you can ask for a review.";
 const moderationText = (p) => {
     const rule = p.guidelineTitle ? `${p.guidelineTitle}: ${p.guidelineText || ""} ` : "";
     if (p.action === "warning") return { title: `Warning: ${p.guidelineTitle || "Community Guidelines"}`, body: `${p.guidelineText || "Please follow our Community Guidelines."} Breaking the guidelines again can lead to suspension. ${REVIEW_HINT}`, target: "appeal" };
+    // Removed from Casual by the team (services/matching.js endCasual); the rest of the account is unchanged.
+    if (p.action === "casual_restricted") return { title: "You can no longer use Casual", body: `It broke our Community Guidelines. ${rule}You can still use Date and Friends. ${REVIEW_HINT}`, target: "appeal" };
     const removed = Array.isArray(p.removed) ? p.removed : [];
     if (p.pending) return { title: "Your new photo wasn't approved", body: `It doesn't follow our Community Guidelines. ${rule}Your profile is otherwise unchanged, and you can upload a different photo. ${REVIEW_HINT}`, target: "appeal" };
     const what = removed.includes("pen_publication") ? `your Pen publication${p.title ? ` ${quoted(p.title, "")}` : ""}` : removed.includes("pen_response") ? "your response on Pen"
@@ -60,6 +74,7 @@ const appealText = (p) => {
     if (p.decision === "overturned") {
         if (p.type === "suspension") return { title: "Your account has been restored", body: `We reviewed your request and lifted the suspension.${reply}`, target: "appeal" };
         if (p.type === "warning") return { title: "We removed the warning", body: `We reviewed your request and removed the warning from your account.${reply}`, target: "appeal" };
+        if (p.type === "casual_restricted") return { title: "You can use Casual again", body: `We reviewed your request and lifted the restriction. You can choose Casual again in Settings > Matching.${reply}`, target: "appeal" };
         const back = !p.restored ? "" : p.restoredWhat === "pen_publication" ? " Your publication is back on Pen." : p.restoredWhat === "pen_response" ? " Your response is back on Pen." : " Your photo is back on your profile.";
         return { title: "We reversed our decision", body: `We reviewed your request and reversed the removal.${back}${reply}`, target: "appeal" };
     }

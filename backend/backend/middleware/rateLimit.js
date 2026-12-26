@@ -67,6 +67,9 @@ const emailKeyGenerator = (req) => {
     return `ip:${req.ip ? ipKeyGenerator(req.ip) : "unknown"}`;
 };
 
+/** Counts per signed-in member (routes behind requireAuth): matching and Free this week changes. */
+const memberKeyGenerator = (req) => `member:${req.user?.id || "unknown"}`;
+
 const skipHealthChecks = (req) =>
     req.path === "/health" || req.path.startsWith("/health/");
 
@@ -239,6 +242,7 @@ const otpEmailRateLimiter = createOtpRateLimiter({
 module.exports = {
     createRateLimiter,
     emailKeyGenerator,
+    memberKeyGenerator,
     globalLimiter,
     memberOrNetworkKey,
     sessionSubject,

@@ -6,6 +6,7 @@ import {
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button, Card, CheckRow, Chip, EmptyState, ErrorState, FilterPills, InfoNote, KeyValue, Loading, RadioRow, Sheet, StatePill, TextField, useToast } from '../../ui';
+import type { ConnectionKind } from '../../api';
 import { formatDate, timeAgo } from '../../utils/format';
 
 /**
@@ -22,7 +23,10 @@ const SEVERITY: Record<Severity, { label: string; state: string }> = {
 };
 const REPORT_STATUS: Record<string, string> = { open: 'Open', in_review: 'In review', escalated: 'Escalated', closed: 'Closed' };
 const CONTENT_LABEL: Record<string, string> = { user: 'About a member', message: 'A message', photo: 'A photo', profile: 'A profile', pen_publication: 'A Pen publication', pen_response: 'A Pen response', other: 'Other' };
-const ACTION_LABEL: Record<string, string> = { warning: 'Warning', content_removed: 'Content removed', suspended: 'Suspension', banned: 'Account closed' };
+const ACTION_LABEL: Record<string, string> = { warning: 'Warning', content_removed: 'Content removed', suspended: 'Suspension', banned: 'Account closed', casual_restricted: 'Removed from Casual' };
+/** "Connection: …" on a report: the kind of connection between the reporter and the member reported. */
+const CONNECTION_KIND: Record<ConnectionKind, string> = { setu: 'Setu journey', casual: 'Casual', friends: 'Friends' };
+const connectionLine = (k?: ConnectionKind | null) => (k ? CONNECTION_KIND[k] || k : 'Not connected');
 const APPEAL_TYPE: Record<string, string> = { suspension: 'Suspension', warning: 'Warning', content_removed: 'Removed content' };
 const APPEAL_STATUS: Record<string, string> = { pending: 'Waiting', upheld: 'Decision kept', overturned: 'Decision reversed', closed: 'Closed' };
 
@@ -92,7 +96,8 @@ function ReportCard({ r, open, onToggle, canSuspend, onChanged }: { r: AdminRepo
         <StatePill state={r.status === 'closed' ? 'completed' : r.status === 'escalated' ? 'needs_action' : 'pending'} label={REPORT_STATUS[r.status] || r.status} />
       </View>
       <KeyValue label="Reported by" value={`${r.reporter.name} (${r.reporter.email})`} />
-      <KeyValue label="Member reported" value={r.reported ? `${r.reported.name} (${r.reported.email}) · ${r.reported.status}` : 'Not about a member'} last={!r.outcome} />
+      <KeyValue label="Member reported" value={r.reported ? `${r.reported.name} (${r.reported.email}) · ${r.reported.status}` : 'Not about a member'} last={!r.outcome && !(r.reported && r.connectionKind !== undefined)} />
+      {r.reported && r.connectionKind !== undefined ? <KeyValue label="Connection" value={connectionLine(r.connectionKind)} last={!r.outcome} /> : null}
       {r.outcome ? <KeyValue label="Outcome" value={`${r.outcomeLabel}${r.outcomeReason ? `: ${r.outcomeReason}` : ''}`} last /> : null}
       {r.reported ? <SignalsLine s={r.reported.signals} /> : null}
       {r.details ? <Text style={[styles.body, { marginTop: 8 }]}>“{r.details}”</Text> : null}
@@ -111,7 +116,7 @@ function ReportDetail({ id, canSuspend, onChanged }: { id: string; canSuspend: b
   const [message, setMessage] = useState<string | null>(null);
   const [pen, setPen] = useState<AdminReportPen | null>(null);
   const [note, setNote] = useState('');
-  const [sheet, setSheet] = useState<'close' | 'escalate' | 'assign' | null>(null);
+  const [sheet, setSheet] = useState<'close' | 'escalate' | 'assign' | 'casual' | null>(null);
   const done = (text: string) => { toast.show(text); setSheet(null); reload(); onChanged(); };
   const run = async (fn: () => Promise<any>, text: string) => { try { await fn(); done(text); } catch (e) { toast.show(errorMessage(e), 'error'); } };
 
@@ -165,6 +170,7 @@ function ReportDetail({ id, canSuspend, onChanged }: { id: string; canSuspend: b
           <Button title="Assign" variant="outline" size="sm" full={false} onPress={() => setSheet('assign')} />
           {d.escalationRoles.length ? <Button title="Escalate" variant="outline" size="sm" full={false} onPress={() => setSheet('escalate')} /> : null}
           <Button title="Decide and close" variant="primary" size="sm" full={false} onPress={() => setSheet('close')} />
+          {d.connectionKind === 'casual' && d.reported ? <Button title="Remove from Casual" variant="dangerOutline" size="sm" full={false} onPress={() => setSheet('casual')} /> : null}
         </View>
       ) : null}
 
@@ -174,6 +180,8 @@ function ReportDetail({ id, canSuspend, onChanged }: { id: string; canSuspend: b
       <AssignSheet visible={sheet === 'assign'} d={d} onClose={() => setSheet(null)} onAssign={(userId) => run(() => AdminApi.assignReport(id, userId), userId ? 'Assigned' : 'Unassigned')} />
       <EscalateSheet visible={sheet === 'escalate'} d={d} onClose={() => setSheet(null)} onEscalate={(role, n) => run(() => AdminApi.escalateReport(id, role, n), 'Escalated')} />
       <CloseSheet visible={sheet === 'close'} d={d} canSuspend={canSuspend} onClose={() => setSheet(null)} onSubmit={(b) => run(() => AdminApi.closeReport(id, b), 'Report closed')} />
+      {d.reported ? <CasualRestrictSheet visible={sheet === 'casual'} name={d.reported.name} onClose={() => setSheet(null)}
+        onConfirm={(n) => run(() => AdminApi.restrictCasual(d.reported!.id, n, id), `${d.reported!.name} was removed from Casual`)} /> : null}
     </View>
   );
 }
@@ -427,7 +435,35 @@ const GUIDELINES: { key: string; title: string }[] = [
   { key: 'genuine', title: 'Be genuine' }, { key: 'respect', title: 'Be respectful' }, { key: 'money', title: 'No requests for money' },
   { key: 'privacy', title: 'Keep it safe' }, { key: 'adults_only', title: 'Adults only' }, { key: 'content', title: 'Appropriate photos and content' },
   { key: 'spam', title: 'No spam or advertising' }, { key: 'child_safety', title: 'Protecting children' },
+  { key: 'consent', title: 'Consent and respect' }, { key: 'friends_only', title: 'Friends means friendship' },
 ];
+
+/**
+ * "Remove from Casual" (5.16): the member leaves Casual and cannot choose it again until the team
+ * allows it. A note is required; the member is told, with the guideline Consent and respect, and can
+ * ask for a review. Used from a member's record and from a report about a casual connection.
+ */
+export function CasualRestrictSheet({ visible, name, onClose, onConfirm }: { visible: boolean; name: string; onClose: () => void; onConfirm: (note: string) => Promise<any> | void }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  // Each time the sheet opens the note starts empty.
+  const [shown, setShown] = useState(visible);
+  if (shown !== visible) {
+    setShown(visible);
+    if (visible) { setNote(''); setBusy(false); }
+  }
+  return (
+    <Sheet visible={visible} onClose={busy ? () => undefined : onClose} title={`Remove ${name || 'this member'} from Casual?`} maxWidth={480}>
+      <Text style={[styles.body, { marginBottom: space.md }]}>They leave Casual straight away and cannot choose it, or Open to casual, until the team allows it again. They are told, with the guideline Consent and respect, and can ask for a review.</Text>
+      <TextField label="Note for the record" required multiline value={note} onChangeText={(t) => setNote(t.slice(0, 300))} counter={300} helper="Saved with the decision and in the audit log." />
+      <View style={{ gap: 8 }}>
+        <Button title="Remove from Casual" variant="danger" disabled={!note.trim()} loading={busy}
+          onPress={async () => { setBusy(true); try { await onConfirm(note.trim()); } finally { setBusy(false); } }} />
+        <Button title="Cancel" variant="ghost" onPress={onClose} disabled={busy} />
+      </View>
+    </Sheet>
+  );
+}
 
 function WarnSheet({ visible, name, initialGuideline = '', onClose, onWarn }: { visible: boolean; name: string; initialGuideline?: string; onClose: () => void; onWarn: (guideline: string, reason: string) => void }) {
   const [guideline, setGuideline] = useState(initialGuideline);

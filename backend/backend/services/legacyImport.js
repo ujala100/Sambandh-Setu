@@ -24,6 +24,7 @@ const Users = require("../models/users");
 const Settings = require("../models/settings");
 const Photos = require("./photos");
 const Features = require("./features");
+const Matching = require("./matching");
 const H = require("../utils/helpers");
 
 const ID = /^[0-9a-f]{24}$/;
@@ -96,7 +97,7 @@ const obj = (v) => (isPlain(v) ? v : {});
 const profileColumns = (p) => {
     if (!isPlain(p)) return {};
     // Loaded here, not at the top: the controllers load this service.
-    const { GENDERS, MARITAL, INTENTS } = require("../controllers/meController");
+    const { GENDERS, MARITAL } = require("../controllers/meController");
     const height = Number.isInteger(p.heightCm) && p.heightCm >= 120 && p.heightCm <= 230 ? p.heightCm : null;
     const pick = (v, allowed) => (allowed.includes(v) ? v : "");
     return {
@@ -108,7 +109,8 @@ const profileColumns = (p) => {
         education: text(p.education, 120),
         profession: text(p.profession, 120),
         bio: text(p.bio, 1000),
-        intent: pick(p.intent, INTENTS),
+        // A known Looking for value or its old spelling, never Casual (only the agreement chooses it).
+        intent: Matching.normaliseLegacyType(p.intent),
         // A paused or hidden profile stays that way.
         profile_status: typeof p.profileStatus === "string" && p.profileStatus ? p.profileStatus.slice(0, 20) : "active",
         languages: list(p.languages),

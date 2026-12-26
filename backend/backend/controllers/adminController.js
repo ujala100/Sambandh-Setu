@@ -18,6 +18,7 @@ const Rec = require("../services/recommender");
 const { notify } = require("../services/notify");
 const Safety = require("../services/safety");
 const Retention = require("../services/retention");
+const Matching = require("../services/matching");
 const { userFromToken, bearer } = require("../middleware/requireAuth");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -297,6 +298,17 @@ const getMember = async (req, res) => {
             pendingPhotoUrl: p.pendingPhotoId ? Users.photoUrl(p.pendingPhotoId) : null,
             actions: actions.map((a) => ({ id: a.id, action: a.action, guideline: Safety.guidelineView(a.guideline), status: a.status, note: a.note, createdAt: a.created_at })),
             appeals: appeals.map((a) => ({ id: a.id, type: a.type, status: a.status, createdAt: a.created_at, decidedAt: a.decided_at }))
+        },
+        // Matching (services/matching.js): modes, Looking for, Casual consent and removal, activities, Free this week.
+        matching: {
+            dateMode: p.dateMode !== false,
+            friendsMode: Boolean(p.friendsMode),
+            lookingFor: p.intent || "",
+            openToCasual: Boolean(p.openToCasual),
+            casualConsent: await Matching.latestCasualConsent(u.id),
+            casualRestricted: await Matching.casualRestricted(u.id),
+            activities: Matching.activitiesOf(p).length,
+            freeThisWeekUntil: (await Matching.availabilityFor(u.id))?.endsAt || null
         }
     });
 };
@@ -421,6 +433,40 @@ const updateRecommender = async (req, res) => {
     H.ok(res, cfg);
 };
 
+// ---------------- Matching ----------------
+
+/** A count from 1 to 4 is shown as "fewer than 5", so no small group of members can be singled out. */
+const small = (n) => (n >= 1 && n <= 4 ? "fewer than 5" : n);
+
+/** GET /admin/matching: Date and Friends, Looking for, Casual, Free this week and connection kinds, for active onboarded members. */
+const matchingOverview = async (req, res) => {
+    const db = getDb();
+    const members = "FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.status = 'active' AND u.onboarding_completed = 1";
+    const m = await db.prepare(`SELECT SUM(CASE WHEN p.date_mode = 1 THEN 1 ELSE 0 END) AS date_on, SUM(CASE WHEN p.friends_mode = 1 THEN 1 ELSE 0 END) AS friends_on,
+        SUM(CASE WHEN p.date_mode = 1 AND p.friends_mode = 1 THEN 1 ELSE 0 END) AS both_on, SUM(CASE WHEN p.open_to_casual = 1 THEN 1 ELSE 0 END) AS open_casual ${members}`).get();
+    const lookingFor = Object.fromEntries([...Matching.TYPE_KEYS, "none"].map((k) => [k, 0]));
+    for (const r of await db.prepare(`SELECT p.intent AS intent, COUNT(*) AS n ${members} GROUP BY p.intent`).all()) {
+        const key = Matching.TYPE_KEYS.includes(r.intent) ? r.intent : "none";
+        lookingFor[key] += Number(r.n);
+    }
+    const kinds = { setu: 0, casual: 0, friends: 0 };
+    for (const r of await db.prepare("SELECT kind, COUNT(*) AS n FROM connections WHERE status = 'active' GROUP BY kind").all()) {
+        const key = Matching.KINDS.includes(r.kind) ? r.kind : "setu";
+        kinds[key] += Number(r.n);
+    }
+    const free = await count(`SELECT COUNT(*) AS n FROM member_availability a JOIN users u ON u.id = a.user_id
+        WHERE a.ends_at > ? AND u.status = 'active' AND u.onboarding_completed = 1`, nowIso());
+    const invites = await count("SELECT COUNT(*) AS n FROM connections WHERE status = 'active' AND journey_invite_status = 'pending'");
+    H.ok(res, {
+        members: { dateOn: small(Number(m?.date_on || 0)), friendsOn: small(Number(m?.friends_on || 0)), both: small(Number(m?.both_on || 0)) },
+        lookingFor: Object.fromEntries(Object.entries(lookingFor).map(([k, n]) => [k, small(n)])),
+        openToCasual: small(Number(m?.open_casual || 0)),
+        freeThisWeekActive: small(free),
+        connectionsByKind: Object.fromEntries(Object.entries(kinds).map(([k, n]) => [k, small(n)])),
+        journeyInvites: { pending: small(invites) }
+    });
+};
+
 // ---------------- Audit ----------------
 
 const listAudit = async (req, res) => {
@@ -442,6 +488,6 @@ module.exports = {
     listTickets, closeTicket,
     listMembers, getMember, suspendMember, reactivateMember, confirmEmail, setRole,
     listRoles, createRole, updateRole, deleteRole,
-    listFeatures, updateFeature, getRecommender, updateRecommender,
+    listFeatures, updateFeature, getRecommender, updateRecommender, matchingOverview,
     listAudit
 };

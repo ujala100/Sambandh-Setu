@@ -16,6 +16,11 @@ const ICON: Record<string, [any, keyof typeof colors.tint]> = {
   family_accepted: ['people-circle-outline', 'teal'], family_declined: ['people-circle-outline', 'slate'], verification_update: ['shield-checkmark-outline', 'green'],
   report_reviewed: ['flag-outline', 'green'], moderation_action: ['alert-circle-outline', 'amber'], appeal_decided: ['scale-outline', 'blue'],
   membership_intro: ['card-outline', 'pink'], membership_ending: ['card-outline', 'amber'],
+  journey_invite: ['trail-sign-outline', 'purple'], journey_started: ['trail-sign-outline', 'green'],
+};
+/** Friend requests (payload mode "friends") carry no heart. */
+const FRIENDS_ICON: Record<string, [any, keyof typeof colors.tint]> = {
+  request_received: ['person-add-outline', 'green'], request_accepted: ['people-outline', 'green'],
 };
 
 export default function Notifications({ navigation }: any) {
@@ -53,7 +58,7 @@ export default function Notifications({ navigation }: any) {
       ) : (
         <View style={styles.list}>
           {data.items.map((n, i) => {
-            const [icon, tint] = ICON[n.type] || ['notifications-outline', 'blue'];
+            const [icon, tint] = (n.payload?.mode === 'friends' ? FRIENDS_ICON[n.type] : undefined) || ICON[n.type] || ['notifications-outline', 'blue'];
             return (
               <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}. ${n.body}`}
                 style={({ hovered }: any) => [styles.row, i > 0 && styles.border, !n.read && { backgroundColor: '#F5F9FF' }, hovered && { backgroundColor: colors.bg }]}>

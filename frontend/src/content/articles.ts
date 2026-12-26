@@ -6,7 +6,8 @@
  * Every article has a stable web address in ARTICLE_PATHS (for example sambandh.online/terms). The
  * older /info/<slug> addresses keep working. Set `updated` only when an article's content changes.
  */
-export type ArticleSection = { heading?: string; body?: string; bullets?: string[]; tone?: 'green' | 'red' };
+/** `onlyWith`: the section is shown only while that live feature is on (for example Casual, which ships switched off). */
+export type ArticleSection = { heading?: string; body?: string; bullets?: string[]; tone?: 'green' | 'red'; onlyWith?: 'friends_mode' | 'casual_mode' | 'activities' };
 
 export type Article = {
   title: string;
@@ -126,21 +127,67 @@ const ARTICLE_LIST = {
   'community-guidelines': {
     title: 'Community Guidelines',
     subtitle: 'The rules everyone on Sambandh agrees to follow.',
-    icon: 'people-outline', tint: 'blue', updated: UPDATED,
+    icon: 'people-outline', tint: 'blue', updated: '2026-12-26',
     sections: [
-      { body: 'Sambandh is for adults looking for a serious relationship. These guidelines apply to profiles, photos, messages and anything else you share here. When our team acts on a report, the notification names the guideline that was broken.' },
+      { body: 'Sambandh is for adults looking for a relationship, marriage or friendship. These guidelines apply to profiles, photos, messages and anything else you share here. When our team acts on a report, the notification names the guideline that was broken.' },
       // Headings match the guideline titles our team cites in decisions (backend services/safety.js GUIDELINES).
       { heading: 'Adults only', bullets: ['Sambandh is only for people aged 18 or older.', 'If you think someone is under 18, report them and choose "Someone under 18".'] },
       { heading: 'Be genuine', bullets: ['Use your real name, age and recent photos of yourself.', 'Be clear about what you are looking for.', 'One account per person.'] },
       { heading: 'Be respectful', bullets: ['Harassment, threats, hate and discrimination are not allowed.', 'Respect a "no", a pause or a closed connection.'] },
+      { heading: 'Consent and respect', bullets: ['Anyone can say no or change their mind at any time.', 'Pressuring someone, asking again after a no, or sending sexual messages or photos is not allowed.'] },
       { heading: 'No requests for money', bullets: ['Never pressure anyone for money, gifts, investments or financial details.', 'Don\'t ask anyone for bank, card or UPI details.'] },
       { heading: 'Keep it safe', bullets: ['Do not share other people\'s private information.', 'Report suspicious behaviour from the person\'s profile or the chat menu.', 'Meet in public places and tell someone you trust.'] },
       { heading: 'Appropriate photos and content', bullets: ['Sexual, violent or hateful photos and content are not allowed.', 'Profile photos should show you, not someone else, a celebrity or a picture.', 'Don\'t put phone numbers, links or other contact details in photos.'] },
-      { heading: 'No spam or advertising', bullets: ['Do not use Sambandh to advertise, sell or send repeated unwanted messages.'] },
+      { heading: 'No spam or advertising', bullets: ['Do not use Sambandh to advertise, sell, recruit, network or send repeated unwanted messages.'] },
+      { heading: 'Friends means friendship', bullets: ['Friends is for friendship. Don\'t ask anyone in Friends for a date or for anything sexual.', 'Don\'t use Friends to sell, recruit, network or advertise.'] },
+      { heading: 'Casual', onlyWith: 'casual_mode', bullets: [
+        'Casual is only for adults aged 18 and over who want something without commitment.',
+        'Consent comes first, every time. Anyone can say no or change their mind at any point, including after agreeing to meet. Asking again after a no is not allowed.',
+        'Explicit sexual content is not allowed anywhere on Sambandh, including Casual: no nude or sexual photos and no explicit messages.',
+        'Offering or asking for money, gifts or anything else in return for meeting or for sex is not allowed. We act on reports of it.',
+        'Meet in a public place first, tell a friend where you are going, and use Report if anything feels wrong.',
+        'You can leave Casual at any time in Settings > Matching, and it takes effect straight away.',
+      ] },
       { heading: 'Protecting children', bullets: ['Sexual content involving anyone under 18 is never allowed. Report it and choose "Sexual content involving a minor".'] },
       { heading: 'What happens if the guidelines are broken', bullets: ['Reports go to our team\'s review queue. The most serious, such as threats or someone under 18, come first.', 'A person on our team decides what to do. Automatic checks can sort the queue, but they never warn, remove or suspend anyone on their own.', 'Depending on what happened, we may send a warning, remove a photo or other content, suspend an account or close it.', 'If we act on your account or content, we tell you which guideline it broke, and you can ask us to review the decision.', 'When we close a report you made, we tell you whether we took action. We don\'t tell the other person who reported them.'] },
     ],
     related: ['safety', 'terms'],
+  },
+  matching: {
+    title: 'Looking for, Date and Friends',
+    subtitle: 'How Sambandh decides who you see, and who sees you.',
+    icon: 'options-outline', tint: 'green', updated: '2026-12-26',
+    sections: [
+      { body: 'Sambandh has two ways to meet people: Date and Friends. You choose which are on in Settings > Matching, and at least one is always on. Date and Friends are kept apart.' },
+      { heading: 'Date', bullets: [
+        'Date is for dating and marriage, with the Setu journey.',
+        'Looking for says what you want: Marriage; Long-term relationship; Long-term, open to short; Short-term, open to long; Getting to know people; or Still figuring it out. You can change it at any time.',
+        'In Date you see people looking for something close to what you are looking for.',
+        'Dealbreakers are things you will not compromise on: Looking for, an age range, marital status, a shared language and vegetarian. They work both ways. You don\'t see people who don\'t meet them, and they don\'t see you. People who have not answered that question are left out too.',
+      ] },
+      { heading: 'Friends', bullets: [
+        'Friends is for friendship only. People you meet in Friends never see your dating profile.',
+        'Your Friends profile shows your first name, age, city, photo, interests, values, languages, activities and About me for friends. It never shows your profession, education, what you are looking for in Date, marital status, religion, family, height or income.',
+        'You choose who you would like to meet as friends, and their ages. Both people\'s choices apply.',
+        'In Friends you send friend requests. Friends connections don\'t use the Setu journey. If you both want to see whether it could become a relationship, you can start the Setu journey together.',
+      ] },
+      { heading: 'Activities and Free this week', onlyWith: 'activities', bullets: [
+        'You can show up to five activities you enjoy, chosen from a list. They appear on your profile, and people who enjoy the same things can come forward in your suggestions.',
+        'When you send interest or a friend request, you can suggest one of the other person\'s activities.',
+        'Free this week lets people know you are free to meet this week, and for what. It turns itself off at the end of the seventh day, counting today. We never show a time or your exact location, and we keep no history of it.',
+      ] },
+      { heading: 'Casual', onlyWith: 'casual_mode', bullets: [
+        'Casual is for adults who want something without commitment. You can choose it only after agreeing to its rules in Settings > Matching, and you can leave at any time.',
+        'People in Casual are shown only to adults who also chose Casual or said they are open to it. Nobody else sees that you chose Casual.',
+        'Open to casual goes with Long-term, open to short; Short-term, open to long; Getting to know people; and Still figuring it out. You stay in Date as before, and adults who chose Casual can also see you.',
+        'Casual connections don\'t use the Setu journey.',
+      ] },
+      { heading: 'What nobody sees', bullets: [
+        'Nobody sees a score. Suggestions come with plain reasons, such as interests you share.',
+        'Your dealbreakers and your Friends choices are private. They only decide who you see and who sees you.',
+      ] },
+    ],
+    related: ['community-guidelines', 'safety', 'privacy-policy'],
   },
   safety: {
     title: 'Staying safe',
@@ -229,18 +276,20 @@ const ARTICLE_LIST = {
       { heading: 'What we collect', bullets: [
         'Account details: your name, email address, optional mobile number and password. Passwords are stored only as salted hashes.',
         'Profile details you add: date of birth, gender, marital status, the city you live in, height, languages, education, profession, income if you add it, photos, introduction, interests, values, lifestyle, communication style, family background (which can include religion and community) and partner preferences.',
+        'Matching choices: what you are looking for, whether Date and Friends are on, your dealbreakers, who you would like to meet as friends and their ages, About me for friends, up to five activities you enjoy, and Free this week while it is on.',
         'What you do in the service: interest requests, connections, journey progress, Reflect answers, chats, saved and skipped profiles, and which profiles you view, save or skip in Discover.',
         'Reports, support requests and requests for review that you send us.',
         'Verification documents, if you choose to submit them, and the domain and a masked copy of a work email address you confirm.',
         'Membership payments: the duration, amount and status of each payment and the payment provider\'s reference for it. Card, UPI and bank details are entered with Razorpay, our payment provider, and never reach Sambandh.',
         'Setu Guide conversations, if you keep history on.',
-        'Records of what you agreed to and when: these terms and this policy at sign-up, and later choices such as Family Access sharing, verification review and what Setu Guide may use.',
+        'Records of what you agreed to and when: these terms and this policy at sign-up, and later choices such as Family Access sharing, verification review, Friends and what Setu Guide may use.',
         'Technical information needed to run the service, such as when you were last active and the sign-ins on your account.',
         'We don\'t use your device\'s location.',
       ] },
       { heading: 'How we use it', bullets: [
         'To show your profile to other members as your privacy settings allow.',
         'To suggest profiles. Suggestions are ordered using your preferences, what you have in common with each person and your activity in Discover. Each suggestion shows what you share; there are no compatibility scores.',
+        'Date and Friends are kept apart: what you do in Friends does not change your Date suggestions, and what you do in Date does not change your Friends suggestions. Dealbreakers and your Friends choices only decide who you see and who sees you.',
         'To run interest requests, connections, chats, the Setu journey, Family Access and Setu Guide.',
         'To review verification requests and reports, and to keep the service safe. For example, simple automatic checks look for messages that ask for money or push to move to another app early, so the person receiving them can be shown a safety tip.',
         'To send the emails you need: sign-in and verification codes, password reset and account deletion codes, and family invitations you ask us to send.',
@@ -250,17 +299,21 @@ const ARTICLE_LIST = {
       { heading: 'Who can see your information', bullets: [
         'Other members: what your privacy and Profile information sharing settings allow. Contact details are shown only to people you are connected with, and only if you turn them on.',
         'Your connections: your messages to them and the Reflect answers you choose to share.',
+        'If you turn on Friends: members who turned on Friends and fit your Friends choices see your Friends profile (first name, age, city, photo, interests, values, languages, activities and About me for friends), never your dating details.',
+        'Free this week: the activities and days you chose, with your profile, until it ends. Never a time or an exact place, and never the date it ends.',
         'Family members you invite: only what you choose to share with them. Anyone who has an invitation link can see what you shared through it, so send it only to that person.',
         'Our team: what each person\'s role needs, for example verification documents or reported content. Opening verification documents and report screenshots is recorded.',
         'Service providers we use to host Sambandh, send emails and run the AI model behind Setu Guide, and Razorpay, which handles membership payments.',
         'We don\'t sell your data and we don\'t show ads.',
       ] },
+      { heading: 'Casual', onlyWith: 'casual_mode', body: 'If you choose Casual, or say you are open to it, we keep that choice and a record of when you agreed to its rules. It is shown only to adults who also chose Casual or are open to it: never to anyone else, to family members you invite or to Setu Guide. You can leave Casual at any time in Settings > Matching, and it takes effect straight away.' },
       { heading: 'How long we keep it', bullets: [
         'Most information is kept while your account exists.',
         'Setu Guide history is kept until you delete it, or for 30 or 90 days if you choose that in Settings > AI & Privacy.',
         'Verification document photos are deleted once a decision is made, and at the latest 30 days after upload. See About verification for what is kept.',
         'You can delete Setu Guide history, photos and verification requests that are not yet verified at any time.',
         'One-time codes expire after 10 minutes.',
+        'Free this week ends by itself at the end of its seventh day, counting the day you turn it on. It is then no longer shown, and it is deleted at the next daily clean-up. Turning it off deletes it straight away.',
         'When you delete your account, your information is deleted from the service. Reports other members made about you are kept but no longer linked to your account, and our team\'s record of the actions it took is kept. Records of membership payments are kept but no longer linked to your account.',
       ] },
       { heading: 'Your choices', bullets: [
@@ -285,7 +338,7 @@ const ARTICLE_LIST = {
     icon: 'document-text-outline', tint: 'slate', updated: '2026-12-26',
     sections: [
       { body: 'These terms apply when you use Sambandh on the website or in the Android and iOS apps. By creating an account you agree to them and to the Privacy Policy.' },
-      { heading: 'Who can use Sambandh', bullets: ['You must be 18 or older.', 'Use your real identity and keep only one account.', 'Sambandh is for people looking for a serious relationship. Don\'t use it for business, advertising or selling.'] },
+      { heading: 'Who can use Sambandh', bullets: ['You must be 18 or older.', 'Use your real identity and keep only one account.', 'Sambandh is for adults looking for a relationship, marriage or friendship. Don\'t use it for business, advertising, selling, recruiting or networking.'] },
       { heading: 'Your account', bullets: ['Keep your password private. Our team will never ask for it.', 'You can log out of all devices from Settings > Password & Security.', 'If you think someone else has used your account, change your password and contact support.'] },
       { heading: 'What you share', bullets: ['You are responsible for what you post and send. Only share information and photos you have the right to share.', 'We show your profile to other members only as your privacy settings allow.', 'Follow the Community Guidelines in everything you share.'] },
       { heading: 'What is not allowed', bullets: ['Asking anyone for money, gifts, investments or financial details.', 'Harassment, threats, hate or discrimination.', 'Sexual content involving anyone under 18.', 'Fake profiles, impersonation, spam or advertising.', 'Collecting other members\' information, or trying to get around blocks, limits or security features.'] },
@@ -322,6 +375,7 @@ export const ARTICLE_PATHS: Record<ArticleSlug, string> = {
   terms: 'terms',
   'privacy-policy': 'privacy',
   'community-guidelines': 'community-guidelines',
+  matching: 'help/matching',
   safety: 'safety',
   'safety-meeting': 'safety/meeting-safely',
   'safety-scams': 'safety/scams',
@@ -347,6 +401,7 @@ const PATH_ALIASES: Record<string, ArticleSlug> = {
   guidelines: 'community-guidelines',
   'delete-account': 'delete-account',
   'help/support': 'support',
+  'help/looking-for': 'matching',
 };
 
 const SLUG_BY_PATH: Record<string, ArticleSlug> = {

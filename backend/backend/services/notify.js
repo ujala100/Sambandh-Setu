@@ -10,6 +10,9 @@ const CATEGORY = {
     reflection_shared: "journey",
     connection_paused: "journey",
     connection_resumed: "journey",
+    // Starting the Setu journey together from a friends or casual connection (services/matching.js).
+    journey_invite: "journey",
+    journey_started: "journey",
     family_accepted: "family",
     family_declined: "family",
     verification_update: "safety",

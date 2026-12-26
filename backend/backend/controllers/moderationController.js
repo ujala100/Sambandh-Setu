@@ -13,6 +13,7 @@ const Rbac = require("../services/rbac");
 const Features = require("../services/features");
 const Photos = require("../services/photos");
 const Safety = require("../services/safety");
+const Matching = require("../services/matching");
 const { notify } = require("../services/notify");
 const { suspendUser } = require("./adminController");
 const ApiError = require("../utils/ApiError");
@@ -57,7 +58,18 @@ const loadReport = async (id) => {
     return r;
 };
 
-const reportView = (r, signals, roles) => {
+/**
+ * The kind of connection between each report's reporter and reported member ("setu", "casual" or
+ * "friends"), keyed by pair: { pairKey: kind }. Moderators see it; nobody else does.
+ */
+const connectionKindsFor = async (rows) => {
+    const keys = [...new Set(rows.filter((r) => r.reported_user_id).map((r) => H.pairKey(r.reporter_id, r.reported_user_id)))];
+    if (!keys.length) return {};
+    const found = await getDb().prepare(`SELECT pair_key, kind FROM connections WHERE pair_key IN (${keys.map(() => "?").join(", ")})`).all(...keys);
+    return Object.fromEntries(found.map((c) => [c.pair_key, c.kind || "setu"]));
+};
+
+const reportView = (r, signals, roles, kinds = {}) => {
     const category = Safety.CATEGORIES[r.category] ? r.category : "other";
     return {
         id: r.id, reason: r.reason, details: r.details, contentType: r.content_type, status: r.status, createdAt: r.created_at,
@@ -74,7 +86,8 @@ const reportView = (r, signals, roles) => {
         reported: r.reported_user_id ? {
             id: r.reported_user_id, name: r.reported_name, email: r.reported_email, status: r.reported_status,
             reportsAgainst: signals[r.reported_user_id]?.reports || 0, signals: signals[r.reported_user_id] || null
-        } : null
+        } : null,
+        connectionKind: r.reported_user_id ? kinds[H.pairKey(r.reporter_id, r.reported_user_id)] || null : null
     };
 };
 
@@ -98,7 +111,8 @@ const listReports = async (req, res) => {
     const rows = await getDb().prepare(`${REPORT_SELECT} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY ${order} LIMIT 200`).all(...params);
     const signals = await Safety.memberSignals(rows.map((r) => r.reported_user_id));
     const roles = await roleNames();
-    H.ok(res, { items: rows.map((r) => reportView(r, signals, roles)) });
+    const kinds = await connectionKindsFor(rows);
+    H.ok(res, { items: rows.map((r) => reportView(r, signals, roles, kinds)) });
 };
 
 /** Team members a report can be assigned to (they review reports and can handle its escalation). */
@@ -127,7 +141,7 @@ const getReport = async (req, res) => {
     await audit(req, "view_report", r.id);
     const actorName = (row) => (row.actor_id === Safety.SYSTEM ? "Automatic rule" : row.actor_id ? row.actor_name || "Former team member" : "Admin key");
     H.ok(res, {
-        ...reportView(r, signals, await roleNames()),
+        ...reportView(r, signals, await roleNames(), await connectionKindsFor([r])),
         notes: notes.map((n) => ({ id: n.id, note: n.note, author: n.author_id ? n.author_name || "Former team member" : "Admin key", createdAt: n.created_at })),
         history: history.map((h) => ({ action: h.action, actor: actorName(h), note: h.note, createdAt: h.created_at })),
         related: related.map((x) => ({ id: x.id, reason: x.reason, severity: x.severity, status: x.status, outcome: x.outcome, createdAt: x.created_at })),
@@ -377,6 +391,42 @@ const setVisibilityHold = async (req, res) => {
     H.ok(res, { id: user.id, onHold: req.body.hold, changed });
 };
 
+// ---------------- Members: removal from Casual ----------------
+
+/**
+ * POST /admin/members/:userId/casual-restriction { reportId?, note }: removes the member from Casual
+ * under the consent guideline without suspending the account. They are told, can ask for a review,
+ * and cannot agree to Casual again while the restriction is active (matchingController.startCasual).
+ */
+const restrictCasual = async (req, res) => {
+    const user = await Users.findById(H.id(req.params.userId, "userId"));
+    if (!user) throw ApiError.notFound("Member not found");
+    if (req.staff.id && user.id === req.staff.id) throw ApiError.badRequest("You cannot restrict yourself");
+    const note = H.str(req.body?.note, "note", { min: 1, max: 300 });
+    let reportId = null;
+    if (req.body?.reportId !== undefined && req.body?.reportId !== null && req.body?.reportId !== "") {
+        const report = await getDb().prepare("SELECT id, reported_user_id FROM reports WHERE id = ?").get(H.id(req.body.reportId, "reportId"));
+        if (!report || report.reported_user_id !== user.id) throw ApiError.notFound("Report not found");
+        reportId = report.id;
+    }
+    if (await Matching.casualRestricted(user.id)) throw ApiError.conflict("This member is already removed from Casual.");
+    const actionId = await Safety.recordAction({ userId: user.id, action: "casual_restricted", guideline: "consent", reportId, actorId: req.staff.id, note });
+    await Matching.endCasual(user.id, { by: "team" });
+    await notify(user.id, { type: "moderation_action", refId: actionId, payload: { action: "casual_restricted", ...Safety.guidelinePayload("consent"), appealable: true }, essential: true });
+    await audit(req, "casual_restricted", user.id, note);
+    H.ok(res, { restricted: true });
+};
+
+/** DELETE /admin/members/:userId/casual-restriction: lifts it; the member may agree to Casual again. */
+const liftCasualRestriction = async (req, res) => {
+    const user = await Users.findById(H.id(req.params.userId, "userId"));
+    if (!user) throw ApiError.notFound("Member not found");
+    const r = await getDb().prepare("UPDATE moderation_actions SET status = 'overturned', updated_at = ? WHERE user_id = ? AND action = 'casual_restricted' AND status = 'active'")
+        .run(nowIso(), user.id);
+    if (r?.changes) await audit(req, "casual_restriction_lifted", user.id, H.str(req.body?.note, "note", { max: 300, optional: true }) || "");
+    H.ok(res, { restricted: false });
+};
+
 // ---------------- Appeals ----------------
 
 const APPEAL_FILTERS = ["pending", "decided", "all"];
@@ -589,7 +639,7 @@ const reviewSignal = async (req, res) => {
 
 module.exports = {
     listReports, getReport, reportMessage, reportPen, assignReport, addReportNote, escalateReport, closeReport,
-    warnMember, setVisibilityHold, listAppeals, decideAppeal,
+    warnMember, setVisibilityHold, restrictCasual, liftCasualRestriction, listAppeals, decideAppeal,
     listPhotos, approvePhoto, removePhoto, photoImage, listSignals, reviewSignal,
     escalationTargets
 };

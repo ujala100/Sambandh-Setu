@@ -18,6 +18,7 @@ const Access = require("../services/access");
 const J = require("../services/journey");
 const { notify } = require("../services/notify");
 const Safety = require("../services/safety");
+const Matching = require("../services/matching");
 const { cardFor, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -45,14 +46,21 @@ const GENERAL_IDEAS = [
 /**
  * Optional conversation ideas from what both people share. The app only shows them: a member can
  * put one in the message box, edit it and send it themselves. Nothing is ever sent automatically.
+ * Shared activities add up to two ideas ("You both picked board games. ..."); at most four in all.
  */
-const conversationIdeas = (sharedInterests, sharedValues) => {
-    const ideas = [];
-    for (const i of sharedInterests.slice(0, 2)) ideas.push(`I see we both enjoy ${String(i).toLowerCase()}. What got you into it?`);
-    for (const v of sharedValues.slice(0, 1)) ideas.push(`We both chose "${v}" as a value. What does it mean to you?`);
+const conversationIdeas = (sharedInterests, sharedValues, sharedActivities = []) => {
+    const interests = sharedInterests.slice(0, 2).map((i) => `I see we both enjoy ${String(i).toLowerCase()}. What got you into it?`);
+    const values = sharedValues.slice(0, 1).map((v) => `We both chose "${v}" as a value. What does it mean to you?`);
+    const activities = sharedActivities.slice(0, 2).map(Matching.activityIdea).filter(Boolean);
+    const ideas = [...interests, ...activities.slice(0, 1), ...values, ...activities.slice(1)];
     for (const g of GENERAL_IDEAS) if (ideas.length < 4) ideas.push(g);
-    return ideas;
+    return ideas.slice(0, 4);
 };
+
+/** Friends and casual connections have no stage. */
+const stageOf = (conn) => (Matching.usesJourney(conn.kind)
+    ? { stage: conn.stage, stageTitle: J.STAGES.find((s) => s.key === conn.stage)?.title || "" }
+    : { stage: "", stageTitle: "" });
 
 const sharedOf = (mine, theirs) => {
     const lower = new Set((mine || []).map((x) => String(x).toLowerCase()));
@@ -63,13 +71,16 @@ const listChats = async (req, res) => {
     const db = getDb();
     const conns = await db.prepare("SELECT * FROM connections WHERE (participant_a = ? OR participant_b = ?) AND status <> 'closed'").all(req.user.id, req.user.id);
     const blocked = await Access.blockedIdsFor(req.user.id);
+    const matchingFlags = await Matching.flagsFor(req.user);
+    const shown = conns.filter((conn) => !blocked.has(otherId(conn, req.user.id)));
+    // Free this week for every partner in one query, not one per chat.
+    const availability = matchingFlags.activities ? await Matching.activeAvailabilityAmong(shown.map((conn) => otherId(conn, req.user.id))) : new Map();
     const items = [];
-    for (const conn of conns) {
+    for (const conn of shown) {
         const partnerId = otherId(conn, req.user.id);
-        if (blocked.has(partnerId)) continue;
         const chat = await db.prepare("SELECT * FROM chats WHERE connection_id = ?").get(conn.id);
         if (!chat) continue;
-        const person = await cardFor(req.user, partnerId);
+        const person = await cardFor(req.user, partnerId, { mode: Matching.modeOfKind(conn.kind), flags: matchingFlags, availability: availability.get(partnerId) || null });
         if (!person) continue;
         const last = await db.prepare("SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at DESC, id DESC LIMIT 1").get(chat.id);
         const unread = (await db.prepare("SELECT COUNT(*) AS n FROM messages WHERE chat_id = ? AND sender_id <> ? AND read_at IS NULL").get(chat.id, req.user.id)).n;
@@ -77,8 +88,8 @@ const listChats = async (req, res) => {
             id: chat.id,
             connectionId: conn.id,
             connectionStatus: conn.status,
-            stage: conn.stage,
-            stageTitle: J.STAGES.find((s) => s.key === conn.stage)?.title || "",
+            kind: conn.kind || "setu",
+            ...stageOf(conn),
             person,
             lastMessage: last ? { text: last.text, at: last.created_at, mine: last.sender_id === req.user.id, read: Boolean(last.read_at) } : null,
             unread,
@@ -150,26 +161,28 @@ const setMuted = async (req, res) => {
 
 const chatProfile = async (req, res) => {
     const { chat, conn, partnerId } = await loadChat(req);
-    const person = await cardFor(req.user, partnerId);
+    const matchingFlags = await Matching.flagsFor(req.user);
+    const person = await cardFor(req.user, partnerId, { mode: Matching.modeOfKind(conn.kind), flags: matchingFlags });
     const mine = Users.expandProfile(await Users.getProfile(req.user.id));
     const theirs = Users.expandProfile(await Users.getProfile(partnerId));
     const shared = sharedOf(mine.interests, theirs.interests);
     const sharedValues = sharedOf(mine.values, theirs.values);
+    const sharedActivities = matchingFlags.activities ? sharedOf(Matching.activitiesOf(mine), Matching.activitiesOf(theirs)) : [];
     const partner = await Users.findById(partnerId);
     const partnerSettings = await Settings.getSettings(partnerId);
     H.ok(res, {
         chatId: chat.id,
         connectionId: conn.id,
         connectionStatus: conn.status,
+        kind: conn.kind || "setu",
         person,
-        stage: conn.stage,
-        stageTitle: J.STAGES.find((s) => s.key === conn.stage)?.title || "",
+        ...stageOf(conn),
         connectedOn: conn.created_at,
         lastActive: partnerSettings.privacy.showOnlineStatus ? partner.last_active_at : null,
         sharedInterests: shared,
         sharedValues,
         // Suggestions only, shown while the connection is active; never sent by the app.
-        ideas: conn.status === "active" ? conversationIdeas(shared, sharedValues) : [],
+        ideas: conn.status === "active" ? conversationIdeas(shared, sharedValues, sharedActivities) : [],
         muted: H.parseJson(chat.muted_by, []).includes(req.user.id)
     });
 };

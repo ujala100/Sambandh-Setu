@@ -40,8 +40,8 @@ export function EmptyState({ icon = 'chatbubble-ellipses-outline', title, text, 
   );
 }
 
-export function ErrorState({ message, onRetry, title = 'Unable to load' }: { message?: string | null; onRetry?: () => void; title?: string }) {
-  return <EmptyState icon="alert-circle-outline" tint="red" title={title} text={message || 'Please check your network connection or try again.'} action={onRetry ? 'Retry now' : undefined} onAction={onRetry} />;
+export function ErrorState({ message, onRetry, title = 'Unable to load', action = 'Retry now' }: { message?: string | null; onRetry?: () => void; title?: string; action?: string }) {
+  return <EmptyState icon="alert-circle-outline" tint="red" title={title} text={message || 'Please check your network connection or try again.'} action={onRetry ? action : undefined} onAction={onRetry} />;
 }
 
 export function Loading({ label = 'Loading' }: { label?: string }) {

@@ -197,13 +197,26 @@ export const PREFERENCE_ORDER = ['basic', 'lifestyle', 'family', 'values', 'addi
 
 // ---------- Onboarding ----------
 
-export const INTENTS = [
-  { value: 'marriage', label: 'Marriage', text: 'I am looking for a life partner for marriage.', icon: 'heart' },
-  { value: 'serious', label: 'Serious Relationship', text: 'I am looking for a meaningful and committed relationship.', icon: 'leaf' },
-  { value: 'getting_to_know', label: 'Getting to Know', text: 'I am open to meeting and getting to know compatible people.', icon: 'people' },
-  { value: 'friendship', label: 'Friendship', text: 'I am looking for genuine friendships with similar values.', icon: 'heart-outline' },
-  { value: 'exploring', label: 'Exploring', text: 'I am exploring and not sure yet.', icon: 'compass-outline' },
-] as const;
+/**
+ * "Looking for" in Date (profiles.intent). The same keys and labels as services/matching.js TYPES
+ * (backend test matching-catalogue.test.js). `offered`: shown as a choice. Casual is chosen only
+ * through the Casual agreement in Settings > Matching. Friendship is kept for members who chose it
+ * before Friends became a mode, and is no longer offered.
+ */
+export type Intent = { value: string; label: string; text: string; icon: string; offered: boolean; legacy?: boolean; casual?: boolean };
+export const INTENTS: readonly Intent[] = [
+  { value: 'marriage', label: 'Marriage', text: 'I am looking for a life partner for marriage.', icon: 'heart', offered: true },
+  { value: 'serious', label: 'Long-term relationship', text: 'I am looking for a meaningful and committed relationship.', icon: 'leaf', offered: true },
+  { value: 'long_open', label: 'Long-term, open to short', text: 'I mainly want something long-term, and I am open to something shorter.', icon: 'leaf-outline', offered: true },
+  { value: 'short_open', label: 'Short-term, open to long', text: 'I am starting with something short-term, and I am open to it becoming long-term.', icon: 'sunny-outline', offered: true },
+  { value: 'getting_to_know', label: 'Getting to know people', text: 'I am open to meeting and getting to know compatible people.', icon: 'people', offered: true },
+  { value: 'exploring', label: 'Still figuring it out', text: 'I am exploring and not sure yet.', icon: 'compass-outline', offered: true },
+  { value: 'casual', label: 'Casual', text: 'I want something casual, without commitment, with another adult.', icon: 'cafe-outline', offered: false, casual: true },
+  { value: 'friendship', label: 'Friendship', text: 'I am looking for genuine friendships with similar values.', icon: 'heart-outline', offered: false, legacy: true },
+];
+export const OFFERED_INTENTS = INTENTS.filter((i) => i.offered);
+/** The Looking for label for a key, or '' when there is none. */
+export const intentLabel = (key?: string | null) => INTENTS.find((i) => i.value === key)?.label || '';
 
 export const VALUE_OPTIONS = [
   ['Honesty', 'heart-outline'], ['Family Values', 'people-outline'], ['Personal Growth', 'trending-up-outline'],

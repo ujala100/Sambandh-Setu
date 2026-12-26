@@ -18,6 +18,7 @@ const { parseJson } = require("../utils/helpers");
 const Mfa = require("./mfa");
 const TrustedDevices = require("./trustedDevices");
 const LegacyImport = require("./legacyImport");
+const Matching = require("./matching");
 
 const SECTIONS = {
     account: "Your sign-in details and account status. Your password is never included.",
@@ -25,7 +26,7 @@ const SECTIONS = {
     partnerPreferences: "The partner preferences you set.",
     photos: "Every image you uploaded that we still keep: profile photo, verification documents and report evidence. Details only, not the images.",
     settings: "All your settings.",
-    consents: "What you agreed to and when (terms, privacy policy, family access, verification review, Setu Guide data), including withdrawals.",
+    consents: "What you agreed to and when (terms, privacy policy, family access, verification review, Setu Guide data, Casual and Friends), including withdrawals.",
     interestRequests: "Interest requests you sent and received, with their notes. \"closed\" means the request ended without being accepted.",
     connections: "Your connections, their status and the Setu journey stages you completed.",
     conversations: "Your chats. Messages from the other person are included only while you can still read them in the app.",
@@ -45,6 +46,7 @@ const SECTIONS = {
     membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh does not store card or bank details.",
     signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included.",
     movedAccount: "If your account moved here from the earlier Sambandh service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
+    matching: "What you are looking for, whether Date and Friends are on, your Friends profile, dealbreakers, activities, and Free this week if it is on now. Earlier Free this week entries are not kept.",
     pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications. Other members appear by their Pen handle only."
 };
 
@@ -73,7 +75,7 @@ const buildExport = async (userId) => {
     const blocksMade = await all("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ? ORDER BY created_at", uid);
     const blockedBy = new Set((await all("SELECT blocker_id AS id FROM blocks WHERE blocked_id = ?", uid)).map((r) => r.id));
     const blockedEitherWay = new Set([...blocksMade.map((b) => b.blocked_id), ...blockedBy]);
-    const bookmarks = await all("SELECT target_id, created_at FROM bookmarks WHERE user_id = ? ORDER BY created_at", uid);
+    const bookmarks = await all("SELECT target_id, created_at, mode FROM bookmarks WHERE user_id = ? ORDER BY created_at", uid);
     const skips = await all("SELECT target_id, created_at FROM skips WHERE user_id = ? ORDER BY created_at", uid);
 
     // Names of the other people involved, as the member sees them in the app.
@@ -164,19 +166,22 @@ const buildExport = async (userId) => {
             // The app never tells a sender that their interest was declined, or that the other person
             // blocked them, so those requests show as "closed" here too.
             sent: requests.filter((r) => r.sender_id === uid).map((r) => ({
-                id: r.id, to: person(r.recipient_id), note: r.message, sentAt: r.created_at,
+                id: r.id, to: person(r.recipient_id), note: r.message, sentAt: r.created_at, mode: r.mode || "date", activity: Matching.activityRef(r.activity),
                 status: r.status === "declined" || (r.status === "withdrawn" && blockedBy.has(r.recipient_id)) ? "closed" : r.status,
                 acceptedAt: r.status === "accepted" ? r.updated_at : null
             })),
             // Likewise a request its sender withdrew simply ends for the person who received it.
             received: requests.filter((r) => r.recipient_id === uid).map((r) => ({
                 id: r.id, from: person(r.sender_id), note: blockedEitherWay.has(r.sender_id) ? null : r.message, receivedAt: r.created_at,
+                mode: r.mode || "date", activity: blockedEitherWay.has(r.sender_id) ? null : Matching.activityRef(r.activity),
                 status: r.status === "withdrawn" ? "closed" : r.status,
                 answeredAt: ["accepted", "declined"].includes(r.status) ? r.updated_at : null
             }))
         },
         connections: connections.map((c) => ({
-            id: c.id, with: person(c.participant_a === uid ? c.participant_b : c.participant_a), status: c.status, stage: stageTitle(c.stage),
+            id: c.id, with: person(c.participant_a === uid ? c.participant_b : c.participant_a), status: c.status, kind: c.kind || "setu",
+            // Friends and casual connections have no journey stage.
+            stage: Matching.usesJourney(c.kind) ? stageTitle(c.stage) : "",
             pausedByYou: c.paused_by === uid, closedByYou: c.closed_by === uid, createdAt: c.created_at, pausedAt: c.paused_at || null, closedAt: c.closed_at || null,
             stagesYouCompleted: completions.filter((s) => s.connection_id === c.id).map((s) => ({ stage: stageTitle(s.stage), completedAt: s.created_at }))
         })),
@@ -191,7 +196,7 @@ const buildExport = async (userId) => {
             id: r.id, about: r.content_type, reason: r.reason, details: r.details, evidencePhotos: parseJson(r.photo_ids, []).length, status: r.status, createdAt: r.created_at
         })),
         blocks: blocksMade.map((b) => ({ ...person(b.blocked_id), blockedAt: b.created_at })),
-        savedProfiles: bookmarks.map((b) => ({ ...person(b.target_id), savedAt: b.created_at })),
+        savedProfiles: bookmarks.map((b) => ({ ...person(b.target_id), savedAt: b.created_at, mode: b.mode || "date" })),
         skippedProfiles: skips.map((s) => ({ ...person(s.target_id), skippedAt: s.created_at })),
         verification: (await all("SELECT * FROM verifications WHERE user_id = ? ORDER BY created_at", uid)).map((v) => ({
             id: v.id, type: v.type, document: v.doc_type, status: v.status, detailsYouEntered: parseJson(v.details, {}), noteFromReviewer: v.reviewer_note,
@@ -208,8 +213,8 @@ const buildExport = async (userId) => {
             .map((t) => ({ id: t.id, kind: t.kind, category: t.category, subject: t.subject, message: t.message, status: t.status, createdAt: t.created_at })),
         dataRequests: (await all("SELECT id, status, created_at FROM data_requests WHERE user_id = ? ORDER BY created_at", uid))
             .map((d) => ({ id: d.id, status: d.status, requestedAt: d.created_at })),
-        activity: (await all("SELECT type, target_id, created_at FROM rec_events WHERE user_id = ? ORDER BY created_at", uid))
-            .map((e) => ({ action: e.type, memberId: e.target_id, at: e.created_at })),
+        activity: (await all("SELECT type, target_id, created_at, mode FROM rec_events WHERE user_id = ? ORDER BY created_at", uid))
+            .map((e) => ({ action: e.type, memberId: e.target_id, at: e.created_at, mode: e.mode || "date" })),
         membership: {
             periods: (await all("SELECT id, duration, source, order_id, starts_at, ends_at, status, created_at FROM memberships WHERE user_id = ? ORDER BY starts_at", uid))
                 .map((m) => ({ id: m.id, duration: m.duration, source: m.source, orderId: m.order_id || null, startsAt: m.starts_at, endsAt: m.ends_at, status: m.status })),
@@ -221,6 +226,7 @@ const buildExport = async (userId) => {
         // The device tokens themselves are never included (only their hashes are stored).
         signInSecurity: { ...(await Mfa.status(uid)), trustedDevices: await TrustedDevices.list(uid) },
         movedAccount: await LegacyImport.exportFor(uid),
+        matching: await Matching.exportFor(uid),
         pen: await penExport(uid)
     };
 };

@@ -41,7 +41,9 @@ const CATEGORIES = {
     money_request: { label: "Asking for money", severity: "high", guideline: "money" },
     scam: { label: "Scam or fraud", severity: "high", guideline: "money" },
     harassment: { label: "Harassment", severity: "high", guideline: "respect" },
+    sexual_pressure: { label: "Sexual pressure or unwanted sexual content", severity: "high", guideline: "consent" },
     safety: { label: "Safety concern", severity: "high", guideline: "privacy" },
+    misused_friends: { label: "Treating Friends as dating", severity: "normal", guideline: "friends_only" },
     fake_profile: { label: "Fake or misleading profile", severity: "normal", guideline: "genuine" },
     spam: { label: "Spam", severity: "normal", guideline: "spam" },
     inappropriate: { label: "Inappropriate", severity: "normal", guideline: "content" },
@@ -68,6 +70,11 @@ const REASONS = [
     ["Inappropriate content", "inappropriate"],
     ["Offensive or abusive content", "abusive"],
     ["Copyright or plagiarism", "copyright"],
+    // Matching (services/matching.js): Casual and Friends.
+    ["Sexual pressure or unwanted sexual messages", "sexual_pressure"],
+    ["Treating Friends as dating", "misused_friends"],
+    ["Selling, recruiting or networking", "spam"],
+    ["Offering or asking for money or gifts for meeting", "money_request"],
     ["Other", "other"]
 ];
 const REASON_LABELS = REASONS.map(([label]) => label);
@@ -190,7 +197,9 @@ const GUIDELINES = {
     content: { title: "Appropriate photos and content", text: "Sexual, violent or hateful photos and content are not allowed." },
     spam: { title: "No spam or advertising", text: "Do not use Sambandh to advertise, sell or send repeated unwanted messages." },
     child_safety: { title: "Protecting children", text: "Sexual content involving anyone under 18 is never allowed." },
-    original: { title: "Share your own work", text: "On Pen, publish only work you created or have permission to share, and credit your sources." }
+    original: { title: "Share your own work", text: "On Pen, publish only work you created or have permission to share, and credit your sources." },
+    consent: { title: "Consent and respect", text: "Anyone can say no or change their mind at any time. Pressuring someone, asking again after a no, or sending sexual messages or photos is not allowed." },
+    friends_only: { title: "Friends means friendship", text: "In Friends, don't ask anyone for a date or for anything sexual, and don't use it to sell, recruit or network." }
 };
 const guidelineView = (code) => (GUIDELINES[code] ? { code, ...GUIDELINES[code] } : null);
 /** Guideline wording copied into a notification, so the member sees the rule as it was when we decided. */

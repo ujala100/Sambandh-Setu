@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AdminApi, AdminFeature, AdminMe, AdminMember, AdminRole, ApiError, ClientErrorItem, errorMessage } from '../../api';
+import { AdminApi, AdminCount, AdminFeature, AdminMe, AdminMember, AdminMemberMatching, AdminRole, ApiError, ClientErrorItem, RecMetrics, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLive } from '../../context/LiveContext';
 import { useLoad } from '../../hooks/useAsync';
@@ -11,8 +11,9 @@ import {
   Button, ButtonRow, Card, CheckRow, Chip, ConfirmDialog, EmptyState, ErrorState, FilterPills, Group, IconName, InfoNote, KeyValue,
   ListRow, Loading, PasswordField, Screen, Sheet, StatePill, TextField, Toggle, Txt, useToast,
 } from '../../ui';
-import { formatDate, timeAgo } from '../../utils/format';
-import { Appeals, MemberSafety, Photos, Reports, Signals, SuspendSheet } from './Safety';
+import { dayInWords, formatDate, timeAgo } from '../../utils/format';
+import { intentLabel } from '../../content/forms';
+import { Appeals, CasualRestrictSheet, MemberSafety, Photos, Reports, Signals, SuspendSheet } from './Safety';
 import { MembershipAdmin } from './Membership';
 import { MailAdmin } from './Mail';
 
@@ -247,8 +248,11 @@ function Analytics() {
   );
 }
 
-function RecFunnel({ m }: { m: { days: number; counts: Record<string, number>; rates: Record<string, number | null> } }) {
+function RecFunnel({ m }: { m: RecMetrics }) {
   const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
+  // Date and Friends separately: interest in Date, friend requests in Friends.
+  const modes = (['date', 'friends'] as const).filter((k) => m.byMode?.[k]);
+  const line = (c: Record<string, number>, sent: string) => `${c.impressions ?? 0} shown, ${c.views ?? 0} opened, ${c.interests ?? 0} ${sent}, ${c.skips ?? 0} skipped, ${c.accepted ?? 0} accepted`;
   return (
     <Card>
       <Txt variant="section">Recommendations, last {m.days} days</Txt>
@@ -256,9 +260,63 @@ function RecFunnel({ m }: { m: { days: number; counts: Record<string, number>; r
       <KeyValue label="Profiles opened" value={`${m.counts.views} (${pct(m.rates.viewRate)} of shown)`} />
       <KeyValue label="Interest sent" value={`${m.counts.interests} (${pct(m.rates.interestRate)} of shown)`} />
       <KeyValue label="Skipped" value={`${m.counts.skips} (${pct(m.rates.skipRate)} of shown)`} />
-      <KeyValue label="Requests accepted" value={`${m.counts.accepted} (${pct(m.rates.acceptanceRate)} of answered)`} last />
+      <KeyValue label="Requests accepted" value={`${m.counts.accepted} (${pct(m.rates.acceptanceRate)} of answered)`} last={!modes.length} />
+      {modes.length ? <Text style={styles.label}>By mode</Text> : null}
+      {modes.map((k, i) => <KeyValue key={k} label={k === 'date' ? 'Date' : 'Friends'} value={line(m.byMode![k]!, k === 'date' ? 'interest sent' : 'friend requests')} last={i === modes.length - 1} />)}
     </Card>
   );
+}
+
+const LOOKING_FOR_ORDER = ['marriage', 'serious', 'long_open', 'short_open', 'getting_to_know', 'exploring', 'friendship', 'casual', 'none'];
+
+/**
+ * How members use Date and Friends (GET /admin/matching): counts only, for active members who
+ * finished their profile. A count from 1 to 4 arrives as "fewer than 5", so nobody can be singled out.
+ */
+function MatchingOverview() {
+  const { data, error, loading, reload } = useLoad(() => AdminApi.matching());
+  const n = (v?: AdminCount | null) => (v === undefined || v === null ? '—' : String(v));
+  if (loading && !data) return <Card><Loading /></Card>;
+  if (error && !data) return <Card><ErrorState title="Matching numbers are not available" message={error} onRetry={reload} /></Card>;
+  if (!data) return null;
+  const types = [...LOOKING_FOR_ORDER.filter((k) => k in (data.lookingFor || {})), ...Object.keys(data.lookingFor || {}).filter((k) => !LOOKING_FOR_ORDER.includes(k))];
+  const kinds = data.connectionsByKind || ({} as Record<string, AdminCount>);
+  return (
+    <Card>
+      <Txt variant="section">Matching</Txt>
+      <Text style={[styles.small, { marginBottom: 6 }]}>Active members who finished their profile. Counts from 1 to 4 show as “fewer than 5”.</Text>
+      <KeyValue label="Date on" value={n(data.members?.dateOn)} />
+      <KeyValue label="Friends on" value={n(data.members?.friendsOn)} />
+      <KeyValue label="Both on" value={n(data.members?.both)} />
+      <KeyValue label="Open to casual" value={n(data.openToCasual)} />
+      <KeyValue label="Free this week now on" value={n(data.freeThisWeekActive)} />
+      <KeyValue label="Journey suggestions waiting" value={n(data.journeyInvites?.pending)} last />
+      <Text style={styles.label}>Looking for</Text>
+      {types.map((k, i) => <KeyValue key={k} label={k === 'none' ? 'Not chosen' : intentLabel(k) || k} value={n(data.lookingFor[k])} last={i === types.length - 1} />)}
+      <Text style={styles.label}>Connections by kind</Text>
+      <KeyValue label="Setu journey" value={n(kinds.setu)} />
+      <KeyValue label="Casual" value={n(kinds.casual)} />
+      <KeyValue label="Friends" value={n(kinds.friends)} last />
+    </Card>
+  );
+}
+
+/** The "Matching" lines of a member's record. Staff can see these, never change them. */
+function memberMatchingLines(mt: AdminMemberMatching) {
+  const consent = mt.casualConsent;
+  return {
+    matching: [
+      `Date ${mt.dateMode ? 'on' : 'off'}, Friends ${mt.friendsMode ? 'on' : 'off'}`,
+      mt.dateMode ? `Looking for: ${intentLabel(mt.lookingFor) || 'not chosen'}` : '',
+      mt.openToCasual ? 'Open to casual' : '',
+      `${mt.activities} ${mt.activities === 1 ? 'activity' : 'activities'}`,
+      mt.freeThisWeekUntil ? `Free this week until ${dayInWords(mt.freeThisWeekUntil)}` : 'Free this week off',
+    ].filter(Boolean).join(' · '),
+    casual: [
+      consent ? `Consent ${consent.granted ? 'given' : 'withdrawn'} on ${formatDate(consent.at)} (${consent.version})` : 'No Casual consent on file',
+      mt.casualRestricted ? 'Removed from Casual' : 'Not removed from Casual',
+    ].join(' · '),
+  };
 }
 
 // ---------------- Verifications ----------------
@@ -391,8 +449,21 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, 
   const [detail, setDetail] = useState<any>(null);
   const [confirm, setConfirm] = useState(false);
   const [emailNote, setEmailNote] = useState<string | null>(null);
+  const [casual, setCasual] = useState<'restrict' | 'lift' | null>(null);
   useEffect(() => { if (open && !detail) AdminApi.member(m.id).then(setDetail).catch((e) => toast.show(errorMessage(e), 'error')); }, [open]);
+  const matching = detail?.matching ? memberMatchingLines(detail.matching as AdminMemberMatching) : null;
   const act = async (fn: () => Promise<any>) => { try { await fn(); setConfirm(false); setDetail(null); onChanged(); } catch (e) { toast.show(errorMessage(e), 'error'); } };
+  // A Casual decision changes only this record, so the record is loaded again in place.
+  const [casualBusy, setCasualBusy] = useState(false);
+  const casualAct = async (fn: () => Promise<any>, text: string) => {
+    setCasualBusy(true);
+    try {
+      await fn();
+      setCasual(null);
+      toast.show(text);
+      AdminApi.member(m.id).then(setDetail).catch(() => {});
+    } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setCasualBusy(false); }
+  };
   return (
     <Card padded={false}>
       <Pressable onPress={onToggle} accessibilityRole="button" aria-expanded={open} style={styles.memberHead}>
@@ -416,7 +487,16 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, 
               <KeyValue label="Requests sent" value={String(detail.counts.requestsSent)} />
               <KeyValue label="Reports against" value={String(detail.counts.reportsAgainst)} />
               <KeyValue label="Blocked by" value={`${detail.counts.blockedBy} member${detail.counts.blockedBy === 1 ? '' : 's'}`} />
+              {matching ? <KeyValue label="Matching" value={matching.matching} /> : null}
+              {matching ? <KeyValue label="Casual" value={matching.casual} /> : null}
               <KeyValue label="Verifications" value={detail.verifications.map((v: any) => `${v.type}: ${v.status.replace('_', ' ')}`).join(', ') || 'None'} last />
+              {canReview && detail.matching ? (
+                <View style={styles.actions}>
+                  {detail.matching.casualRestricted
+                    ? <Button title="Allow Casual again" variant="outline" size="sm" full={false} icon="refresh" onPress={() => setCasual('lift')} />
+                    : <Button title="Remove from Casual" variant="dangerOutline" size="sm" full={false} icon="remove-circle-outline" onPress={() => setCasual('restrict')} />}
+                </View>
+              ) : null}
               <MemberSafety memberId={m.id} name={m.name} detail={detail} canReview={canReview} onChanged={() => { setDetail(null); onChanged(); }} />
               {canRoles ? (
                 <View style={{ marginTop: space.md }}>
@@ -448,6 +528,12 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, 
         </View>
       ) : null}
       <SuspendSheet visible={confirm} name={m.name} onClose={() => setConfirm(false)} onSuspend={(guideline, note) => act(() => AdminApi.suspend(m.id, note, guideline))} />
+      <CasualRestrictSheet visible={casual === 'restrict'} name={m.name} onClose={() => setCasual(null)}
+        onConfirm={(note) => casualAct(() => AdminApi.restrictCasual(m.id, note), `${m.name || 'The member'} was removed from Casual`)} />
+      <ConfirmDialog visible={casual === 'lift'} title={`Allow ${m.name || 'this member'} to choose Casual again?`} icon="refresh" tint="green"
+        message="They can choose Casual, or Open to casual, again after agreeing to the rules. The earlier decision is marked as reversed."
+        confirmLabel="Allow Casual again" onCancel={() => setCasual(null)} busy={casualBusy}
+        onConfirm={() => casualAct(() => AdminApi.liftCasualRestriction(m.id), 'Casual allowed again')} />
     </Card>
   );
 }
@@ -724,6 +810,7 @@ function Recommendations({ canEdit }: { canEdit: boolean }) {
     <View style={{ gap: space.lg }}>
       <InfoNote icon="sparkles-outline" text="Discover ranks people by how well both fit each other's preferences, shared values and interests, location, intent, and what each member engaged with before, then mixes in variety and new members. Members see reasons, never scores." />
       <RecFunnel m={data!.metrics} />
+      <MatchingOverview />
       <Card>
         <Txt variant="section" style={{ marginBottom: 6 }}>Signals and weights</Txt>
         {Object.keys(w).map((k) => (
@@ -802,6 +889,8 @@ const ACTION: Record<string, string> = {
   delete_role: 'Deleted a role',
   update_feature: 'Changed a live feature',
   tune_recommender: 'Tuned recommendations',
+  casual_restricted: 'Removed a member from Casual',
+  casual_restriction_lifted: 'Allowed a member back into Casual',
 };
 const NAMED_REF = ['create_role', 'update_role', 'delete_role', 'update_feature'];
 

@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useLive } from '../../context/LiveContext';
 import { useLayout } from '../../hooks/useLayout';
 import { MarketingFooter, MarketingHeader } from '../../layout/AuthLayout';
 import { colors, fonts, space, TintName } from '../../theme';
@@ -200,6 +201,9 @@ export function Info({ route, navigation }: any) {
   const a = getArticle(slug);
   const { user } = useAuth();
   const { wide } = useLayout();
+  const live = useLive();
+  // A section about a feature that is switched off (Casual ships off) is left out until it is on.
+  const sections = a ? a.sections.filter((s) => !s.onlyWith || live.on(s.onlyWith)) : [];
   const title = a ? a.title : 'Page not found';
   useEffect(() => { navigation.setOptions({ title: `${title} · Sambandh` }); }, [navigation, title]);
 
@@ -210,8 +214,8 @@ export function Info({ route, navigation }: any) {
       {a.icon ? <IconTile name={a.icon as any} tint={(a.tint as TintName) || 'blue'} size={52} style={{ marginBottom: space.md }} /> : null}
       {a.updated ? <Text style={styles.updated}>Last updated {longDate(a.updated)}</Text> : null}
       <Card>
-        {a.sections.map((s, i) => (
-          <View key={i} style={{ marginBottom: i < a.sections.length - 1 ? space.lg : 0 }}>
+        {sections.map((s, i) => (
+          <View key={i} style={{ marginBottom: i < sections.length - 1 ? space.lg : 0 }}>
             {s.heading ? <Text style={styles.h} accessibilityRole="header" {...H2}>{s.heading}</Text> : null}
             {s.body ? <Text style={styles.body}>{s.body}</Text> : null}
             {s.bullets?.length ? <View role="list">{s.bullets.map((b) => <Bullet key={b} text={b} tone={s.tone} />)}</View> : null}

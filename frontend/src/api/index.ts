@@ -30,7 +30,32 @@ export type Profile = {
   family: Record<string, any>;
   preferences: Record<string, any>;
   communication: Record<string, any>;
+  /** Matching (Settings > Matching). Missing from an older server: Date on, Friends off. */
+  dateMode?: boolean;
+  friendsMode?: boolean;
+  openToCasual?: boolean;
+  activities?: string[];
+  matching?: { friends?: Partial<MatchingState['friends']>; dealbreakers?: Partial<Dealbreakers>; reviewedAt?: string };
 };
+
+// ---------- Matching: Date and Friends, Looking for, activities, Free this week ----------
+
+export type MatchingMode = 'date' | 'friends';
+export type ConnectionKind = 'setu' | 'casual' | 'friends';
+export type ActivityRef = { key: string; label: string };
+export type FreeThisWeekCard = { activities: ActivityRef[]; days: 'weekdays' | 'weekend' | 'any' };
+export type MyAvailability = { activities: string[]; days: 'weekdays' | 'weekend' | 'any'; showIn: 'date' | 'friends' | 'both'; endsAt: string; endsLabel: string };
+export type Dealbreakers = { type: boolean; ageRange: boolean; maritalStatus: boolean; languages: boolean; diet: boolean };
+export type MatchingState = {
+  modes: { date: boolean; friends: boolean }; lookingFor: string; openToCasual: boolean;
+  casual: { offered: boolean; active: boolean; consentedAt: string | null; requiresVerification: boolean; verified: boolean; paused: boolean; restricted: boolean; consentVersion: string };
+  friends: { genders: string[]; ageMin: number; ageMax: number; bio: string };
+  dealbreakers: Dealbreakers; dealbreakerAvailable: Dealbreakers; activities: string[];
+  availability: MyAvailability | null; reviewed: boolean; features: { friends: boolean; casual: boolean; activities: boolean };
+};
+export type MatchingPatch = Partial<{ modes: Partial<MatchingState['modes']>; lookingFor: string; friends: Partial<MatchingState['friends']>; dealbreakers: Partial<Dealbreakers>; activities: string[]; reviewed: boolean }>;
+/** A suggestion to start the Setu journey on a friends or casual connection. */
+export type JourneyInvite = { status: 'pending' | 'declined' | null; byMe: boolean; at: string | null; canInvite: boolean; canInviteFrom: string | null };
 
 export type VerificationItem = { status: 'in_review' | 'verified' | 'needs_action' | 'expired'; docType: string; updatedAt: string };
 
@@ -92,6 +117,10 @@ export type Person = {
   savedAt?: string;
   /** Not interested list only: when the member skipped this profile. */
   skippedAt?: string;
+  /** The mode this card was built in. A Friends card has no profession or education, and `bio` is About me for friends. */
+  mode?: MatchingMode;
+  activities?: ActivityRef[];
+  freeThisWeek?: FreeThisWeekCard | null;
 };
 
 export type PersonProfile = Person & {
@@ -128,6 +157,11 @@ export type PersonProfile = Person & {
    * who sees whom in dating.
    */
   pen?: PersonPen | null;
+  /** "Looking for", ready to show. Empty when this viewer may not see it. */
+  lookingForLabel?: string;
+  /** When connected: the kind of connection, and any suggestion to start the Setu journey. */
+  kind?: ConnectionKind | null;
+  journeyInvite?: JourneyInvite | null;
 };
 
 export type PersonPen = {
@@ -141,7 +175,7 @@ export type PersonPen = {
 /** One page of the member's own Saved or Not interested list. Only they can see it. */
 export type PersonPage = { items: Person[]; page: number; pageSize: number; total: number; totalPages: number };
 
-export type RequestItem = { id: string; person: Person; message: string; createdAt: string };
+export type RequestItem = { id: string; person: Person; message: string; createdAt: string; mode?: MatchingMode; activity?: ActivityRef | null };
 
 export type ConnectionItem = {
   id: string;
@@ -156,10 +190,13 @@ export type ConnectionItem = {
   createdAt: string;
   chatId: string | null;
   lastMessageAt: string | null;
+  /** setu: the Setu journey. casual and friends: no stages (`stage` is '' and `stageIndex` -1). Missing from an older server: setu. */
+  kind?: ConnectionKind;
+  journeyInvite?: JourneyInvite | null;
 };
 
 export type Stage = { key: string; title: string; short: string; description: string; index: number; status: 'completed' | 'current' | 'locked'; myDone: boolean; partnerDone: boolean };
-export type Journey = { connection: ConnectionItem; stages: Stage[]; currentStage: string; progress: { completed: number; total: number; percent: number } };
+export type Journey = { connection: ConnectionItem; kind?: ConnectionKind; stages: Stage[]; currentStage: string; progress: { completed: number; total: number; percent: number } };
 export type StageContent = { key: string; title: string; short: string; description: string; index: number; meaning: string; suggestions: { title: string; text: string }[]; activities: string[]; resources: string[] };
 
 export type Question = {
@@ -175,6 +212,7 @@ export type ReflectData = {
 export type ChatItem = {
   id: string; connectionId: string; connectionStatus: string; stage: string; stageTitle: string; person: Person;
   lastMessage: { text: string; at: string; mine: boolean; read: boolean } | null; unread: number; muted: boolean; createdAt: string;
+  kind?: ConnectionKind;
 };
 /** A safety tip shown with a message that matched a plain rule (asking for money, other apps, contact details). */
 export type SafetyNotice = { kind: 'money' | 'off_platform' | 'contact'; rules: string[]; title: string; text: string };
@@ -320,13 +358,20 @@ export const MembershipApi = {
 
 export const Home = { get: () => api.get<HomeData>('/home') };
 
-export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?: number; ageMax?: number; location?: string; education?: string; profession?: string; verifiedOnly?: boolean };
+/**
+ * `activities` and `lookingFor` are comma-separated keys. `lookingFor` applies in Date only; in
+ * Friends the server ignores `education` and `profession`.
+ */
+export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?: number; ageMax?: number; location?: string; education?: string; profession?: string; verifiedOnly?: boolean; mode?: MatchingMode; activities?: string; freeThisWeek?: boolean; lookingFor?: string };
+/** Set when the member is looking for Casual while Casual is paused (CASUAL_PAUSED). */
+export type DiscoverNotice = { code: string; text: string };
 export const People = {
-  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string }>(`/discover${qs(query)}`),
-  get: (id: string) => api.get<PersonProfile>(`/people/${id}`),
-  bookmark: (id: string, on: boolean) => (on ? api.post(`/people/${id}/bookmark`) : api.del(`/people/${id}/bookmark`)),
+  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string; mode?: MatchingMode; notice?: DiscoverNotice | null }>(`/discover${qs(query)}`),
+  /** `mode` is a hint, used only when there is no connection or request between you. */
+  get: (id: string, mode?: MatchingMode) => api.get<PersonProfile>(`/people/${id}${qs({ mode: mode === 'friends' ? mode : undefined })}`),
+  bookmark: (id: string, on: boolean, mode?: MatchingMode) => (on ? api.post(`/people/${id}/bookmark`, mode ? { mode } : undefined) : api.del(`/people/${id}/bookmark`)),
   bookmarks: (page = 1) => api.get<PersonPage>(`/bookmarks${qs({ page })}`),
-  skip: (id: string) => api.post(`/people/${id}/skip`),
+  skip: (id: string, mode?: MatchingMode) => api.post(`/people/${id}/skip`, mode ? { mode } : undefined),
   /** Undo "Not interested": the person can appear in Discover again. */
   unskip: (id: string) => api.del(`/people/${id}/skip`),
   skips: (page = 1) => api.get<PersonPage>(`/skips${qs({ page })}`),
@@ -334,8 +379,10 @@ export const People = {
 
 export const Requests = {
   list: () => api.get<{ received: RequestItem[]; sent: RequestItem[] }>('/requests'),
-  send: (recipientId: string, message?: string) => api.post<{ id: string }>('/requests', { recipientId, message }),
-  accept: (id: string) => api.post<{ connectionId: string; chatId: string }>(`/requests/${id}/accept`),
+  /** Interest in Date, a friend request in Friends. `activity` is one of their activities, suggested as a plan. */
+  send: (recipientId: string, message?: string, mode: MatchingMode = 'date', activity?: string) =>
+    api.post<{ id: string; status?: string; mode?: MatchingMode }>('/requests', { recipientId, message, mode, ...(activity ? { activity } : {}) }),
+  accept: (id: string) => api.post<{ connectionId: string; chatId: string; kind?: ConnectionKind }>(`/requests/${id}/accept`),
   decline: (id: string) => api.post(`/requests/${id}/decline`),
   withdraw: (id: string) => api.del(`/requests/${id}`),
 };
@@ -352,6 +399,19 @@ export const Connections = {
   reflect: (id: string, stage = 'reflect') => api.get<ReflectData>(`/connections/${id}/reflect${qs({ stage })}`),
   saveAnswer: (id: string, key: string, b: { value: any; otherText?: string; sharing: string; stage?: string }) => api.put<{ answered: number; total: number }>(`/connections/${id}/reflect/answers/${key}${qs({ stage: b.stage })}`, b),
   updateSharing: (id: string, sharing: Record<string, string>, stage = 'reflect') => api.post(`/connections/${id}/reflect/sharing`, { sharing, stage }),
+  /** Friends and casual connections: suggest starting the Setu journey together, answer it, or withdraw or decline it. */
+  inviteJourney: (id: string) => api.post<ConnectionItem>(`/connections/${id}/journey-invite`),
+  acceptJourneyInvite: (id: string) => api.post<Journey>(`/connections/${id}/journey-invite/accept`),
+  cancelJourneyInvite: (id: string) => api.del<ConnectionItem>(`/connections/${id}/journey-invite`),
+};
+
+export const MatchingApi = {
+  get: () => api.get<MatchingState>('/me/matching'),
+  update: (patch: MatchingPatch) => api.put<MatchingState>('/me/matching', patch),
+  startCasual: (choice: 'casual' | 'open', version: string) => api.post<MatchingState>('/me/matching/casual', { choice, agree: true, version }),
+  stopCasual: (lookingFor?: string) => api.del<MatchingState>('/me/matching/casual', lookingFor ? { lookingFor } : {}),
+  setFreeThisWeek: (b: { activities: string[]; days: string; showIn: string }) => api.put<{ availability: MyAvailability }>('/me/availability', b),
+  clearFreeThisWeek: () => api.del<{ availability: null }>('/me/availability'),
 };
 
 export const Chats = {
@@ -360,7 +420,7 @@ export const Chats = {
   send: (id: string, text: string) => api.post<Message>(`/chats/${id}/messages`, { text }),
   read: (id: string) => api.post(`/chats/${id}/read`),
   mute: (id: string, muted: boolean) => api.put(`/chats/${id}/mute`, { muted }),
-  profile: (id: string) => api.get<{ chatId: string; connectionId: string; connectionStatus: string; person: Person; stage: string; stageTitle: string; connectedOn: string; lastActive: string | null; sharedInterests: string[]; sharedValues?: string[]; ideas?: string[]; muted: boolean }>(`/chats/${id}/profile`),
+  profile: (id: string) => api.get<{ chatId: string; connectionId: string; connectionStatus: string; person: Person; stage: string; stageTitle: string; connectedOn: string; lastActive: string | null; sharedInterests: string[]; sharedValues?: string[]; ideas?: string[]; muted: boolean; kind?: ConnectionKind }>(`/chats/${id}/profile`),
 };
 
 export const Notifications = {
@@ -430,7 +490,7 @@ export const Guide = {
 
 // ---------- Live features & realtime ----------
 
-export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement';
+export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities';
 export type FeatureState = {
   features: Record<FeatureKey, boolean>;
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null;
@@ -459,7 +519,23 @@ export type AdminMe = { role: string; roleName: string; permissions: string[]; v
 export type AdminRole = { key: string; name: string; description: string; builtIn: boolean; locked: boolean; permissions: string[]; members: number; grantable: boolean };
 export type AdminFeature = { key: FeatureKey; name: string; group: string; description: string; configFields: string[]; enabled: boolean; rollout: number; roles: string[]; config: Record<string, string>; updatedAt: string | null };
 export type AdminMember = { id: string; name: string; email: string; status: string; role: string; age: number | null; location: string; profession: string; onboardingCompleted: boolean; emailVerified: boolean; verified: boolean; createdAt: string; lastActiveAt: string | null };
-export type RecMetrics = { days: number; counts: Record<string, number>; rates: { viewRate: number | null; interestRate: number | null; skipRate: number | null; acceptanceRate: number | null } };
+export type RecMetrics = { days: number; counts: Record<string, number>; rates: { viewRate: number | null; interestRate: number | null; skipRate: number | null; acceptanceRate: number | null }; byMode?: Partial<Record<MatchingMode, Record<string, number>>> };
+/** A count from 1 to 4 arrives as the string "fewer than 5". */
+export type AdminCount = number | string;
+export type AdminMatchingOverview = {
+  members: { dateOn: AdminCount; friendsOn: AdminCount; both: AdminCount };
+  lookingFor: Record<string, AdminCount>;
+  openToCasual: AdminCount;
+  freeThisWeekActive: AdminCount;
+  connectionsByKind: Record<ConnectionKind, AdminCount>;
+  journeyInvites: { pending: AdminCount };
+};
+/** The "matching" part of GET /admin/members/:userId. */
+export type AdminMemberMatching = {
+  dateMode: boolean; friendsMode: boolean; lookingFor: string; openToCasual: boolean;
+  casualConsent: { granted: boolean; at: string; version: string } | null;
+  casualRestricted: boolean; activities: number; freeThisWeekUntil: string | null;
+};
 /**
  * App health (POST /client-errors reports, aggregated): one item per kind of problem across the
  * chosen days. The server keeps only cleaned text (emails, numbers, tokens and ids replaced), never
@@ -572,6 +648,11 @@ export const AdminApi = {
   updateFeature: (key: string, b: Partial<Pick<AdminFeature, 'enabled' | 'rollout' | 'roles' | 'config'>>) => api.patch<AdminFeature>(`/admin/features/${key}`, b),
   recommender: () => api.get<{ weights: Record<string, number>; tuning: Record<string, number>; defaults: { weights: Record<string, number>; tuning: Record<string, number> }; labels: Record<string, string>; metrics: RecMetrics }>('/admin/recommendations'),
   updateRecommender: (b: { weights?: Record<string, number>; tuning?: Record<string, number>; reset?: boolean }) => api.patch('/admin/recommendations', b),
+  /** Counts for Date, Friends, Looking for and connection kinds (active, onboarded members). */
+  matching: () => api.get<AdminMatchingOverview>('/admin/matching'),
+  /** Remove a member from Casual under the Community Guidelines (consent), with a note; linked to a report when there is one. */
+  restrictCasual: (userId: string, note: string, reportId?: string) => api.post<{ restricted: boolean }>(`/admin/members/${userId}/casual-restriction`, { note, ...(reportId ? { reportId } : {}) }),
+  liftCasualRestriction: (userId: string) => api.del<{ restricted: boolean }>(`/admin/members/${userId}/casual-restriction`),
   audit: () => api.get<{ items: { id: string; action: string; refId: string | null; target: string | null; note: string; actor: string; createdAt: string }[] }>('/admin/audit'),
   /** Problems reported by people's browsers over the last `days` days (1 to 30). */
   clientErrors: (days: number) => api.get<ClientErrorsReport>(`/admin/client-errors?days=${days}`),
@@ -589,6 +670,8 @@ export type AdminReport = {
   outcome: string | null; outcomeLabel: string | null; outcomeReason: string; guideline: Guideline | null; closedAt: string | null;
   reporter: { id: string; name: string; email: string };
   reported: { id: string; name: string; email: string; status: string; reportsAgainst: number; signals: MemberSignals | null } | null;
+  /** The kind of connection between the reporter and the reported member; null when they are not connected. */
+  connectionKind?: ConnectionKind | null;
 };
 export type AdminReportDetail = AdminReport & {
   notes: { id: string; note: string; author: string; createdAt: string }[];

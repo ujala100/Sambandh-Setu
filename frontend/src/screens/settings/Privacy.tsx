@@ -133,8 +133,12 @@ export function ReportSafety({ navigation }: any) {
 
 // The server sorts reports by these reasons (services/safety.js): someone under 18, threats and sexual
 // content involving a minor are handled first, then money requests, scams and harassment.
-const USER_REASONS = ['Someone under 18', 'Threats or violence', 'Asking for money', 'Scam or suspicious activity', 'Harassment or unwanted contact', 'Fake or misleading profile', 'Inappropriate behaviour', 'Offensive or abusive content', 'Safety concern', 'Other'];
-const CONTENT_REASONS = ['Sexual content involving a minor', 'Threats or violence', 'Asking for money', 'Harassment or abuse', 'Inappropriate content', 'Spam', 'Scam or fraud', 'Misleading information', 'Safety concern', 'Other'];
+const USER_REASONS = ['Someone under 18', 'Threats or violence', 'Asking for money', 'Scam or suspicious activity', 'Harassment or unwanted contact', 'Fake or misleading profile', 'Inappropriate behaviour', 'Offensive or abusive content', 'Safety concern',
+  // Matching (services/safety.js REASONS): Friends and Casual.
+  'Sexual pressure or unwanted sexual messages', 'Treating Friends as dating', 'Selling, recruiting or networking', 'Offering or asking for money or gifts for meeting', 'Other'];
+// Reports from a chat (a message, the chat menu, the chat profile) can name the two Matching reasons too.
+const CONTENT_REASONS = ['Sexual content involving a minor', 'Threats or violence', 'Asking for money', 'Harassment or abuse', 'Inappropriate content', 'Spam', 'Scam or fraud', 'Misleading information', 'Safety concern',
+  'Sexual pressure or unwanted sexual messages', 'Treating Friends as dating', 'Other'];
 const PEN_REASONS = ['Sexual content involving a minor', 'Someone under 18', 'Threats or violence', 'Harassment or abuse', 'Offensive or abusive content', 'Copyright or plagiarism', 'Asking for money', 'Scam or fraud', 'Spam', 'Misleading information', 'Inappropriate content', 'Safety concern', 'Other'];
 const PEN_TYPES = ['pen_publication', 'pen_response'];
 

@@ -1,26 +1,43 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ConnectionItem, Connections as ConnApi, DiscoverQuery, MEMBERSHIP_REQUIRED, People, Person, RequestItem, Requests, errorMessage } from '../../api';
+import { ConnectionItem, Connections as ConnApi, DiscoverQuery, MEMBERSHIP_REQUIRED, MatchingMode, People, Person, RequestItem, Requests, errorMessage } from '../../api';
 import { MembershipNeeded } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, space } from '../../theme';
-import { Avatar, Button, Card, CheckRow, ConfirmDialog, EmptyState, ErrorState, IconButton, Loading, Screen, Segmented, SelectField, Sheet, SkeletonList, StageDots, StatePill, TextLink, Txt, UnderlineTabs, useToast } from '../../ui';
+import { Avatar, Button, Card, CheckRow, ConfirmDialog, EmptyState, ErrorState, IconButton, InfoNote, Loading, Screen, Segmented, SelectField, Sheet, SkeletonList, StageDots, StatePill, TextLink, ToggleRow, Txt, UnderlineTabs, useToast } from '../../ui';
 import { ActionMenu, CLOSE_CONNECTION_MESSAGE, DiscoverCard, DiscoverRow, Meta, PersonLine, SkippedNotice, SuggestionsInfo, useBlock, useBookmark, VerifiedTick } from '../../components/People';
 import { Pager } from '../../components/Pager';
-import { ProfileDetail } from '../../components/ProfileDetail';
-import { usePersonActions } from './PersonProfile';
-import { useLive, useLiveRefresh } from '../../context/LiveContext';
+import { FriendsProfileDetail, ProfileDetail } from '../../components/ProfileDetail';
+import { openConnection, usePersonActions } from './PersonProfile';
+import { useAuth } from '../../context/AuthContext';
+import { useFeature, useLive, useLiveRefresh } from '../../context/LiveContext';
+import { INTENTS, OFFERED_INTENTS } from '../../content/forms';
+import { ACTIVITIES, ACTIVITY_GROUPS, MATCHING_TEXT, MAX_ACTIVITIES, OPEN_TO_CASUAL_TYPES, activityRefsSentence } from '../../content/matching';
 import { FeaturePaused } from '../../components/Live';
 import { formatDate, nameAge, timeAgo } from '../../utils/format';
 
 type Tab = 'discover' | 'requests' | 'active' | 'saved';
 
+/**
+ * Which Discover to show. Date when only Date is on (as before), Friends when only Friends is on, and
+ * the route parameter `mode` when both are: Date unless it says friends.
+ */
+export function useDiscoverMode(param?: string) {
+  const { user } = useAuth();
+  const friendsFlag = useFeature('friends_mode');
+  const dateOn = user?.profile?.dateMode !== false;
+  const friendsOn = friendsFlag && !!user?.profile?.friendsMode;
+  const mode: MatchingMode = friendsOn && (!dateOn || param === 'friends') ? 'friends' : 'date';
+  return { mode, dateOn, friendsOn, both: dateOn && friendsOn, friendsPaused: !friendsFlag && !!user?.profile?.friendsMode };
+}
+
 export default function Connections({ route, navigation }: any) {
   const tab: Tab = ['discover', 'requests', 'active', 'saved'].includes(route.params?.tab) ? route.params.tab : 'discover';
   const setTab = (t: Tab) => navigation.setParams({ tab: t });
-  const sub = { discover: 'Find people who share your values, goals and future hopes.', requests: 'Manage your interest requests.', active: 'Continue your journey with your connections.', saved: 'Profiles you saved for later or marked not interested. Only you can see these lists.' }[tab];
+  const discoverMode = useDiscoverMode(route.params?.mode);
+  const sub = { discover: discoverMode.mode === 'friends' ? 'Meet people for friendship only.' : 'Find people who share your values, goals and future hopes.', requests: discoverMode.friendsOn ? 'Manage your interest and friend requests.' : 'Manage your interest requests.', active: 'Continue your journey with your connections.', saved: 'Profiles you saved for later or marked not interested. Only you can see these lists.' }[tab];
   const { wide } = useLayout();
   const header = (
     <>
@@ -34,7 +51,7 @@ export default function Connections({ route, navigation }: any) {
       <Segmented value={tab} onChange={setTab} options={[{ key: 'discover', label: 'Discover' }, { key: 'requests', label: 'Requests' }, { key: 'active', label: 'Active' }, { key: 'saved', label: 'Saved' }]} style={{ marginVertical: space.lg, maxWidth: wide ? 620 : undefined }} />
     </>
   );
-  if (tab === 'discover') return <Discover header={header} navigation={navigation} q={route.params?.q} />;
+  if (tab === 'discover') return <Discover header={header} navigation={navigation} q={route.params?.q} modes={discoverMode} />;
 
   if (tab === 'requests') return <RequestsTab header={header} navigation={navigation} />;
   if (tab === 'saved') return <SavedTab header={header} navigation={navigation} list={route.params?.list} />;
@@ -43,30 +60,56 @@ export default function Connections({ route, navigation }: any) {
 
 // ---------------- Discover ----------------
 
-function Discover(props: { header: React.ReactNode; navigation: any; q?: string }) {
+type DiscoverModes = ReturnType<typeof useDiscoverMode>;
+
+function Discover(props: { header: React.ReactNode; navigation: any; q?: string; modes: DiscoverModes }) {
   const { on } = useLive();
   if (!on('discover')) return <Screen variant="none" tab>{props.header}<FeaturePaused feature="discover" inline /></Screen>;
+  // Friends only, while Friends is paused: nothing to suggest until it is back, or Date is turned on.
+  if (!props.modes.dateOn && !props.modes.friendsOn) {
+    return (
+      <Screen variant="none" tab>
+        {props.header}
+        <InfoNote tone="amber" icon="pause-circle-outline" text={MATCHING_TEXT.friendsPaused}>
+          <Button title="Open Matching settings" variant="outline" size="sm" full={false} onPress={() => props.navigation.navigate('MatchingSettings')} style={{ marginTop: space.sm }} />
+        </InfoNote>
+      </Screen>
+    );
+  }
   return <DiscoverList {...props} />;
 }
 
-function DiscoverList({ header, navigation, q: initialQ }: { header: React.ReactNode; navigation: any; q?: string }) {
+const DATE_ONLY_FILTERS = { education: '', profession: '', lookingFor: '' };
+
+function DiscoverList({ header, navigation, q: initialQ, modes }: { header: React.ReactNode; navigation: any; q?: string; modes: DiscoverModes }) {
   const { wide } = useLayout();
   const toast = useToast();
+  const { user } = useAuth();
+  const { mode, both } = modes;
+  const friends = mode === 'friends';
+  // Members looking for Casual see only the Casual pool.
+  const casualOnly = !friends && user?.profile?.intent === 'casual';
   const [q, setQ] = useState(initialQ || '');
-  const [query, setQuery] = useState<DiscoverQuery>({ q: initialQ, page: 1, sort: 'recommended' });
+  const [query, setQuery] = useState<DiscoverQuery>({ q: initialQ, page: 1, sort: 'recommended', mode: friends ? 'friends' : undefined });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const { data, setData, error, errorCode, loading, reload, refreshing, refresh } = useLoad(() => People.discover(query), [JSON.stringify(query)]);
   const bookmark = useBookmark();
   useEffect(() => { if (initialQ !== undefined) { setQ(initialQ); setQuery((s) => ({ ...s, q: initialQ, page: 1 })); } }, [initialQ]);
-  useEffect(() => { if (wide && data?.items.length && !data.items.find((p) => p.id === selected)) setSelected(data.items[0].id); }, [data, wide]);
+  const setMode = (m: MatchingMode) => navigation.setParams({ mode: m === 'friends' ? 'friends' : undefined });
+  // Right after a switch the previous mode's list is still in memory: it is never shown in the new mode.
+  const stale = !!data?.mode && data.mode !== mode;
+  useEffect(() => { if (wide && !stale && data?.items.length && !data.items.find((p) => p.id === selected)) setSelected(data.items[0].id); }, [data, wide, stale]);
 
   // Phones: "Show more" adds the next page below. Wide screens: the pager.
   const [more, setMore] = useState<Person[]>([]);
   const [moreBusy, setMoreBusy] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const queryKey = JSON.stringify(query);
+  // The query on screen now: an answer that arrives after a switch of mode, search or filters is dropped.
+  const queryRef = useRef(queryKey);
+  queryRef.current = queryKey;
   useEffect(() => { setMore([]); setMoreError(null); }, [queryKey, wide]);
   const shown = useMemo(() => {
     if (!data) return [];
@@ -76,6 +119,7 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
   }, [data, more, wide]);
   const showMore = async () => {
     if (!data) return;
+    const key = queryKey;
     setMoreBusy(true);
     setMoreError(null);
     try {
@@ -84,10 +128,11 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
       const have = new Set(shown.map((p) => p.id));
       for (let tries = 0; tries < 3 && next <= data.totalPages; tries += 1, next += 1) {
         const r = await People.discover({ ...query, page: next });
+        if (queryRef.current !== key) return;
         const fresh = r.items.filter((p) => !have.has(p.id));
         if (fresh.length || r.page < next) { setMore((m) => [...m, ...fresh]); break; }
       }
-    } catch (e) { setMoreError(errorMessage(e)); } finally { setMoreBusy(false); }
+    } catch (e) { if (queryRef.current === key) setMoreError(errorMessage(e)); } finally { setMoreBusy(false); }
   };
   const canShowMore = !wide && !!data && shown.length < data.total;
 
@@ -105,19 +150,32 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
   const [skipped, setSkipped] = useState<{ id: string; name: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  // A new mode starts from the first page, without the Date-only filters, the preview or the Undo.
+  const firstMode = useRef(true);
+  useEffect(() => {
+    if (firstMode.current) { firstMode.current = false; return; }
+    const toFriends = mode === 'friends';
+    setQuery((s) => ({ ...s, ...(toFriends ? DATE_ONLY_FILTERS : {}), mode: toFriends ? 'friends' : undefined, page: 1 }));
+    setSelected(null);
+    setSent({});
+    setSkipped(null);
+  }, [mode]);
   const dropPerson = (id: string) => {
     setData((d) => d && { ...d, items: d.items.filter((p) => p.id !== id), newProfiles: d.newProfiles.filter((p) => p.id !== id), total: Math.max(0, d.total - 1) });
     setMore((m) => m.filter((p) => p.id !== id));
   };
   const skip = async (p: Person) => {
     const before = data;
+    const key = queryKey;
     dropPerson(p.id);
     try {
-      await People.skip(p.id);
+      await People.skip(p.id, mode);
+      if (queryRef.current !== key) return;
       setSkipped({ id: p.id, name: p.name });
       reload();
     } catch (e) {
-      if (before) setData(before);
+      // Put the list back only if it is still the same list; after a switch, load the new one.
+      if (before && queryRef.current === key) setData(before); else reload();
       toast.show(errorMessage(e), 'error');
     }
   };
@@ -137,18 +195,22 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
     setData((d) => d && { ...d, items: d.items.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
     setMore((m) => m.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   };
+  // One tap from a card: interest in Date, a friend request in Friends. The profile offers a note.
   const interest = async (p: Person) => {
     setSent((s) => ({ ...s, [p.id]: true }));
-    try { await Requests.send(p.id); toast.show(`Interest sent to ${p.name}`); } catch (e) { setSent((s) => ({ ...s, [p.id]: false })); toast.show(errorMessage(e), 'error'); }
+    try {
+      await Requests.send(p.id, undefined, mode);
+      toast.show(friends ? `Friend request sent to ${p.name}` : `Interest sent to ${p.name}`);
+    } catch (e) { setSent((s) => ({ ...s, [p.id]: false })); toast.show(errorMessage(e), 'error'); }
   };
-  const view = (p: Person) => navigation.navigate('PersonProfile', { userId: p.id });
-  const activeFilters = ['ageMin', 'ageMax', 'location', 'education', 'profession', 'verifiedOnly'].filter((k) => (query as any)[k]).length;
+  const view = (p: Person) => navigation.navigate('PersonProfile', { userId: p.id, ...(friends ? { mode: 'friends' } : {}) });
+  const activeFilters = ['ageMin', 'ageMax', 'location', 'education', 'profession', 'verifiedOnly', 'lookingFor', 'activities', 'freeThisWeek'].filter((k) => (query as any)[k]).length;
 
   const searchBar = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: space.lg }}>
       <View style={styles.search}>
         <Ionicons name="search" size={17} color={colors.faint} />
-        <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setQuery((s) => ({ ...s, q: q.trim(), page: 1 }))} placeholder="Search by name, location, profession..." placeholderTextColor={colors.faint} style={[styles.searchInput, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} accessibilityLabel="Search" returnKeyType="search" />
+        <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => setQuery((s) => ({ ...s, q: q.trim(), page: 1 }))} placeholder={friends ? 'Search by name or location...' : 'Search by name, location, profession...'} placeholderTextColor={colors.faint} style={[styles.searchInput, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} accessibilityLabel="Search" returnKeyType="search" />
         {q ? <Pressable onPress={() => { setQ(''); setQuery((s) => ({ ...s, q: '', page: 1 })); }} accessibilityLabel="Clear search" hitSlop={8}><Ionicons name="close-circle" size={18} color={colors.faint} /></Pressable> : null}
       </View>
       <Pressable onPress={() => setFiltersOpen(true)} style={styles.filterBtn} accessibilityRole="button" accessibilityLabel={`Filters${activeFilters ? `, ${activeFilters} active` : ''}`}>
@@ -164,16 +226,39 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
     </View>
   );
 
+  // Date and Friends: a tablist above the search bar. The line under it is announced when it changes.
+  const modeSwitch = both ? (
+    <View style={{ marginBottom: space.lg }}>
+      <Segmented value={mode} onChange={setMode} options={[{ key: 'date', label: 'Date' }, { key: 'friends', label: 'Friends' }]} style={{ maxWidth: wide ? 320 : undefined }} />
+      <Text style={[styles.sub, { marginTop: 8 }]} accessibilityLiveRegion="polite">{friends ? 'Showing Friends suggestions' : 'Showing Date suggestions'}</Text>
+    </View>
+  ) : friends ? <Text style={[styles.h, { marginBottom: space.md }]} accessibilityRole="header">Friends</Text> : null;
+
+  // Looking for Casual while Casual is paused.
+  const casualNotice = data?.notice && !stale ? (
+    <InfoNote tone="amber" icon="pause-circle-outline" text={data.notice.text || MATCHING_TEXT.casualPaused} style={{ marginBottom: space.lg }}>
+      <Button title="Open Matching settings" variant="outline" size="sm" full={false} onPress={() => navigation.navigate('MatchingSettings')} style={{ marginTop: space.sm }} />
+    </InfoNote>
+  ) : null;
+
+  const filtered = !!(query.q || activeFilters);
+  const empty = filtered
+    ? { title: 'No profiles match your search', text: 'Try a different search or fewer filters.', action: 'Clear search & filters', onAction: () => { setQ(''); setQuery({ page: 1, sort: query.sort, mode: query.mode }); } }
+    : friends
+      ? { title: 'No one to suggest yet', text: 'Friends is new, so check again soon, or widen the ages in Settings > Matching.', action: 'Open Matching settings', onAction: () => navigation.navigate('MatchingSettings') }
+      : { title: casualOnly ? 'No one in Casual fits your preferences yet' : 'No new profiles right now', text: 'New members join every day. Check back soon, widen your partner preferences, or look again at profiles you skipped (Saved, then Not interested).', action: 'Edit preferences', onAction: () => navigation.navigate('PreferencesReview') };
+
   const notice = skipped ? (
     <View style={{ marginBottom: space.lg }}>
       <SkippedNotice name={skipped.name} onUndo={undoSkip} busy={undoing} onDismiss={() => setSkipped(null)} onOpenList={() => navigation.setParams({ tab: 'saved', list: 'skipped' })} />
     </View>
   ) : null;
 
-  const list = loading && !data ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && !data ? (
+  const list = (loading && !data) || (stale && !error) ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && (!data || stale) ? (
     errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Discovering people needs a membership" navigation={navigation} /> : <ErrorState message={error} onRetry={reload} />
   ) : !data?.items.length ? (
-    <Card><EmptyState icon="compass-outline" tint="blue" title={query.q || activeFilters ? 'No profiles match your search' : 'No new profiles right now'} text={query.q || activeFilters ? 'Try a different search or fewer filters.' : 'New members join every day. Check back soon, widen your partner preferences, or look again at profiles you skipped (Saved, then Not interested).'} action={query.q || activeFilters ? 'Clear search & filters' : 'Edit preferences'} onAction={() => (query.q || activeFilters ? (setQ(''), setQuery({ page: 1, sort: query.sort })) : navigation.navigate('PreferencesReview'))} /></Card>
+    // While Casual is paused the notice above says why the list is empty.
+    data?.notice && !filtered ? null : <Card><EmptyState icon={friends ? 'people-outline' : 'compass-outline'} tint="blue" title={empty.title} text={empty.text} action={empty.action} onAction={empty.onAction} /></Card>
   ) : (
     <View style={{ gap: space.lg }} ref={listTop}>
       {!wide && data.newProfiles.length ? (
@@ -193,16 +278,16 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
       ) : wide ? (
         <View>
           <Text style={styles.h} accessibilityRole="header">Recommended for you</Text>
-          <Text style={styles.sub}>Profiles based on your preferences and what you have in common. Page {data.page} of {data.totalPages}, {data.total} {data.total === 1 ? 'profile' : 'profiles'}.</Text>
+          <Text style={styles.sub}>{friends ? 'Profiles based on your Friends choices and what you have in common.' : 'Profiles based on your preferences and what you have in common.'} Page {data.page} of {data.totalPages}, {data.total} {data.total === 1 ? 'profile' : 'profiles'}.</Text>
           <TextLink title="How suggestions work" icon="information-circle-outline" size={13} onPress={() => setInfoOpen(true)} style={{ marginTop: 4, alignSelf: 'flex-start' }} />
         </View>
       ) : (
         <TextLink title="How suggestions work" icon="information-circle-outline" size={13} onPress={() => setInfoOpen(true)} style={{ alignSelf: 'flex-start' }} />
       )}
       {shown.map((p) => wide ? (
-        <DiscoverRow key={p.id} p={p} selected={selected === p.id} sent={sent[p.id]} onSelect={() => setSelected(p.id)} onView={() => view(p)} onInterest={() => interest(p)} onBookmark={() => bookmark(p, (on) => updatePerson(p.id, { bookmarked: on }))} onSkip={() => skip(p)} />
+        <DiscoverRow key={p.id} p={p} mode={mode} selected={selected === p.id} sent={sent[p.id]} onSelect={() => setSelected(p.id)} onView={() => view(p)} onInterest={() => interest(p)} onBookmark={() => bookmark({ ...p, mode: p.mode || mode }, (on) => updatePerson(p.id, { bookmarked: on }))} onSkip={() => skip(p)} />
       ) : (
-        <DiscoverCard key={p.id} p={p} sent={sent[p.id]} onView={() => view(p)} onInterest={() => interest(p)} onBookmark={() => bookmark(p, (on) => updatePerson(p.id, { bookmarked: on }))} onSkip={() => skip(p)} />
+        <DiscoverCard key={p.id} p={p} mode={mode} sent={sent[p.id]} onView={() => view(p)} onInterest={() => interest(p)} onBookmark={() => bookmark({ ...p, mode: p.mode || mode }, (on) => updatePerson(p.id, { bookmarked: on }))} onSkip={() => skip(p)} />
       ))}
       {wide ? <Pager page={data.page} totalPages={data.totalPages} onChange={goToPage} label="Discover pages" /> : (
         <View style={{ alignItems: 'center', gap: 8 }}>
@@ -229,19 +314,21 @@ function DiscoverList({ header, navigation, q: initialQ }: { header: React.React
 
   return (
     <Screen variant="none" tab refreshing={refreshing} onRefresh={refresh} maxWidth={wide ? 560 : undefined} asideWidth={440}
-      aside={wide && selected ? <PreviewPanel userId={selected} navigation={navigation} onChanged={reload} onSkipped={(p) => setSkipped({ id: p.id, name: p.name })} /> : undefined}>
+      aside={wide && selected && !stale ? <PreviewPanel userId={selected} mode={mode} navigation={navigation} onChanged={reload} onSkipped={(p) => setSkipped({ id: p.id, name: p.name })} /> : undefined}>
       {header}
+      {modeSwitch}
       {searchBar}
+      {casualNotice}
       {notice}
       {list}
-      <FiltersSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} query={query} onApply={(f) => { setQuery((s) => ({ ...s, ...f, page: 1 })); setFiltersOpen(false); }} />
+      <FiltersSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} query={query} mode={mode} casualPool={!friends && isInCasualPool(user?.profile)} onApply={(f) => { setQuery((s) => ({ ...s, ...f, page: 1 })); setFiltersOpen(false); }} />
       <SuggestionsInfo visible={infoOpen} onClose={() => setInfoOpen(false)} />
     </Screen>
   );
 }
 
-function PreviewPanel({ userId, navigation, onChanged, onSkipped }: { userId: string; navigation: any; onChanged: () => void; onSkipped: (p: Person) => void }) {
-  const { data, error, errorCode, loading, reload } = useLoad(() => People.get(userId), [userId], { onFocus: false });
+function PreviewPanel({ userId, mode, navigation, onChanged, onSkipped }: { userId: string; mode: MatchingMode; navigation: any; onChanged: () => void; onSkipped: (p: Person) => void }) {
+  const { data, error, errorCode, loading, reload } = useLoad(() => People.get(userId, mode), [userId, mode], { onFocus: false });
   const { bar, menu, dialog } = usePersonActions(data, () => { reload(); onChanged(); }, navigation, { onSkipped });
   return (
     <View>
@@ -250,7 +337,7 @@ function PreviewPanel({ userId, navigation, onChanged, onSkipped }: { userId: st
           errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
         ) : data ? (
           <>
-            <ProfileDetail p={data} compact headerRight={menu} />
+            {data.mode === 'friends' ? <FriendsProfileDetail p={data} compact headerRight={menu} /> : <ProfileDetail p={data} compact headerRight={menu} />}
             <View style={{ marginTop: space.lg }}>{bar}</View>
           </>
         ) : null}
@@ -260,21 +347,66 @@ function PreviewPanel({ userId, navigation, onChanged, onSkipped }: { userId: st
   );
 }
 
-function FiltersSheet({ open, onClose, query, onApply }: { open: boolean; onClose: () => void; query: DiscoverQuery; onApply: (f: Partial<DiscoverQuery>) => void }) {
+/** In the Casual pool: looking for Casual, or open to casual with a type that allows it (services/matching.js). */
+const isInCasualPool = (p?: { intent?: string; openToCasual?: boolean; dateMode?: boolean } | null) =>
+  !!p && p.dateMode !== false && (p.intent === 'casual' || (!!p.openToCasual && OPEN_TO_CASUAL_TYPES.includes(p.intent || '')));
+
+const keysOf = (v?: string) => (v ? v.split(',').filter(Boolean) : []);
+
+function FiltersSheet({ open, onClose, query, onApply, mode, casualPool }: { open: boolean; onClose: () => void; query: DiscoverQuery; onApply: (f: Partial<DiscoverQuery>) => void; mode: MatchingMode; casualPool: boolean }) {
   const [f, setF] = useState<Partial<DiscoverQuery>>(query);
   useEffect(() => { if (open) setF(query); }, [open]);
   const ages = Array.from({ length: 43 }, (_, i) => String(18 + i));
+  const activitiesOn = useFeature('activities');
+  const casualOn = useFeature('casual_mode');
+  const { height } = useWindowDimensions();
+  const friends = mode === 'friends';
+  // Casual is listed only for members in the Casual pool.
+  const types = [...OFFERED_INTENTS, ...(casualOn && casualPool ? INTENTS.filter((i) => i.casual) : [])];
+  const chosenTypes = keysOf(f.lookingFor);
+  const chosenActivities = keysOf(f.activities);
+  const toggleKey = (k: 'lookingFor' | 'activities', key: string, max?: number) => setF((s) => {
+    const cur = keysOf(s[k]);
+    const next = cur.includes(key) ? cur.filter((x) => x !== key) : max && cur.length >= max ? cur : [...cur, key];
+    return { ...s, [k]: next.join(',') };
+  });
   return (
     <Sheet visible={open} onClose={onClose} title="Filters" maxWidth={480}>
+      <ScrollView style={{ maxHeight: Math.max(280, Math.round(height * 0.62)) }} contentContainerStyle={{ paddingBottom: 4 }}>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}><SelectField label="Age from" value={f.ageMin ? String(f.ageMin) : ''} options={ages} onChange={(v) => setF((s) => ({ ...s, ageMin: Number(v) }))} placeholder="Any" /></View>
         <View style={{ flex: 1 }}><SelectField label="Age to" value={f.ageMax ? String(f.ageMax) : ''} options={ages} onChange={(v) => setF((s) => ({ ...s, ageMax: Number(v) }))} placeholder="Any" /></View>
       </View>
       <SelectField label="Location" value={f.location || ''} options={['', 'Hyderabad', 'Bengaluru', 'Chennai', 'Mumbai', 'Pune', 'Delhi', 'Kolkata', 'Ahmedabad', 'Kochi'].map((x) => ({ value: x, label: x || 'Any' }))} onChange={(v) => setF((s) => ({ ...s, location: v }))} placeholder="Any" />
-      <SelectField label="Education" value={f.education || ''} options={['', 'B.Tech', "Bachelor", "Master", 'MBA', 'MBBS', 'PhD'].map((x) => ({ value: x, label: x || 'Any' }))} onChange={(v) => setF((s) => ({ ...s, education: v }))} placeholder="Any" />
+      {/* Friends never filters on dating details. */}
+      {!friends ? <SelectField label="Education" value={f.education || ''} options={['', 'B.Tech', "Bachelor", "Master", 'MBA', 'MBBS', 'PhD'].map((x) => ({ value: x, label: x || 'Any' }))} onChange={(v) => setF((s) => ({ ...s, education: v }))} placeholder="Any" /> : null}
       <CheckRow label="Verified members only" checked={!!f.verifiedOnly} onPress={() => setF((s) => ({ ...s, verifiedOnly: !s.verifiedOnly }))} />
+      {!friends ? (
+        <View style={{ marginTop: space.md }}>
+          <Text style={styles.filterHead} accessibilityRole="header">Looking for</Text>
+          <Text style={styles.sub}>People looking for any of these.</Text>
+          {types.map((t) => <CheckRow key={t.value} label={t.label} boxed={false} checked={chosenTypes.includes(t.value)} onPress={() => toggleKey('lookingFor', t.value)} />)}
+        </View>
+      ) : null}
+      {activitiesOn ? (
+        <View style={{ marginTop: space.md }}>
+          <ToggleRow title="Free this week only" description="People who are free to meet this week." value={!!f.freeThisWeek} onChange={(v) => setF((s) => ({ ...s, freeThisWeek: v }))} last />
+          <Text style={[styles.filterHead, { marginTop: space.md }]} accessibilityRole="header">Activities</Text>
+          <Text style={styles.sub} accessibilityLiveRegion="polite">{chosenActivities.length >= MAX_ACTIVITIES ? `You have chosen ${MAX_ACTIVITIES}. Untick one to choose another.` : `People who enjoy any of these. Choose up to ${MAX_ACTIVITIES}.`}</Text>
+          {ACTIVITY_GROUPS.map((g) => (
+            <View key={g}>
+              <Text style={styles.groupHead}>{g}</Text>
+              {ACTIVITIES.filter((a) => a.group === g).map((a) => {
+                const on = chosenActivities.includes(a.key);
+                return <CheckRow key={a.key} label={a.label} boxed={false} checked={on} disabled={!on && chosenActivities.length >= MAX_ACTIVITIES} onPress={() => toggleKey('activities', a.key, MAX_ACTIVITIES)} />;
+              })}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      </ScrollView>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-        <View style={{ flex: 1 }}><Button title="Clear" variant="ghost" onPress={() => onApply({ ageMin: undefined, ageMax: undefined, location: '', education: '', profession: '', verifiedOnly: false })} /></View>
+        <View style={{ flex: 1 }}><Button title="Clear" variant="ghost" onPress={() => onApply({ ageMin: undefined, ageMax: undefined, location: '', education: '', profession: '', verifiedOnly: false, lookingFor: '', activities: '', freeThisWeek: false })} /></View>
         <View style={{ flex: 1 }}><Button title="Apply" onPress={() => onApply(f)} /></View>
       </View>
     </Sheet>
@@ -295,19 +427,22 @@ function RequestsTab({ header, navigation }: { header: React.ReactNode; navigati
 
   const act = async (r: RequestItem, kind: 'accept' | 'decline' | 'withdraw') => {
     setBusy(r.id + kind);
+    const friendRequest = r.mode === 'friends';
     try {
       if (kind === 'accept') {
         const res = await Requests.accept(r.id);
-        toast.show(`You and ${r.person.name} are now connected`);
-        navigation.navigate('Journey', { connectionId: res.connectionId });
+        toast.show(friendRequest ? 'You are now connected as friends.' : `You and ${r.person.name} are now connected`);
+        openConnection(navigation, res);
       } else if (kind === 'decline') { await Requests.decline(r.id); toast.show('Request declined', 'info'); }
-      else { await Requests.withdraw(r.id); toast.show('Interest withdrawn', 'info'); }
+      else { await Requests.withdraw(r.id); toast.show(friendRequest ? 'Friend request withdrawn' : 'Interest withdrawn', 'info'); }
       setData((d) => d && { received: d.received.filter((x) => x.id !== r.id), sent: d.sent.filter((x) => x.id !== r.id) });
     } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(null); }
   };
 
   const items = data ? data[sub] : [];
   const sel = items.find((r) => r.id === selected) || (wide ? items[0] : undefined);
+  const hasFriends = items.some((r) => r.mode === 'friends');
+  const profile = (r: RequestItem) => navigation.navigate('PersonProfile', { userId: r.person.id, ...(r.mode === 'friends' ? { mode: 'friends' } : {}) });
 
   return (
     <Screen variant="none" tab refreshing={refreshing} onRefresh={refresh} maxWidth={wide ? 720 : undefined} asideWidth={380}
@@ -317,27 +452,33 @@ function RequestsTab({ header, navigation }: { header: React.ReactNode; navigati
         <>
           <UnderlineTabs value={sub} onChange={setSub} options={[{ key: 'received', label: `Received (${data.received.length})` }, { key: 'sent', label: `Sent (${data.sent.length})` }]} style={{ marginBottom: space.lg }} />
           <Text style={styles.h}>{sub === 'received' ? 'Received Requests' : 'Sent Requests'}</Text>
-          <Text style={[styles.sub, { marginBottom: space.md }]}>{sub === 'received' ? 'People who are interested in you.' : 'People you have shown interest in.'}</Text>
+          <Text style={[styles.sub, { marginBottom: space.md }]}>{sub === 'received' ? (hasFriends ? 'People who sent you interest or a friend request.' : 'People who are interested in you.') : (hasFriends ? 'People you sent interest or a friend request to.' : 'People you have shown interest in.')}</Text>
           {!items.length ? (
             <Card><EmptyState icon={sub === 'received' ? 'heart-outline' : 'paper-plane-outline'} tint="pink" title={sub === 'received' ? 'No requests yet' : 'No pending requests'} text={sub === 'received' ? 'When someone expresses interest in you, it will appear here.' : 'Interest you send appears here until the other person responds.'} action="Explore Discover" onAction={() => navigation.setParams({ tab: 'discover' })} /></Card>
           ) : (
             <View style={{ gap: 12 }}>
               {items.map((r) => (
-                <Pressable key={r.id} onPress={() => (wide ? setSelected(r.id) : navigation.navigate('PersonProfile', { userId: r.person.id }))} accessibilityRole="button" accessibilityLabel={`${nameAge(r.person)}. ${sub === 'received' ? 'Interested in you' : 'Waiting for response'}`}
+                <Pressable key={r.id} onPress={() => (wide ? setSelected(r.id) : profile(r))} accessibilityRole="button" accessibilityLabel={requestLabel(r, sub)}
                   style={[styles.reqCard, wide && sel?.id === r.id && { borderColor: colors.primary }]}>
                   <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
                     <Avatar uri={r.person.photoUrl} name={r.person.name} size={56} online={r.person.online} />
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={styles.name}>{nameAge(r.person)}</Text>{r.person.verified ? <VerifiedTick size={15} /> : null}</View>
+                      {wide ? (r.mode === 'friends' ? <Text style={styles.kindLine}>Friend request</Text> : null)
+                        // On phones the state and the time are a line here, so the details below get the full width.
+                        : <Text style={styles.kindLine} numberOfLines={2}>{`${stateLine(r, sub)} · ${timeAgo(r.createdAt)}`}</Text>}
                       <Meta icon="location-outline" text={r.person.location} />
-                      <Meta icon="briefcase-outline" text={r.person.profession} />
+                      {r.mode !== 'friends' ? <Meta icon="briefcase-outline" text={r.person.profession} /> : null}
+                      <Meta icon="bicycle-outline" text={suggestedLine(r)} />
                     </View>
-                    <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                      <StatePill state={sub === 'received' ? 'interest_received' : 'waiting'} />
-                      <Text style={styles.time}>{timeAgo(r.createdAt)}</Text>
-                    </View>
+                    {wide ? (
+                      <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                        <RequestState r={r} sub={sub} />
+                        <Text style={styles.time}>{timeAgo(r.createdAt)}</Text>
+                      </View>
+                    ) : null}
                     <ActionMenu actions={[
-                      { label: 'View profile', icon: 'person-outline', onPress: () => navigation.navigate('PersonProfile', { userId: r.person.id }) },
+                      { label: 'View profile', icon: 'person-outline', onPress: () => profile(r) },
                       { label: 'Report', icon: 'flag-outline', onPress: () => navigation.navigate('ReportFlow', { userId: r.person.id, name: r.person.name }) },
                       { label: 'Block', icon: 'ban-outline', danger: true, onPress: () => block.ask(r.person.id, r.person.name) },
                     ]} />
@@ -350,7 +491,7 @@ function RequestsTab({ header, navigation }: { header: React.ReactNode; navigati
                           <View style={{ flex: 1 }}><Button title="Decline" variant="ghost" size="sm" onPress={() => act(r, 'decline')} loading={busy === r.id + 'decline'} /></View>
                           <View style={{ flex: 1 }}><Button title="Accept" size="sm" onPress={() => act(r, 'accept')} loading={busy === r.id + 'accept'} /></View>
                         </>
-                      ) : <Button title="Withdraw" variant="outline" size="sm" full={false} onPress={() => act(r, 'withdraw')} loading={busy === r.id + 'withdraw'} style={{ marginLeft: 'auto' }} />}
+                      ) : <Button title="Withdraw" variant="outline" size="sm" full={false} onPress={() => act(r, 'withdraw')} loading={busy === r.id + 'withdraw'} style={{ marginLeft: 'auto' }} accessibilityLabel={r.mode === 'friends' ? `Withdraw your friend request to ${r.person.name}` : `Withdraw your interest in ${r.person.name}`} />}
                     </View>
                   ) : null}
                 </Pressable>
@@ -364,20 +505,40 @@ function RequestsTab({ header, navigation }: { header: React.ReactNode; navigati
   );
 }
 
+/** The state of a request in words. */
+const stateLine = (r: RequestItem, sub: 'received' | 'sent') => (r.mode === 'friends'
+  ? (sub === 'received' ? 'Friend request' : 'Friend request. Waiting for response')
+  : (sub === 'received' ? 'Interested in you' : 'Waiting for response'));
+
+/** "Friend request" and the suggested activity, read out with the person. */
+const requestLabel = (r: RequestItem, sub: 'received' | 'sent') => [nameAge(r.person), stateLine(r, sub), suggestedLine(r)].filter(Boolean).join('. ');
+
+/** "Suggested: a walk". */
+const suggestedLine = (r: RequestItem) => (r.activity ? `Suggested: ${activityRefsSentence([r.activity])}` : '');
+
+/** The state of a request. A received friend request already says "Friend request", so it has no pill. */
+function RequestState({ r, sub }: { r: RequestItem; sub: 'received' | 'sent' }) {
+  if (r.mode === 'friends' && sub === 'received') return null;
+  return <StatePill state={sub === 'received' ? 'interest_received' : 'waiting'} />;
+}
+
 function RequestDetail({ r, sub, navigation, onAct, busy }: { r: RequestItem; sub: 'received' | 'sent'; navigation: any; onAct: (r: RequestItem, k: any) => void; busy: string | null }) {
   const p = r.person;
+  const friendRequest = r.mode === 'friends';
   return (
     <Card>
       <Txt variant="section">Request details</Txt>
       <Txt variant="caption" style={{ marginBottom: space.md }}>View profile and respond to this request.</Txt>
       <View style={{ alignItems: 'center', marginBottom: space.md }}><Avatar uri={p.photoUrl} name={p.name} size={120} rounded /></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={styles.name}>{nameAge(p)}</Text>{p.verified ? <VerifiedTick /> : null}{p.online ? <StatePill state="online" /> : null}</View>
+      {friendRequest ? <Text style={styles.kindLine}>Friend request</Text> : null}
       <Meta icon="location-outline" text={p.location} />
-      <Meta icon="briefcase-outline" text={p.profession} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}><StatePill state={sub === 'received' ? 'interest_received' : 'waiting'} /><Text style={styles.time}>{timeAgo(r.createdAt)}</Text></View>
+      {!friendRequest ? <Meta icon="briefcase-outline" text={p.profession} /> : null}
+      <Meta icon="bicycle-outline" text={suggestedLine(r)} lines={2} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}><RequestState r={r} sub={sub} /><Text style={styles.time}>{timeAgo(r.createdAt)}</Text></View>
       {p.bio ? <View style={styles.quoteBox}><Text style={styles.msg}>“{p.bio}”</Text></View> : null}
       {p.interests.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{p.interests.slice(0, 5).map((t) => <StatePill key={t} state="x" label={t} />)}</View> : null}
-      <Button title="View full profile" variant="text" size="sm" onPress={() => navigation.navigate('PersonProfile', { userId: p.id })} style={{ marginTop: 8 }} />
+      <Button title="View full profile" variant="text" size="sm" onPress={() => navigation.navigate('PersonProfile', { userId: p.id, ...(friendRequest ? { mode: 'friends' } : {}) })} style={{ marginTop: 8 }} />
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
         {sub === 'received' ? (
           <>
@@ -411,10 +572,15 @@ function ActiveTab({ header, navigation }: { header: React.ReactNode; navigation
       reload();
     } catch (e) { toast.show(errorMessage(e), 'error'); }
   };
+  // Friends and casual connections have no stages: their main button is Message.
+  const kindOf = (c: ConnectionItem) => c.kind || 'setu';
+  const profile = (c: ConnectionItem) => navigation.navigate('PersonProfile', { userId: c.person.id, ...(kindOf(c) === 'friends' ? { mode: 'friends' } : {}) });
+  const chat = (c: ConnectionItem) => c.chatId && navigation.navigate('ChatThread', { chatId: c.chatId });
   const menu = (c: ConnectionItem) => (
     <ActionMenu actions={[
-      ...(c.chatId ? [{ label: 'Open chat', icon: 'chatbubble-ellipses-outline' as const, onPress: () => navigation.navigate('ChatThread', { chatId: c.chatId }) }] : []),
-      { label: 'View profile', icon: 'person-outline', onPress: () => navigation.navigate('PersonProfile', { userId: c.person.id }) },
+      ...(c.chatId ? [{ label: 'Open chat', icon: 'chatbubble-ellipses-outline' as const, onPress: () => chat(c) }] : []),
+      { label: 'View profile', icon: 'person-outline', onPress: () => profile(c) },
+      ...(kindOf(c) !== 'setu' ? [{ label: 'Your connection', icon: 'trail-sign-outline' as const, onPress: () => navigation.navigate('Journey', { connectionId: c.id }) }] : []),
       ...(c.status === 'active' ? [{ label: 'Pause connection', icon: 'pause-circle-outline' as const, onPress: () => setConfirm({ c, kind: 'pause' }) }] : []),
       ...(c.status !== 'closed' ? [{ label: 'Close respectfully', icon: 'close-circle-outline' as const, onPress: () => setConfirm({ c, kind: 'close' }) }] : []),
       { label: 'Block', icon: 'ban-outline', danger: true, onPress: () => block.ask(c.person.id, c.person.name) },
@@ -445,8 +611,22 @@ function ActiveTab({ header, navigation }: { header: React.ReactNode; navigation
           <Text style={[styles.sub, { marginBottom: space.md }]}>People you are connected with and exploring.</Text>
           {!data.active.length ? <Card><EmptyState icon="people-outline" tint="blue" title="No active connections" text="When you accept a request, or someone accepts yours, your connection appears here." action="Explore Discover" onAction={() => navigation.setParams({ tab: 'discover' })} /></Card> : (
             <View style={{ gap: 12 }}>
-              {data.active.map((c) => (
-                <PersonLine key={c.id} p={c.person} subtitle={c.person.profession} onPress={() => navigation.navigate('PersonProfile', { userId: c.person.id })}
+              {data.active.map((c) => kindOf(c) !== 'setu' ? (
+                <PersonLine key={c.id} p={c.person} subtitle={kindOf(c) === 'friends' ? undefined : c.person.profession} onPress={() => profile(c)}
+                  extra={!wide ? (
+                    <View style={{ marginTop: 6, gap: 6 }}>
+                      <Text style={styles.kindLine}>{kindOf(c) === 'casual' ? 'Casual' : 'Friends'}</Text>
+                      {c.chatId ? <Button title="Message" variant="outline" size="sm" icon="chatbubble-ellipses-outline" onPress={() => chat(c)} accessibilityLabel={`Message ${c.person.name}`} /> : null}
+                    </View>
+                  ) : <Text style={[styles.kindLine, { marginTop: 4 }]}>{kindOf(c) === 'casual' ? 'Casual' : 'Friends'}</Text>}
+                  right={wide ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                      {c.chatId ? <Button title="Message" variant="outline" size="sm" icon="chatbubble-ellipses-outline" full={false} onPress={() => chat(c)} accessibilityLabel={`Message ${c.person.name}`} /> : null}
+                      {menu(c)}
+                    </View>
+                  ) : menu(c)} />
+              ) : (
+                <PersonLine key={c.id} p={c.person} subtitle={c.person.profession} onPress={() => profile(c)}
                   extra={!wide ? <View style={{ marginTop: 6, gap: 6 }}><Text style={[styles.stage, { color: STAGE_COLOR[c.stage] }]}>Setu: {c.stageTitle}</Text><StageDots index={c.stageIndex} color={STAGE_COLOR[c.stage]} /><Button title="Continue Journey" variant="outline" size="sm" arrow onPress={() => navigation.navigate('Journey', { connectionId: c.id })} /></View> : undefined}
                   right={wide ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
@@ -463,8 +643,8 @@ function ActiveTab({ header, navigation }: { header: React.ReactNode; navigation
           {!data.paused.length ? <Text style={styles.sub}>No paused connections.</Text> : (
             <View style={{ gap: 12 }}>
               {data.paused.map((c) => (
-                <PersonLine key={c.id} p={c.person} onPress={() => navigation.navigate('PersonProfile', { userId: c.person.id })}
-                  extra={<Text style={styles.time}>{c.pausedByMe ? 'Paused by you' : 'Paused by them'} on {formatDate(c.pausedAt)}</Text>}
+                <PersonLine key={c.id} p={c.person} onPress={() => profile(c)}
+                  extra={<Text style={styles.time}>{kindOf(c) === 'friends' ? 'Friends. ' : kindOf(c) === 'casual' ? 'Casual. ' : ''}{c.pausedByMe ? 'Paused by you' : 'Paused by them'} on {formatDate(c.pausedAt)}</Text>}
                   right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>{c.pausedByMe ? <Button title="Resume" variant="outline" size="sm" full={false} onPress={() => act(c, 'resume')} /> : null}{menu(c)}</View>} />
               ))}
             </View>
@@ -476,7 +656,7 @@ function ActiveTab({ header, navigation }: { header: React.ReactNode; navigation
           {showClosed ? (
             <View style={{ gap: 12, marginTop: space.md }}>
               {!data.closed.length ? <Text style={styles.sub}>No closed connections.</Text> : null}
-              {data.closed.map((c) => <PersonLine key={c.id} p={c.person} onPress={() => navigation.navigate('PersonProfile', { userId: c.person.id })} extra={<Text style={styles.time}>Closed on {formatDate(c.closedAt)}</Text>} right={<StatePill state="closed" />} />)}
+              {data.closed.map((c) => <PersonLine key={c.id} p={c.person} onPress={() => profile(c)} extra={<Text style={styles.time}>Closed on {formatDate(c.closedAt)}</Text>} right={<StatePill state="closed" />} />)}
             </View>
           ) : null}
         </>
@@ -508,7 +688,7 @@ function SavedTab({ header, navigation, list: listParam }: { header: React.React
   const remove = async (p: Person) => {
     setBusy(p.id);
     try {
-      if (saved) { await People.bookmark(p.id, false); toast.show(`${p.name} removed from Saved`, 'info'); }
+      if (saved) { await People.bookmark(p.id, false, p.mode); toast.show(`${p.name} removed from Saved`, 'info'); }
       else { await People.unskip(p.id); toast.show(`${p.name} can appear in your Discover again`, 'info'); }
       setData((d) => d && { ...d, items: d.items.filter((x) => x.id !== p.id), total: Math.max(0, d.total - 1) });
       reload();
@@ -532,8 +712,8 @@ function SavedTab({ header, navigation, list: listParam }: { header: React.React
       ) : (
         <View style={{ gap: 12 }}>
           {data.items.map((p) => (
-            <PersonLine key={p.id} p={p} subtitle={p.profession} onPress={() => navigation.navigate('PersonProfile', { userId: p.id })}
-              extra={<Text style={styles.time}>{saved ? `Saved on ${formatDate(p.savedAt)}` : `Marked not interested on ${formatDate(p.skippedAt)}`}</Text>}
+            <PersonLine key={p.id} p={p} subtitle={p.mode === 'friends' ? undefined : p.profession} onPress={() => navigation.navigate('PersonProfile', { userId: p.id, ...(p.mode === 'friends' ? { mode: 'friends' } : {}) })}
+              extra={<Text style={styles.time}>{p.mode === 'friends' ? 'Friends. ' : ''}{saved ? `Saved on ${formatDate(p.savedAt)}` : `Marked not interested on ${formatDate(p.skippedAt)}`}</Text>}
               right={<Button title={saved ? 'Remove' : 'Show again'} variant="outline" size="sm" full={false} loading={busy === p.id} onPress={() => remove(p)}
                 accessibilityLabel={saved ? `Remove ${p.name} from Saved` : `Show ${p.name} in Discover again`} />} />
           ))}
@@ -550,7 +730,8 @@ const styles = StyleSheet.create({
   h: { fontFamily: fonts.semibold, fontSize: 16.5, color: colors.text },
   // At least 200 wide: in a narrow column the sort menu moves to the next line instead.
   search: { flexGrow: 1, flexShrink: 1, flexBasis: 200, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, paddingHorizontal: 12, height: 46 },
-  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 14, color: colors.text, height: 44 },
+  // minWidth 0: a web text field does not shrink below its own default width otherwise, and pushes the clear button out of the box.
+  searchInput: { flex: 1, minWidth: 0, fontFamily: fonts.regular, fontSize: 14, color: colors.text, height: 44 },
   filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, paddingHorizontal: 14, height: 46 },
   filterText: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   filterCount: { backgroundColor: colors.primary, borderRadius: 9, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
@@ -565,4 +746,8 @@ const styles = StyleSheet.create({
   stage: { fontFamily: fonts.semibold, fontSize: 12.5 },
   railT: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.text },
   link: { fontFamily: fonts.semibold, fontSize: 13.5, color: colors.primary },
+  // "Friends", "Casual", "Friend request": plain words, not pills.
+  kindLine: { fontFamily: fonts.semibold, fontSize: 12.5, color: colors.textSoft, marginTop: 3 },
+  filterHead: { fontFamily: fonts.semibold, fontSize: 14.5, color: colors.text },
+  groupHead: { fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.4, color: colors.muted, marginTop: space.md, marginBottom: 2 },
 });

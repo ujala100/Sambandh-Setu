@@ -175,6 +175,9 @@ const submitAccountAppeal = async (req, res) => {
     H.ok(res, appeal, 201);
 };
 
+/** Decisions a member can ask us to review from Account standing (suspensions have their own route). */
+const APPEALABLE = ["warning", "content_removed", "casual_restricted"];
+
 const actionView = (a) => ({
     id: a.id, action: a.action, guideline: Safety.guidelineView(a.guideline), status: a.status, createdAt: a.created_at
 });
@@ -184,19 +187,20 @@ const listAppeals = async (req, res) => {
     const db = getDb();
     const appeals = await db.prepare("SELECT * FROM appeals WHERE user_id = ? ORDER BY created_at DESC LIMIT 50").all(req.user.id);
     const decided = new Set(appeals.filter((a) => a.action_id).map((a) => a.action_id));
-    const actions = await db.prepare("SELECT * FROM moderation_actions WHERE user_id = ? AND action IN ('warning', 'content_removed') AND status = 'active' ORDER BY created_at DESC LIMIT 50").all(req.user.id);
+    const actions = await db.prepare(`SELECT * FROM moderation_actions WHERE user_id = ? AND action IN (${APPEALABLE.map(() => "?").join(", ")}) AND status = 'active' ORDER BY created_at DESC LIMIT 50`)
+        .all(req.user.id, ...APPEALABLE);
     H.ok(res, {
         items: appeals.map((a) => ({ id: a.id, type: a.type, actionId: a.action_id, status: a.status, reply: a.reply, createdAt: a.created_at, decidedAt: a.decided_at })),
         appealable: actions.filter((a) => !decided.has(a.id)).map(actionView)
     });
 };
 
-/** POST /appeals { actionId, message }: ask for a review of a warning or a removal. */
+/** POST /appeals { actionId, message }: ask for a review of a warning, a removal or a removal from Casual. */
 const submitAppeal = async (req, res) => {
     const actionId = H.id(req.body?.actionId, "actionId");
     const message = appealMessage(req.body?.message);
     const action = await getDb().prepare("SELECT * FROM moderation_actions WHERE id = ? AND user_id = ?").get(actionId, req.user.id);
-    if (!action || !["warning", "content_removed"].includes(action.action)) throw ApiError.notFound("We couldn't find that decision");
+    if (!action || !APPEALABLE.includes(action.action)) throw ApiError.notFound("We couldn't find that decision");
     if (action.status !== "active") throw ApiError.conflict("This decision has already been reversed");
     if (await getDb().prepare("SELECT 1 AS x FROM appeals WHERE action_id = ? AND status <> 'pending'").get(action.id)) {
         throw new ApiError(409, "APPEAL_NOT_AVAILABLE", "We already reviewed this decision.");

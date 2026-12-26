@@ -16,16 +16,20 @@ const KINDS = Object.freeze({
     family_access: "Sharing selected profile information with an invited family member",
     verification_review: "Sambandh team reviewing documents submitted for verification",
     work_email_check: "Sending a code to a work email address to confirm it; only its domain and a masked copy are kept",
-    ai_guide_data: "Information Setu Guide may use and send to the AI service"
+    ai_guide_data: "Information Setu Guide may use and send to the AI service",
+    casual_dating: "Choosing Casual, or being open to it, so that adults who chose the same can see you",
+    friends_mode: "Showing your Friends profile (first name, age, city, photo, interests, values, languages, activities and About me for friends) to members who turned on Friends"
 });
 
 const versions = () => ({
-    terms_of_service: process.env.TERMS_VERSION || "2026-12-26",
-    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-26",
+    terms_of_service: process.env.TERMS_VERSION || "2026-12-26.2",
+    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-26.2",
     family_access: "family-access-2026-12",
     verification_review: "verification-2026-12",
     work_email_check: "work-email-2026-12",
-    ai_guide_data: "ai-guide-2026-12"
+    ai_guide_data: "ai-guide-2026-12",
+    casual_dating: "casual-2026-12",
+    friends_mode: "friends-2026-12"
 });
 
 /**

@@ -35,8 +35,9 @@ const updateUser = async (id, fields) => {
 
 const getProfile = (userId) => getDb().prepare("SELECT * FROM profiles WHERE user_id = ?").get(String(userId));
 
-const PROFILE_SCALARS = ["date_of_birth", "gender", "height_cm", "marital_status", "location", "education", "profession", "bio", "intent", "avatar_photo_id", "profile_status"];
-const PROFILE_JSON = ["languages", "interests", "values_list", "lifestyle", "family", "preferences", "communication"];
+const PROFILE_SCALARS = ["date_of_birth", "gender", "height_cm", "marital_status", "location", "education", "profession", "bio", "intent", "avatar_photo_id", "profile_status",
+    "date_mode", "friends_mode", "open_to_casual"];
+const PROFILE_JSON = ["languages", "interests", "values_list", "lifestyle", "family", "preferences", "communication", "activities", "matching"];
 
 const updateProfile = async (userId, fields) => {
     const keys = Object.keys(fields).filter((k) => PROFILE_SCALARS.includes(k) || PROFILE_JSON.includes(k));
@@ -74,6 +75,13 @@ const expandProfile = (row) => {
         family: parseJson(row.family, {}),
         preferences: parseJson(row.preferences, {}),
         communication: parseJson(row.communication, {}),
+        // Matching (services/matching.js): Date and Friends, Open to casual, activities, and the Friends choices,
+        // dealbreakers and check-in time (kept apart from preferences, which Family Access shares).
+        dateMode: row.date_mode === undefined || row.date_mode === null ? true : Number(row.date_mode) === 1,
+        friendsMode: Number(row.friends_mode) === 1,
+        openToCasual: Number(row.open_to_casual) === 1,
+        activities: parseJson(row.activities, []),
+        matching: parseJson(row.matching, {}),
         updatedAt: row.updated_at
     };
 };

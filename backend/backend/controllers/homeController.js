@@ -7,6 +7,7 @@ const Users = require("../models/users");
 const Access = require("../services/access");
 const J = require("../services/journey");
 const Membership = require("../services/membership");
+const Matching = require("../services/matching");
 const { cardFor, otherId, journeyView } = require("./connectionController");
 const H = require("../utils/helpers");
 
@@ -16,29 +17,37 @@ const getHome = async (req, res) => {
     const blocked = await Access.blockedIdsFor(me.id);
     const conns = (await db.prepare("SELECT * FROM connections WHERE (participant_a = ? OR participant_b = ?) AND status = 'active' ORDER BY updated_at DESC").all(me.id, me.id))
         .filter((c) => !blocked.has(otherId(c, me.id)));
+    // "Current Connection" and "Your Journey" follow the Setu journey: friends and casual connections are left out.
+    const setuConns = conns.filter((c) => Matching.usesJourney(c.kind));
+    const profile = Users.expandProfile(await Users.getProfile(me.id));
+    const flags = await Matching.flagsFor(me);
 
     let current = null;
-    if (conns.length) {
-        const c = conns[0];
-        const person = await cardFor(me, otherId(c, me.id));
+    if (setuConns.length) {
+        const c = setuConns[0];
+        const person = await cardFor(me, otherId(c, me.id), { flags });
         const chat = await db.prepare("SELECT id FROM chats WHERE connection_id = ?").get(c.id);
         const journey = await journeyView(me, c);
         current = { connectionId: c.id, chatId: chat?.id || null, person, stage: c.stage, stageTitle: J.STAGES.find((s) => s.key === c.stage)?.title, journey };
     }
 
     const attention = [];
-    const pendingRows = await db.prepare("SELECT sender_id FROM connection_requests WHERE recipient_id = ? AND status = 'pending'").all(me.id);
-    // Same rule as the Requests list: nothing from blocked people, or from people who hid their profile or left.
-    const away = await Access.unavailableAmong(pendingRows.map((r) => r.sender_id));
-    const received = pendingRows.filter((r) => !blocked.has(r.sender_id) && !away.has(r.sender_id));
+    const pendingRows = await db.prepare("SELECT id, sender_id, recipient_id, mode FROM connection_requests WHERE recipient_id = ? AND status = 'pending'").all(me.id);
+    // Same rule as the Requests list and the badge: nothing from blocked people, or from people who hid
+    // their profile or left, and nothing across the Casual line or in a mode that is now off.
+    const received = (await Access.requestsShownTo(me, pendingRows, { flags, profile })).rows;
     if (received.length) {
-        attention.push({ key: "requests", icon: "requests", title: `${received.length} new interest request${received.length > 1 ? "s" : ""}`, description: "Someone has shown interest in you.", target: "requests" });
+        const s = received.length > 1 ? "s" : "";
+        const allFriends = received.every((r) => r.mode === "friends");
+        attention.push(allFriends
+            ? { key: "requests", icon: "requests", title: `${received.length} new friend request${s}`, description: "Someone would like to be friends.", target: "requests" }
+            : { key: "requests", icon: "requests", title: `${received.length} new interest request${s}`, description: "Someone has shown interest in you.", target: "requests" });
     }
     const pendingFamily = (await db.prepare("SELECT COUNT(*) AS n FROM family_members WHERE owner_id = ? AND status = 'pending'").get(me.id)).n;
     if (pendingFamily) {
         attention.push({ key: "family", icon: "family", title: "Family invitation pending", description: `${pendingFamily} family member${pendingFamily > 1 ? "s have" : " has"} not responded yet.`, target: "family" });
     }
-    for (const c of conns) {
+    for (const c of setuConns) {
         const done = await db.prepare("SELECT user_id FROM stage_completions WHERE connection_id = ? AND stage = ?").all(c.id, c.stage);
         const partner = otherId(c, me.id);
         if (done.some((d) => d.user_id === partner) && !done.some((d) => d.user_id === me.id)) {
@@ -71,8 +80,11 @@ const getHome = async (req, res) => {
         }
     }
 
-    const profile = Users.expandProfile(await Users.getProfile(me.id));
     const comp = Users.completeness(me, profile);
+    // One-time check-in after the new Looking for choices and Friends, until Settings > Matching is saved or confirmed.
+    if (!profile.matching?.reviewedAt) {
+        attention.push({ key: "matching", icon: "matching", title: "Check what you are looking for", description: "We added more choices and Friends. Make sure your choice still fits.", target: "matching" });
+    }
     if (!profile.avatarPhotoId && !profile.pendingPhotoId) attention.push({ key: "photo", icon: "photo", title: "Add a profile photo", description: "A clear photo helps people get to know you.", target: "photo" });
 
     H.ok(res, {

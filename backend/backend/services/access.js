@@ -7,6 +7,7 @@ const Users = require("../models/users");
 const Settings = require("../models/settings");
 const { pairKey } = require("../utils/helpers");
 const { canBeShown } = require("./eligibility");
+const Matching = require("./matching");
 
 const isBlockedEitherWay = async (a, b) => Boolean(await getDb()
     .prepare("SELECT 1 AS x FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)")
@@ -99,6 +100,7 @@ const unavailableAmong = async (ids) => {
 /**
  * Loads everything needed to decide visibility of `targetId` for `viewer`.
  * Returns null when the target must be treated as not existing (blocked, deleted, deactivated).
+ * `casualConsent` is loaded for a target who chose Casual or Open to casual (services/matching.js).
  */
 const loadTarget = async (viewer, targetId) => {
     const target = await Users.findById(targetId);
@@ -109,11 +111,29 @@ const loadTarget = async (viewer, targetId) => {
     if (!canBeShown(target, profile?.dateOfBirth)) return null;
     const settings = await Settings.getSettings(target.id);
     const relation = await relationOf(viewer.id, target.id);
-    return { user: target, profile, settings, relation };
+    const casualConsent = profile.intent === "casual" || profile.openToCasual ? await Matching.casualConsentActive(target.id) : false;
+    return { user: target, profile, settings, relation, casualConsent };
 };
 
-/** May the viewer open the target's full profile page? Connected people always may. */
-const canViewProfile = async (viewer, viewerProfile, t) => {
+/**
+ * The two-way matching rules for this mode (services/matching.js): the mode is on for both, the
+ * Casual pool, the viewer's own choice of genders, and both people's dealbreakers.
+ */
+const matchesBothWays = async (viewer, viewerProfile, t, mode, flags, viewerConsent) => {
+    const consent = viewerConsent !== undefined ? viewerConsent
+        : Matching.inCasualPool(viewerProfile, flags) ? await Matching.casualConsentActive(viewer.id) : false;
+    return Matching.compatible(mode,
+        { id: String(viewer.id), profile: viewerProfile, casualConsent: consent === true },
+        { id: t.user.id, profile: t.profile, casualConsent: t.casualConsent === true },
+        flags);
+};
+
+/**
+ * May the viewer open the target's full profile page in this mode? Connected people always may (the
+ * caller picks the view). Otherwise the matching rules apply both ways first, in every case, and the
+ * answer is the same "not available" whatever the reason.
+ */
+const canViewProfile = async (viewer, viewerProfile, t, { mode = "date", flags, viewerConsent } = {}) => {
     if (!t) return false;
     if (["self", "connected"].includes(t.relation)) return true;
     // Visibility hold (services/safety.js): while a moderator reviews an under-18 report, only
@@ -121,33 +141,40 @@ const canViewProfile = async (viewer, viewerProfile, t) => {
     if (t.profile?.visibilityHold) return false;
     // A hidden profile is seen only by the member's connections until they show it again.
     if (isHidden(t.settings)) return false;
+    const f = flags || await Matching.flagsFor(viewer);
+    if (!(await matchesBothWays(viewer, viewerProfile, t, mode, f, viewerConsent))) return false;
     if (["request_received", "request_sent"].includes(t.relation)) return true;
     if (t.profile.profileStatus !== "active") return false;
     const who = t.settings.privacy.whoCanSeeProfile;
     if (who === "everyone") return true;
-    if (who === "matching") return fitsPreferences(t.profile, viewerProfile);
+    // In Friends, "people who match" is met by the Friends choices, which friendsCompatible checked.
+    if (who === "matching") return mode === "friends" ? true : fitsPreferences(t.profile, viewerProfile);
     return false; // 'connected' and 'selected' need a relationship
 };
 
-/** May the target appear in the viewer's Discover? */
-const canAppearInDiscover = async (viewer, viewerProfile, t, { verifiedViewer }) => {
+/** May the target appear in the viewer's Discover in this mode? */
+const canAppearInDiscover = async (viewer, viewerProfile, t, { verifiedViewer, mode = "date", flags, viewerConsent } = {}) => {
     if (!t || t.relation !== "none") return false;
     if (t.profile?.visibilityHold) return false;
     if (!t.user.onboarding_completed || t.profile.profileStatus !== "active") return false;
     if (!canBeShown(t.user, t.profile.dateOfBirth)) return false;
     const { privacy, discovery } = t.settings;
     if (!privacy.showInDiscover || discovery.hideProfile) return false;
+    const f = flags || await Matching.flagsFor(viewer);
+    if (!(await matchesBothWays(viewer, viewerProfile, t, mode, f, viewerConsent))) return false;
+    // In Friends, "people who match" and "use my partner preferences" are met by the Friends choices.
+    const friends = mode === "friends";
     switch (discovery.peopleWhoCanFindMe) {
         case "nobody": return false;
         case "verified": if (!verifiedViewer) return false; break;
-        case "matching": if (!fitsPreferences(t.profile, viewerProfile)) return false; break;
+        case "matching": if (!friends && !fitsPreferences(t.profile, viewerProfile)) return false; break;
         default: break;
     }
     if (discovery.ageRangeVisibility === "custom" && viewerProfile?.age) {
         if (viewerProfile.age < discovery.ageMin || viewerProfile.age > discovery.ageMax) return false;
     }
     // "Use my partner preferences": only people inside the age range of the member's partner preferences.
-    if (discovery.ageRangeVisibility === "preferences" && viewerProfile?.age) {
+    if (!friends && discovery.ageRangeVisibility === "preferences" && viewerProfile?.age) {
         const basic = t.profile.preferences?.basic || {};
         if (Number.isInteger(basic.ageMin) && viewerProfile.age < basic.ageMin) return false;
         if (Number.isInteger(basic.ageMax) && viewerProfile.age > basic.ageMax) return false;
@@ -181,8 +208,40 @@ const canSendRequest = async (sender, senderProfile, t, { verifiedSender }) => {
     return { ok: true };
 };
 
+/**
+ * The pending requests `user` is shown now, out of `rows` (each with sender_id, recipient_id and mode):
+ * none with someone blocked either way, or who hid their profile or left, and only while both people
+ * fit each other's matching rules in the request's mode (services/matching.js). The Requests list,
+ * Home and the Connections badge all use this one rule, in a few queries whatever the number of rows.
+ * Returns `{ rows, profiles, flags }`: the rows kept, in order, and the partners' expanded profiles.
+ */
+const requestsShownTo = async (user, rows, { flags, profile } = {}) => {
+    const me = String(user.id);
+    const none = { rows: [], profiles: new Map(), flags: flags || null };
+    if (!rows.length) return none;
+    const partnerOf = (r) => (r.sender_id === me ? r.recipient_id : r.sender_id);
+    const ids = [...new Set(rows.map(partnerOf))];
+    const [blocked, away] = await Promise.all([blockedIdsFor(me), unavailableAmong(ids)]);
+    const left = ids.filter((id) => !blocked.has(id) && !away.has(id));
+    if (!left.length) return none;
+    const f = flags || await Matching.flagsFor(user);
+    const mine = profile || Users.expandProfile(await Users.getProfile(me));
+    if (!mine) return { ...none, flags: f };
+    const myCtx = await Matching.contextFor(user, mine, f);
+    const profileRows = await getDb().prepare(`SELECT * FROM profiles WHERE user_id IN (${left.map(() => "?").join(", ")})`).all(...left);
+    const profiles = new Map(profileRows.map((r) => [r.user_id, Users.expandProfile(r)]));
+    const consented = await Matching.casualConsentAmong(left.filter((id) => profiles.has(id) && Matching.inCasualPool(profiles.get(id), f)));
+    const kept = rows.filter((r) => {
+        const id = partnerOf(r);
+        const p = profiles.get(id);
+        if (!p || blocked.has(id) || away.has(id)) return false;
+        return Matching.compatible(Matching.modeOfKind(r.mode), myCtx, { id, profile: p, casualConsent: consented.has(id) }, f);
+    });
+    return { rows: kept, profiles, flags: f };
+};
+
 module.exports = {
     isBlockedEitherWay, blockedIdsFor, connectionBetween, pendingRequestBetween, relationOf, fitsPreferences,
     isVerified, loadTarget, canViewProfile, canAppearInDiscover, canSendRequest,
-    notBlockedSql, forgetSavedBetween, hasDeclined, isHidden, unavailableAmong
+    notBlockedSql, forgetSavedBetween, hasDeclined, isHidden, unavailableAmong, requestsShownTo
 };

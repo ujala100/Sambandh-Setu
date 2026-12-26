@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, radius, shadow } from '../theme';
 import { useLayout } from '../hooks/useLayout';
@@ -13,19 +13,23 @@ type ColorTone = 'pink' | 'green';
  * Text link, plus a destructive variant used by delete/remove confirmations.
  * Pill-shaped on phones (App designs), 10px radius on desktop (Web designs).
  */
-export function Button({ title, onPress, variant = 'primary', loading, disabled, icon, arrow, size = 'md', full = true, style, accessibilityLabel, tone }: {
+export function Button({ title, onPress, variant = 'primary', loading, disabled, icon, arrow, size = 'md', full = true, style, accessibilityLabel, accessibilityHint, tone }: {
   title: string; onPress?: () => void; variant?: Variant; loading?: boolean; disabled?: boolean; icon?: IconName; arrow?: boolean;
-  size?: 'sm' | 'md' | 'lg'; full?: boolean; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; tone?: ColorTone;
+  size?: 'sm' | 'md' | 'lg'; full?: boolean; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; accessibilityHint?: string; tone?: ColorTone;
 }) {
   const { wide } = useLayout();
   const isDisabled = disabled || loading;
   const v = tone ? { ...VARIANTS[variant], ...TONE_VARIANTS[tone][variant] } : VARIANTS[variant];
   const h = size === 'sm' ? 38 : size === 'lg' ? 54 : 48;
+  // react-native-web 0.21 drops accessibilityHint, so on the web the hint joins the label.
+  const label = accessibilityLabel || title;
+  const webHint = Platform.OS === 'web' && !!accessibilityHint;
   return (
     <Pressable
       onPress={isDisabled ? undefined : onPress}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || title}
+      accessibilityLabel={webHint ? `${label}. ${accessibilityHint}` : label}
+      accessibilityHint={webHint ? undefined : accessibilityHint}
       disabled={!!isDisabled}
       aria-busy={loading ? true : undefined}
       style={({ pressed, hovered }: any) => [

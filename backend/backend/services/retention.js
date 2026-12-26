@@ -142,6 +142,9 @@ const sweep = () => {
         try { out.verification = await sweepVerificationImages(); } catch (error) { console.error("Retention sweep failed: part=verification code=%s", error.code || "none"); }
         try { out.clientErrors = await require("./clientErrors").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=client_errors code=%s", error.code || "none"); }
         try { out.signIn = await purgeSignInRecords(); } catch (error) { console.error("Retention sweep failed: part=sign_in code=%s", error.code || "none"); }
+        // Free this week (services/matching.js): rows past their end are already hidden; this deletes them.
+        out.availability = 0;
+        try { out.availability = await require("./matching").purgeExpiredAvailability(); } catch (error) { console.error("Retention sweep failed: part=availability code=%s", error.code || "none"); }
         lastSweepAt = Date.now();
         return out;
     })().finally(() => { running = null; });

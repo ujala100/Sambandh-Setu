@@ -77,3 +77,16 @@ export const maskEmail = (e: string) => {
 };
 
 export const maskPhone = (p: string) => (p ? `+91 ••••• •${p.slice(-4)}` : '');
+
+const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const IST_MS = 330 * 60 * 1000;
+
+/** "Thursday 31 December", the day in India (IST), worked out without Intl so every runtime agrees with the server. */
+export function dayInWords(iso?: string | null) {
+  if (!iso) return '';
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '';
+  const d = new Date(t + IST_MS);
+  return `${WEEKDAYS_LONG[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS_LONG[d.getUTCMonth()]}`;
+}

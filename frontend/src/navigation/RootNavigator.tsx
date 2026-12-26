@@ -47,6 +47,7 @@ import { Verification, VerificationFlow, WorkEmail } from '../screens/settings/V
 import { Appeals } from '../screens/settings/Appeals';
 import { AIPrivacy, GuideAccess, GuideConversation, GuideHistory, GuideSettings, SensitiveTopics } from '../screens/settings/GuideSettings';
 import { ChatSettings, CustomChatPrefs, DiscoverySettings, NotificationSettings } from '../screens/settings/Preferences';
+import { FreeThisWeek, MatchingActivities, MatchingSettings } from '../screens/settings/Matching';
 import { AuthenticatorApp } from '../screens/settings/Security';
 import { Membership } from '../screens/settings/Membership';
 import { About, ContactSupport, FAQDetail, FAQs, Help, ReportProblem, SafetyResources } from '../screens/settings/Help';
@@ -322,6 +323,9 @@ const linking: LinkingOptions<any> = {
       ChatSettings: 'settings/chat',
       CustomChatPrefs: 'settings/chat/custom',
       DiscoverySettings: 'settings/discovery',
+      MatchingSettings: 'settings/matching',
+      MatchingActivities: 'settings/matching/activities',
+      FreeThisWeek: 'settings/matching/free-this-week',
       Help: 'settings/help',
       FAQs: 'settings/help/faqs',
       FAQDetail: 'settings/help/faqs/:index',
@@ -550,6 +554,9 @@ export default function RootNavigator() {
           <Stack.Screen name="ChatSettings" component={ChatSettings} options={{ title: 'Chat Settings' }} />
           <Stack.Screen name="CustomChatPrefs" component={CustomChatPrefs} options={{ title: 'Custom Preferences' }} />
           <Stack.Screen name="DiscoverySettings" component={DiscoverySettings} options={{ title: 'Discovery Settings' }} />
+          <Stack.Screen name="MatchingSettings" component={MatchingSettings} options={{ title: 'Matching' }} />
+          <Stack.Screen name="MatchingActivities" component={MatchingActivities} options={{ title: 'Activities I enjoy' }} />
+          <Stack.Screen name="FreeThisWeek" component={FreeThisWeek} options={{ title: 'Free this week' }} />
           <Stack.Screen name="Help" component={Help} options={{ title: 'Help & Support' }} />
           <Stack.Screen name="FAQs" component={FAQs} options={{ title: 'FAQs' }} />
           <Stack.Screen name="FAQDetail" component={FAQDetail} options={{ title: 'FAQ' }} />

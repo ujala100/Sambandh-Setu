@@ -10,10 +10,24 @@ import { colors, fonts, radius, space } from '../theme';
 import { useLayout } from '../hooks/useLayout';
 import { Button, Card, EmptyState, InfoNote, KeyValue, Tag, UnderlineTabs } from '../ui';
 import { LIFESTYLE, LIFESTYLE_ORDER } from '../content/forms';
-import { INTENTS } from '../content/forms';
+import { intentLabel } from '../content/forms';
+import { activityRefsSentence, freeThisWeekLine } from '../content/matching';
 import { summarise } from './SchemaForm';
 import { cmToFeet, formatDate, nameAge } from '../utils/format';
-import { Reasons, VerifiedTick } from './People';
+import { ActivityLines, Reasons, VerifiedTick } from './People';
+
+/** "Looking for", as the server shows it to this viewer: empty when they may not see it (Casual). */
+const lookingForOf = (p: PersonProfile) => (p.lookingForLabel !== undefined ? p.lookingForLabel : intentLabel(p.intent));
+const capitalise = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+
+/** "Activities" and "Free this week" rows, while activities are on and the member has them. */
+function activityRows(p: PersonProfile, on: boolean): [string, string][] {
+  if (!on) return [];
+  return [
+    ...(p.activities?.length ? [['Activities', capitalise(activityRefsSentence(p.activities))] as [string, string]] : []),
+    ...(p.freeThisWeek ? [['Free this week', capitalise(freeThisWeekLine(p.freeThisWeek))] as [string, string]] : []),
+  ];
+}
 
 export type ProfileTab = 'overview' | 'about' | 'lifestyle' | 'family' | 'pen';
 
@@ -33,6 +47,64 @@ export function ProfileDetail({ p, tab: initial = 'overview', compact, headerRig
       {tab === 'lifestyle' ? <Lifestyle p={p} /> : null}
       {tab === 'family' ? <FamilyTab p={p} /> : null}
       {tab === 'pen' && pen ? <PenTab pen={pen} name={p.name} /> : null}
+    </View>
+  );
+}
+
+/**
+ * Another member's Friends profile (3.8): one page with no tabs. Only what Friends shows (first name,
+ * age, city, photo, languages, About me for friends, interests, values, activities and Free this
+ * week), never the dating profile, Pen or the work email mark.
+ */
+export function FriendsProfileDetail({ p, compact, headerRight }: { p: PersonProfile; compact?: boolean; headerRight?: React.ReactNode }) {
+  const rows: [string, string][] = [
+    ['Age', p.age ? `${p.age} years` : ''],
+    ['City', p.location || ''],
+    ['Languages', (p.languages || []).join(', ')],
+    ...activityRows(p, useLive().on('activities')),
+  ];
+  return (
+    <View>
+      {p.photoUrl ? <Image source={{ uri: assetUrl(p.photoUrl) }} style={[styles.photo, compact && { height: 240 }]} resizeMode="cover" accessibilityLabel={`${p.name}'s photo`} /> : (
+        <View style={[styles.photo, styles.noPhoto, compact && { height: 180 }]}><Text style={styles.initial}>{p.name.slice(0, 1)}</Text><Text style={styles.muted}>Photo not shared</Text></View>
+      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: space.lg }}>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={styles.name}>{nameAge(p)}</Text>
+            {p.verified ? <VerifiedTick size={18} /> : null}
+            {p.online ? <View style={styles.online}><Text style={styles.onlineText}>Online</Text></View> : null}
+          </View>
+          {p.location ? <Text style={styles.sub}>{p.location}</Text> : null}
+        </View>
+        {headerRight}
+      </View>
+      {p.bio ? (
+        <View style={styles.quote}>
+          <Text style={styles.quoteMark}>“</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.factLabel}>About me for friends</Text>
+            <Text style={styles.quoteText}>{p.bio}</Text>
+          </View>
+        </View>
+      ) : null}
+      <Reasons reasons={p.reasons} title={p.relation === 'none' || p.relation === 'closed' ? 'Why this profile appears' : 'What you have in common'} />
+      <Card style={{ marginTop: space.lg }}>
+        <Text style={[styles.h, { marginBottom: 6 }]}>About</Text>
+        {rows.map(([l, v], i) => <KeyValue key={l} label={l} value={v} last={i === rows.length - 1} />)}
+      </Card>
+      {p.interests?.length ? (
+        <Card style={{ marginTop: space.lg }}>
+          <Text style={styles.h}>Interests</Text>
+          <View style={styles.tags}>{p.interests.map((t) => <Tag key={t} label={t} />)}</View>
+        </Card>
+      ) : null}
+      {p.values?.length ? (
+        <Card style={{ marginTop: space.lg }}>
+          <Text style={styles.h}>Values</Text>
+          <View style={styles.tags}>{p.values.map((t) => <Tag key={t} label={t} />)}</View>
+        </Card>
+      ) : null}
     </View>
   );
 }
@@ -92,7 +164,7 @@ function PenTab({ pen, name }: { pen: PersonPen; name: string }) {
 
 function Overview({ p, compact, headerRight, pen }: { p: PersonProfile; compact?: boolean; headerRight?: React.ReactNode; pen?: PersonPen | null }) {
   const { wide } = useLayout();
-  const intent = INTENTS.find((i) => i.value === p.intent);
+  const lookingFor = lookingForOf(p);
   return (
     <View>
       {p.photoUrl ? <Image source={{ uri: assetUrl(p.photoUrl) }} style={[styles.photo, compact && { height: 240 }]} resizeMode="cover" accessibilityLabel={`${p.name}'s photo`} /> : (
@@ -112,6 +184,7 @@ function Overview({ p, compact, headerRight, pen }: { p: PersonProfile; compact?
               <Text style={styles.checkText}>Work email confirmed</Text>
             </View>
           ) : null}
+          <ActivityLines p={p} />
         </View>
         {headerRight}
       </View>
@@ -134,7 +207,7 @@ function Overview({ p, compact, headerRight, pen }: { p: PersonProfile; compact?
             ['flower-outline', p.religion ? [p.religion.religion, p.religion.caste].filter(Boolean).join(' · ') : '', 'Religion & Caste'],
             ['location-outline', p.location, 'Location'],
             ['airplane-outline', p.relocation, 'Relocation'],
-            ['compass-outline', intent?.label || '', 'Looking for'],
+            ...(lookingFor ? [['compass-outline', lookingFor, 'Looking for']] : []),
           ].map(([icon, v, l]) => (
             <View key={l} style={styles.glanceItem}>
               <Ionicons name={icon as any} size={16} color={colors.muted} />
@@ -148,7 +221,8 @@ function Overview({ p, compact, headerRight, pen }: { p: PersonProfile; compact?
 }
 
 function About({ p, who }: { p: PersonProfile; who: string }) {
-  const intent = INTENTS.find((i) => i.value === p.intent);
+  const lookingFor = lookingForOf(p);
+  const activities = activityRows(p, useLive().on('activities'));
   const comm = p.communication || {};
   return (
     <View style={{ gap: space.lg }}>
@@ -162,7 +236,8 @@ function About({ p, who }: { p: PersonProfile; who: string }) {
         <KeyValue label="Height" value={p.heightCm ? `${cmToFeet(p.heightCm)} (${p.heightCm} cm)` : ''} />
         <KeyValue label="Location" value={p.location} />
         <KeyValue label="Marital Status" value={p.maritalStatus} />
-        <KeyValue label="Languages" value={p.languages.join(', ')} last />
+        <KeyValue label="Languages" value={p.languages.join(', ')} last={!activities.length} />
+        {activities.map(([l, v], i) => <KeyValue key={l} label={l} value={v} last={i === activities.length - 1} />)}
       </Card>
       <Card>
         <Text style={[styles.h, { marginBottom: 6 }]}>Education & Career</Text>
@@ -171,7 +246,7 @@ function About({ p, who }: { p: PersonProfile; who: string }) {
       </Card>
       <Card>
         <Text style={[styles.h, { marginBottom: 6 }]}>Values & Outlook</Text>
-        <KeyValue label="Looking for" value={intent?.label} />
+        {lookingFor ? <KeyValue label="Looking for" value={lookingFor} /> : null}
         <KeyValue label="Communicates through" value={(comm.channels || []).join(', ')} />
         <KeyValue label="Communication style" value={(comm.styles || []).join(', ')} last />
         {p.values.length ? <View style={styles.tags}>{p.values.map((v) => <Tag key={v} label={v} />)}</View> : null}
