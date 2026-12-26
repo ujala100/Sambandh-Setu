@@ -534,7 +534,9 @@ export const FeaturesApi = {
 
 export type AdminMe = { role: string; roleName: string; permissions: string[]; via: string };
 export type AdminRole = { key: string; name: string; description: string; builtIn: boolean; locked: boolean; permissions: string[]; members: number; grantable: boolean };
-export type AdminFeature = { key: FeatureKey; name: string; group: string; description: string; configFields: string[]; enabled: boolean; rollout: number; roles: string[]; config: Record<string, string>; updatedAt: string | null };
+export type AdminFeature = { key: FeatureKey; name: string; group: string; description: string; configFields: string[]; enabled: boolean; rollout: number; roles: string[]; config: Record<string, string>; updatedAt: string | null;
+  /** What the feature needs in the server settings (for example web_push: the VAPID keys). */
+  setup?: { ready: boolean; note: string } };
 export type AdminMember = { id: string; name: string; email: string; status: string; role: string; age: number | null; location: string; profession: string; onboardingCompleted: boolean; emailVerified: boolean; verified: boolean; createdAt: string; lastActiveAt: string | null };
 export type RecMetrics = { days: number; counts: Record<string, number>; rates: { viewRate: number | null; interestRate: number | null; skipRate: number | null; acceptanceRate: number | null }; byMode?: Partial<Record<MatchingMode, Record<string, number>>> };
 /** A count from 1 to 4 arrives as the string "fewer than 5". */

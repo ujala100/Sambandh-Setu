@@ -407,10 +407,17 @@ const deleteRole = async (req, res) => {
 
 // ---------------- Features ----------------
 
+/** What a feature needs in the server settings before switching it on does anything (never the values). */
+const SETUP = {
+    web_push: () => (require("../services/push").configured()
+        ? { ready: true, note: "The VAPID keys are set on the server." }
+        : { ready: false, note: "The VAPID keys are not set on the server: nobody is offered push notifications, even with this on." })
+};
+
 const listFeatures = async (req, res) => {
     const flags = await Features.load();
     const roles = await Rbac.allRoles();
-    H.ok(res, { features: flags, roles: roles.map((r) => ({ key: r.key, name: r.name })) });
+    H.ok(res, { features: flags.map((f) => (SETUP[f.key] ? { ...f, setup: SETUP[f.key]() } : f)), roles: roles.map((r) => ({ key: r.key, name: r.name })) });
 };
 
 const updateFeature = async (req, res) => {

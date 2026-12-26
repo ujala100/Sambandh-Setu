@@ -428,3 +428,22 @@ test("devices not used signed in for 35 days are deleted; using the app keeps th
     assert.equal(data.pushDevices[0].label, "Chrome on Android");
     assert.doesNotMatch(JSON.stringify(data.pushDevices), /fcm|p256dh|auth/);
 });
+
+test("the team console says whether the VAPID keys are set, never the keys themselves", async () => {
+    let r = await api.call("GET", "/admin/features", { token: boss.token });
+    assert.equal(r.status, 200);
+    let f = r.data.features.find((x) => x.key === "web_push");
+    assert.deepEqual(f.setup, { ready: true, note: "The VAPID keys are set on the server." });
+    assert.equal(r.data.features.find((x) => x.key === "chat").setup, undefined);
+    assert.ok(!JSON.stringify(r.body).includes(process.env.VAPID_PRIVATE_KEY));
+    const saved = process.env.VAPID_PRIVATE_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+    try {
+        r = await api.call("GET", "/admin/features", { token: boss.token });
+        f = r.data.features.find((x) => x.key === "web_push");
+        assert.equal(f.setup.ready, false);
+        assert.match(f.setup.note, /not set/);
+    } finally {
+        process.env.VAPID_PRIVATE_KEY = saved;
+    }
+});

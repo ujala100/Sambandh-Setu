@@ -734,6 +734,7 @@ function Features() {
                     <View style={{ flex: 1, paddingRight: 12 }}>
                       <Text style={styles.name}>{f.name}</Text>
                       <Text style={styles.small}>{f.description}</Text>
+                      {f.setup ? <Text style={[styles.small, { color: f.setup.ready ? colors.success : colors.danger, marginTop: 4 }]}>{f.setup.note}</Text> : null}
                     </View>
                     <Toggle value={f.enabled} onChange={(v) => save(f.key, { enabled: v }, true)} label={f.name} />
                   </View>
