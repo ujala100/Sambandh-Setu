@@ -14,6 +14,8 @@
  *  - after the second step a member may trust the device for 24 hours (services/trustedDevices.js);
  *    a device presents its tokens as `deviceTokens` with the password or code step;
  *  - the email confirming a new account carries a link that works for 24 hours (POST /auth/verify-email/link);
+ *  - a password reset deletes the member's passkeys (services/passkeys.js): whoever knew the old
+ *    password may have added one;
  *  - push notifications stop on a device that logs out (it sends `pushEndpoint`), on every device when
  *    the member logs out everywhere or resets the password, and on every other device when the
  *    password is changed (services/push.js).
@@ -31,6 +33,7 @@ const { isEmailConfigured } = require("../services/mailer");
 const Mfa = require("../services/mfa");
 const TrustedDevices = require("../services/trustedDevices");
 const Push = require("../services/push");
+const Passkeys = require("../services/passkeys");
 const LegacyImport = require("../services/legacyImport");
 const { createToken, bearer, userFromToken } = require("../middleware/requireAuth");
 const { meView } = require("../services/views");
@@ -273,11 +276,12 @@ const resetPassword = async (req, res) => {
     if (!user || user.status === "deleted") throw new ApiError(400, "INVALID_OTP", "The code is incorrect or has expired");
     await consumeOtp({ subject: user.id, purpose: "reset", code: String(req.body?.code || "") });
     if (user.status === "suspended") throw await suspended(user);
-    // Every existing session stops working (token_version), and no device skips the second step any
-    // more. Resetting signs the member in on this device, so a deactivated account is reactivated, as
-    // with any other sign-in.
+    // Every existing session stops working (token_version), no device skips the second step any more,
+    // and passkeys are deleted. Resetting signs the member in on this device, so a deactivated account
+    // is reactivated, as with any other sign-in.
     await TrustedDevices.forgetAll(user.id);
     await Push.forgetAll(user.id);
+    const passkeysRemoved = await Passkeys.removeAll(user.id);
     const updated = await Users.updateUser(user.id, {
         password_hash: await Users.hashPassword(newPassword),
         token_version: Number(user.token_version || 0) + 1,
@@ -285,7 +289,7 @@ const resetPassword = async (req, res) => {
         status: user.status === "deactivated" ? "active" : user.status
     });
     await LoginAttempts.clearFailures(email, user.phone);
-    return finishSignIn(req, res, updated, { reactivated: user.status === "deactivated" });
+    return finishSignIn(req, res, updated, { reactivated: user.status === "deactivated", passkeysRemoved });
 };
 
 const changePassword = async (req, res) => {

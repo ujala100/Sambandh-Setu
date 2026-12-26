@@ -411,7 +411,13 @@ const deleteRole = async (req, res) => {
 const SETUP = {
     web_push: () => (require("../services/push").configured()
         ? { ready: true, note: "The VAPID keys are set on the server." }
-        : { ready: false, note: "The VAPID keys are not set on the server: nobody is offered push notifications, even with this on." })
+        : { ready: false, note: "The VAPID keys are not set on the server: nobody is offered push notifications, even with this on." }),
+    passkeys: () => {
+        const rp = require("../services/passkeys").relyingParty();
+        return rp
+            ? { ready: true, note: `Passkeys work on ${rp.origins.map((o) => new URL(o).host).join(" and ")}.` }
+            : { ready: false, note: "The site address (APP_URL) is not set on the server: nobody is offered passkeys, even with this on." };
+    }
 };
 
 const listFeatures = async (req, res) => {

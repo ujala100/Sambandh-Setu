@@ -227,6 +227,8 @@ const buildExport = async (userId) => {
         signInSecurity: { ...(await Mfa.status(uid)), trustedDevices: await TrustedDevices.list(uid) },
         // Devices with push notifications on: label and dates (the push addresses and keys are left out).
         pushDevices: await require("./push").exportFor(uid),
+        // Passkeys: name, provider and dates (the public keys and credential IDs are left out; the private keys never reach us).
+        passkeys: await require("./passkeys").exportFor(uid),
         movedAccount: await LegacyImport.exportFor(uid),
         matching: await Matching.exportFor(uid),
         pen: await penExport(uid)

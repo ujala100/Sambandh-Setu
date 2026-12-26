@@ -18,9 +18,9 @@
  * Error reports from the apps (services/clientErrors.js): deleted 30 days after the day they were
  * received.
  *
- * Sign-in records: devices trusted to skip the second step (services/trustedDevices.js) and email
- * confirmation links (services/otpService.js) are deleted once they expire, and a daily email count
- * once its 24-hour window has passed.
+ * Sign-in records: devices trusted to skip the second step (services/trustedDevices.js), email
+ * confirmation links (services/otpService.js) and passkey challenges (services/passkeys.js) are
+ * deleted once they expire, and a daily email count once its 24-hour window has passed.
  *
  * Push notification devices (services/push.js): deleted after 35 days without the app being used
  * signed in on them (a session ends after 30 days without use).
@@ -122,14 +122,15 @@ const sweepVerificationImages = async () => {
     return purged + orphans;
 };
 
-/** Deletes expired trusted devices and email links, and daily email counts whose window has passed. */
+/** Deletes expired trusted devices, email links and passkey challenges, and daily email counts whose window has passed. */
 const purgeSignInRecords = async () => {
     const db = getDb();
     const now = new Date().toISOString();
     const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
     return changes(await db.prepare("DELETE FROM trusted_devices WHERE expires_at <= ?").run(now))
         + changes(await db.prepare("DELETE FROM email_links WHERE expires_at <= ?").run(now))
-        + changes(await db.prepare("DELETE FROM email_send_counts WHERE window_started_at <= ?").run(dayAgo));
+        + changes(await db.prepare("DELETE FROM email_send_counts WHERE window_started_at <= ?").run(dayAgo))
+        + changes(await db.prepare("DELETE FROM webauthn_challenges WHERE expires_at <= ?").run(now));
 };
 
 const SWEEP_EVERY_MS = () => Math.max(60e3, Number(process.env.RETENTION_SWEEP_MS) || 6 * 36e5);

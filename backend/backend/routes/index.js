@@ -52,6 +52,9 @@ const pushTestLimiter = RateLimit.createRateLimiter({ windowMs: 10 * 60 * 1000, 
 // The service worker's resubscribe call has no session: per network address.
 const pushResubscribeLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_PUSH_RESUBSCRIBE_MAX", 20) });
 const push = require("../controllers/pushController");
+// Passkeys: signing in (signed out) and adding one (signed in), per IP; the challenge each makes is used once.
+const passkey = require("../controllers/passkeyController");
+const passkeyLimiter = RateLimit.createRateLimiter({ windowMs: 15 * 60 * 1000, limit: appealLimit("RATE_LIMIT_PASSKEY_MAX", 60) });
 
 // ----- Error reports from the apps (public) -----
 // No sign-in and never linked to a member (controllers/clientErrorsController.js); 30 reports per
@@ -79,6 +82,8 @@ router.post("/auth/login/verify", ...otp, a(auth.loginWithCode));
 router.post("/auth/forgot-password", ...otp, a(auth.forgotPassword));
 router.post("/auth/reset-password", ...otp, a(auth.resetPassword));
 router.post("/auth/login/mfa", ...otp, a(auth.loginMfa));
+router.post("/auth/passkey/options", passkeyLimiter, feature("passkeys"), a(passkey.signInOptions));
+router.post("/auth/passkey", passkeyLimiter, feature("passkeys"), a(passkey.signIn));
 // The 24-hour link in the email that confirms a new account (no session needed; it signs nobody in).
 router.post("/auth/verify-email/link", ...otp, a(auth.verifyEmailLink));
 // Signed payment provider events (no session; the signature is the authentication).
@@ -220,6 +225,12 @@ router.post("/me/security/totp/disable", ...otp, a(security.disableTotp));
 router.post("/me/security/recovery-codes", ...otp, a(security.newRecoveryCodes));
 router.delete("/me/security/trusted-devices", a(security.forgetAllDevices));
 router.delete("/me/security/trusted-devices/:id", a(security.forgetDevice));
+// Passkeys (controllers/passkeyController.js): the list, renaming and removing work with the switch off.
+router.get("/me/passkeys", a(passkey.list));
+router.post("/me/passkeys/options", passkeyLimiter, feature("passkeys"), a(passkey.addOptions));
+router.post("/me/passkeys", passkeyLimiter, feature("passkeys"), a(passkey.add));
+router.patch("/me/passkeys/:id", a(passkey.rename));
+router.delete("/me/passkeys/:id", a(passkey.remove));
 // Membership: open to every signed-in account (pricing, history and price reviews never need payment).
 router.get("/membership", a(membership.get));
 router.post("/membership/checkout", a(membership.checkout));

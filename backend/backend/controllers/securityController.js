@@ -91,4 +91,4 @@ const newRecoveryCodes = async (req, res) => {
     H.ok(res, { recoveryCodes: codes, ...(await Mfa.status(req.user.id)) });
 };
 
-module.exports = { get, setupTotp, confirmTotp, disableTotp, newRecoveryCodes, requireCode, forgetDevice, forgetAllDevices };
+module.exports = { get, setupTotp, confirmTotp, disableTotp, newRecoveryCodes, requireCode, requirePassword, forgetDevice, forgetAllDevices };
