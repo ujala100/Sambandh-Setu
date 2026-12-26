@@ -1,5 +1,7 @@
 const { getDb, generateId, nowIso } = require("../db");
 const Settings = require("../models/settings");
+// Loaded when first used: services/push.js loads modules that send notifications themselves.
+const Push = () => require("./push");
 
 const CATEGORY = {
     request_received: "requests",
@@ -32,19 +34,24 @@ const CATEGORY = {
 };
 
 /**
- * Creates an in-app notification if the recipient allows that category. Never throws.
+ * Creates an in-app notification if the recipient allows that category, and sends it as a push
+ * notification to their devices if they allow its push kind (services/push.js; after the response,
+ * never delaying it). The two choices are separate: Settings > Notifications. Never throws.
  * `essential`: a decision about the member's own account or content (a warning, a removal, an
- * appeal result). It is always delivered, whatever their notification settings.
+ * appeal result). It is always shown in the app, whatever their notification settings; as a push
+ * only when they allow pushes of its kind.
  */
 const notify = async (recipientId, { actorId = null, type, refId = null, payload = {}, essential = false }) => {
     try {
         const settings = await Settings.getSettings(recipientId);
         const category = CATEGORY[type];
-        if (!essential && settings.notifications.inApp === false) return;
-        if (!essential && category && settings.notifications[category] === false) return;
-        await getDb().prepare(`INSERT INTO notifications (id, recipient_id, actor_id, type, ref_id, payload, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`)
-            .run(generateId(), String(recipientId), actorId ? String(actorId) : null, type, refId, JSON.stringify(payload), nowIso());
+        const inApp = essential || (settings.notifications.inApp !== false && !(category && settings.notifications[category] === false));
+        if (inApp) {
+            await getDb().prepare(`INSERT INTO notifications (id, recipient_id, actor_id, type, ref_id, payload, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)`)
+                .run(generateId(), String(recipientId), actorId ? String(actorId) : null, type, refId, JSON.stringify(payload), nowIso());
+        }
+        Push().queue(String(recipientId), { type, actorId, refId, payload, settings });
     } catch (error) {
         console.error("Notification insert failed: type=%s code=%s", type, error.code || "none");
     }

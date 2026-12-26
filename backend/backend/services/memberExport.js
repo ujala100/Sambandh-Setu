@@ -225,6 +225,8 @@ const buildExport = async (userId) => {
         },
         // The device tokens themselves are never included (only their hashes are stored).
         signInSecurity: { ...(await Mfa.status(uid)), trustedDevices: await TrustedDevices.list(uid) },
+        // Devices with push notifications on: label and dates (the push addresses and keys are left out).
+        pushDevices: await require("./push").exportFor(uid),
         movedAccount: await LegacyImport.exportFor(uid),
         matching: await Matching.exportFor(uid),
         pen: await penExport(uid)

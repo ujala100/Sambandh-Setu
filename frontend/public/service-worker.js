@@ -13,8 +13,8 @@
  * request itself. /service-worker.js is an identical copy, for browsers that registered that name.
  *
  * Keep both files, and their no-store headers in vercel.json, until no browser has requested /sw.js
- * or /service-worker.js in the request logs for several weeks. The app registers no service worker
- * of its own; /setu-boot.js also removes any registration it finds.
+ * or /service-worker.js in the request logs for several weeks. The app's own worker is /push-sw.js
+ * (scope /push/), for push notifications only; /setu-boot.js removes any other registration it finds.
  */
 'use strict';
 

@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Auth, AuthConfig, Me, MeApi, MemberBlockCode, Settings, setMemberBlockHandler, setUnauthorizedHandler, tokenStore } from '../api';
+import * as WebPush from '../push/webPush';
 
 /** Why the server refused a dating feature (403); the navigator sends the member to fix it. */
 export type MemberBlock = { code: MemberBlockCode; message: string };
@@ -63,8 +64,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const mounted = useRef(true);
   const signingOut = useRef(false);
 
-  /** Signs this device out: forgets the token (wherever it was kept) and the member's data. */
+  /**
+   * Signs this device out: forgets the token (wherever it was kept) and the member's data. Push
+   * notifications stop on this device too (the server forgets it at logout, or already did when the
+   * session was ended elsewhere).
+   */
   const clear = useCallback(async (message: string | null = null) => {
+    WebPush.forgetHere().catch(() => {});
     await tokenStore.clear();
     if (mounted.current) {
       setUserState(null);
@@ -145,6 +151,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const hasUser = !!user;
+  // Push on this device: tells the server it is still in use, or drops a subscription that is not this member's.
+  useEffect(() => {
+    if (hasUser) WebPush.syncAtStart().catch(() => {});
+  }, [hasUser]);
   useEffect(() => {
     if (!hasUser) return undefined;
     renewIfDue();
@@ -161,7 +171,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async (everywhere = false) => {
     signingOut.current = true;
     try {
-      try { await Auth.logout(everywhere); } catch { /* token may already be invalid */ }
+      const pushEndpoint = await WebPush.currentEndpoint().catch(() => null);
+      try { await Auth.logout(everywhere, pushEndpoint); } catch { /* token may already be invalid */ }
       await clear();
     } finally {
       signingOut.current = false;

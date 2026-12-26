@@ -4,9 +4,9 @@
  * (or an allowed enum), so the client cannot store arbitrary data here.
  *
  * Every setting the app shows changes something. These keys are still accepted (older app versions
- * send them) but nothing reads them, so the app no longer shows them: notifications.push,
- * notifications.email and notifications.frequency (no push, email or digest notifications are
- * sent), chat.typingIndicator and chat.mediaSharing (chat has neither), guide.useChatContext and
+ * send them) but nothing reads them, so the app no longer shows them: notifications.push (push is
+ * turned on per device instead: services/push.js), notifications.email and notifications.frequency
+ * (no email or digest notifications are sent), chat.typingIndicator and chat.mediaSharing (chat has neither), guide.useChatContext and
  * guide.usePrivateReflections (Setu Guide never reads chats or Reflect answers), guide.accessJourney,
  * guide.sensitiveTopics, guide.tone, ai.personalization, ai.improveService, app.language and
  * app.appearance. discovery.distanceVisibility "50", "100" and "200" behave as "anywhere" (only the
@@ -51,7 +51,19 @@ const DEFAULTS = Object.freeze({
         guide: true,
         family: true,
         safety: true,
-        pen: true
+        pen: true,
+        // Push notifications (services/push.js): which kinds are sent to the member's devices, and
+        // whether they name the other person (off: "You have a new message.").
+        pushKinds: {
+            messages: true,
+            requests: true,
+            journey: true,
+            family: true,
+            safety: true,
+            membership: true,
+            pen: true
+        },
+        pushPreview: true
     },
     chat: {
         allowMessagesFrom: "connections",

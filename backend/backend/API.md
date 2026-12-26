@@ -122,6 +122,23 @@ Sending, accepting, declining, and withdrawing a request generate a notification
 | GET | `/notifications` | List notifications owned by the authenticated user. |
 | POST | `/notifications/:id/read` | Mark an owned notification as read. |
 
+### Push notifications (services/push.js, controllers/pushController.js)
+
+Per device and opt-in: the browser asks its own permission only when the member turns push on in Settings > Notifications. Free for everyone, never behind the membership, and open during maintenance. Needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` and the `web_push` switch (team console > Live features, off by default).
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/push/state` | `{ endpoint? }` → `{ available, publicKey, devices: [{ id, label, createdAt, lastSeenAt, current }], current }`. With this device's endpoint, the device counts as used now. Never returns push addresses or keys. |
+| POST | `/push/subscriptions` | `{ subscription }` (PushSubscription.toJSON()) turns push on for this device: 201 with the state. Only push services' own addresses are accepted (FCM, Mozilla, Apple, Windows; https, default port): 400 otherwise, and 400 when the keys are incomplete. 403 PUSH_UNAVAILABLE without keys or with the switch off. One browser, one subscription: an endpoint used by another member moves to this one. At most 10 devices per member (the least recently used goes). |
+| DELETE | `/push/subscriptions` | `{ endpoint }` turns push off for this device. |
+| DELETE | `/push/devices/:id` | Turns push off for one of the member's devices (404 for anyone else's). |
+| POST | `/push/test` | `{ endpoint }` sends a test notification to this device (shown even while Sambandh is open): 404 when the device is not this member's, 502 PUSH_FAILED when the push service refuses it. At most 5 in 10 minutes. |
+| POST | `/push/resubscribe` | No session (the service worker's `pushsubscriptionchange`): `{ oldEndpoint, oldAuth, subscription }` replaces a subscription when `oldAuth` matches the stored secret of `oldEndpoint`. The same answer whether or not one matched. 20 per hour per address. |
+
+What is sent: every notification the bell gets (and some it does not: the push choices are separate from the in-app ones) goes to each device when its kind is on in `notifications.pushKinds` (`messages`, `requests`, `journey`, `family`, `safety`, `membership`, `pen`), encrypted to the device (RFC 8291, `aes128gcm`, VAPID), with `TTL` 24 hours, `Urgency` high for messages and requests, and a `Topic` per chat so a newer message replaces an undelivered one. The payload is `{ title, body, url, tag, kind, at, alwaysShow }`: the words of the bell (services/notificationText.js), shorter for decisions about the member's own account, never the text of a chat message, never the account behind a Pen name; with `notifications.pushPreview` false only the kind of update ("You have a new message."). Nothing is sent from a person blocked either way, to a suspended or deleted account, or while the switch is off. Sending runs after the response (Vercel `waitUntil`) and gives up on a push service after 8 seconds.
+
+A device stops getting pushes: when turned off; on `POST /auth/logout` with its `pushEndpoint`; for every device on logging out everywhere or a password reset; for every device but the one sent as `pushEndpoint` on a password change; when the push service answers 400, 401, 403, 404 or 410; after 5 failures in a row (429, 5xx, unreachable); after 35 days without `/push/state` from it (the app calls it at start-up while signed in); with the account. "Download my data" lists the devices (label and dates) as `pushDevices`.
+
 ## Local setup
 
 Configure `MONGODB_URI` and a private `JWT_SECRET` of at least 32 characters in `backend/.env`. Do not commit `.env`. The seed command is repeatable and upserts the nine fictional users and their profiles:

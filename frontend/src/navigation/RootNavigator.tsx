@@ -17,6 +17,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { markBooted } from '../diagnostics/bundle';
 import { reportClientError } from '../diagnostics/report';
 import { UpdateBanner } from '../diagnostics/UpdateBanner';
+import { PushBridge } from '../push/PushBridge';
 import Admin from '../screens/admin/Admin';
 
 import Landing from '../screens/public/Landing';
@@ -592,6 +593,7 @@ export default function RootNavigator() {
     >
       <LiveBanner />
       <UpdateBanner />
+      <PushBridge signedIn={signedIn} />
       {signedIn && wide ? <WebShell>{stack}</WebShell> : stack}
     </NavigationContainer>
   );

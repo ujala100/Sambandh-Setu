@@ -270,8 +270,10 @@ export const Auth = {
   /** A new token for the session in use (the app asks once it is a day old, so active members stay signed in). */
   renewSession: () => api.post<Session>('/auth/refresh'),
   resendEmailCode: () => api.post('/auth/verify-email/resend'),
-  changePassword: (currentPassword: string, newPassword: string) => api.post<Session>('/auth/change-password', { currentPassword, newPassword }),
-  logout: (everywhere = false) => api.post('/auth/logout', { everywhere }),
+  /** `pushEndpoint`: this device keeps its push notifications; every other device stops getting them. */
+  changePassword: (currentPassword: string, newPassword: string, pushEndpoint?: string | null) => api.post<Session>('/auth/change-password', { currentPassword, newPassword, ...(pushEndpoint ? { pushEndpoint } : {}) }),
+  /** `pushEndpoint`: this device stops getting push notifications (logging out everywhere stops all). */
+  logout: (everywhere = false, pushEndpoint?: string | null) => api.post('/auth/logout', { everywhere, ...(pushEndpoint ? { pushEndpoint } : {}) }),
 };
 
 export const MeApi = {
@@ -430,6 +432,21 @@ export const Notifications = {
   readAll: () => api.post('/notifications/read-all'),
 };
 
+/** A device with push notifications on (backend/backend/services/push.js). Never its push address. */
+export type PushDevice = { id: string; label: string; createdAt: string; lastSeenAt: string; current: boolean };
+export type PushState = { available: boolean; publicKey: string | null; devices: PushDevice[]; current: PushDevice | null };
+/** What PushSubscription.toJSON() gives. */
+export type PushSubscriptionJson = { endpoint?: string; expirationTime?: number | null; keys?: Record<string, string> };
+
+export const Push = {
+  /** `endpoint`: this device's subscription, if it has one; it then counts as used now. */
+  state: (endpoint?: string | null) => api.post<PushState>('/push/state', endpoint ? { endpoint } : {}),
+  subscribe: (subscription: PushSubscriptionJson) => api.post<PushState>('/push/subscriptions', { subscription }),
+  unsubscribe: (endpoint: string) => api.del<PushState>('/push/subscriptions', { endpoint }),
+  removeDevice: (id: string, endpoint?: string | null) => api.del<PushState>(`/push/devices/${encodeURIComponent(id)}`, endpoint ? { endpoint } : {}),
+  test: (endpoint: string) => api.post<{ sent: boolean }>('/push/test', { endpoint }),
+};
+
 export const Safety = {
   /** People you blocked. Someone blocked from Pen is listed by pen name with an opaque `ref`, never by account. */
   blocks: () => api.get<{ items: BlockedItem[] }>('/blocks'),
@@ -490,7 +507,7 @@ export const Guide = {
 
 // ---------- Live features & realtime ----------
 
-export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities';
+export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push';
 export type FeatureState = {
   features: Record<FeatureKey, boolean>;
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null;

@@ -22,6 +22,9 @@
  * confirmation links (services/otpService.js) are deleted once they expire, and a daily email count
  * once its 24-hour window has passed.
  *
+ * Push notification devices (services/push.js): deleted after 35 days without the app being used
+ * signed in on them (a session ends after 30 days without use).
+ *
  * Sweeps: server.js runs sweep() every RETENTION_SWEEP_MS (default 6 hours). Serverless deployments
  * have no timers, so sweepWhenDue (mounted for signed-in API calls) starts a sweep in the
  * background at most once per interval per instance. Every step is idempotent.
@@ -145,6 +148,8 @@ const sweep = () => {
         // Free this week (services/matching.js): rows past their end are already hidden; this deletes them.
         out.availability = 0;
         try { out.availability = await require("./matching").purgeExpiredAvailability(); } catch (error) { console.error("Retention sweep failed: part=availability code=%s", error.code || "none"); }
+        out.push = 0;
+        try { out.push = await require("./push").purgeStale(); } catch (error) { console.error("Retention sweep failed: part=push code=%s", error.code || "none"); }
         lastSweepAt = Date.now();
         return out;
     })().finally(() => { running = null; });

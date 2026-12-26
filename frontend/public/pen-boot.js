@@ -7,8 +7,9 @@
  * First, for every visitor: retire old service workers (same as part 1 of setu-boot.js; keep the two
  * in step). The site that used to live at this address registered /sw.js, which answered from its
  * cache whenever the network failed and showed the old site's pages. Returning visitors may reach a
- * Pen page first. Every registration and every Cache Storage cache is removed; a page that was
- * itself served through a worker is reloaded once per tab session (never without sessionStorage).
+ * Pen page first. Every registration and every Cache Storage cache is removed, except Sambandh's own
+ * push worker (scope /push/); a page that was itself served through a worker is reloaded once per tab
+ * session (never without sessionStorage).
  */
 (function () {
   try {
@@ -23,7 +24,11 @@
     if (unregistering) {
       jobs.push(sw.getRegistrations().then(function (list) {
         var all = [];
-        for (var i = 0; i < list.length; i++) all.push(list[i].unregister().catch(ignore));
+        for (var i = 0; i < list.length; i++) {
+          var ours = false;
+          try { ours = list[i].scope === window.location.origin + '/push/'; } catch (e) { ours = false; }
+          if (!ours) all.push(list[i].unregister().catch(ignore));
+        }
         return Promise.all(all);
       }).catch(ignore));
     }

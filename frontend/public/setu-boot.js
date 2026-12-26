@@ -4,9 +4,11 @@
  * 1. Retires old service workers. The site that used to live at this address registered /sw.js,
  *    which answered from its own cache whenever the network failed and so showed the old site's
  *    pages, where nothing works. Every registration is removed and every Cache Storage cache is
- *    deleted. If this page was itself served through a worker, it is reloaded once (at most once
- *    per tab session, and never without sessionStorage) so that it comes fresh from the network.
- *    pen-boot.js does the same for the server-rendered Pen pages; keep the two in step.
+ *    deleted, except Sambandh's own push worker (/push-sw.js, scope /push/: it shows push
+ *    notifications, has no fetch handler and controls no page). If this page was itself served
+ *    through a worker, it is reloaded once (at most once per tab session, and never without
+ *    sessionStorage) so that it comes fresh from the network. pen-boot.js does the same for the
+ *    server-rendered Pen pages; keep the two in step.
  * 2. Start-up watchdog. index.html shows a plain start page (#setu-shell, with real links) inside
  *    #root until the app replaces it. If the app has not started after 12 seconds, or one of its
  *    files fails to load, a short note with a Reload link appears on that start page. The note is
@@ -24,7 +26,8 @@
  *    same refresh first.
  *
  * Plain ES5, and every part is wrapped in try/catch: this file must never break the page.
- * The app registers no service worker. If one is ever added, change part 1 first.
+ * The only service worker the app registers is the push worker kept in part 1. If another is ever
+ * added, change part 1 first.
  */
 (function () {
   'use strict';
@@ -78,7 +81,15 @@
     return true;
   }
 
-  // 1. Old service workers and their caches.
+  // 1. Old service workers and their caches. The push worker (scope /push/) is Sambandh's own: kept.
+  function isPushWorker(registration) {
+    try {
+      return registration.scope === w.location.origin + '/push/';
+    } catch (e) {
+      return false;
+    }
+  }
+
   function retireServiceWorkers() {
     var sw = null;
     var store = null;
@@ -90,7 +101,9 @@
     if (unregistering) {
       jobs.push(sw.getRegistrations().then(function (list) {
         var all = [];
-        for (var i = 0; i < list.length; i++) all.push(list[i].unregister().catch(ignore));
+        for (var i = 0; i < list.length; i++) {
+          if (!isPushWorker(list[i])) all.push(list[i].unregister().catch(ignore));
+        }
         return Promise.all(all);
       }).catch(ignore));
     }

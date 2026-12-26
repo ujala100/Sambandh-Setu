@@ -45,6 +45,13 @@ const appealLimiters = [
 // Settings > Matching and Free this week (controllers/matchingController.js): changes per member per hour.
 const matchingLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_MATCHING_MAX", 30), keyGenerator: RateLimit.memberKeyGenerator });
 const availabilityLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_AVAILABILITY_MAX", 20), keyGenerator: RateLimit.memberKeyGenerator });
+// Push notifications (controllers/pushController.js): the app checks its device's state at start-up and
+// on Settings > Notifications; a test notification at most 5 times in 10 minutes.
+const pushLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_PUSH_MAX", 120), keyGenerator: RateLimit.memberKeyGenerator });
+const pushTestLimiter = RateLimit.createRateLimiter({ windowMs: 10 * 60 * 1000, limit: appealLimit("RATE_LIMIT_PUSH_TEST_MAX", 5), keyGenerator: RateLimit.memberKeyGenerator });
+// The service worker's resubscribe call has no session: per network address.
+const pushResubscribeLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_PUSH_RESUBSCRIBE_MAX", 20) });
+const push = require("../controllers/pushController");
 
 // ----- Error reports from the apps (public) -----
 // No sign-in and never linked to a member (controllers/clientErrorsController.js); 30 reports per
@@ -77,6 +84,8 @@ router.post("/auth/verify-email/link", ...otp, a(auth.verifyEmailLink));
 // Signed payment provider events (no session; the signature is the authentication).
 router.post("/payments/webhook/:provider", a(membership.webhook));
 router.post("/appeals/account", ...appealLimiters, a(safety.submitAccountAppeal));
+// The browser replaced a push subscription (push-sw.js pushsubscriptionchange): proven by the old one's secret.
+router.post("/push/resubscribe", pushResubscribeLimiter, a(push.resubscribe));
 router.get("/photos/:id", a(servePhoto));
 router.get("/family/invitations/:token", feature("family_access"), a(family.invitation));
 router.post("/family/invitations/:token/accept", feature("family_access"), a(family.accept));
@@ -189,6 +198,14 @@ router.post("/admin/claim", ...otp, a(admin.claim));
 
 router.get("/realtime/poll", a(realtime.poll));
 router.get("/realtime/stream", feature("realtime_stream"), a(realtime.stream));
+
+// Push notifications, per device (services/push.js). Free, never behind the membership, and open
+// during maintenance, so a member can always turn them off.
+router.post("/push/state", pushLimiter, a(push.state));
+router.post("/push/subscriptions", pushLimiter, a(push.subscribe));
+router.delete("/push/subscriptions", pushLimiter, a(push.unsubscribe));
+router.delete("/push/devices/:id", pushLimiter, a(push.removeDevice));
+router.post("/push/test", pushTestLimiter, a(push.test));
 
 router.get("/me", a(me.getMe));
 router.patch("/me/account", a(me.updateAccount));

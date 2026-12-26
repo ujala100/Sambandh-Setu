@@ -9,6 +9,7 @@ import { CITIES, GENDERS, HEIGHT_OPTIONS, MARITAL } from '../../content/forms';
 import { formatDate, maskPhone } from '../../utils/format';
 import { useLayout } from '../../hooks/useLayout';
 import { ProfileSection } from '../../components/ProfileSection';
+import * as WebPush from '../../push/webPush';
 
 export function Account({ navigation }: any) {
   const { user } = useAuth();
@@ -351,7 +352,7 @@ export function ChangePassword({ navigation }: any) {
     if (!RULES.every((r) => r.test(next))) return setError('Use at least 8 characters with a letter, a number and a special character.');
     if (next !== again) return setError('Passwords do not match');
     setBusy(true);
-    try { const r = await Auth.changePassword(cur, next); await startSession(r.token, r.user); navigation.navigate('Result', { kind: 'passwordUpdated' }); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+    try { const r = await Auth.changePassword(cur, next, await WebPush.currentEndpoint().catch(() => null)); await startSession(r.token, r.user); navigation.navigate('Result', { kind: 'passwordUpdated' }); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   return (
     <SettingsPage active="security" title="Change password" subtitle="Choose a strong password you don't use elsewhere." footer={<Button title="Update password" onPress={save} loading={busy} />}>

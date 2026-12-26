@@ -9,7 +9,8 @@ const { userFromToken, bearer } = require("./requireAuth");
 const ApiError = require("../utils/ApiError");
 
 // The hiring console and careers sign-in stay open like the team console: hiring staff are not affected.
-const OPEN_PREFIXES = ["/auth/", "/admin/", "/realtime/", "/features", "/hiring/", "/careers/auth/"];
+// Push settings stay open too: a member can always turn notifications off on a device.
+const OPEN_PREFIXES = ["/auth/", "/admin/", "/realtime/", "/features", "/hiring/", "/careers/auth/", "/push/"];
 
 const maintenanceGuard = async (req, res, next) => {
     try {

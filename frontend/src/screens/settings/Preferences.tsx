@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
-import { errorMessage } from '../../api';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { errorMessage, Push as PushApi, PushState } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLive } from '../../context/LiveContext';
-import { space } from '../../theme';
-import { Button, Card, Group, InfoNote, ListRow, SelectField, ToggleRow, useToast } from '../../ui';
+import { useLoad } from '../../hooks/useAsync';
+import { colors, fonts, space } from '../../theme';
+import { Button, Card, Group, InfoNote, ListRow, SelectField, TextLink, ToggleRow, useToast } from '../../ui';
+import { formatDate } from '../../utils/format';
+import * as WebPush from '../../push/webPush';
 import { SettingsPage } from './SettingsHome';
 
 function useSet() {
@@ -13,22 +16,152 @@ function useSet() {
   return (patch: any) => updateSettings(patch).catch((e) => toast.show(errorMessage(e), 'error'));
 }
 
+/** Kinds of push notification a member can choose (backend: services/notificationText.js PUSH_KINDS). */
+const PUSH_KINDS: { key: string; title: string; description: string; pen?: boolean }[] = [
+  { key: 'messages', title: 'Messages', description: 'Who wrote to you. Never what they wrote.' },
+  { key: 'requests', title: 'Interest and friend requests', description: 'When someone is interested in you or would like to be friends, and when they accept your request' },
+  { key: 'journey', title: 'Journey updates', description: 'Stages, shared reflections and invitations to start the Setu journey' },
+  { key: 'family', title: 'Family access', description: 'When a family member responds to your invitation' },
+  { key: 'safety', title: 'Safety & verification', description: 'Verification results, report outcomes, support replies and decisions about your account' },
+  { key: 'membership', title: 'Membership', description: 'When your free month or your membership is about to end' },
+  { key: 'pen', title: 'Pen', description: 'Follows, responses, Pen connection requests and co-author invitations', pen: true },
+];
+
+const UNSUPPORTED: Record<WebPush.Unsupported, string> = {
+  native: 'Push notifications are available in Sambandh on the web.',
+  insecure: 'Push notifications need a secure connection.',
+  unsupported: 'This browser cannot show push notifications. Chrome, Edge, Firefox and Safari can.',
+  ios_home_screen: 'On iPhone and iPad, add Sambandh to your Home Screen first: tap Share, then Add to Home Screen. Open Sambandh from the Home Screen and turn this on there.',
+  ios_version: 'Push notifications need iOS 16.4 or later on this iPhone or iPad.',
+};
+
+/** Push notifications: this device, the kinds to send, names on or off, and the devices that get them. */
+function PushSettings({ state, setState, here, setHere, reload }: {
+  state: PushState; setState: (s: PushState) => void; here: string | null; setHere: (e: string | null) => void; reload: () => void;
+}) {
+  const { settings } = useAuth();
+  const set = useSet();
+  const toast = useToast();
+  const penOn = useLive().on('pen');
+  const sup = WebPush.support();
+  const [perm, setPerm] = useState(WebPush.permission());
+  const [busy, setBusy] = useState<string | null>(null);
+  // The worker is registered before the tap, so that turning push on can ask the browser at once.
+  useEffect(() => { if (sup.ok) WebPush.prepare().catch(() => {}); }, [sup.ok]);
+  if (!settings) return null;
+  const n = settings.notifications;
+  const on = !!state.current && !!here;
+  const blocked = perm === 'denied' && !on;
+
+  const toggle = (v: boolean) => {
+    if (busy || !state.publicKey) return;
+    setBusy('device');
+    // Straight from the tap: Safari only asks for permission from the tap itself.
+    const job = v
+      ? WebPush.enable(state.publicKey).then(async (st) => {
+        setState(st);
+        setHere(await WebPush.currentEndpoint());
+        toast.show('Push notifications are on for this device');
+      })
+      : WebPush.disable().then((st) => {
+        setHere(null);
+        if (st) setState(st); else reload();
+        toast.show('Push notifications are off for this device');
+      });
+    job.catch((e) => toast.show(errorMessage(e), 'error')).finally(() => { setBusy(null); setPerm(WebPush.permission()); });
+  };
+
+  const sendTest = async () => {
+    if (!here) return;
+    setBusy('test');
+    try {
+      await PushApi.test(here);
+      toast.show('Sent. It should appear in a few seconds.');
+    } catch (e) {
+      toast.show(errorMessage(e), 'error');
+      reload();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = async (id: string, current: boolean) => {
+    setBusy(id);
+    try {
+      setState(await PushApi.removeDevice(id, here));
+      if (current) { await WebPush.forgetHere(); setHere(null); }
+      toast.show('That device will not get push notifications any more');
+    } catch (e) {
+      toast.show(errorMessage(e), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const description = !sup.ok ? UNSUPPORTED[sup.reason]
+    : blocked ? 'Notifications are blocked for Sambandh in this browser. Allow them in the browser\'s site settings, then turn this on.'
+      : on ? 'Sambandh can notify you here, also when it is closed.'
+        : 'Get notifications here, also when Sambandh is closed. Your browser asks you first.';
+
+  return (
+    <>
+      <Group label="Push notifications">
+        <View style={{ paddingHorizontal: 16 }}>
+          <ToggleRow icon="phone-portrait-outline" tint="blue" title="On this device" description={description} value={on} disabled={!sup.ok || blocked || !!busy} onChange={toggle} last={!on} />
+          {on ? <TextLink title={busy === 'test' ? 'Sending…' : 'Send a test notification'} size={13} style={{ marginBottom: space.sm }} onPress={busy ? undefined : sendTest} /> : null}
+        </View>
+      </Group>
+      {state.devices.length ? (
+        <>
+          <Group label="Send push notifications about">
+            <View style={{ paddingHorizontal: 16 }}>
+              {PUSH_KINDS.filter((k) => !k.pen || penOn).map((k) => (
+                <ToggleRow key={k.key} title={k.title} description={k.description} value={n.pushKinds?.[k.key] !== false} onChange={(v) => set({ notifications: { pushKinds: { [k.key]: v } } })} />
+              ))}
+              <ToggleRow title="Show names and details" description={'Off: a notification only says what kind of update it is, such as "You have a new message."'} value={n.pushPreview !== false} onChange={(v) => set({ notifications: { pushPreview: v } })} last />
+            </View>
+          </Group>
+          <Group label="Devices with push notifications">
+            <Card>
+              {state.devices.map((d, i) => (
+                <View key={d.id} style={[styles.device, i === 0 && { borderTopWidth: 0, paddingTop: 0 }]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.deviceName}>{d.label}</Text>
+                    <Text style={styles.deviceMeta}>{`Turned on ${formatDate(d.createdAt)}${d.current ? '. This device' : ''}`}</Text>
+                  </View>
+                  <Button title="Remove" variant="secondary" size="sm" onPress={() => remove(d.id, d.current)} loading={busy === d.id} accessibilityLabel={`Remove ${d.label}`} />
+                </View>
+              ))}
+            </Card>
+          </Group>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 export function NotificationSettings({ navigation }: any) {
   const { settings } = useAuth();
   const set = useSet();
   const penOn = useLive().on('pen');
+  // Push settings stay hidden when this cannot be loaded.
+  const push = useLoad(async () => {
+    const endpoint = await WebPush.currentEndpoint().catch(() => null);
+    const state = await PushApi.state(endpoint);
+    return { state, here: state.current ? endpoint : null };
+  });
+  const setPushState = (state: PushState) => push.setData((d) => ({ here: d?.here ?? null, state }));
+  const setHere = (here: string | null) => push.setData((d) => (d ? { ...d, here } : d));
   if (!settings) return null;
   const n = settings.notifications;
+  const pushOn = !!push.data?.state.available;
   return (
-    <SettingsPage active="notifications" title="Notifications" subtitle="Choose what we notify you about.">
-      {/* Push, email and digest settings are not shown: Sambandh does not send push, email or digest notifications yet. */}
-      <Group label="Channels">
+    <SettingsPage active="notifications" title="Notifications" subtitle="Choose what we notify you about, and where.">
+      {/* Email and digest settings are not shown: Sambandh does not send email or digest notifications about activity. */}
+      {pushOn && push.data ? <PushSettings state={push.data.state} setState={setPushState} here={push.data.here} setHere={setHere} reload={push.reload} /> : null}
+      <Group label="In the app">
         <View style={{ paddingHorizontal: 16 }}>
-          <ToggleRow icon="notifications-outline" tint="amber" title="In-app notifications" description="Shown in the bell on Home, as they happen." value={n.inApp} onChange={(v) => set({ notifications: { inApp: v } })} last />
-        </View>
-      </Group>
-      <Group label="What to notify me about">
-        <View style={{ paddingHorizontal: 16 }}>
+          <ToggleRow icon="notifications-outline" tint="amber" title="In-app notifications" description="Shown in the bell on Home, as they happen." value={n.inApp} onChange={(v) => set({ notifications: { inApp: v } })} />
           <ToggleRow title="Interest requests" description="When someone is interested in you or accepts your interest" value={n.requests} onChange={(v) => set({ notifications: { requests: v } })} />
           <ToggleRow title="Messages" description="New chat messages" value={n.messages} onChange={(v) => set({ notifications: { messages: v } })} />
           <ToggleRow title="Journey updates" description="Stage completions and shared reflections" value={n.journey} onChange={(v) => set({ notifications: { journey: v } })} />
@@ -37,10 +170,18 @@ export function NotificationSettings({ navigation }: any) {
           {penOn ? <ToggleRow title="Pen" description="Follows, responses, Pen connection requests, co-author invitations and a count of appreciations" value={n.pen !== false} onChange={(v) => set({ notifications: { pen: v } })} last /> : null}
         </View>
       </Group>
-      <InfoNote text="Notifications appear in the app only. We do not send push notifications, emails or digests about activity. Decisions about your own account, such as a warning, are always shown." />
+      <InfoNote text={pushOn
+        ? 'Push notifications never include what someone wrote to you, and you choose them for each device. We do not send emails or digests about activity. Decisions about your own account, such as a warning, always appear in the app.'
+        : 'Notifications appear in the app. We do not send emails or digests about activity. Decisions about your own account, such as a warning, are always shown.'} />
     </SettingsPage>
   );
 }
+
+const styles = StyleSheet.create({
+  device: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: space.md },
+  deviceName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
+  deviceMeta: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.muted, marginTop: 2 },
+});
 
 const ALLOW: Record<string, string> = { everyone: 'Everyone', connections: 'My preferences', verified: 'Verified members', custom: 'Custom' };
 

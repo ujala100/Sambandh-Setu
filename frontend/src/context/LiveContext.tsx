@@ -25,6 +25,8 @@ const ALL_ON = {
   photo_uploads: true, pen: true, realtime_stream: true, maintenance: false, announcement: false,
   // Matching. Casual stays off until the server says otherwise.
   friends_mode: true, casual_mode: false, activities: true,
+  // Push notifications: the server's answer to /push/state decides; this only gates the privacy section.
+  web_push: false,
 } as Record<FeatureKey, boolean>;
 
 const isFeatureKey = (key: string): key is FeatureKey => Object.prototype.hasOwnProperty.call(ALL_ON, key);

@@ -13,7 +13,10 @@
  * Owner requests of 25 Dec 2026 (docs/master/DIRECTIVE_2026-12-25_SIGNIN_AND_NOTIFICATIONS.md):
  *  - after the second step a member may trust the device for 24 hours (services/trustedDevices.js);
  *    a device presents its tokens as `deviceTokens` with the password or code step;
- *  - the email confirming a new account carries a link that works for 24 hours (POST /auth/verify-email/link).
+ *  - the email confirming a new account carries a link that works for 24 hours (POST /auth/verify-email/link);
+ *  - push notifications stop on a device that logs out (it sends `pushEndpoint`), on every device when
+ *    the member logs out everywhere or resets the password, and on every other device when the
+ *    password is changed (services/push.js).
  */
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
@@ -27,6 +30,7 @@ const { issueOtp, consumeOtp, consumeLink, dropLink } = require("../services/otp
 const { isEmailConfigured } = require("../services/mailer");
 const Mfa = require("../services/mfa");
 const TrustedDevices = require("../services/trustedDevices");
+const Push = require("../services/push");
 const LegacyImport = require("../services/legacyImport");
 const { createToken, bearer, userFromToken } = require("../middleware/requireAuth");
 const { meView } = require("../services/views");
@@ -273,6 +277,7 @@ const resetPassword = async (req, res) => {
     // more. Resetting signs the member in on this device, so a deactivated account is reactivated, as
     // with any other sign-in.
     await TrustedDevices.forgetAll(user.id);
+    await Push.forgetAll(user.id);
     const updated = await Users.updateUser(user.id, {
         password_hash: await Users.hashPassword(newPassword),
         token_version: Number(user.token_version || 0) + 1,
@@ -293,6 +298,7 @@ const changePassword = async (req, res) => {
         token_version: Number(req.user.token_version || 0) + 1
     });
     await TrustedDevices.forgetAll(req.user.id);
+    await Push.forgetAll(req.user.id, { exceptEndpoint: typeof req.body?.pushEndpoint === "string" ? req.body.pushEndpoint : null });
     // Other devices are signed out and asked for the second step again; this device gets a fresh token.
     // Without a current password to check (an account that never had one) it keeps the sign-in time.
     H.ok(res, await session(updated, req.user.password_hash ? {} : { signedInAt: signedInAtOf(req) }));
@@ -302,6 +308,9 @@ const logout = async (req, res) => {
     if (req.body?.everywhere === true) {
         await Users.updateUser(req.user.id, { token_version: Number(req.user.token_version || 0) + 1 });
         await TrustedDevices.forgetAll(req.user.id);
+        await Push.forgetAll(req.user.id);
+    } else if (typeof req.body?.pushEndpoint === "string" && req.body.pushEndpoint) {
+        await Push.unsubscribe(req.user.id, { endpoint: req.body.pushEndpoint });
     }
     H.ok(res, { loggedOut: true });
 };
