@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ConnectionItem, Connections as ConnApi, DiscoverQuery, MEMBERSHIP_REQUIRED, MatchingMode, People, Person, RequestItem, Requests, errorMessage } from '../../api';
+import { ConnectionItem, Connections as ConnApi, DiscoverQuery, MEMBERSHIP_REQUIRED, MatchingApi, MatchingMode, People, Person, RequestItem, Requests, errorMessage } from '../../api';
+import { MeetChooser } from '../../components/MeetChooser';
 import { MembershipNeeded } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
@@ -14,7 +15,7 @@ import { openConnection, usePersonActions } from './PersonProfile';
 import { useAuth } from '../../context/AuthContext';
 import { useFeature, useLive, useLiveRefresh } from '../../context/LiveContext';
 import { INTENTS, OFFERED_INTENTS } from '../../content/forms';
-import { ACTIVITIES, ACTIVITY_GROUPS, MATCHING_TEXT, MAX_ACTIVITIES, OPEN_TO_CASUAL_TYPES, activityRefsSentence } from '../../content/matching';
+import { ACTIVITIES, ACTIVITY_GROUPS, MATCHING_TEXT, MAX_ACTIVITIES, MEET_TEXT, OPEN_TO_CASUAL_TYPES, activityRefsSentence, meetChoiceOf } from '../../content/matching';
 import { FeaturePaused } from '../../components/Live';
 import { formatDate, nameAge, timeAgo } from '../../utils/format';
 
@@ -84,7 +85,7 @@ const DATE_ONLY_FILTERS = { education: '', profession: '', lookingFor: '' };
 function DiscoverList({ header, navigation, q: initialQ, modes }: { header: React.ReactNode; navigation: any; q?: string; modes: DiscoverModes }) {
   const { wide } = useLayout();
   const toast = useToast();
-  const { user } = useAuth();
+  const { user, refresh: refreshUser } = useAuth();
   const { mode, both } = modes;
   const friends = mode === 'friends';
   // Members looking for Casual see only the Casual pool.
@@ -246,7 +247,7 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
     ? { title: 'No profiles match your search', text: 'Try a different search or fewer filters.', action: 'Clear search & filters', onAction: () => { setQ(''); setQuery({ page: 1, sort: query.sort, mode: query.mode }); } }
     : friends
       ? { title: 'No one to suggest yet', text: 'Friends is new, so check again soon, or widen the ages in Settings > Matching.', action: 'Open Matching settings', onAction: () => navigation.navigate('MatchingSettings') }
-      : { title: casualOnly ? 'No one in Casual fits your preferences yet' : 'No new profiles right now', text: 'New members join every day. Check back soon, widen your partner preferences, or look again at profiles you skipped (Saved, then Not interested).', action: 'Edit preferences', onAction: () => navigation.navigate('PreferencesReview') };
+      : { title: casualOnly ? 'No one in Casual fits your preferences yet' : 'No new profiles right now', text: 'Check back soon, widen who you would like to meet or your partner preferences, or look again at profiles you skipped (Saved, then Not interested).', action: 'Open Matching settings', onAction: () => navigation.navigate('MatchingSettings') };
 
   const notice = skipped ? (
     <View style={{ marginBottom: space.lg }}>
@@ -254,7 +255,21 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
     </View>
   ) : null;
 
-  const list = (loading && !data) || (stale && !error) ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && (!data || stale) ? (
+  // Date asks first who the member would like to meet (members from before this choice existed).
+  const meetFirst = !friends && !stale && data?.needs === 'date_genders';
+  const saveMeet = async (genders: string[]) => {
+    await MatchingApi.update({ date: { genders } });
+    refreshUser().catch(() => {});
+    toast.show('Saved');
+    reload();
+  };
+
+  const list = meetFirst ? (
+    <Card>
+      <Txt variant="section" accessibilityRole="header">{MEET_TEXT.question}</Txt>
+      <MeetChooser intro={MEET_TEXT.discover} initial={meetChoiceOf(user?.profile)} saveLabel="Show people" onSave={saveMeet} />
+    </Card>
+  ) : (loading && !data) || (stale && !error) ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && (!data || stale) ? (
     errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Discovering people needs a membership" navigation={navigation} /> : <ErrorState message={error} onRetry={reload} />
   ) : !data?.items.length ? (
     // While Casual is paused the notice above says why the list is empty.

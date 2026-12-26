@@ -82,6 +82,11 @@ const member = async (call, overrides = {}) => {
     await call("PATCH", "/me/profile", { token, body: { interests: ["Travel", "Books", "Music"], values: ["Honesty", "Respect"], profession: "Engineer", education: "B.Tech", bio: "I value meaningful conversations and kindness." } });
     if (overrides.settings) await call("PATCH", "/me/settings", { token, body: overrides.settings });
     await call("POST", "/me/onboarding/complete", { token });
+    // Who they would like to meet in Date: Everyone unless the test says otherwise (null: not chosen yet).
+    if (overrides.meet !== null) {
+        const r = await call("PUT", "/me/matching", { token, body: { date: { genders: overrides.meet || ["Everyone"] } } });
+        if (r.status !== 200) throw new Error(`date choice failed: ${JSON.stringify(r.body)}`);
+    }
     return { token, id: signup.data.user.id, email };
 };
 

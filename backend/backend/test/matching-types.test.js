@@ -86,7 +86,7 @@ test("casual gets 409 CASUAL_CONSENT_REQUIRED on PATCH /me/profile and PUT /me/m
 });
 
 test("unknown keys and wrong types get 400, and nothing is saved", async () => {
-    const m = await member(api.call);
+    const m = await member(api.call, { meet: null });
     const cases = [
         [[], "body"],
         [{ nonsense: true }, "nonsense"],
@@ -96,6 +96,11 @@ test("unknown keys and wrong types get 400, and nothing is saved", async () => {
         [{ modes: { date: "yes" } }, "modes.date"],
         [{ lookingFor: "networking" }, "lookingFor"],
         [{ lookingFor: 5 }, "lookingFor"],
+        [{ date: "Woman" }, "date"],
+        [{ date: { genders: [] } }, "date.genders"],
+        [{ date: { genders: ["Women"] } }, "date.genders"],
+        [{ date: { genders: ["Everyone", "Man"] } }, "date.genders"],
+        [{ date: { genders: ["Man"], ageMin: 20 } }, "date.ageMin"],
         [{ friends: "Woman" }, "friends"],
         [{ friends: { genders: ["Woman"], favouriteColour: "blue" } }, "friends.favouriteColour"],
         [{ friends: { genders: [] } }, "friends.genders"],
@@ -161,9 +166,14 @@ test("onboarding: Friends only with genders saves; Friends without genders and b
     assert.equal(Number(cols.date_mode), 0);
     assert.equal(Number(cols.friends_mode), 1);
 
-    // Turning Friends on is its own consent; turning it off withdraws it.
+    // Turning Friends on is its own consent; turning it off withdraws it. Turning Date on again
+    // needs a choice of who to meet, as Friends does.
     await tick();
-    assert.equal((await put(m, { modes: { date: true, friends: false } })).status, 200);
+    const noDateChoice = await put(m, { modes: { date: true, friends: false } });
+    assert.equal(noDateChoice.status, 400);
+    assert.equal(noDateChoice.error.code, "DATE_PREFS_REQUIRED");
+    assert.deepEqual(noDateChoice.error.details, [{ field: "date.genders" }]);
+    assert.equal((await put(m, { modes: { date: true, friends: false }, date: { genders: ["Man"] } })).status, 200);
     // Turning it on again uses the saved choices.
     await tick();
     const again = await put(m, { modes: { date: true, friends: true } });
@@ -205,8 +215,26 @@ test("legacy import: old spellings map to the new keys; casual and unknown value
     assert.equal(profileColumns({ intent: null }).intent, "");
 });
 
+test("sign-up: choosing Date needs who to meet; members from before are asked in Discover instead", async () => {
+    const signup = await api.call("POST", "/auth/signup", { body: { fullName: "New Dater", email: "new-dater@example.com", password: PW, acceptTerms: true } });
+    assert.equal(signup.status, 201);
+    const m = { token: signup.data.token, id: signup.data.user.id };
+    await api.call("PATCH", "/me/account", { token: m.token, body: { dateOfBirth: "1996-02-02", gender: "Man", location: "Pune, Maharashtra" } });
+    const missing = await put(m, { modes: { date: true, friends: false }, lookingFor: "serious", reviewed: true });
+    assert.equal(missing.status, 400);
+    assert.equal(missing.error.code, "DATE_PREFS_REQUIRED");
+    assert.deepEqual(missing.error.details, [{ field: "date.genders" }]);
+    const ok = await put(m, { modes: { date: true, friends: false }, lookingFor: "serious", date: { genders: ["Woman"] }, reviewed: true });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.deepEqual(ok.data.date, { genders: ["Woman"] });
+    // A member from before the choice existed can still change Looking for; Discover asks them.
+    const old = await member(api.call, { meet: null });
+    assert.equal((await put(old, { lookingFor: "serious" })).status, 200);
+    assert.deepEqual((await state(old)).date, { genders: [] });
+});
+
 test("the schema adds the columns with their defaults; an existing member has Date on and Friends off", async () => {
-    const m = await member(api.call);
+    const m = await member(api.call, { meet: null });
     const other = await member(api.call);
     const p = await db.prepare("SELECT date_mode, friends_mode, open_to_casual, activities, matching FROM profiles WHERE user_id = ?").get(m.id);
     assert.equal(Number(p.date_mode), 1);

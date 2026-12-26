@@ -71,6 +71,7 @@ const updateAccount = async (req, res) => {
 const updateProfile = async (req, res) => {
     const b = req.body || {};
     const f = {};
+    let meetGenders;
     const optStr = (key, max) => { if (b[key] !== undefined) f[key] = H.str(b[key], key, { max, optional: true }) || ""; };
     optStr("education", 100);
     optStr("profession", 100);
@@ -95,12 +96,22 @@ const updateProfile = async (req, res) => {
             }
         }
         if (basic.ageMin && basic.ageMax && basic.ageMin > basic.ageMax) throw ApiError.badRequest("Minimum age must not exceed maximum age");
+        // Who to meet in Date is kept in matching.date (private, Settings > Matching); older apps send it here.
+        if (basic.genders !== undefined) {
+            const g = basic.genders;
+            meetGenders = Array.isArray(g) && g.length ? Matching.validateDate({ genders: g }).genders : [];
+            delete basic.genders;
+        }
         f.preferences = prefs;
     }
     // Merge object sections so one screen can save its part without wiping the others.
     const current = Users.expandProfile(await Users.getProfile(req.user.id));
     for (const section of ["lifestyle", "family", "preferences", "communication"]) {
         if (f[section] && b.replace !== true) f[section] = Settings.deepMerge(current[section] || {}, f[section]);
+    }
+    if (meetGenders !== undefined) {
+        if (f.preferences?.basic) delete f.preferences.basic.genders;
+        f.matching = { ...(current.matching || {}), date: { genders: meetGenders } };
     }
     // Looking for follows the rules of Settings > Matching (Matching.applyType): Casual only through the
     // agreement, and leaving it records the withdrawal. Friendship is still accepted from older apps.

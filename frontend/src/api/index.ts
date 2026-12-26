@@ -48,12 +48,14 @@ export type MyAvailability = { activities: string[]; days: 'weekdays' | 'weekend
 export type Dealbreakers = { type: boolean; ageRange: boolean; maritalStatus: boolean; languages: boolean; diet: boolean };
 export type MatchingState = {
   modes: { date: boolean; friends: boolean }; lookingFor: string; openToCasual: boolean;
+  /** Who the member would like to meet in Date: any of Woman, Man and Non-binary, or only Everyone. Empty until chosen. */
+  date: { genders: string[] };
   casual: { offered: boolean; active: boolean; consentedAt: string | null; requiresVerification: boolean; verified: boolean; paused: boolean; restricted: boolean; consentVersion: string };
   friends: { genders: string[]; ageMin: number; ageMax: number; bio: string };
   dealbreakers: Dealbreakers; dealbreakerAvailable: Dealbreakers; activities: string[];
   availability: MyAvailability | null; reviewed: boolean; features: { friends: boolean; casual: boolean; activities: boolean };
 };
-export type MatchingPatch = Partial<{ modes: Partial<MatchingState['modes']>; lookingFor: string; friends: Partial<MatchingState['friends']>; dealbreakers: Partial<Dealbreakers>; activities: string[]; reviewed: boolean }>;
+export type MatchingPatch = Partial<{ modes: Partial<MatchingState['modes']>; lookingFor: string; date: { genders: string[] }; friends: Partial<MatchingState['friends']>; dealbreakers: Partial<Dealbreakers>; activities: string[]; reviewed: boolean }>;
 /** A suggestion to start the Setu journey on a friends or casual connection. */
 export type JourneyInvite = { status: 'pending' | 'declined' | null; byMe: boolean; at: string | null; canInvite: boolean; canInviteFrom: string | null };
 
@@ -371,7 +373,7 @@ export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?:
 /** Set when the member is looking for Casual while Casual is paused (CASUAL_PAUSED). */
 export type DiscoverNotice = { code: string; text: string };
 export const People = {
-  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string; mode?: MatchingMode; notice?: DiscoverNotice | null }>(`/discover${qs(query)}`),
+  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string; mode?: MatchingMode; notice?: DiscoverNotice | null; needs?: 'date_genders' }>(`/discover${qs(query)}`),
   /** `mode` is a hint, used only when there is no connection or request between you. */
   get: (id: string, mode?: MatchingMode) => api.get<PersonProfile>(`/people/${id}${qs({ mode: mode === 'friends' ? mode : undefined })}`),
   bookmark: (id: string, on: boolean, mode?: MatchingMode) => (on ? api.post(`/people/${id}/bookmark`, mode ? { mode } : undefined) : api.del(`/people/${id}/bookmark`)),

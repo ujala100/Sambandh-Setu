@@ -174,7 +174,11 @@ const sharedView = async (r) => {
         out.profile = { name: owner.display_name, age: p.age, location: p.location, education: p.education, profession: p.profession, bio: p.bio, languages: p.languages, values: p.values, interests: p.interests };
     }
     if (perms.photos) out.photoUrl = Users.photoUrl(p.avatarPhotoId);
-    if (perms.partnerPreferences) out.partnerPreferences = p.preferences;
+    if (perms.partnerPreferences) {
+        // Who the member would like to meet in Date is never shared, including the older copy in preferences.
+        const { genders: _private, ...basic } = p.preferences?.basic || {};
+        out.partnerPreferences = { ...(p.preferences || {}), ...(p.preferences?.basic ? { basic } : {}) };
+    }
     return out;
 };
 

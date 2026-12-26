@@ -393,7 +393,9 @@ const SCENARIOS = [
         poem: "reconcile",
         patterns: [
             [/\b(jealous|jealousy|insecure|insecurity|possessive|suspicious|overthink\w*)\b/, 2], [/(don't|do not|can't|cannot) trust (her|him|them|my partner)|trust issues?/, 2],
-            [/\b(shak|shaq)\b|doubt (her|him|them)/, 2], [/(check|checks|checking|checked) (my|her|his|their) (phone|messages|chats)/, 2]
+            [/\b(shak|shaq)\b|doubt (her|him|them)/, 2], [/(check|checks|checking|checked) (my|her|his|their) (phone|messages|chats)/, 2],
+            // Present, habitual behaviour is about trust; something found out ("he was texting another girl") is the cheating situation.
+            [/\b(likes|flirts with|talks to|texts|chats with|looks at|keeps (texting|talking to|chatting with|looking at|flirting with)|is always (texting|talking to|chatting with|flirting with)) (other|another|some other) (girls?|boys?|guys?|women|men|people|person|woman|man)\b/, 2]
         ],
         en: {
             reply: "Feeling jealous or unsure sometimes is human, and it usually points to a need, such as reassurance, more time together, or clarity about where things stand. Before you talk, try to name that need for yourself. Then share it calmly, for example: “I've been feeling a bit unsure lately. It would help me to know where we stand.” Checking their phone, tracking them or asking for passwords tends to damage trust further. And if you're the one being checked, controlled or kept from friends, that's a warning sign worth taking seriously.",

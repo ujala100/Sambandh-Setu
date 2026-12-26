@@ -69,8 +69,7 @@ const fitsPreferences = (targetProfile, viewerProfile) => {
     const age = viewerProfile?.age;
     if (age && Number.isInteger(prefs.ageMin) && age < prefs.ageMin) return false;
     if (age && Number.isInteger(prefs.ageMax) && age > prefs.ageMax) return false;
-    if (Array.isArray(prefs.genders) && prefs.genders.length && viewerProfile?.gender &&
-        !prefs.genders.map((g) => g.toLowerCase()).includes(String(viewerProfile.gender).toLowerCase())) return false;
+    if (!Matching.gendersFit(Matching.dateGendersOf(targetProfile), viewerProfile?.gender)) return false;
     return true;
 };
 
@@ -117,7 +116,7 @@ const loadTarget = async (viewer, targetId) => {
 
 /**
  * The two-way matching rules for this mode (services/matching.js): the mode is on for both, the
- * Casual pool, the viewer's own choice of genders, and both people's dealbreakers.
+ * Casual pool, each person's choice of who they would like to meet, and both people's dealbreakers.
  */
 const matchesBothWays = async (viewer, viewerProfile, t, mode, flags, viewerConsent) => {
     const consent = viewerConsent !== undefined ? viewerConsent

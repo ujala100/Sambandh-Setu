@@ -142,6 +142,20 @@ const gendersFit = (genders, gender) => {
     return Boolean(gender) && list.includes(lc(gender));
 };
 
+/**
+ * Date: who the member would like to meet. Kept in profiles.matching.date (private: Family Access
+ * shares partner preferences, never this); profiles from before it existed may hold it in
+ * preferences.basic.genders. An empty list means the member has not chosen yet: Discover asks first.
+ */
+const dateGendersOf = (p) => {
+    const own = p?.matching?.date?.genders;
+    const legacy = p?.preferences?.basic?.genders;
+    const list = Array.isArray(own) ? own : Array.isArray(legacy) ? legacy : [];
+    const known = new Map(FRIENDS_GENDERS.map((g) => [lc(g), g]));
+    const out = [...new Set(list.map((g) => known.get(lc(g))).filter(Boolean))];
+    return out.includes("Everyone") ? ["Everyone"] : out;
+};
+
 /** Are two Looking for values close enough for the "Looking for" dealbreaker? */
 const closeTypes = (a, b) => {
     if (!a || !b) return false;
@@ -195,10 +209,15 @@ const meetsDealbreakers = (setter, other, flags) => {
     return true;
 };
 
-/** Hard rules both ways for Date. The target's own visibility settings stay in access.js. */
+/**
+ * Hard rules both ways for Date: each person's choice of who they would like to meet includes the
+ * other (reciprocal, as dating apps do), the Casual pool, and both people's dealbreakers. The
+ * target's own visibility settings stay in access.js.
+ */
 const dateCompatible = (viewer, target, flags) => Boolean(viewer.profile.dateMode) && Boolean(target.profile.dateMode)
     && casualRule(viewer, target, flags)
-    && gendersFit(viewer.profile.preferences?.basic?.genders, target.profile.gender)
+    && gendersFit(dateGendersOf(viewer.profile), target.profile.gender)
+    && gendersFit(dateGendersOf(target.profile), viewer.profile.gender)
     && meetsDealbreakers(viewer, target, flags) && meetsDealbreakers(target, viewer, flags);
 
 /**
@@ -220,7 +239,7 @@ const typeVisibleTo = (viewer, target, flags) => target.profile.intent !== "casu
 const kindFor = (mode, a, b) => (mode === "friends" ? "friends" : a.intent === "casual" || b.intent === "casual" ? "casual" : "setu");
 const usesJourney = (kind) => (kind || "setu") === "setu";
 const canStartJourney = (a, b, flags) => a.profile.intent !== "casual" && b.profile.intent !== "casual"
-    && dateCompatible(a, b, flags) && gendersFit(b.profile.preferences?.basic?.genders, a.profile.gender);
+    && dateCompatible(a, b, flags);
 
 /**
  * Can `me` start (or accept) the Setu journey with `other`? The reason names only the caller's own
@@ -262,8 +281,11 @@ const poolSql = (mode, me, flags) => {
     if (me.profile.intent === "casual") return inCasualPool(me.profile, flags)
         ? { sql: `${on} AND (p.intent = ? OR p.open_to_casual = 1)`, args: ["casual"] }
         : { sql: " AND 1 = 0", args: [] };
-    if (inCasualPool(me.profile, flags)) return { sql: on, args: [] };
-    return { sql: `${on} AND p.intent <> ?`, args: ["casual"] };
+    // Date: only the genders the member would like to meet (the other direction is checked per person).
+    const wanted = friends ? [] : dateGendersOf(me.profile).filter((g) => g !== "Everyone");
+    const who = wanted.length ? { sql: ` AND p.gender IN (${wanted.map(() => "?").join(", ")})`, args: wanted } : { sql: "", args: [] };
+    if (inCasualPool(me.profile, flags)) return { sql: on + who.sql, args: who.args };
+    return { sql: `${on} AND p.intent <> ?${who.sql}`, args: ["casual", ...who.args] };
 };
 
 // ---------------- Free this week ----------------
@@ -493,19 +515,28 @@ const validateFriendsBio = (value) => {
 const friendsAgeDefaults = (age) => (Number.isInteger(age) ? [Math.max(18, age - 8), Math.min(80, age + 8)] : [18, 80]);
 const storedFriends = (p) => (p?.matching?.friends && typeof p.matching.friends === "object" ? { ...p.matching.friends } : {});
 
+/** "Who would you like to meet": any of Woman, Man and Non-binary, or only Everyone. */
+const checkGenders = (g, field) => {
+    if (!Array.isArray(g) || !g.length) throw ApiError.badRequest("Choose who you would like to meet", [{ field }]);
+    if (g.some((x) => !FRIENDS_GENDERS.includes(x)) || new Set(g).size !== g.length || (g.includes("Everyone") && g.length > 1)) {
+        throw ApiError.badRequest(`${field} must be any of Woman, Man and Non-binary, or only Everyone`, [{ field }]);
+    }
+    return [...g];
+};
+
+/** PUT /me/matching `date`: who the member would like to meet in Date. */
+const validateDate = (input) => {
+    plainBody(input, "date");
+    onlyKeys(input, "date", ["genders"]);
+    return { genders: checkGenders(input.genders, "date.genders") };
+};
+
 /** PUT /me/matching `friends`: merged with what is stored. */
 const validateFriends = (input, profile) => {
     plainBody(input, "friends");
     onlyKeys(input, "friends", ["genders", "ageMin", "ageMax", "bio"]);
     const next = storedFriends(profile);
-    if (input.genders !== undefined) {
-        const g = input.genders;
-        if (!Array.isArray(g) || !g.length) throw ApiError.badRequest("Choose who you would like to meet", [{ field: "friends.genders" }]);
-        if (g.some((x) => !FRIENDS_GENDERS.includes(x)) || new Set(g).size !== g.length || (g.includes("Everyone") && g.length > 1)) {
-            throw ApiError.badRequest("friends.genders must be any of Woman, Man and Non-binary, or only Everyone", [{ field: "friends.genders" }]);
-        }
-        next.genders = [...g];
-    }
+    if (input.genders !== undefined) next.genders = checkGenders(input.genders, "friends.genders");
     for (const k of ["ageMin", "ageMax"]) {
         if (input[k] === undefined) continue;
         if (!Number.isInteger(input[k]) || input[k] < 18 || input[k] > 80) throw ApiError.badRequest("Ages must be whole numbers from 18 to 80", [{ field: `friends.${k}` }]);
@@ -608,6 +639,7 @@ const stateFor = async (user) => {
     return {
         modes: { date: profile.dateMode !== false, friends: Boolean(profile.friendsMode) },
         lookingFor: profile.intent || "",
+        date: { genders: dateGendersOf(profile) },
         openToCasual: Boolean(profile.openToCasual),
         casual: {
             offered: flags.casual,
@@ -642,6 +674,7 @@ const exportFor = async (userId) => {
     return {
         modes: { date: p.dateMode !== false, friends: Boolean(p.friendsMode) },
         lookingFor: { key: p.intent || "", label: typeLabel(p.intent) },
+        date: { genders: dateGendersOf(p) },
         openToCasual: Boolean(p.openToCasual),
         friends: { genders: Array.isArray(f.genders) ? f.genders : [], ageMin: f.ageMin ?? null, ageMax: f.ageMax ?? null, bio: typeof f.bio === "string" ? f.bio : "" },
         dealbreakers: dealbreakersOf(p),
@@ -656,13 +689,13 @@ module.exports = {
     ACTIVITIES, ACTIVITY_KEYS, MAX_ACTIVITIES, MAX_FREE_ACTIVITIES, JOURNEY_REINVITE_DAYS, DAYS, DAY_LABELS, SHOW_IN,
     FRIENDS_GENDERS, DEALBREAKERS, MATCHING_MAX_BYTES, VEG, dietOf, wantsVegetarian, TYPE_REASONS, HOLD_MESSAGE, CASUAL_PAUSED_TEXT,
     CASUAL_EVENTS_PER_DAY, friendsOff, activitiesOff, modeOfKind,
-    flagsFor, requiresVerification, inCasualPool, casualRule, gendersFit, closeTypes, typeScore,
+    flagsFor, requiresVerification, inCasualPool, casualRule, gendersFit, dateGendersOf, closeTypes, typeScore,
     dealbreakerAvailable, dealbreakersOf, meetsDealbreakers, dateCompatible, friendsCompatible, compatible, typeVisibleTo,
     kindFor, usesJourney, canStartJourney, journeyCheck, journeyInviteView, poolSql,
     availabilityEndsAt, endsLabel, dateLabel, activeAvailabilityAmong, shownIn, availabilityFor, setAvailability, clearAvailability,
     purgeExpiredAvailability, trimAvailability, availabilityView, cardAvailability,
     casualConsentAmong, casualConsentActive, latestCasualConsent, casualRestricted, recentCasualEvents, isVerified,
     contextFor, normaliseLegacyType, checkType, applyType, endCasual,
-    validateFriends, withFriendsDefaults, friendsAgeDefaults, validateDealbreakers, validateActivities, validateAvailability, activitiesOf, modesOn,
+    validateDate, validateFriends, withFriendsDefaults, friendsAgeDefaults, validateDealbreakers, validateActivities, validateAvailability, activitiesOf, modesOn,
     typeLabel, activityRefs, activityRef, activityPhrase, activitySentence, activityIdea, stateFor, exportFor
 };

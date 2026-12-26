@@ -10,7 +10,7 @@ import { colors, fonts, radius, space } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
 import { Button, ButtonRow, CheckRow, Chip, DateField, InfoNote, OptionTile, RadioRow, ResultView, SelectField, StepBar, TextField, TextLink } from '../../ui';
 import { CITIES, COMM_CHANNELS, COMM_CONFLICT, COMM_STYLES, EDUCATION, GENDERS, LANGUAGES, OCCUPATIONS, OFFERED_INTENTS, VALUE_OPTIONS, intentLabel } from '../../content/forms';
-import { FRIENDS_GENDERS, friendsAgesFor, friendsSummary, toggleFriendsGender } from '../../content/matching';
+import { FRIENDS_GENDERS, MEET_GENDERS, MEET_TEXT, friendsAgesFor, friendsSummary, meetChoiceOf, meetSummary, toggleFriendsGender, toggleMeetGender } from '../../content/matching';
 import { pickImage } from '../../utils/image';
 import { goTab, navigationRef } from '../../navigation/navRef';
 import { ProfileSection } from '../../components/ProfileSection';
@@ -61,6 +61,7 @@ export function Onboarding({ navigation, route }: any) {
     channels: p.communication?.channels || [], styles: p.communication?.styles || [], conflict: p.communication?.conflict || [],
     // Step 2: Date and Friends (PUT /me/matching). Members who have not chosen yet have Date on.
     dateMode: p.dateMode !== false, friendsMode: !!p.friendsMode, friendsGenders: (p.matching?.friends?.genders as string[]) || [],
+    meet: meetChoiceOf(p),
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -113,6 +114,7 @@ export function Onboarding({ navigation, route }: any) {
     }
     if (step === 2) {
       if (!dateChosen && !friendsChosen) e.modes = 'Choose at least one.';
+      if (dateChosen && !f.meet.length) e.meet = MEET_TEXT.required;
       if (dateChosen && !OFFERED_INTENTS.some((i) => i.value === f.intent)) e.intent = 'Choose one option.';
       if (friendsChosen && !f.friendsGenders.length) e.friends = 'Choose who you would like to meet.';
     }
@@ -128,7 +130,7 @@ export function Onboarding({ navigation, route }: any) {
       } else if (step === 2) {
         await MatchingApi.update({
           modes: friendsOn ? { date: dateChosen, friends: friendsChosen } : { date: true },
-          ...(dateChosen ? { lookingFor: f.intent } : {}),
+          ...(dateChosen ? { lookingFor: f.intent, date: { genders: f.meet } } : {}),
           ...(friendsChosen ? { friends: { genders: f.friendsGenders, ageMin: friendsAges.ageMin, ageMax: friendsAges.ageMax } } : {}),
           reviewed: true,
         });
@@ -147,6 +149,7 @@ export function Onboarding({ navigation, route }: any) {
     } catch (err: any) {
       const field = String(err?.field || '');
       if (step === 2 && err?.code === 'MODE_REQUIRED') setErrors({ modes: err.message });
+      else if (step === 2 && (err?.code === 'DATE_PREFS_REQUIRED' || field.startsWith('date'))) setErrors({ meet: err.message });
       else if (step === 2 && (err?.code === 'FRIENDS_PREFS_REQUIRED' || field.startsWith('friends'))) setErrors({ friends: err.message });
       else if (step === 2 && field === 'lookingFor') setErrors({ intent: err.message });
       else if (err?.field && step !== 2) setErrors({ [err.field]: err.message }); else setError(errorMessage(err));
@@ -238,6 +241,13 @@ export function Onboarding({ navigation, route }: any) {
               <Text style={[styles.reviewLine, styles.fixedChoice]}>Meet people for a relationship or marriage. The Setu journey starts here.</Text>
             )}
           </ProfileSection>
+          {dateChosen ? (
+            <ProfileSection pink={pink} icon="people-outline" title={MEET_TEXT.heading} subtitle={MEET_TEXT.hint}>
+              {MEET_GENDERS.map((g) => <CheckRow key={g.value} label={g.label} pink={pink} checked={f.meet.includes(g.value)} onPress={() => set('meet', toggleMeetGender(f.meet, g.value))} />)}
+              {errors.meet ? <Text style={styles.err} accessibilityLiveRegion="polite">{errors.meet}</Text> : null}
+              <Text style={styles.reviewLine}>{MEET_TEXT.note}</Text>
+            </ProfileSection>
+          ) : null}
           {dateChosen ? (
             <ProfileSection pink={pink} icon="heart-outline" title="Looking for" subtitle="Choose the kind of connection you hope to build.">
               {OFFERED_INTENTS.map((i) => <RadioRow key={i.value} label={i.label} description={i.text} icon={i.icon as any} tint={pink ? colors.primaryText : colors.dangerStrong} pink={pink} selected={f.intent === i.value} onPress={() => set('intent', i.value)} />)}
@@ -335,6 +345,7 @@ function Review({ f, onEdit, pink = false, matching }: { f: any; onEdit: (n: num
     { step: 1, icon: 'person-outline', title: 'Basic Profile', lines: [[f.fullName, age ? `${age} years` : '', f.gender].filter(Boolean).join(', '), `${f.education} · ${f.profession}`, f.location] },
     { step: 2, icon: 'heart-outline', title: 'What you are looking for', lines: [
       `Here for: ${hereFor || 'Not set'}`,
+      matching.date ? `Would like to meet: ${meetSummary(f.meet) || 'Not set'}` : '',
       matching.date ? `Looking for: ${intentLabel(f.intent) || 'Not set'}` : '',
       matching.friends ? `Friends: ${friendsSummary({ genders: f.friendsGenders, ...matching.ages }) || 'Not set'}` : '',
     ] },

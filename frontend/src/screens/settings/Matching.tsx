@@ -12,8 +12,9 @@ import { OFFERED_INTENTS, intentLabel } from '../../content/forms';
 import {
   ACTIVITIES, ACTIVITY_GROUPS, CASUAL_AGREEMENT, DEALBREAKER_NOT_SET, DEALBREAKER_ORDER, DEALBREAKER_TEXT, DealbreakerKey, FREE_DAYS, FRIENDS_GENDERS,
   FRIENDS_NOTE, FreeDays, MATCHING_TEXT, MAX_ACTIVITIES, MAX_FREE_ACTIVITIES, OPEN_TO_CASUAL_TYPES, SHOW_IN, ShowIn, activityLabel, activitySentence,
-  agreementLines, closeTypes, daysPhrase, friendsAgesFor, listOf, toggleFriendsGender,
+  MEET_GENDERS, MEET_TEXT, agreementLines, closeTypes, daysPhrase, friendsAgesFor, listOf, toggleFriendsGender, toggleMeetGender,
 } from '../../content/matching';
+import { MeetChooser } from '../../components/MeetChooser';
 import { SettingsPage } from './SettingsHome';
 
 /**
@@ -329,8 +330,10 @@ function MatchingBody({ s, m, navigation }: { s: MatchingState; m: MatchingHook;
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const [stopOpen, setStopOpen] = useState(false);
   const [friendsSheet, setFriendsSheet] = useState(false);
+  const [dateSheet, setDateSheet] = useState(false);
   const [busy, setBusy] = useState(false);
   const flags = s.features;
+  const meet = s.date?.genders || [];
   const isCasual = s.lookingFor === 'casual';
   // Saving anything on this screen also answers the check-in.
   const review = (p: MatchingPatch): MatchingPatch => (s.reviewed ? p : { ...p, reviewed: true });
@@ -340,12 +343,23 @@ function MatchingBody({ s, m, navigation }: { s: MatchingState; m: MatchingHook;
     const otherOn = k === 'date' ? s.modes.friends : s.modes.date;
     if (!v && !otherOn) { toast.show(MATCHING_TEXT.keepOneMode, 'info'); return; }
     if (k === 'friends' && v && !s.friends.genders?.length) { setFriendsSheet(true); return; }
+    if (k === 'date' && v && !meet.length) { setDateSheet(true); return; }
     const modes = k === 'date' ? { date: v } : { friends: v };
     m.save(review({ modes }), { optimistic: (x) => reviewed({ ...x, modes: { ...x.modes, ...modes } }) }).catch(() => {});
   };
   const turnOnFriends = async (f: FriendsForm) => {
     await m.save(review({ modes: { friends: true }, friends: f }), { quiet: true });
     setFriendsSheet(false);
+  };
+  const turnOnDate = async (genders: string[]) => {
+    await m.save(review({ modes: { date: true }, date: { genders } }), { quiet: true });
+    setDateSheet(false);
+  };
+  // Who to meet in Date: saved on each tap; at least one choice stays ticked.
+  const chooseMeet = (value: string) => {
+    const next = toggleMeetGender(meet, value);
+    if (!next.length) { toast.show(MEET_TEXT.required, 'info'); return; }
+    m.save({ date: { genders: next } }, { optimistic: (x) => ({ ...x, date: { genders: next } }) }).catch(() => {});
   };
 
   const chooseType = (value: string) => {
@@ -430,6 +444,15 @@ function MatchingBody({ s, m, navigation }: { s: MatchingState; m: MatchingHook;
 
       {s.modes.date ? (
         <Card style={styles.card}>
+          <Text style={styles.h} accessibilityRole="header">{MEET_TEXT.heading}</Text>
+          {!meet.length ? <InfoNote tone="amber" text={MEET_TEXT.required} style={{ marginBottom: space.sm }} /> : null}
+          {MEET_GENDERS.map((g) => <CheckRow key={g.value} label={g.label} checked={meet.includes(g.value)} onPress={() => chooseMeet(g.value)} />)}
+          <Text style={[styles.small, { marginTop: space.sm }]}>{MEET_TEXT.note}</Text>
+        </Card>
+      ) : null}
+
+      {s.modes.date ? (
+        <Card style={styles.card}>
           <Text style={styles.h} accessibilityRole="header">Looking for</Text>
           {s.lookingFor === 'friendship' ? (
             <RadioRow label={intentLabel('friendship')} description={MATCHING_TEXT.friendship} selected onPress={() => {}} />
@@ -489,6 +512,9 @@ function MatchingBody({ s, m, navigation }: { s: MatchingState; m: MatchingHook;
       <TextLink title="How Looking for, Date and Friends work" size={13} onPress={() => navigation.navigate('Info', { slug: 'matching' })} style={{ marginTop: space.xs }} />
 
       <FriendsSheet visible={friendsSheet} s={s} onClose={() => setFriendsSheet(false)} onSave={turnOnFriends} />
+      <Sheet visible={dateSheet} onClose={() => setDateSheet(false)} title="Turn on Date" maxWidth={520} focusTitle>
+        <MeetChooser intro={MEET_TEXT.question} saveLabel="Turn on Date" onCancel={() => setDateSheet(false)} onSave={turnOnDate} />
+      </Sheet>
       <CasualAgreementSheet choice={agreement} serverVersion={s.casual.consentVersion} onClose={() => setAgreement(null)} onDone={agreed} navigation={navigation} />
       <LeaveCasualDialog preselect={leaving} busy={busy} error={leaveError} onLeave={leave} onStay={() => setLeaving(null)} />
       <ConfirmDialog visible={stopOpen} title="Stop being open to casual?" message="Adults in Casual no longer see you. You stay in Date as before." confirmLabel="Stop" cancelLabel="Keep"

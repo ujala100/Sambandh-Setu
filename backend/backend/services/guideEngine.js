@@ -126,6 +126,11 @@ const APP_HELP = [
         off: "Friends isn't available on Sambandh at the moment. You can still use Sambandh for dating and the Setu journey."
     },
     {
+        key: "who_to_meet",
+        re: /\b(why (am i|do i|are) (i )?(seeing|see|shown|getting|being shown)|(only )?(show|shows|showing) me( only)?|i (only )?want to (see|meet)|change who i (see|meet)|stop (seeing|showing me))\b.{0,25}\b(men|women|males?|females?|guys|girls|boys|ladies|man|woman|non-?binary|same (sex|gender))\b|\b(gender preference|interested in (men|women|both)|who (i|do i) want to meet|who i('d| would) like to meet|seeing (only )?(men|males|guys|women|females|girls) in discover|change who i (see|meet|am shown)|who (i see|shows up|appears|is shown) in discover)\b/,
+        text: "You choose who you'd like to meet in Settings > Matching, under I would like to meet: women, men, non-binary people, or everyone. It works both ways, so people who chose otherwise don't see you either. Your choice is private: it isn't shown on your profile or to family members you invite."
+    },
+    {
         key: "notifications",
         re: /notification\w*|push alerts?|(stop|turn off|mute) (the )?(alerts|emails)/,
         text: "Choose which notifications you get in Settings > Notifications, including push notifications on this device where your browser supports them."

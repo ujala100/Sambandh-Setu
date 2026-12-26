@@ -148,7 +148,6 @@ const prefFit = (seeker, other) => {
         const hi = Number.isInteger(b.ageMax) ? b.ageMax : 80;
         checks.push(other.age >= lo && other.age <= hi ? 1 : Math.abs(other.age - (other.age < lo ? lo : hi)) <= 2 ? 0.5 : 0);
     }
-    if (Array.isArray(b.genders) && b.genders.length && other.gender) checks.push(set(b.genders).has(lc(other.gender)) ? 1 : 0);
     if (b.maritalStatus && lc(b.maritalStatus) !== "any" && other.maritalStatus) checks.push(lc(b.maritalStatus) === lc(other.maritalStatus) ? 1 : 0);
     const loc = lc(b.location);
     if (loc && other.location && seeker.location) {

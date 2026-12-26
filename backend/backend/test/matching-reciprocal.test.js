@@ -1,5 +1,5 @@
 /**
- * Matching (W0.5): the two-way rules in Date. The viewer's own choice of genders, the dealbreakers
+ * Matching (W0.5): the two-way rules in Date. Each person's choice of who to meet, the dealbreakers
  * (Looking for, age range, marital status, a shared language, vegetarian), what stays soft, and the
  * Looking for closeness used by both (services/matching.js closeTypes and typeScore).
  */
@@ -37,23 +37,53 @@ const sees = async (viewer, target) => {
 };
 const both = async (a, b) => [await sees(a, b), await sees(b, a)];
 
-test("the viewer's own choice of genders filters what they see; with no choice, everyone", async () => {
+test("each person's choice of who to meet applies both ways; with no choice yet, Discover asks first", async () => {
     const V = await member(api.call, { name: "Vidya Viewer" });
     const W = await member(api.call, { name: "Wamika Woman", settings: { discovery: { peopleWhoCanFindMe: "everyone" } } });
     const X = await member(api.call, { name: "Xavier Man", gender: "Man" });
+    // Older apps send the choice with the partner preferences; it is kept with Settings > Matching.
     await profile(V, { preferences: { basic: { genders: ["Man"] } } });
-    await profile(W, { preferences: { basic: { genders: ["Woman"] } } });
+    await put(W, { date: { genders: ["Woman"] } });
+    assert.deepEqual((await api.call("GET", "/me/matching", { token: V.token })).data.date, { genders: ["Man"] });
+    assert.equal((await api.call("GET", "/me", { token: V.token })).data.user.profile.preferences?.basic?.genders, undefined);
     // V wants men: W is not shown to V, although W lets everyone find her.
     assert.equal(await sees(V, W), false);
     assert.equal((await api.call("GET", `/people/${W.id}`, { token: V.token })).status, 404);
     assert.ok(await sees(V, X));
-    // W's choice includes V, but V's visibility (the default, people who match her preferences) does not include W.
+    // W wants women and V is a woman, but V wants men, so W does not see V either.
     assert.equal(await sees(W, V), false);
-    // The same pair with V's genders empty: they see each other.
-    await profile(V, { preferences: { basic: { genders: [] } } });
+    // With Everyone, V and W see each other.
+    assert.equal((await put(V, { date: { genders: ["Everyone"] } })).status, 200);
     assert.deepEqual(await both(V, W), [true, true]);
-    // A man is not shown to W, whose own choice is women.
-    assert.equal(await sees(W, X), false);
+    // W wants women: a man is not shown to her, and she is not shown to him.
+    assert.deepEqual(await both(W, X), [false, false]);
+    assert.equal((await api.call("GET", `/people/${W.id}`, { token: X.token })).status, 404);
+    // A member who has not chosen yet is asked first, and no one is listed until they choose.
+    const N = await member(api.call, { name: "Naina New", meet: null });
+    const asked = await api.call("GET", "/discover", { token: N.token });
+    assert.equal(asked.status, 200);
+    assert.equal(asked.data.needs, "date_genders");
+    assert.deepEqual(asked.data.items, []);
+    assert.equal((await put(N, { date: { genders: ["Woman"] } })).status, 200);
+    assert.equal((await api.call("GET", "/discover", { token: N.token })).data.needs, undefined);
+    assert.deepEqual(await both(N, W), [true, true]);
+    assert.deepEqual(await both(N, X), [false, false]);
+});
+
+test("who to meet in Date stays private: never in Family Access, and in the member's own download", async () => {
+    const M = await member(api.call, { name: "Mira Private", meet: ["Man"] });
+    // An older copy kept with the partner preferences is never shared either.
+    const { getDb } = require("../db");
+    await getDb().prepare("UPDATE profiles SET preferences = ? WHERE user_id = ?").run(JSON.stringify({ basic: { genders: ["Man"], ageMin: 25 } }), M.id);
+    const inv = await api.call("POST", "/family/invites", { token: M.token, body: { method: "link", relationship: "Mother", consent: true, permissions: { basicProfile: true, partnerPreferences: true } } });
+    assert.equal(inv.status, 201, JSON.stringify(inv.body));
+    const view = await api.call("POST", `/family/invitations/${inv.data.link.split("/family/invite/")[1]}/accept`);
+    assert.equal(view.status, 200, JSON.stringify(view.body));
+    assert.equal(view.data.partnerPreferences.basic.ageMin, 25);
+    assert.ok(!JSON.stringify(view.data).includes("genders"), "the family view never says who the member would like to meet");
+    const exported = await api.call("GET", "/me/export", { token: M.token });
+    assert.equal(exported.status, 200);
+    assert.deepEqual(exported.data.matching.date, { genders: ["Man"] });
 });
 
 test("the Looking for dealbreaker: only close types, both ways; a member with no type is left out", async () => {

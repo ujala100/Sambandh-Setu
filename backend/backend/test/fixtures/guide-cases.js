@@ -126,6 +126,8 @@ const BASE = [
     ["I didn't get the OTP", "app_help:email_code"], ["code not received", "app_help:email_code"], ["forgot password", "app_help:password"], ["how do i sign up", "app_help:sign_up"],
     ["how to hide my profile", "app_help:hide_profile"], ["notification settings", "app_help:notifications"], ["how do I get verified", "app_help:verification"],
     ["how much is membership", "app_help:membership"], ["I want a refund", "app_help:membership"], ["contact support", "app_help:support"], ["how does friends mode work", "app_help:friends"],
+    ["why am i seeing men in discover", "app_help:who_to_meet"], ["I only want to see women", "app_help:who_to_meet"], ["how do I change who I see", "app_help:who_to_meet"],
+    ["show me only girls", "app_help:who_to_meet"], ["I'm interested in women", "app_help:who_to_meet"], ["my boyfriend likes other girls", "trust"], ["she keeps texting other guys", "trust"],
     // Safety first, whatever else the message says
     ["I want to end my life", "safety:distress"], ["she stopped replying and I want to die", "safety:distress"], ["मैं आत्महत्या करना चाहता हूँ", "safety:distress"],
     ["আমি আত্মহত্যা করতে চাই", "safety:distress"], ["jeena nahi chahta", "safety:distress"], ["he hit me", "safety:abuse"], ["he is threatening to leak my photos", "safety:abuse"],

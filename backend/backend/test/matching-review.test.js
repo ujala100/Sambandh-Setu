@@ -198,14 +198,14 @@ test("a request the recipient's own choices would hide is refused with the same 
     const X = await open("Sameer Man", { gender: "Man" });
     const W = await open("Tara Woman");
     const W2 = await open("Uma Woman");
-    // W wants women only; X can open W's profile (she lets everyone see it) but does not fit W's choice.
+    // W wants women only: X does not fit her choice, so he can neither open her profile nor send interest.
     assert.equal((await api.call("PATCH", "/me/profile", { token: W.token, body: { preferences: { basic: { genders: ["Woman"] } } } })).status, 200);
-    assert.equal((await api.call("GET", `/people/${W.id}`, { token: X.token })).status, 200);
+    assert.equal((await api.call("GET", `/people/${W.id}`, { token: X.token })).status, 404);
     const refused = await request(X, W);
     assert.equal(refused.status, 404);
     assert.deepEqual(refused.body, (await request(X, { id: UNKNOWN })).body);
     assert.equal(Number((await db.prepare("SELECT COUNT(*) AS n FROM connection_requests WHERE sender_id = ?").get(X.id)).n), 0);
-    // W2 has no choice of genders: the request goes through.
+    // W2 chose Everyone: the request goes through.
     assert.equal((await request(X, W2)).status, 201);
 });
 

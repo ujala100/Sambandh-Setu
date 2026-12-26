@@ -12,7 +12,7 @@ const Matching = require("../services/matching");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 
-const UPDATE_KEYS = ["modes", "lookingFor", "friends", "dealbreakers", "activities", "reviewed"];
+const UPDATE_KEYS = ["modes", "lookingFor", "date", "friends", "dealbreakers", "activities", "reviewed"];
 
 const plain = (value, field) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw ApiError.badRequest(`${field} must be an object`, [{ field }]);
@@ -32,6 +32,7 @@ const profileOf = async (userId) => Users.expandProfile(await Users.getProfile(u
 const storedMatching = (p) => {
     const m = p.matching && typeof p.matching === "object" ? p.matching : {};
     const out = {};
+    if (m.date && typeof m.date === "object" && Array.isArray(m.date.genders)) out.date = { genders: m.date.genders };
     if (m.friends && typeof m.friends === "object") out.friends = m.friends;
     if (m.dealbreakers && typeof m.dealbreakers === "object") out.dealbreakers = m.dealbreakers;
     if (typeof m.reviewedAt === "string" && m.reviewedAt) out.reviewedAt = m.reviewedAt;
@@ -74,6 +75,7 @@ const updateMatching = async (req, res) => {
     }
     const lookingFor = b.lookingFor === undefined ? undefined : Matching.checkType(b.lookingFor, profile.intent || "", { field: "lookingFor" });
     const intent = lookingFor === undefined ? profile.intent || "" : lookingFor;
+    const date = b.date === undefined ? null : Matching.validateDate(b.date);
     let friends = b.friends === undefined ? null : Matching.validateFriends(b.friends, profile);
     // Dealbreakers are checked against the Looking for value this same request leaves in place.
     const dealbreakers = b.dealbreakers === undefined ? null : Matching.validateDealbreakers(b.dealbreakers, { ...profile, intent });
@@ -83,6 +85,12 @@ const updateMatching = async (req, res) => {
     // 2. The modes that result.
     if (!modes.date && !modes.friends) {
         throw new ApiError(400, "MODE_REQUIRED", "Keep Date or Friends on. To take a break, use Hide profile in Discovery Settings.", [{ field: "modes" }]);
+    }
+    // Date needs a choice of who to meet: when it is turned on, and when Looking for is chosen during
+    // sign-up. Members who had Date before this choice existed are asked in Discover.
+    const dateGenders = date ? date.genders : Matching.dateGendersOf(profile);
+    if (modes.date && !dateGenders.length && (!before.date || (!user.onboarding_completed && lookingFor !== undefined))) {
+        throw new ApiError(400, "DATE_PREFS_REQUIRED", "Choose who you would like to meet.", [{ field: "date.genders" }]);
     }
     if (modes.friends && !before.friends && !flags.friends) throw Matching.friendsOff();
     if (modes.friends) {
@@ -94,8 +102,10 @@ const updateMatching = async (req, res) => {
     }
 
     const matching = storedMatching(profile);
+    if (date) matching.date = date;
     if (friends) matching.friends = friends;
     if (dealbreakers) matching.dealbreakers = dealbreakers;
+    // Choosing who to meet on its own (for example from Discover) does not answer the check-in.
     const changesSomething = ["modes", "lookingFor", "friends", "dealbreakers", "activities"].some((k) => b[k] !== undefined);
     if ((b.reviewed === true || changesSomething) && !matching.reviewedAt) matching.reviewedAt = nowIso();
     if (Buffer.byteLength(JSON.stringify(matching), "utf8") > Matching.MATCHING_MAX_BYTES) {

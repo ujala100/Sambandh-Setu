@@ -196,6 +196,32 @@ export function friendsSummary(f?: { genders?: string[]; ageMin?: number; ageMax
   return [who, ages].filter(Boolean).join(', ');
 }
 
+// ---------- Date: who to meet ----------
+
+/** Date uses the same choices as Friends: any of Women, Men and Non-binary people, or Everyone. */
+export const MEET_GENDERS = FRIENDS_GENDERS;
+export const toggleMeetGender = toggleFriendsGender;
+/** "Women", "Men and non-binary people", "Everyone". */
+export function meetSummary(genders?: string[] | null) {
+  const labels = (genders || []).map((g) => FRIENDS_GENDERS.find((x) => x.value === g)?.label || g);
+  return listOf(labels.map((l, i) => (i === 0 ? l : l.toLowerCase())));
+}
+/** Who the member chose, from GET /me (matching.date, or the older copy with the partner preferences). */
+export function meetChoiceOf(profile?: { matching?: any; preferences?: any } | null): string[] {
+  const own = profile?.matching?.date?.genders;
+  const old = profile?.preferences?.basic?.genders;
+  const list: string[] = Array.isArray(own) ? own : Array.isArray(old) ? old : [];
+  return list.filter((g) => FRIENDS_GENDERS.some((x) => x.value === g));
+}
+export const MEET_TEXT = {
+  question: 'Who would you like to meet?',
+  heading: 'I would like to meet',
+  hint: 'Choose one or more.',
+  required: 'Choose who you would like to meet.',
+  note: 'It works both ways: people who chose otherwise do not see you, and you do not see them. Your choice is private. It is not shown on your profile or to family members you invite.',
+  discover: 'Before we suggest anyone in Date, tell us who you would like to meet. You can change this at any time in Settings > Matching.',
+};
+
 /** Shown where Friends is turned on. Turning Friends on records consent kind friends_mode with this version. */
 export const FRIENDS_NOTE = {
   version: 'friends-2026-12',

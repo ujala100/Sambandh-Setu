@@ -171,6 +171,10 @@ const discover = async (req, res) => {
         lookingFor
     };
 
+    // Date asks first who the member would like to meet (members from before this choice existed).
+    if (mode === "date" && myProfile?.dateMode && !Matching.dateGendersOf(myProfile).length) {
+        return H.ok(res, { items: [], newProfiles: [], page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1, sort, mode, notice: null, needs: "date_genders" });
+    }
     let visible = (await loadCandidates(me, myProfile, { mode, flags, meCtx })).filter((t) => matchesQuery(t, q, mode) && matchesFilters(t, filters, mode));
     if (sort === "recommended") {
         const signals = await Rec.loadSignals(me.id, visible.map((t) => t.user.id), profilesOf, { mode });
