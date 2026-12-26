@@ -67,11 +67,25 @@ export type PenAuthor = PenByline & {
   counts: { publications: number; followers: number; following: number } | null;
   relation: PenRelation | null;
   dating: PenDatingLink | null;
+  /** The team gave this protected name to its verified owner. */
+  confirmed?: boolean;
 };
 
 export type PenProfile = {
   handle: string; displayName: string; bio: string; hideCounts: boolean; linkDating: boolean;
-  defaultAudience: string; defaultResponses: string; publicConsent: boolean; path: string;
+  defaultAudience: string; defaultResponses: string; publicConsent: boolean; confirmed: boolean; path: string;
+};
+
+/**
+ * What the server says about a handle: free, already the member's, the wrong shape, taken, too like
+ * another member's, or kept back (system words, Sambandh's names, abusive words: never; well-known
+ * people's and organisations' names and reserved words: can be asked for).
+ */
+export type PenHandleStatus = 'empty' | 'available' | 'yours' | 'invalid' | 'taken' | 'similar' | 'system' | 'brand' | 'blocked' | 'protected' | 'premium';
+export type PenHandleCheck = { handle: string; status: PenHandleStatus; message: string | null; canRequest: boolean; suggestions: string[] };
+export type PenHandleRequest = {
+  id: string; handle: string; category: 'protected' | 'premium'; message: string;
+  status: 'pending' | 'approved' | 'declined' | 'withdrawn'; decisionNote: string; createdAt: string; decidedAt: string | null;
 };
 
 export type PenOption = { key: string; label: string; description?: string };
@@ -134,7 +148,11 @@ export const PenApi = {
   topic: (topic: string, cursor?: string) => api.get<PenPage & { topic: string; following: boolean }>(`/pen/topics/${encodeURIComponent(topic)}${qs({ cursor })}`),
 
   me: () => api.get<{ profile: PenProfile | null; suggestion: { handle: string } | null; counts: { drafts: number; published: number; invitations: number; connectionRequests: number } | null }>('/pen/me'),
-  saveMe: (b: Partial<Omit<PenProfile, 'path' | 'publicConsent'>> & { publicConsent?: boolean }) => api.put<PenProfile>('/pen/me', b),
+  saveMe: (b: Partial<Omit<PenProfile, 'path' | 'publicConsent' | 'confirmed'>> & { publicConsent?: boolean }) => api.put<PenProfile>('/pen/me', b),
+  checkHandle: (handle: string, name = '') => api.get<PenHandleCheck>(`/pen/handles/check${qs({ handle: handle.replace(/^@+/, ''), name })}`),
+  handleRequests: () => api.get<{ items: PenHandleRequest[] }>('/pen/handles/requests'),
+  requestHandle: (handle: string, message: string) => api.post<PenHandleRequest>('/pen/handles/requests', { handle: handle.replace(/^@+/, ''), message }),
+  withdrawHandleRequest: (id: string) => api.del<{ withdrawn: boolean }>(`/pen/handles/requests/${id}`),
   leave: () => api.del<{ removed: boolean }>('/pen/me', { confirm: true }),
   people: (which: 'followers' | 'following' | 'muted') => api.get<{ items: PenPerson[] }>(`/pen/me/people/${which}`),
   featured: () => api.get<{ items: PenItem[] }>('/pen/me/featured'),

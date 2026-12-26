@@ -30,7 +30,8 @@ const PERMISSIONS = [
     { key: "membership.manage", label: "Manage the membership pricing policy, review members' prices and record equivalent verification" },
     { key: "hiring.admin", label: "Run the Careers hiring console as platform owner (every hiring permission, including candidate records)" },
     { key: "mail.use", label: "Read and answer mail in the team mailboxes they are given" },
-    { key: "mail.manage", label: "Add team mailboxes, choose who uses them and see sending limits (opens every mailbox)" }
+    { key: "mail.manage", label: "Add team mailboxes, choose who uses them and see sending limits (opens every mailbox)" },
+    { key: "handles.manage", label: "Manage Pen handles: kept-back names, members' requests for them, and giving a protected name to its verified owner" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 const ALL = "*";
@@ -62,7 +63,8 @@ const ensureRoles = async () => {
  * edited since keeps the team's choice afterwards: each grant is marked done in app_config).
  */
 const LATE_GRANTS = [
-    { id: "mail-2026-12-24", grants: { support: ["mail.use"], admin: ["mail.use", "mail.manage"] } }
+    { id: "mail-2026-12-24", grants: { support: ["mail.use"], admin: ["mail.use", "mail.manage"] } },
+    { id: "handles-2026-12-26", grants: { admin: ["handles.manage"] } }
 ];
 const applyLateGrants = async (db, now) => {
     for (const g of LATE_GRANTS) {

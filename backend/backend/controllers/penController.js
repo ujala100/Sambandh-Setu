@@ -9,6 +9,7 @@ const Access = require("../services/access");
 const C = require("../services/pen/constants");
 const Audience = require("../services/pen/audience");
 const Profiles = require("../services/pen/profiles");
+const Handles = require("../services/pen/handles");
 const Pubs = require("../services/pen/publications");
 const Social = require("../services/pen/social");
 const Feed = require("../services/pen/feed");
@@ -33,6 +34,8 @@ const authorView = async (req, profile, v) => {
     const out = {
         ...Profiles.byline(profile),
         bio: profile.bio,
+        // The team confirmed this handle belongs to the person or organisation it names (services/pen/handles.js).
+        confirmed: Boolean(profile.confirmed_at),
         counts: hidden ? null : { publications: Number(pubs.n), followers: Number(followers.n), following: Number(following.n) },
         relation: null,
         dating: null
@@ -152,7 +155,7 @@ const me = async (req, res) => {
     H.ok(res, {
         profile: Profiles.ownView(profile),
         // Never drawn from the account name: a Pen identity is separate from the dating one.
-        suggestion: profile ? null : { handle: await Profiles.suggestHandle("") },
+        suggestion: profile ? null : { handle: await Profiles.suggestHandle("", uid) },
         counts: counts ? { drafts: Number(counts[0].n), published: Number(counts[1].n), invitations: Number(counts[2].n), connectionRequests: Number(counts[3].n) } : null
     });
 };
@@ -242,6 +245,23 @@ const searchHandles = async (req, res) => {
     H.ok(res, { items: rows.map((r) => ({ handle: r.handle, displayName: r.display_name })) });
 };
 
+/**
+ * Can I use this handle? Status (available, yours, taken, similar, invalid, or why it is kept back),
+ * whether it can be asked for, and free handles built from the pen name typed so far.
+ */
+const checkHandle = async (req, res) => {
+    const uid = String(req.user.id);
+    const c = req.query.handle ? await Handles.classify(String(req.query.handle).slice(0, 40), uid) : null;
+    const good = c && (c.status === "available" || c.status === "yours");
+    // Suggestions come from the pen name, or from what was typed unless that is kept back.
+    const typed = c && ["taken", "similar", "premium", "invalid"].includes(c.status) ? c.handle : "";
+    const suggestions = good ? [] : await Handles.suggest(String(req.query.name || "").slice(0, 60) || typed, uid, 4);
+    H.ok(res, { ...(c || { handle: "", status: "empty", message: null, canRequest: false }), suggestions });
+};
+const myHandleRequests = async (req, res) => H.ok(res, { items: await Handles.myRequests(req.user.id) });
+const requestHandle = async (req, res) => H.ok(res, await Handles.requestHandle(req.user.id, req.body || {}), 201);
+const withdrawHandleRequest = async (req, res) => H.ok(res, await Handles.withdrawRequest(req.user.id, req.params.id));
+
 /** Block from Pen: the same block as anywhere else (dating included), listed by pen name only. */
 const blockAuthor = async (req, res) => {
     const p = await Profiles.byHandle(req.params.handle);
@@ -285,6 +305,7 @@ module.exports = {
     follow: onAuthor(Social.follow), unfollow: onAuthor(Social.unfollow), mute: onAuthor(Social.mute), unmute: onAuthor(Social.unmute),
     connect: onAuthor(Social.requestConnection), disconnect: onAuthor(Social.endConnection), connections, answerConnection,
     circle, addToCircle: onAuthor(Social.addToCircle), removeFromCircle: onAuthor(Social.removeFromCircle), searchHandles, blockAuthor, unblockAuthor, search,
+    checkHandle, myHandleRequests, requestHandle, withdrawHandleRequest,
     saved, collections, createCollection, updateCollection, deleteCollection, collection, addToCollection, removeFromCollection,
     followTopic, unfollowTopic, nowIso
 };

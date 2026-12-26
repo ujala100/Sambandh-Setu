@@ -8,7 +8,8 @@ import { colors, fonts, space } from '../../theme';
 import { Button, CheckRow, ConfirmDialog, EmptyState, ErrorState, Loading, SelectField, Sheet, SkeletonList, TextField, ToggleRow, UnderlineTabs, useToast } from '../../ui';
 import { formatDate, timeAgo } from '../../utils/format';
 import { serif } from '../../pen/Markdown';
-import { PenApi, PenItem, PenPerson } from '../../pen/api';
+import { PenApi, PenHandleRequest, PenItem, PenPerson } from '../../pen/api';
+import { HandleField, cleanHandle, handleIsBad, useHandleCheck } from '../../pen/HandleField';
 import { usePen, usePenConfig } from '../../pen/session';
 import { FeedList, KindLine, PenCard, PenFrame, PenHeading, PenSheet, PersonRow, dateLine, penStyles, usePenFeed } from '../../pen/ui';
 
@@ -335,7 +336,12 @@ function SettingsBody({ navigation }: any) {
   const [leave, setLeave] = useState(false);
   const [leaveOk, setLeaveOk] = useState(false);
   const [consent, setConsent] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ handle: string; protected: boolean } | null>(null);
+  const [askMessage, setAskMessage] = useState('');
+  const [askError, setAskError] = useState<string | null>(null);
+  const [requestsVersion, setRequestsVersion] = useState(0);
   useEffect(() => { if (p) { setHandle(p.handle); setName(p.displayName); setBio(p.bio); } }, [p?.handle, p?.displayName, p?.bio]);
+  const { check, checking } = useHandleCheck(handle, name, !!p);
 
   if (!pen.me) return <Loading />;
   if (!p) {
@@ -358,12 +364,15 @@ function SettingsBody({ navigation }: any) {
     <View>
       <PenHeading title="How you appear" style={{ marginTop: 0 }} />
       <View style={{ marginTop: space.md }}>
-        <TextField label="Handle" value={handle} onChangeText={(t) => setHandle(t.replace(/\s/g, '').toLowerCase().slice(0, 31))} autoCapitalize="none" error={errors.handle}
-          helper="Changing it changes your Pen address; old links to your page stop working." />
         <TextField label="Pen name" value={name} onChangeText={(t) => setName(t.slice(0, 60))} counter={60} error={errors.displayName} />
+        <HandleField value={handle} onChange={(h) => { setHandle(h); if (errors.handle) setErrors({}); }} check={check} checking={checking} error={errors.handle}
+          note={cleanHandle(handle) !== p.handle ? `Old links to /pen/@${p.handle} stop working${p.confirmed ? ', and the confirmation of your name ends' : ''}.` : undefined}
+          onAsk={(h) => { setAskMessage(''); setAskError(null); setAsk({ handle: h, protected: check?.status === 'protected' }); }} />
+        {p.confirmed ? <Text style={[penStyles.meta, { marginTop: -8, marginBottom: space.lg }]}>Sambandh confirmed that @{p.handle} is your name. Readers see this on your Pen page.</Text> : null}
         <TextField label="About you" optional value={bio} onChangeText={(t) => setBio(t.slice(0, 300))} counter={300} multiline helper="Shown on your Pen page. Nothing from your dating profile is." error={errors.bio} />
-        <Button title="Save" full={false} loading={busy === 'profile'} disabled={!handle.trim() || !name.trim()}
-          onPress={() => save('profile', { handle: handle.trim().replace(/^@+/, ''), displayName: name.trim(), bio: bio.trim() }, 'Saved')} />
+        <Button title="Save" full={false} loading={busy === 'profile'} disabled={!handle.trim() || !name.trim() || handleIsBad(check, handle)}
+          onPress={() => save('profile', { handle: cleanHandle(handle), displayName: name.trim(), bio: bio.trim() }, 'Saved')} />
+        <HandleRequests version={requestsVersion} />
       </View>
 
       <PenHeading title="Defaults for new work" />
@@ -406,10 +415,71 @@ function SettingsBody({ navigation }: any) {
           try { await PenApi.leave(); await pen.reloadMe(); setLeave(false); toast.show('You left Pen. Everything you had there is removed.'); navigation.navigate('PenHome'); } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(null); }
         }} />
       </Sheet>
+      <Sheet visible={!!ask} onClose={() => setAsk(null)} title={`Ask for @${ask?.handle || ''}`} maxWidth={500}>
+        <Text style={[penStyles.body, { marginBottom: space.md }]}>
+          {ask?.protected
+            ? 'This name is kept for the person or organisation it belongs to. The team gives it only to a member whose identity Sambandh has verified, after confirming that the name is theirs. Tell the team how they can check, for example an official website or a public profile that names you.'
+            : 'Reserved handles are given out by the team. Tell them briefly why you would like this one. You keep your present handle until they decide.'}
+        </Text>
+        <TextField label="Message to the team" optional={!ask?.protected} value={askMessage} onChangeText={(t) => { setAskMessage(t.slice(0, 500)); setAskError(null); }}
+          counter={500} multiline error={askError} />
+        {ask?.protected && user?.verification?.identity?.status !== 'verified' ? (
+          <Text style={[penStyles.meta, { marginTop: -8, marginBottom: space.md }]}>
+            Your identity is not verified yet.{' '}
+            <Text style={styles.inlineLink} onPress={() => { setAsk(null); navigation.navigate('Verification'); }} accessibilityRole="link">Verify your identity</Text>
+            {' '}first or while you wait: the team cannot give you the name without it.
+          </Text>
+        ) : null}
+        <Button title="Send to the team" loading={busy === 'ask'} disabled={!!ask?.protected && askMessage.trim().length < 10} onPress={async () => {
+          if (!ask) return;
+          setBusy('ask');
+          try {
+            await PenApi.requestHandle(ask.handle, askMessage.trim());
+            setAsk(null);
+            setHandle(p.handle);
+            setRequestsVersion((v) => v + 1);
+            toast.show('Sent. The team’s answer appears here, under Handles you asked for.');
+          } catch (e) { setAskError(errorMessage(e)); } finally { setBusy(null); }
+        }} />
+      </Sheet>
       <Sheet visible={!!consent} onClose={() => setConsent(null)} title="Public by default?" maxWidth={480}>
         <Text style={[penStyles.body, { marginBottom: space.md }]}>Public work can be read by anyone with the link, signed in or not, including people who do not use Sambandh. Your pen name and handle are shown; nothing from your dating profile is.</Text>
         <Button title="I understand, make it my default" loading={busy === 'aud'} onPress={async () => { const v = consent; setConsent(null); await save('aud', { defaultAudience: v, publicConsent: true }, 'Default audience saved'); }} />
       </Sheet>
+    </View>
+  );
+}
+
+const REQUEST_STATUS: Record<PenHandleRequest['status'], string> = { pending: 'Waiting for the team', approved: 'Given to you', declined: 'Not given', withdrawn: 'Withdrawn' };
+
+/** Handles the member asked the team for, with the answer; a waiting request can be withdrawn. */
+function HandleRequests({ version }: { version: number }) {
+  const toast = useToast();
+  const { data, setData, reload } = useLoad(() => PenApi.handleRequests(), [version], { onFocus: false });
+  const [busy, setBusy] = useState<string | null>(null);
+  const items = (data?.items || []).filter((r) => r.status !== 'withdrawn');
+  if (!items.length) return null;
+  return (
+    <View style={{ marginTop: space.xl }}>
+      <Text style={styles.subhead}>Handles you asked for</Text>
+      {items.map((r) => (
+        <View key={r.id} style={styles.requestRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.foundName}>@{r.handle}</Text>
+            <Text style={penStyles.meta}>
+              {REQUEST_STATUS[r.status]}  ·  asked {timeAgo(r.createdAt)}{r.decidedAt ? `  ·  answered ${timeAgo(r.decidedAt)}` : ''}
+            </Text>
+            {r.decisionNote ? <Text style={[penStyles.meta, { marginTop: 2 }]}>{r.decisionNote}</Text> : null}
+          </View>
+          {r.status === 'pending' ? (
+            <Button title="Withdraw" variant="ghost" size="sm" full={false} loading={busy === r.id} onPress={async () => {
+              setBusy(r.id);
+              try { await PenApi.withdrawHandleRequest(r.id); setData((d) => (d ? { items: d.items.filter((x) => x.id !== r.id) } : d)); toast.show('Request withdrawn'); }
+              catch (e) { toast.show(errorMessage(e), 'error'); reload(); } finally { setBusy(null); }
+            }} />
+          ) : null}
+        </View>
+      ))}
     </View>
   );
 }
@@ -452,4 +522,6 @@ const styles = StyleSheet.create({
   foundName: { fontFamily: fonts.semibold, fontSize: 14, color: colors.text },
   more: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primaryText, paddingVertical: 7 },
   subhead: { fontFamily: fonts.semibold, fontSize: 14.5, color: colors.text, marginBottom: 2 },
+  requestRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
+  inlineLink: { fontFamily: fonts.semibold, color: colors.primaryText },
 });

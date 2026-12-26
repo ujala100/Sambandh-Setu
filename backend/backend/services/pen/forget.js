@@ -21,6 +21,7 @@ const forgetMember = async (tx, uid) => {
     }
     await tx.prepare("DELETE FROM pen_connections WHERE requester_id = ? OR addressee_id = ?").run(uid, uid);
     await tx.prepare("DELETE FROM notifications WHERE substr(type, 1, 4) = 'pen_' AND (actor_id = ? OR recipient_id = ?)").run(uid, uid);
+    await require("./handles").forgetMember(tx, uid);
     await tx.prepare("DELETE FROM pen_profiles WHERE user_id = ?").run(uid);
     const others = touched.filter((id) => !own.includes(id));
     if (others.length) {

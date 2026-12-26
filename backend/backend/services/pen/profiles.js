@@ -6,21 +6,14 @@ const { getDb, nowIso } = require("../../db");
 const ApiError = require("../../utils/ApiError");
 const H = require("../../utils/helpers");
 const C = require("./constants");
+const Handles = require("./handles");
 
 const HANDLE_RE = /^[a-z0-9_]{3,30}$/;
 
 const normalizeHandle = (raw) => String(raw || "").trim().replace(/^@+/, "").toLowerCase();
 
-const checkHandle = (raw) => {
-    const handle = normalizeHandle(raw);
-    if (!HANDLE_RE.test(handle)) {
-        throw ApiError.badRequest("Use 3 to 30 characters: lowercase letters, numbers and underscores", [{ field: "handle" }]);
-    }
-    if (C.RESERVED_HANDLES.has(handle) || /^[0-9a-f]{24}$/.test(handle)) {
-        throw new ApiError(409, "HANDLE_TAKEN", "That handle is not available", [{ field: "handle" }]);
-    }
-    return handle;
-};
+/** The handle, normalised, when `userId` may take it now (services/pen/handles.js); throws otherwise. */
+const checkHandle = (raw, userId = null) => Handles.assertClaimable(raw, userId);
 
 const byUser = (userId) => getDb().prepare("SELECT * FROM pen_profiles WHERE user_id = ?").get(String(userId));
 
@@ -48,22 +41,14 @@ const requireProfile = async (userId) => {
     return p;
 };
 
-/** A handle suggestion that is free right now (never saved until the member confirms). */
-const suggestHandle = async (seed) => {
-    const base = String(seed || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 16) || "writer";
-    const db = getDb();
-    for (let i = 0; i < 20; i += 1) {
-        const candidate = (i === 0 && base.length >= 3 ? base : `${base}${Math.floor(100 + Math.random() * 9900)}`).slice(0, 30);
-        if (!C.RESERVED_HANDLES.has(candidate) && !(await db.prepare("SELECT 1 AS x FROM pen_profiles WHERE handle = ?").get(candidate))) return candidate;
-    }
-    return `writer${Date.now().toString().slice(-6)}`;
-};
+/** A free handle suggestion built from a pen name, or from words when there is none (never saved until the member confirms). */
+const suggestHandle = async (seed, userId = null) => (await Handles.suggest(seed, userId, 1))[0] || "";
 
 /** Creates or updates the member's Pen profile. */
 const save = async (userId, body = {}) => {
     const current = await byUser(userId);
     const patch = {};
-    if (body.handle !== undefined || !current) patch.handle = checkHandle(body.handle);
+    if ((body.handle !== undefined && normalizeHandle(body.handle) !== current?.handle) || !current) patch.handle = await checkHandle(body.handle, userId);
     if (body.displayName !== undefined || !current) patch.display_name = H.str(body.displayName, "displayName", { max: C.LIMITS.displayName });
     if (body.bio !== undefined) patch.bio = H.str(body.bio, "bio", { max: C.LIMITS.bio, optional: true }) || "";
     if (body.hideCounts !== undefined) {
@@ -88,17 +73,28 @@ const save = async (userId, body = {}) => {
         const taken = await getDb().prepare("SELECT user_id FROM pen_profiles WHERE handle = ?").get(patch.handle);
         if (taken && taken.user_id !== String(userId)) throw new ApiError(409, "HANDLE_TAKEN", "That handle is not available", [{ field: "handle" }]);
     }
+    if (patch.handle) {
+        patch.handle_key = Handles.lookalikeKey(patch.handle);
+        // A confirmed identity belongs to the confirmed handle: choosing another one ends it.
+        if (current?.confirmed_at) patch.confirmed_at = null;
+    }
     const now = nowIso();
     const db = getDb();
-    if (!current) {
-        await db.prepare(`INSERT INTO pen_profiles (user_id, handle, display_name, bio, hide_counts, default_audience, default_responses, link_dating, public_consent_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-            .run(String(userId), patch.handle, patch.display_name, patch.bio || "", patch.hide_counts || 0, patch.default_audience || "members",
-                patch.default_responses || "everyone", patch.link_dating || 0, patch.public_consent_at || null, now, now);
-    } else if (Object.keys(patch).length) {
-        const cols = Object.keys(patch);
-        await db.prepare(`UPDATE pen_profiles SET ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE user_id = ?`)
-            .run(...cols.map((c) => patch[c]), now, String(userId));
+    try {
+        if (!current) {
+            await db.prepare(`INSERT INTO pen_profiles (user_id, handle, handle_key, display_name, bio, hide_counts, default_audience, default_responses, link_dating, public_consent_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                .run(String(userId), patch.handle, patch.handle_key, patch.display_name, patch.bio || "", patch.hide_counts || 0, patch.default_audience || "members",
+                    patch.default_responses || "everyone", patch.link_dating || 0, patch.public_consent_at || null, now, now);
+        } else if (Object.keys(patch).length) {
+            const cols = Object.keys(patch);
+            await db.prepare(`UPDATE pen_profiles SET ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE user_id = ?`)
+                .run(...cols.map((c) => patch[c]), now, String(userId));
+        }
+    } catch (e) {
+        // Someone took the same handle a moment earlier: the unique index decided.
+        if (patch.handle && /unique|duplicate key/i.test(String(e?.message || e))) throw new ApiError(409, "HANDLE_TAKEN", "That handle is not available", [{ field: "handle" }]);
+        throw e;
     }
     return byUser(userId);
 };
@@ -113,6 +109,7 @@ const ownView = (row) => (row ? {
     defaultAudience: row.default_audience,
     defaultResponses: row.default_responses,
     publicConsent: Boolean(row.public_consent_at),
+    confirmed: Boolean(row.confirmed_at),
     path: `/pen/@${row.handle}`
 } : null);
 

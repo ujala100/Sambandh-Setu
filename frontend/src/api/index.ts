@@ -629,8 +629,25 @@ export const MailApi = {
   revoke: (id: string, userId: string) => api.del(`/admin/mail/mailboxes/${mb(id)}/people/${userId}`),
 };
 
+/** A kept-back Pen handle (Team console → Pen handles). Labels are seen by the team only. */
+export type AdminHandleCategory = 'system' | 'brand' | 'protected' | 'premium' | 'blocked';
+export type AdminHandleRule = {
+  id: string; handle: string; match: 'exact' | 'contains'; category: AdminHandleCategory; label: string; note: string;
+  assignedTo: { userId: string; name: string | null } | null; assignedAt: string | null; createdAt: string;
+};
+export type AdminHandleRequest = {
+  id: string; handle: string; category: 'protected' | 'premium'; message: string; status: 'pending' | 'approved' | 'declined' | 'withdrawn';
+  decisionNote: string; createdAt: string; decidedAt: string | null; label: string;
+  member: { userId: string; name: string; currentHandle: string | null; identityVerified: boolean };
+};
+
 export const AdminApi = {
   me: () => api.get<AdminMe>('/admin/me'),
+  handleRules: (q: { category?: string; q?: string } = {}) => api.get<{ items: AdminHandleRule[]; counts: Record<AdminHandleCategory, number> }>(`/admin/handles/rules${qs(q)}`),
+  addHandleRule: (b: { handle: string; category: AdminHandleCategory; match?: 'exact' | 'contains'; label?: string; note?: string }) => api.post<AdminHandleRule>('/admin/handles/rules', b),
+  removeHandleRule: (id: string) => api.del<{ removed: boolean }>(`/admin/handles/rules/${id}`),
+  handleRequests: (status: AdminHandleRequest['status'] = 'pending') => api.get<{ items: AdminHandleRequest[] }>(`/admin/handles/requests${qs({ status })}`),
+  decideHandleRequest: (id: string, approve: boolean, note: string) => api.post<{ id: string; status: string }>(`/admin/handles/requests/${id}/decide`, { approve, note }),
   membership: () => api.get<AdminMembershipOverview>('/admin/membership'),
   updateMembershipPolicy: (b: { weights?: Partial<Record<MembershipStep['key'], number>>; validityDays?: { identity: number } }) => api.patch<MembershipPolicy>('/admin/membership/policy', b),
   memberMembership: (userId: string) => api.get<AdminMemberMembership>(`/admin/members/${userId}/membership`),

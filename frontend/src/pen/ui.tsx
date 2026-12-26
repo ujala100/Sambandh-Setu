@@ -724,6 +724,7 @@ export function AuthorHeader({ author, onChange, onBlocked }: { author: PenAutho
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.authorName} accessibilityRole="header">{name}</Text>
           <Text style={styles.authorHandle}>@{author.handle}</Text>
+          {author.confirmed ? <Text style={styles.authorConfirmed}>Sambandh confirmed this is their name</Text> : null}
         </View>
       </View>
       {author.bio ? <Text style={styles.authorBio}>{author.bio}</Text> : null}
@@ -903,6 +904,7 @@ const styles = StyleSheet.create({
   authorHead: { paddingBottom: space.lg, marginBottom: space.lg, borderBottomWidth: 1, borderBottomColor: pen.line },
   authorName: { fontFamily: serif, fontSize: 28, lineHeight: 35, fontWeight: '700', color: pen.ink },
   authorHandle: { fontFamily: fonts.medium, fontSize: 14, color: pen.muted, marginTop: 2 },
+  authorConfirmed: { fontFamily: fonts.regular, fontSize: 12.5, color: pen.soft, marginTop: 2 },
   authorBio: { fontFamily: serif, fontSize: 16.5, lineHeight: 26, color: pen.soft, marginTop: 14, marginBottom: 6 },
   authorActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 14 },
   datingNote: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: pen.muted, marginTop: 10 },

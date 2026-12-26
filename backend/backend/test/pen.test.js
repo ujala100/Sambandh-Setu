@@ -118,7 +118,7 @@ test("setting up Pen: its own handle and pen name, nothing from dating is shown,
     const mine = ok(await api.call("PUT", "/pen/me", { token: m.token, body: { handle: "@Quiet_Ink", displayName: "Moonlit Pages", bio: "Short poems." } }));
     assert.deepEqual(mine, {
         handle: "quiet_ink", displayName: "Moonlit Pages", bio: "Short poems.", hideCounts: false, linkDating: false,
-        defaultAudience: "members", defaultResponses: "everyone", publicConsent: false, path: "/pen/@quiet_ink"
+        defaultAudience: "members", defaultResponses: "everyone", publicConsent: false, confirmed: false, path: "/pen/@quiet_ink"
     });
     const other = await member(api.call, { settings: OPEN });
     fails(await api.call("PUT", "/pen/me", { token: other.token, body: { handle: "QUIET_INK", displayName: "Copy" } }), 409, "HANDLE_TAKEN");

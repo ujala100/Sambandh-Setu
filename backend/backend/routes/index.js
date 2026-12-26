@@ -145,6 +145,11 @@ router.get("/admin/recommendations", P("recommendations.manage", "analytics.view
 router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.updateRecommender));
 router.get("/admin/matching", P("analytics.view", "recommendations.manage"), a(admin.matchingOverview));
 router.get("/admin/guide", P("analytics.view"), a(admin.guideOverview));
+router.get("/admin/handles/rules", P("handles.manage"), a(admin.listHandleRules));
+router.post("/admin/handles/rules", P("handles.manage"), a(admin.addHandleRule));
+router.delete("/admin/handles/rules/:id", P("handles.manage"), a(admin.removeHandleRule));
+router.get("/admin/handles/requests", P("handles.manage"), a(admin.listHandleRequests));
+router.post("/admin/handles/requests/:id/decide", P("handles.manage"), a(admin.decideHandleRequest));
 router.get("/admin/audit", P("audit.view"), a(admin.listAudit));
 router.get("/admin/client-errors", P("audit.view", "analytics.view"), a(clientErrors.list));
 

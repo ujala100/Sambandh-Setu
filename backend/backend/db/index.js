@@ -21,6 +21,7 @@ const matching = require("./matchingSchema");
 const push = require("./pushSchema");
 const passkey = require("./passkeySchema");
 const guide = require("./guideSchema");
+const handles = require("./handleSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -139,6 +140,7 @@ const TABLES = [
     ...push.PUSH_TABLES,
     ...passkey.PASSKEY_TABLES,
     ...guide.GUIDE_TABLES,
+    ...handles.HANDLE_TABLES,
     "client_errors", "mail_log", "mail_access", "mail_mailboxes", "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
     "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
     "verifications", "family_members", "reports", "blocks", "skips", "bookmarks", "photos",
@@ -609,7 +611,8 @@ ${signin.SIGNIN_DDL}
 ${matching.MATCHING_DDL}
 ${push.PUSH_DDL}
 ${passkey.PASSKEY_DDL}
-${guide.GUIDE_DDL}`;
+${guide.GUIDE_DDL}
+${handles.HANDLE_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [
@@ -666,8 +669,14 @@ const MIGRATIONS = [
     { table: "connections", column: "journey_invite_at", ddl: "TEXT" },
     { table: "connections", column: "journey_invite_status", ddl: "TEXT NOT NULL DEFAULT ''" },
     { table: "bookmarks", column: "mode", ddl: "TEXT NOT NULL DEFAULT 'date'" },
-    { table: "rec_events", column: "mode", ddl: "TEXT NOT NULL DEFAULT 'date'" }
+    { table: "rec_events", column: "mode", ddl: "TEXT NOT NULL DEFAULT 'date'" },
+    // Pen handles (services/pen/handles.js): the lookalike form of the handle, and when the team confirmed who owns it.
+    { table: "pen_profiles", column: "handle_key", ddl: "TEXT NOT NULL DEFAULT ''" },
+    { table: "pen_profiles", column: "confirmed_at", ddl: "TEXT" }
 ];
+
+/** Indexes on columns the migrations add: run after them. */
+const POST_DDL = [matching.MATCHING_POST_DDL, handles.HANDLE_POST_DDL].join("\n");
 
 /**
  * Row level security on every Sambandh table that the app's own role owns. The API connects as that
@@ -690,7 +699,7 @@ END $$;`;
 
 /** Changes whenever the schema the code expects changes. Stored in app_config after a full set-up. */
 const SCHEMA_VERSION = crypto.createHash("sha256")
-    .update([SCHEMA_DDL, JSON.stringify(MIGRATIONS), matching.MATCHING_POST_DDL, careers.AUDIT_GUARD_PG, RLS_SQL].join("\n"))
+    .update([SCHEMA_DDL, JSON.stringify(MIGRATIONS), POST_DDL, careers.AUDIT_GUARD_PG, RLS_SQL].join("\n"))
     .digest("hex").slice(0, 16);
 
 /**
@@ -736,7 +745,7 @@ const setUpPg = async (pool) => {
         `SELECT pg_advisory_xact_lock(${SCHEMA_LOCK});`,
         SCHEMA_DDL,
         ...MIGRATIONS.map((m) => `ALTER TABLE ${m.table} ADD COLUMN IF NOT EXISTS ${m.column} ${m.ddl};`),
-        matching.MATCHING_POST_DDL,
+        POST_DDL,
         careers.AUDIT_GUARD_PG,
         RLS_SQL,
         `INSERT INTO app_config (key, value, updated_by, updated_at) VALUES ('schema.version', '${SCHEMA_VERSION}', 'system', '${new Date().toISOString()}')
@@ -836,7 +845,7 @@ const initDb = (target) => {
     }
     sqlite.exec(SCHEMA_DDL);
     migrateSqlite(sqlite);
-    sqlite.exec(matching.MATCHING_POST_DDL);
+    sqlite.exec(POST_DDL);
     sqlite.exec(careers.AUDIT_GUARD_SQLITE);
     dbInstance = createSqliteAdapter(sqlite);
     readyPromise = Promise.resolve(true);

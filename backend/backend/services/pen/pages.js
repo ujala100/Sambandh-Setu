@@ -448,7 +448,7 @@ const author = async (req, res) => {
             "@context": "https://schema.org", "@type": "ProfilePage", url: canonical,
             mainEntity: { "@type": "Person", name: profile.display_name, alternateName: `@${handle}`, description: profile.bio || undefined, url: canonical }
         } : null,
-        body: `<main><div class="writer"><span class="av" aria-hidden="true">${initial(profile.display_name)}</span><div><h1>${esc(profile.display_name)}</h1><p>@${esc(handle)}</p></div></div>
+        body: `<main><div class="writer"><span class="av" aria-hidden="true">${initial(profile.display_name)}</span><div><h1>${esc(profile.display_name)}</h1><p>@${esc(handle)}${profile.confirmed_at ? "<br><small>Sambandh confirmed this is their name</small>" : ""}</p></div></div>
 ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ""}${grid(items)}</main>`
     }), { robots: indexable ? undefined : robots });
 };

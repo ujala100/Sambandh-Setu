@@ -19,6 +19,7 @@ const member = [signedIn, requireMember];
 const writeLimit = createUserRateLimiter({ windowMs: 60 * 60 * 1000, maxRequests: Number(process.env.PEN_WRITES_PER_HOUR || 600) });
 const respondLimit = createUserRateLimiter({ windowMs: 60 * 1000, maxRequests: Number(process.env.PEN_RESPONSES_PER_MINUTE || 10) });
 const socialLimit = createUserRateLimiter({ windowMs: 60 * 60 * 1000, maxRequests: Number(process.env.PEN_SOCIAL_PER_HOUR || 300) });
+const handleCheckLimit = createUserRateLimiter({ windowMs: 60 * 1000, maxRequests: Number(process.env.PEN_HANDLE_CHECKS_PER_MINUTE || 60) });
 
 router.use(optionalAuth);
 router.use(feature("pen"));
@@ -42,6 +43,10 @@ router.get("/me/featured", ...member, a(pen.featured));
 router.put("/me/featured", ...member, a(pen.setFeatured));
 router.get("/mine", ...member, a(pen.mine));
 router.get("/handles", ...member, a(pen.searchHandles));
+router.get("/handles/check", ...member, handleCheckLimit, a(pen.checkHandle));
+router.get("/handles/requests", ...member, a(pen.myHandleRequests));
+router.post("/handles/requests", ...member, socialLimit, a(pen.requestHandle));
+router.delete("/handles/requests/:id", ...member, a(pen.withdrawHandleRequest));
 
 // Writing
 router.post("/publications", ...member, writeLimit, a(pen.createPublication));

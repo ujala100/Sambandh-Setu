@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { colors, fonts, space } from '../theme';
 import { Button, InfoNote, Sheet, TextField, useToast } from '../ui';
 import { PenApi, PenConfig, PenProfile } from './api';
+import { HandleField, cleanHandle, handleIsBad, useHandleCheck } from './HandleField';
 
 export type PenMe = Awaited<ReturnType<typeof PenApi.me>>;
 
@@ -118,19 +119,35 @@ export function PenSessionProvider({ children }: { children: React.ReactNode }) 
 
 // ---------------- First-time setup ----------------
 
-const HANDLE = /^[a-z0-9_]{3,30}$/;
-
-/** Choose a handle and pen name. Nothing from the dating profile is copied or shown. */
+/**
+ * Choose a pen name, then a handle. Until the member edits the handle, it follows the pen name
+ * ("Ink and Rain" gives inkandrain), checked as they type. Nothing from the dating profile is copied
+ * or shown.
+ */
 export function SetupSheet({ visible, suggestion, onClose, onDone }: { visible: boolean; suggestion: string; onClose: () => void; onDone: () => void }) {
   const [handle, setHandle] = useState('');
   const [name, setName] = useState('');
+  const edited = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
-  useEffect(() => { if (visible) { setHandle((h) => h || suggestion); setError(null); } }, [visible, suggestion]);
-  const clean = handle.trim().replace(/^@+/, '').toLowerCase();
+  useEffect(() => {
+    if (!visible) return;
+    setError(null);
+    setHandle((h) => { if (!h) edited.current = false; return h || suggestion; });
+  }, [visible, suggestion]);
+  useEffect(() => {
+    if (!visible || edited.current || !name.trim()) return;
+    let live = true;
+    const t = setTimeout(() => {
+      PenApi.checkHandle('', name.trim()).then((c) => { if (live && !edited.current && c.suggestions[0]) setHandle(c.suggestions[0]); }).catch(() => {});
+    }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [name, visible]);
+  const { check, checking } = useHandleCheck(handle, name, visible);
+  const clean = cleanHandle(handle);
   const save = async () => {
-    if (!HANDLE.test(clean)) return setError({ field: 'handle', message: 'Use 3 to 30 characters: lowercase letters, numbers and underscores.' });
     if (!name.trim()) return setError({ field: 'displayName', message: 'Choose a pen name.' });
+    if (!clean) return setError({ field: 'handle', message: 'Choose a handle.' });
     setBusy(true); setError(null);
     try {
       await PenApi.saveMe({ handle: clean, displayName: name.trim() });
@@ -142,14 +159,13 @@ export function SetupSheet({ visible, suggestion, onClose, onDone }: { visible: 
   return (
     <Sheet visible={visible} onClose={onClose} title="How you appear on Pen" maxWidth={520}>
       <Text style={styles.p}>Pen has its own name and handle. Your real name, photos, age, city and anything else from your dating profile are never shown on Pen.</Text>
-      <TextField label="Handle" value={handle} onChangeText={(t) => setHandle(t.replace(/\s/g, '').toLowerCase().slice(0, 31))} autoCapitalize="none" autoCorrect={false}
-        placeholder="for example ink_and_rain" helper={clean && HANDLE.test(clean) ? `Your Pen address: /pen/@${clean}` : 'Lowercase letters, numbers and underscores.'}
-        error={error?.field === 'handle' ? error.message : null} />
-      <TextField label="Pen name" value={name} onChangeText={(t) => setName(t.slice(0, 60))} counter={60} placeholder="The name shown on your work"
-        error={error?.field === 'displayName' ? error.message : null} />
+      <TextField label="Pen name" value={name} onChangeText={(t) => { setName(t.slice(0, 60)); if (error?.field === 'displayName') setError(null); }} counter={60}
+        placeholder="The name shown on your work" error={error?.field === 'displayName' ? error.message : null} />
+      <HandleField value={handle} check={check} checking={checking} error={error?.field === 'handle' ? error.message : null}
+        onChange={(h) => { edited.current = true; setHandle(h); if (error?.field === 'handle') setError(null); }} />
       {error && error.field !== 'handle' && error.field !== 'displayName' ? <InfoNote tone="red" icon="alert-circle" text={error.message} style={{ marginBottom: space.md }} /> : null}
       <Text style={[styles.small, { marginBottom: space.lg }]}>You can change these, or leave Pen and remove everything, from Pen settings at any time.</Text>
-      <Button title="Continue" onPress={save} loading={busy} />
+      <Button title="Continue" onPress={save} loading={busy} disabled={handleIsBad(check, handle)} />
     </Sheet>
   );
 }

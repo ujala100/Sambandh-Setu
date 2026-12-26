@@ -488,6 +488,28 @@ const guideOverview = async (req, res) => {
     H.ok(res, await require("../services/guideMetrics").summary(req.query.days));
 };
 
+// ---------------- Pen handles (services/pen/handles.js) ----------------
+
+const Handles = () => require("../services/pen/handles");
+const listHandleRules = async (req, res) => H.ok(res, await Handles().listRules({ category: req.query.category, q: req.query.q }));
+const addHandleRule = async (req, res) => {
+    const rule = await Handles().addRule(req.staff?.id, req.body || {});
+    await audit(req, "handle_rule_add", rule.id, `${rule.category}: @${rule.handle}${rule.label ? ` (${rule.label})` : ""}`);
+    H.ok(res, rule, 201);
+};
+const removeHandleRule = async (req, res) => {
+    const rule = await Handles().removeRule(req.params.id);
+    await audit(req, "handle_rule_remove", rule.id, `${rule.category}: @${rule.handle}`);
+    H.ok(res, { removed: true });
+};
+const listHandleRequests = async (req, res) => H.ok(res, await Handles().listRequests({ status: req.query.status }));
+const decideHandleRequest = async (req, res) => {
+    const q = await Handles().decideRequest(req.staff?.id, req.params.id, req.body || {});
+    await audit(req, q.status === "approved" ? "handle_request_approve" : "handle_request_decline", q.user_id,
+        `@${q.handle} (${q.category})${req.body?.note ? `: ${String(req.body.note).slice(0, 200)}` : ""}`);
+    H.ok(res, { id: q.id, status: q.status });
+};
+
 // ---------------- Audit ----------------
 
 const listAudit = async (req, res) => {
@@ -510,5 +532,6 @@ module.exports = {
     listMembers, getMember, suspendMember, reactivateMember, confirmEmail, setRole,
     listRoles, createRole, updateRole, deleteRole,
     listFeatures, updateFeature, getRecommender, updateRecommender, matchingOverview, guideOverview,
+    listHandleRules, addHandleRule, removeHandleRule, listHandleRequests, decideHandleRequest,
     listAudit
 };

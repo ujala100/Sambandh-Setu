@@ -16,8 +16,9 @@ import { intentLabel } from '../../content/forms';
 import { Appeals, CasualRestrictSheet, MemberSafety, Photos, Reports, Signals, SuspendSheet } from './Safety';
 import { MembershipAdmin } from './Membership';
 import { MailAdmin } from './Mail';
+import { HandlesAdmin } from './Handles';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'roles' | 'features' | 'recommendations' | 'guide' | 'audit' | 'health';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'audit' | 'health';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -30,6 +31,7 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'mail', label: 'Mail', icon: 'mail-outline', perms: ['mail.use', 'mail.manage'] },
   { key: 'members', label: 'Members', icon: 'people-outline', perms: ['members.view'] },
   { key: 'membership', label: 'Membership', icon: 'card-outline', perms: ['membership.manage'] },
+  { key: 'handles', label: 'Pen handles', icon: 'at-outline', perms: ['handles.manage'] },
   { key: 'roles', label: 'Roles & access', icon: 'key-outline', perms: ['roles.manage'] },
   { key: 'features', label: 'Live features', icon: 'toggle-outline', perms: ['features.manage'] },
   { key: 'recommendations', label: 'Recommendations', icon: 'sparkles-outline', perms: ['recommendations.manage', 'analytics.view'] },
@@ -121,6 +123,7 @@ export default function Admin({ route, navigation }: any) {
     mail: <MailAdmin />,
     members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} canReview={can('reports.review')} />,
     membership: <MembershipAdmin canSearch={can('members.view')} />,
+    handles: <HandlesAdmin />,
     roles: <Roles />,
     features: <Features />,
     recommendations: <Recommendations canEdit={can('recommendations.manage')} />,
