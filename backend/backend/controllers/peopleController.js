@@ -23,6 +23,7 @@ const Access = require("../services/access");
 const Rec = require("../services/recommender");
 const Membership = require("../services/membership");
 const Matching = require("../services/matching");
+const Places = require("../services/places");
 const { personCard, friendsCard, personProfile, friendsProfile } = require("../services/views");
 const { canBeShown } = require("../services/eligibility");
 const ApiError = require("../utils/ApiError");
@@ -124,7 +125,8 @@ const loadCandidates = async (me, myProfile, { mode = "date", flags, meCtx }) =>
         flags.activities ? Matching.activeAvailabilityAmong(ids) : new Map()
     ]);
     const verifiedViewer = await Access.isVerified(me.id);
-    const sameCity = (a, b) => String(a || "").split(",")[0].trim().toLowerCase() === String(b || "").split(",")[0].trim().toLowerCase();
+    // "Only people in my city" means the same city, never the wider metro area.
+    const sameCity = (a, b) => Places.sameCity(a, b);
 
     const out = [];
     for (const u of users) {

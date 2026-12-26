@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button, ButtonRow, Card, Chip, ChipGroup, InfoNote, ListRow, OptionTile, RadioRow, ResultView, Screen, SelectField, StepBar, TextField, TextLink, ToggleRow, useGoBack, useToast } from '../../ui';
 import { SchemaFields, summarise } from '../../components/SchemaForm';
-import { BUILDER, EDUCATION, LANGUAGES, LIFESTYLE, OCCUPATIONS, PREFERENCES, PREFERENCE_ORDER, VALUE_OPTIONS, intentLabel } from '../../content/forms';
+import { BUILDER, LANGUAGES, LIFESTYLE, PREFERENCES, PREFERENCE_ORDER, VALUE_OPTIONS, intentLabel } from '../../content/forms';
+import { EducationField, OccupationField } from '../../components/ProfileFields';
 import { pickImage } from '../../utils/image';
 import { useLayout } from '../../hooks/useLayout';
 import { ProfileSection } from '../../components/ProfileSection';
@@ -79,10 +80,10 @@ setBusy(true); setError(null);
       <ProfileSection icon="school-outline" title="Education and work" subtitle="Add a little context about your background.">
         <View style={wide ? styles.fieldRow : undefined}>
           <View style={wide ? styles.fieldColumn : undefined}>
-            <SelectField label="Education" value={f.education} options={EDUCATION} onChange={(v) => set('education', v)} icon="school-outline" />
+            <EducationField value={f.education} onChange={(v) => set('education', v)} />
           </View>
           <View style={wide ? styles.fieldColumn : undefined}>
-            <SelectField label="Profession" value={f.profession} options={OCCUPATIONS} onChange={(v) => set('profession', v)} icon="briefcase-outline" />
+            <OccupationField label="Profession" value={f.profession} onChange={(v) => set('profession', v)} />
           </View>
         </View>
         {/* The choice is in the title, which wraps: as a value beside it, the longer choices squeezed the title on phones. */}

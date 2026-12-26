@@ -15,6 +15,8 @@ import { openConnection, usePersonActions } from './PersonProfile';
 import { useAuth } from '../../context/AuthContext';
 import { useFeature, useLive, useLiveRefresh } from '../../context/LiveContext';
 import { INTENTS, OFFERED_INTENTS } from '../../content/forms';
+import { searchPlaceFilter } from '../../content/location';
+import { searchOccupations } from '../../content/occupations';
 import { ACTIVITIES, ACTIVITY_GROUPS, MATCHING_TEXT, MAX_ACTIVITIES, MEET_TEXT, OPEN_TO_CASUAL_TYPES, activityRefsSentence, meetChoiceOf } from '../../content/matching';
 import { FeaturePaused } from '../../components/Live';
 import { formatDate, nameAge, timeAgo } from '../../utils/format';
@@ -392,9 +394,10 @@ function FiltersSheet({ open, onClose, query, onApply, mode, casualPool }: { ope
         <View style={{ flex: 1 }}><SelectField label="Age from" value={f.ageMin ? String(f.ageMin) : ''} options={ages} onChange={(v) => setF((s) => ({ ...s, ageMin: Number(v) }))} placeholder="Any" /></View>
         <View style={{ flex: 1 }}><SelectField label="Age to" value={f.ageMax ? String(f.ageMax) : ''} options={ages} onChange={(v) => setF((s) => ({ ...s, ageMax: Number(v) }))} placeholder="Any" /></View>
       </View>
-      <SelectField label="Location" value={f.location || ''} options={['', 'Hyderabad', 'Bengaluru', 'Chennai', 'Mumbai', 'Pune', 'Delhi', 'Kolkata', 'Ahmedabad', 'Kochi'].map((x) => ({ value: x, label: x || 'Any' }))} onChange={(v) => setF((s) => ({ ...s, location: v }))} placeholder="Any" />
+      <SelectField label="Location" value={f.location || ''} options={[]} search={(q) => searchPlaceFilter(q)} searchPlaceholder="Type a city, state or country" onChange={(v) => setF((s) => ({ ...s, location: v }))} placeholder="Any" title="Location" />
       {/* Friends never filters on dating details. */}
       {!friends ? <SelectField label="Education" value={f.education || ''} options={['', 'B.Tech', "Bachelor", "Master", 'MBA', 'MBBS', 'PhD'].map((x) => ({ value: x, label: x || 'Any' }))} onChange={(v) => setF((s) => ({ ...s, education: v }))} placeholder="Any" /> : null}
+      {!friends ? <SelectField label="Profession" value={f.profession || ''} options={[]} search={(q) => ({ options: [...(q.trim() ? [] : [{ value: '', label: 'Any' }]), ...searchOccupations(q)] })} searchPlaceholder="Search, for example founder, doctor" onChange={(v) => setF((s) => ({ ...s, profession: v }))} placeholder="Any" title="Profession" /> : null}
       <CheckRow label="Verified members only" checked={!!f.verifiedOnly} onPress={() => setF((s) => ({ ...s, verifiedOnly: !s.verifiedOnly }))} />
       {!friends ? (
         <View style={{ marginTop: space.md }}>

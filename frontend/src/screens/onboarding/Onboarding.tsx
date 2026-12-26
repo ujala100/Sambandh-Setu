@@ -9,7 +9,8 @@ import { AUTH_APP_PALETTE, AuthLayout } from '../../layout/AuthLayout';
 import { colors, fonts, radius, space } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
 import { Button, ButtonRow, CheckRow, Chip, DateField, InfoNote, OptionTile, RadioRow, ResultView, SelectField, StepBar, TextField, TextLink } from '../../ui';
-import { CITIES, COMM_CHANNELS, COMM_CONFLICT, COMM_STYLES, EDUCATION, GENDERS, LANGUAGES, OCCUPATIONS, OFFERED_INTENTS, VALUE_OPTIONS, intentLabel } from '../../content/forms';
+import { COMM_CHANNELS, COMM_CONFLICT, COMM_STYLES, GENDERS, LANGUAGES, OFFERED_INTENTS, VALUE_OPTIONS, intentLabel } from '../../content/forms';
+import { EducationField, LocationField, OccupationField } from '../../components/ProfileFields';
 import { FRIENDS_GENDERS, MEET_GENDERS, MEET_TEXT, friendsAgesFor, friendsSummary, meetChoiceOf, meetSummary, toggleFriendsGender, toggleMeetGender } from '../../content/matching';
 import { pickImage } from '../../utils/image';
 import { goTab, navigationRef } from '../../navigation/navRef';
@@ -211,13 +212,13 @@ export function Onboarding({ navigation, route }: any) {
             </View>
             <View style={wide ? styles.two : undefined}>
               <View style={wide ? styles.col : undefined}><SelectField label="Gender" required icon="male-female-outline" value={f.gender} options={GENDERS} onChange={(v) => set('gender', v)} placeholder="Select gender" error={errors.gender} palette={fieldPalette} /></View>
-              <View style={wide ? styles.col : undefined}><SelectField label="Location" required icon="location-outline" value={f.location} options={CITIES} onChange={(v) => set('location', v)} placeholder="Select your city" error={errors.location} palette={fieldPalette} /></View>
+              <View style={wide ? styles.col : undefined}><LocationField required value={f.location} onChange={(v) => set('location', v)} error={errors.location} palette={fieldPalette} /></View>
             </View>
           </ProfileSection>
           <ProfileSection pink={pink} icon="school-outline" title="Education and work" subtitle="Share a little about your background.">
             <View style={wide ? styles.two : undefined}>
-              <View style={wide ? styles.col : undefined}><SelectField label="Education" required icon="school-outline" value={f.education} options={EDUCATION} onChange={(v) => set('education', v)} placeholder="Select your education" error={errors.education} palette={fieldPalette} /></View>
-              <View style={wide ? styles.col : undefined}><SelectField label="Occupation" required icon="briefcase-outline" value={f.profession} options={OCCUPATIONS} onChange={(v) => set('profession', v)} placeholder="Select your occupation" error={errors.profession} palette={fieldPalette} /></View>
+              <View style={wide ? styles.col : undefined}><EducationField required value={f.education} onChange={(v) => set('education', v)} error={errors.education} palette={fieldPalette} /></View>
+              <View style={wide ? styles.col : undefined}><OccupationField required value={f.profession} onChange={(v) => set('profession', v)} error={errors.profession} palette={fieldPalette} /></View>
             </View>
           </ProfileSection>
           <ProfileSection pink={pink} icon="chatbubble-ellipses-outline" title="Your story" subtitle="A short introduction can make the first conversation easier." decoration={pink ? 'story' : undefined} decorationPosition="topRight">

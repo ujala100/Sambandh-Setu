@@ -233,11 +233,17 @@ export const COMM_CONFLICT = [['Talk and find a solution', 'chatbubbles-outline'
 
 export const LANGUAGES = ['Telugu', 'English', 'Hindi', 'Tamil', 'Kannada', 'Malayalam', 'Marathi', 'Bengali', 'Gujarati', 'Punjabi', 'Odia', 'Urdu', 'Other'];
 
-export const EDUCATION = ["High school", 'Diploma', "Bachelor's degree", 'B.Tech / B.E.', 'B.Com', 'B.Sc', 'B.A.', 'Bachelor of Design', 'MBBS', "Master's degree", 'M.Tech / M.E.', 'MBA', 'M.Sc', 'M.A.', 'Doctorate (PhD)', 'Other'];
-export const OCCUPATIONS = ['Software Engineer', 'Product Designer', 'Product Manager', 'Data Scientist', 'Doctor', 'Engineer', 'Teacher / Professor', 'Chartered Accountant', 'Lawyer', 'Business Owner', 'Government Employee', 'Banking / Finance', 'Consultant', 'Marketing Professional', 'Architect', 'Student', 'Working Professional', 'Other'];
+/** Highest education. The server reads the level of each (backend services/recommender.js, EDU_LEVELS). */
+export const EDUCATION = [
+  'High school', 'Higher secondary (12th)', 'ITI / Vocational training', 'Diploma',
+  "Bachelor's degree", 'B.Tech / B.E.', 'B.Com', 'B.Sc', 'B.A.', 'BBA / BMS', 'BCA', 'B.Arch', 'Bachelor of Design', 'B.Pharm', 'B.Sc Nursing',
+  'B.Ed', 'LLB', 'Hotel management degree', 'MBBS', 'BDS', 'BAMS / BHMS / BUMS', 'CA / CS / CMA',
+  "Master's degree", 'M.Tech / M.E.', 'MBA', 'PGDM', 'M.Com', 'M.Sc', 'M.A.', 'MCA', 'M.Arch', 'M.Pharm', 'M.Ed', 'LLM', 'MD / MS (Medicine)', 'MDS',
+  'Doctorate (PhD)', 'Post-doctorate', 'Other',
+];
+export { OCCUPATIONS } from './occupations';
 export const GENDERS = ['Woman', 'Man', 'Non-binary', 'Prefer to self-describe', 'Prefer not to say'];
 export const MARITAL = ['Never Married', 'Divorced', 'Widowed', 'Awaiting Divorce', 'Annulled'];
-export const CITIES = ['Hyderabad, Telangana', 'Bengaluru, Karnataka', 'Chennai, Tamil Nadu', 'Mumbai, Maharashtra', 'Pune, Maharashtra', 'Delhi, NCR', 'Kolkata, West Bengal', 'Ahmedabad, Gujarat', 'Jaipur, Rajasthan', 'Lucknow, Uttar Pradesh', 'Kochi, Kerala', 'Visakhapatnam, Andhra Pradesh', 'Vijayawada, Andhra Pradesh', 'Bhubaneswar, Odisha', 'Chandigarh', 'Indore, Madhya Pradesh', 'Coimbatore, Tamil Nadu', 'Surat, Gujarat', 'Outside India'];
 
 /** Height options 4'6" .. 7'0" stored in cm. */
 export const HEIGHT_OPTIONS = Array.from({ length: 31 }, (_, i) => {

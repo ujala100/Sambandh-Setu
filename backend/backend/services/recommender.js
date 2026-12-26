@@ -18,6 +18,7 @@ const { getDb, generateId, nowIso } = require("../db");
 const { parseJson } = require("../utils/helpers");
 const ApiError = require("../utils/ApiError");
 const Matching = require("./matching");
+const Places = require("./places");
 
 const DEFAULT_WEIGHTS = {
     reciprocal: 0.22, values: 0.14, interests: 0.10, lifestyle: 0.08, location: 0.10, intent: 0.08,
@@ -89,8 +90,6 @@ const logImpressions = async (userId, targetIds, mode = "date") => {
 // ---------------- Features ----------------
 
 const lc = (s) => String(s || "").trim().toLowerCase();
-const cityOf = (loc) => lc(String(loc || "").split(",")[0]);
-const stateOf = (loc) => lc(String(loc || "").split(",").slice(1).join(",")) || null;
 const set = (arr) => new Set((arr || []).map(lc).filter(Boolean));
 const jaccard = (a, b) => {
     if (!a.size || !b.size) return 0;
@@ -114,7 +113,7 @@ const tokensOf = (p, { mode = "date" } = {}) => {
     for (const v of p.values || []) t.add(`v:${lc(v)}`);
     for (const v of [...(p.interests || []), ...(friends ? [] : hobbiesOf(p))]) t.add(`i:${lc(v)}`);
     for (const v of p.languages || []) t.add(`l:${lc(v)}`);
-    if (p.location) { t.add(`c:${cityOf(p.location)}`); if (stateOf(p.location)) t.add(`s:${stateOf(p.location)}`); }
+    if (p.location) { t.add(`c:${Places.cityOf(p.location)}`); if (Places.regionOf(p.location)) t.add(`s:${Places.regionOf(p.location)}`); }
     for (const a of activitiesOf(p)) t.add(`a:${a}`);
     if (friends) return t;
     if (p.profession) t.add(`p:${lc(p.profession)}`);
@@ -124,18 +123,44 @@ const tokensOf = (p, { mode = "date" } = {}) => {
     return t;
 };
 
-const EDU = {
-    graduate: ["bachelor", "b.tech", "b.e", "b.com", "b.sc", "b.a", "b.des", "mbbs", "master", "m.tech", "mba", "m.sc", "m.a", "phd", "doctorate", "llb", "ca"],
-    master: ["master", "m.tech", "m.e", "mba", "m.sc", "m.a", "phd", "doctorate", "md", "ms"],
-    doctorate: ["phd", "doctorate"]
+/**
+ * Education level, 1 school, 2 diploma, 3 bachelor's, 4 master's, 5 doctorate: from the choices in
+ * the app's list, or from whole words in text a member typed ("B.Tech in ECE", "MBA, IIM"). Null when
+ * it cannot tell, and then the preference is simply not checked.
+ */
+const EDU_LEVELS = {
+    "high school": 1, "higher secondary (12th)": 1, "iti / vocational training": 2, "diploma": 2,
+    "bachelor's degree": 3, "b.tech / b.e.": 3, "b.com": 3, "b.sc": 3, "b.a.": 3, "bba / bms": 3, "bca": 3, "b.arch": 3,
+    "bachelor of design": 3, "b.pharm": 3, "b.sc nursing": 3, "b.ed": 3, "llb": 3, "hotel management degree": 3, "mbbs": 3,
+    "bds": 3, "bams / bhms / bums": 3, "ca / cs / cma": 3,
+    "master's degree": 4, "m.tech / m.e.": 4, "mba": 4, "pgdm": 4, "m.com": 4, "m.sc": 4, "m.a.": 4, "mca": 4, "m.arch": 4,
+    "m.pharm": 4, "m.ed": 4, "llm": 4, "md / ms (medicine)": 4, "mds": 4,
+    "doctorate (phd)": 5, "post-doctorate": 5
+};
+const EDU_WORDS = [
+    [5, ["phd", "ph.d", "ph.d.", "doctorate", "post-doctorate", "postdoctorate", "d.phil"]],
+    [4, ["master", "master's", "masters", "m.tech", "mtech", "m.e", "m.e.", "mba", "pgdm", "m.com", "m.sc", "msc", "m.a", "m.a.", "mca",
+        "m.arch", "m.pharm", "m.ed", "llm", "mds", "md", "ms"]],
+    [3, ["bachelor", "bachelor's", "bachelors", "b.tech", "btech", "b.e", "b.e.", "b.com", "bcom", "b.sc", "bsc", "b.a", "b.a.", "bba",
+        "bms", "bca", "b.arch", "b.des", "b.pharm", "b.ed", "llb", "mbbs", "bds", "bams", "bhms", "bums", "graduate", "graduation"]],
+    [2, ["diploma", "iti", "polytechnic"]],
+    [1, ["school", "12th", "10th", "hsc", "ssc", "secondary", "intermediate"]]
+];
+const eduLevel = (edu) => {
+    const e = lc(edu);
+    if (!e) return null;
+    if (EDU_LEVELS[e]) return EDU_LEVELS[e];
+    const tokens = new Set(e.split(/[\s/,()&+:;-]+/).filter(Boolean));
+    for (const [level, words] of EDU_WORDS) if (words.some((w) => tokens.has(w))) return level;
+    return null;
 };
 const eduLevelOk = (pref, edu) => {
     const p = lc(pref);
-    const e = lc(edu);
-    if (!p || p === "any" || !e) return null;
-    const list = p.includes("doctor") ? EDU.doctorate : p.includes("master") ? EDU.master : p.includes("graduate") || p.includes("bachelor") ? EDU.graduate : null;
-    if (!list) return null;
-    return list.some((k) => e.includes(k)) ? 1 : 0;
+    if (!p || p === "any") return null;
+    const wanted = p.includes("doctor") ? 5 : p.includes("master") ? 4 : p.includes("graduate") || p.includes("bachelor") ? 3 : p.includes("diploma") ? 2 : null;
+    const has = eduLevel(edu);
+    if (!wanted || !has) return null;
+    return has >= wanted ? 1 : 0;
 };
 
 /** How well `other` fits `seeker`'s stated partner preferences, 0..1 (null when nothing is specified). */
@@ -151,9 +176,10 @@ const prefFit = (seeker, other) => {
     if (b.maritalStatus && lc(b.maritalStatus) !== "any" && other.maritalStatus) checks.push(lc(b.maritalStatus) === lc(other.maritalStatus) ? 1 : 0);
     const loc = lc(b.location);
     if (loc && other.location && seeker.location) {
-        if (loc.includes("same city")) checks.push(cityOf(seeker.location) === cityOf(other.location) ? 1 : 0);
-        else if (loc.includes("same state")) checks.push(stateOf(seeker.location) && stateOf(seeker.location) === stateOf(other.location) ? 1 : 0);
-        else if (loc.includes("india only")) checks.push(lc(other.location) === "outside india" ? 0 : 1);
+        // "Same city" counts a metro area as one city (Delhi with Gurugram and Noida).
+        if (loc.includes("same city")) checks.push(Places.sameArea(seeker.location, other.location) ? 1 : 0);
+        else if (loc.includes("same state")) checks.push(Places.sameRegion(seeker.location, other.location) || Places.sameArea(seeker.location, other.location) ? 1 : 0);
+        else if (loc.includes("india only")) checks.push(Places.isAbroad(other.location) ? 0 : 1);
     }
     const edu = eduLevelOk(b.education, other.education);
     if (edu !== null) checks.push(edu);
@@ -170,13 +196,8 @@ const prefFit = (seeker, other) => {
 
 const harmonic = (a, b) => (a + b > 0 ? (2 * a * b) / (a + b) : 0);
 
-const locationScore = (a, b) => {
-    if (!a || !b) return 0.3;
-    if (cityOf(a) === cityOf(b)) return 1;
-    if (stateOf(a) && stateOf(a) === stateOf(b)) return 0.6;
-    if (lc(a) === "outside india" || lc(b) === "outside india") return 0.1;
-    return 0.25;
-};
+/** Same city 1, same metro area 0.9, same state or country 0.6, India and abroad 0.1 (services/places.js). */
+const locationScore = (a, b) => Places.nearness(a, b);
 
 const lifestyleScore = (me, p) => {
     const parts = [];
@@ -293,7 +314,7 @@ const preferenceReason = (me, p, sharing) => {
     const loc = lc(b.location);
     if (sharing.location !== false && p.location && me.location && (loc.includes("same city") || loc.includes("same state"))) {
         checked += 1;
-        const same = loc.includes("same city") ? cityOf(me.location) === cityOf(p.location) : Boolean(stateOf(me.location)) && stateOf(me.location) === stateOf(p.location);
+        const same = Places.sameArea(me.location, p.location) || (loc.includes("same state") && Places.sameRegion(me.location, p.location));
         if (same) met.push("location");
     }
     const edu = sharing.education === false ? null : eduLevelOk(b.education, p.education);
@@ -338,9 +359,8 @@ const explain = (me, c, { weights = DEFAULT_WEIGHTS, freshDays = DEFAULT_TUNING.
         const fit = preferenceReason(me, p, sharing);
         if (fit) out.push([w("reciprocal"), fit]);
     }
-    if (sharing.location !== false && p.location && me.location && cityOf(p.location) && cityOf(p.location) === cityOf(me.location)) {
-        out.push([w("location") * 2, `You are both in ${String(p.location).split(",")[0].trim()}`]);
-    }
+    const near = sharing.location !== false && p.location && me.location ? Places.sharedPlaceName(me.location, p.location) : null;
+    if (near) out.push([w("location") * 2, `You are both in ${near}`]);
     const sl = sharedItems(me.languages, p.languages);
     if (sl.length) out.push([w("language") * (1 + sl.length), `You both speak ${listOf(sl.slice(0, 2))}`]);
     if (!friends && dietOf(me) && dietOf(me) === dietOf(p)) out.push([w("lifestyle"), `You share a food preference: ${String(p.lifestyle.food.diet).trim()}`]);

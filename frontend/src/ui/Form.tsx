@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, fonts, radius, space } from '../theme';
 import type { IconName } from './Basics';
 import { SelectSheet } from './Overlay';
+import type { SelectOption } from './Overlay';
 
 const webInput: any = Platform.OS === 'web' ? { outlineStyle: 'none' } : null;
 
@@ -175,15 +176,20 @@ export function DateField({ label = 'Date of birth', value, onChange, error, req
   return <TextField label={label} required={required} value={text} onChangeText={change} placeholder="DD / MM / YYYY" keyboardType="number-pad" icon="calendar-outline" error={error} helper={helper} palette={palette} />;
 }
 
-/** Looks like an input; opens a list of options. */
-export function SelectField({ label, value, options, onChange, placeholder = 'Select', required, optional, error, icon, title, palette, allowCustom = false, customLabel, customPlaceholder, customKeyboardType, customMaxLength, customValueSuffix }: {
-  label?: string; value: string; options: (string | { value: string; label: string; description?: string })[]; onChange: (v: string) => void;
+/**
+ * Looks like an input; opens a list of options. `searchable` adds a search box; `search` replaces the
+ * list with results for what was typed (long lists such as places). A saved value that is not in the
+ * list (typed by the member, or from an older list) is still shown as it is.
+ */
+export function SelectField({ label, value, options, onChange, placeholder = 'Select', required, optional, error, icon, title, palette, allowCustom = false, customLabel, customPlaceholder, customKeyboardType, customMaxLength, customValueSuffix, searchable, searchPlaceholder, search, footnote }: {
+  label?: string; value: string; options: (string | SelectOption)[]; onChange: (v: string) => void;
   placeholder?: string; required?: boolean; optional?: boolean; error?: string | null; icon?: IconName; title?: string; palette?: FieldPalette;
   allowCustom?: boolean; customLabel?: string; customPlaceholder?: string; customKeyboardType?: TextInputProps['keyboardType']; customMaxLength?: number; customValueSuffix?: string;
+  searchable?: boolean; searchPlaceholder?: string; search?: (query: string) => { options: SelectOption[]; more?: boolean }; footnote?: string;
 }) {
   const [open, setOpen] = useState(false);
   const opts = options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o));
-  const current = opts.find((o) => o.value === value) || (allowCustom && value ? { value, label: `${value}${customValueSuffix || ''}` } : undefined);
+  const current = opts.find((o) => o.value === value) || (value ? { value, label: `${value}${allowCustom ? customValueSuffix || '' : ''}` } : undefined);
   return (
     <View style={{ marginBottom: space.lg }}>
       {label ? <FieldLabel label={label} required={required} optional={optional} color={palette?.label} /> : null}
@@ -195,7 +201,8 @@ export function SelectField({ label, value, options, onChange, placeholder = 'Se
       </Pressable>
       {error ? <View style={styles.errorRow}><Ionicons name="alert-circle-outline" size={14} color={colors.danger} /><Text style={styles.error}>{error}</Text></View> : null}
       <SelectSheet visible={open} title={title || label || 'Select'} options={opts} value={value} onClose={() => setOpen(false)} onSelect={(v) => { onChange(v); setOpen(false); }}
-        allowCustom={allowCustom} customLabel={customLabel} customPlaceholder={customPlaceholder} customKeyboardType={customKeyboardType} customMaxLength={customMaxLength} />
+        allowCustom={allowCustom} customLabel={customLabel} customPlaceholder={customPlaceholder} customKeyboardType={customKeyboardType} customMaxLength={customMaxLength}
+        searchable={searchable} searchPlaceholder={searchPlaceholder} search={search} footnote={footnote} />
     </View>
   );
 }

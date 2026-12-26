@@ -5,7 +5,8 @@ import { useAuth } from '../../context/AuthContext';
 import { colors, fonts, space } from '../../theme';
 import { Avatar, Button, ButtonRow, Card, CheckItem, IconTile, ConfirmDialog, DateField, InfoNote, ListRow, OtpInput, PasswordField, PhoneField, RadioRow, ResultView, Screen, SelectField, StatePill, TextField, TextLink, useGoBack, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
-import { CITIES, GENDERS, HEIGHT_OPTIONS, MARITAL } from '../../content/forms';
+import { GENDERS, HEIGHT_OPTIONS, MARITAL } from '../../content/forms';
+import { LocationField } from '../../components/ProfileFields';
 import { formatDate, maskPhone } from '../../utils/format';
 import { useLayout } from '../../hooks/useLayout';
 import { ProfileSection } from '../../components/ProfileSection';
@@ -83,7 +84,7 @@ export function EditPersonal({ navigation }: any) {
             <SelectField label="Height" value={f.heightCm} options={HEIGHT_OPTIONS} onChange={(v) => set('heightCm', v)} error={errors.heightCm} allowCustom customLabel="Enter height manually" customPlaceholder="Height in centimeters" customKeyboardType="number-pad" customMaxLength={3} customValueSuffix=" cm" />
           </View>
           <View style={wide ? styles.fieldColumn : undefined}>
-            <SelectField label="Location" required value={f.location} options={CITIES} onChange={(v) => set('location', v)} allowCustom customLabel="Enter location manually" customPlaceholder="City and state" customMaxLength={80} />
+            <LocationField required value={f.location} onChange={(v) => set('location', v)} />
           </View>
         </View>
       </ProfileSection>
@@ -179,7 +180,7 @@ export function LocationSettings({ navigation }: any) {
   const save = async () => { try { const r = await MeApi.updateAccount({ location: loc }); setUser(r.user); toast.show('Location saved'); back(); } catch (e) { toast.show(errorMessage(e), 'error'); } };
   return (
     <SettingsPage active="account" title="Location" subtitle="Your city helps us suggest people near you." footer={<Button title="Save" onPress={save} />}>
-      <SelectField label="City" value={loc} options={CITIES} onChange={setLoc} icon="location-outline" allowCustom customLabel="Enter location manually" customPlaceholder="City and state" customMaxLength={80} />
+      <LocationField label="City" value={loc} onChange={setLoc} />
       <InfoNote icon="navigate-outline" text="We only use the city you choose here. We never use your device's location." />
     </SettingsPage>
   );

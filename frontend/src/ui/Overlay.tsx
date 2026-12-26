@@ -39,23 +39,67 @@ export function Sheet({ visible, onClose, children, title, maxWidth = 460, focus
   );
 }
 
-export function SelectSheet({ visible, title, options, value, onSelect, onClose, allowCustom = false, customLabel = 'Enter manually', customPlaceholder = 'Enter a value', customKeyboardType, customMaxLength }: {
-  visible: boolean; title: string; options: { value: string; label: string; description?: string }[]; value: string; onSelect: (v: string) => void; onClose: () => void;
+export type SelectOption = { value: string; label: string; description?: string; group?: string };
+
+const foldText = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * A list to choose one option from. With `searchable` (or a `search` function) a search box sits on
+ * top; `search` returns the options for what was typed and whether more were left out. Options with
+ * a `group` get a heading where the group changes. `allowCustom` lets the member type their own
+ * value, starting from what they searched for.
+ */
+export function SelectSheet({ visible, title, options, value, onSelect, onClose, allowCustom = false, customLabel = 'Enter manually', customPlaceholder = 'Enter a value', customKeyboardType, customMaxLength, searchable = false, searchPlaceholder = 'Search', search, footnote }: {
+  visible: boolean; title: string; options: SelectOption[]; value: string; onSelect: (v: string) => void; onClose: () => void;
   allowCustom?: boolean; customLabel?: string; customPlaceholder?: string; customKeyboardType?: TextInputProps['keyboardType']; customMaxLength?: number;
+  searchable?: boolean; searchPlaceholder?: string; search?: (query: string) => { options: SelectOption[]; more?: boolean }; footnote?: string;
 }) {
   const [manualEntry, setManualEntry] = useState(false);
   const [manualValue, setManualValue] = useState(value);
   const [customFocused, setCustomFocused] = useState(false);
+  const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const hasSearch = searchable || !!search;
   useEffect(() => {
     if (visible) {
       setManualEntry(false);
       setManualValue(value);
+      setQuery('');
     }
   }, [visible, value]);
 
+  const result = React.useMemo(() => {
+    if (search) return search(query);
+    const q = foldText(query.trim());
+    if (!q) return { options, more: false };
+    return { options: options.filter((o) => foldText(`${o.label} ${o.description || ''} ${o.group || ''}`).includes(q)), more: false };
+  }, [search, query, options]);
+  const shown = result.options;
+  const startManual = () => { setManualValue(query.trim() || value); setManualEntry(true); };
+
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
-      <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingBottom: space.lg }}>
+      {hasSearch && !manualEntry ? (
+        <View style={[styles.searchBox, searchFocused && styles.customInputFocused]}>
+          <Ionicons name="search" size={17} color={colors.faint} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={searchPlaceholder}
+            placeholderTextColor={colors.faint}
+            autoFocus={Platform.OS === 'web'}
+            autoCorrect={false}
+            autoCapitalize="none"
+            accessibilityLabel={searchPlaceholder}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            onSubmitEditing={() => { if (shown.length === 1) onSelect(shown[0].value); }}
+            style={[styles.searchInput, webInput]}
+          />
+          {query ? <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}><Ionicons name="close-circle" size={18} color={colors.faint} /></Pressable> : null}
+        </View>
+      ) : null}
+      <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
         {manualEntry ? (
           <View>
             <TextInput
@@ -65,6 +109,7 @@ export function SelectSheet({ visible, title, options, value, onSelect, onClose,
               keyboardType={customKeyboardType}
               maxLength={customMaxLength}
               accessibilityLabel={customLabel}
+              autoFocus={Platform.OS === 'web'}
               onFocus={() => setCustomFocused(true)}
               onBlur={() => setCustomFocused(false)}
               style={[styles.customInput, webInput, customFocused && styles.customInputFocused]}
@@ -76,26 +121,33 @@ export function SelectSheet({ visible, title, options, value, onSelect, onClose,
           </View>
         ) : (
           <>
-            {options.map((o) => {
+            {shown.map((o, i) => {
               const on = o.value === value;
+              const heading = o.group && o.group !== shown[i - 1]?.group ? o.group : null;
               return (
-                <Pressable key={o.value} onPress={() => onSelect(o.value)} accessibilityRole="radio" aria-checked={on}
-                  style={({ hovered }: any) => [styles.option, on && { backgroundColor: colors.primarySoft }, hovered && !on && { backgroundColor: colors.primarySoft }]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.optionText, on && { color: colors.primary, fontFamily: fonts.semibold }]}>{o.label}</Text>
-                    {o.description ? <Text style={styles.optionDesc}>{o.description}</Text> : null}
-                  </View>
-                  {on ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
-                </Pressable>
+                <React.Fragment key={`${o.group || ''}|${o.value}`}>
+                  {heading ? <Text style={styles.groupHeading} accessibilityRole="header">{heading}</Text> : null}
+                  <Pressable onPress={() => onSelect(o.value)} accessibilityRole="radio" aria-checked={on}
+                    style={({ hovered }: any) => [styles.option, on && { backgroundColor: colors.primarySoft }, hovered && !on && { backgroundColor: colors.primarySoft }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.optionText, on && { color: colors.primary, fontFamily: fonts.semibold }]}>{o.label}</Text>
+                      {o.description ? <Text style={styles.optionDesc}>{o.description}</Text> : null}
+                    </View>
+                    {on ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
+                  </Pressable>
+                </React.Fragment>
               );
             })}
+            {hasSearch && query.trim() && !shown.length ? <Text style={styles.searchNote} accessibilityLiveRegion="polite">Nothing matches "{query.trim()}".</Text> : null}
+            {result.more ? <Text style={styles.searchNote}>Keep typing to narrow the list.</Text> : null}
             {allowCustom ? (
-              <Pressable onPress={() => setManualEntry(true)} accessibilityRole="button"
+              <Pressable onPress={startManual} accessibilityRole="button"
                 style={({ hovered }: any) => [styles.option, hovered && { backgroundColor: colors.primarySoft }]}>
                 <View style={{ flex: 1 }}><Text style={styles.customOptionText}>{customLabel}</Text></View>
                 <Ionicons name="create-outline" size={18} color={colors.primary} />
               </Pressable>
             ) : null}
+            {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
           </>
         )}
       </ScrollView>
@@ -173,6 +225,11 @@ const styles = StyleSheet.create({
   optionText: { fontFamily: fonts.medium, fontSize: 15, color: colors.text },
   optionDesc: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.muted, marginTop: 2 },
   customOptionText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.primary },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, backgroundColor: colors.surface, paddingHorizontal: 12, marginBottom: space.sm },
+  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: colors.text, paddingVertical: 10 },
+  searchNote: { fontFamily: fonts.regular, fontSize: 13, color: colors.muted, paddingHorizontal: 12, paddingVertical: 10 },
+  groupHeading: { fontFamily: fonts.semibold, fontSize: 13, color: colors.muted, paddingHorizontal: 12, paddingTop: 14, paddingBottom: 6 },
+  footnote: { fontFamily: fonts.regular, fontSize: 11.5, color: colors.faint, paddingHorizontal: 12, paddingTop: 10 },
   customInput: { minHeight: 48, borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, backgroundColor: colors.surface, paddingHorizontal: 14, fontFamily: fonts.regular, fontSize: 15, color: colors.text },
   customInputFocused: { borderColor: colors.primary, borderWidth: 1.5 },
   confirmIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: space.md },
