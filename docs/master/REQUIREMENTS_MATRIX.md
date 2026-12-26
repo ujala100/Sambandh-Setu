@@ -229,7 +229,7 @@ Product rule from B: Sambandh stays a dating and matchmaking platform. Pen is on
 | Id | Requirement | Status | Evidence / note |
 |---|---|---|---|
 | 22.1 | PWA: installable, offline, draft preservation, slow network, low-data mode | PI | W16 |
-| 22.2 | Push notifications with safe previews | BC | Needs push credentials (VAPID keys can be generated; FCM/APNs for native) |
+| 22.2 | Push notifications with safe previews | PV (web, see note) | Web push live 26 Dec (setu-a530gjb0n): never the text of a message, "Show names and details" off gives only the kind of update, a choice for each kind. Verified on www: worker, manifest, routes, the switch and the VAPID keys; the signed-in flow and the encryption verified locally (browser check 21/21). Delivery through a real push service to a real device not yet tried (X-15). Native apps (FCM/APNs) not built |
 | 22.3 | Native apps share APIs and rules | LT (base) | Expo app is one codebase for web, Android, iOS; Pen screens are shared |
 | 22.4 | No app-store claims without release evidence | LT | Rule |
 | 23.1 | Per-phase engineering loop (inspect … verify deployment) and test types (unit, integration, e2e, permission, a11y, responsive, migration, restore, privacy, indexing, payment sandbox, performance, regression, recovery) | PI | Applied per phase; status in IMPLEMENTATION_STATUS.md |
