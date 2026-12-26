@@ -54,6 +54,7 @@ test("an open role's page is the app page with the role in it: title, descriptio
     assert.equal(ld.jobLocationType, "TELECOMMUTE");
     assert.equal(ld.applicantLocationRequirements[0].name, "India");
     assert.ok(ld.validThrough && ld.datePosted && ld.hiringOrganization.name && ld.identifier.value === role.ref);
+    assert.match(ld.hiringOrganization.logo, /\/icons\/icon-512\.png$/, "a logo Google accepts (at least 112 pixels)");
     assert.ok(!r.html.includes("</script><script>alert"), "nothing unescaped");
 });
 

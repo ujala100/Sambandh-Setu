@@ -130,7 +130,8 @@ const departmentsWithRoles = async () => {
     return rows.map((r) => ({ key: r.key, name: r.name, description: r.description, openRoles: Number(r.n) }));
 };
 
-const organisation = () => ({ "@type": "Organization", name: "Sambandh", sameAs: siteUrl(), url: siteUrl(), logo: `${siteUrl()}/favicon.ico` });
+// Google asks for an organisation logo of at least 112 × 112 pixels: the 512-pixel app icon (also in the web app manifest).
+const organisation = () => ({ "@type": "Organization", name: "Sambandh", sameAs: siteUrl(), url: siteUrl(), logo: `${siteUrl()}/icons/icon-512.png` });
 
 /** The JobPosting the API builds, completed with what Google recommends and the page knows. */
 const fullJobPosting = (role, d) => {
