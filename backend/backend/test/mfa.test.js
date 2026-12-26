@@ -115,7 +115,7 @@ test("the data download shows sign-in security without the secret or the codes",
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.data.signInSecurity.totp.enabled, true);
     assert.equal(r.data.signInSecurity.recoveryCodesLeft, 10);
-    assert.deepEqual(r.data.membership, { periods: [], orders: [], equivalentVerification: [] });
+    assert.deepEqual(r.data.membership, { periods: [], orders: [], equivalentVerification: [], waitlistSince: null, limitUsage: [], featuresOpened: [] });
     const text = JSON.stringify(r.data);
     const factor = await getDb().prepare("SELECT secret_enc FROM mfa_factors WHERE user_id = ?").get(m.id);
     assert.ok(!text.includes(factor.secret_enc), "the encrypted secret is not exported");

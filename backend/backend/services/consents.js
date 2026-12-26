@@ -17,17 +17,19 @@ const KINDS = Object.freeze({
     verification_review: "Sambandh team reviewing documents submitted for verification",
     work_email_check: "Sending a code to a work email address to confirm it; only its domain and a masked copy are kept",
     ai_guide_data: "Information Setu Guide may use and send to the AI service",
+    ai_improve: "Helping improve Setu Guide: the team may read questions Setu Guide did not understand, without your name, with emails, links and numbers removed, for 90 days",
     casual_dating: "Choosing Casual, or being open to it, so that adults who chose the same can see you",
     friends_mode: "Showing your Friends profile (first name, age, city, photo, interests, values, languages, activities and About me for friends) to members who turned on Friends"
 });
 
 const versions = () => ({
     terms_of_service: process.env.TERMS_VERSION || "2026-12-26.2",
-    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-26.5",
+    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-26.6",
     family_access: "family-access-2026-12",
     verification_review: "verification-2026-12",
     work_email_check: "work-email-2026-12",
     ai_guide_data: "ai-guide-2026-12",
+    ai_improve: "ai-improve-2026-12",
     casual_dating: "casual-2026-12",
     friends_mode: "friends-2026-12"
 });
@@ -59,4 +61,10 @@ const list = async (userId) => {
     }));
 };
 
-module.exports = { KINDS, versions, record, list };
+/** The member's latest event of one kind (for example whether "ai_improve" is granted now), or null. */
+const latest = async (userId, kind) => {
+    const r = await getDb().prepare("SELECT granted, version, created_at FROM consents WHERE user_id = ? AND kind = ? ORDER BY created_at DESC, id DESC LIMIT 1").get(String(userId), kind);
+    return r ? { granted: Boolean(r.granted), version: r.version, at: r.created_at } : null;
+};
+
+module.exports = { KINDS, versions, record, list, latest };

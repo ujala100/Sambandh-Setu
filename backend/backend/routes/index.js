@@ -28,6 +28,9 @@ const guide = require("../controllers/guideController");
 const admin = require("../controllers/adminController");
 const mod = require("../controllers/moderationController");
 const membership = require("../controllers/membershipController");
+const freeAccess = require("../controllers/freeAccessController");
+const intelligence = require("../controllers/intelligenceController");
+const { limit, usedBy, alreadySaved } = require("../services/entitlements");
 const security = require("../controllers/securityController");
 const matching = require("../controllers/matchingController");
 const { servePhoto } = require("../services/photos");
@@ -145,6 +148,8 @@ router.get("/admin/recommendations", P("recommendations.manage", "analytics.view
 router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.updateRecommender));
 router.get("/admin/matching", P("analytics.view", "recommendations.manage"), a(admin.matchingOverview));
 router.get("/admin/guide", P("analytics.view"), a(admin.guideOverview));
+router.get("/admin/intelligence", P("analytics.view"), a(intelligence.overview));
+router.get("/admin/intelligence/samples", P("analytics.view"), a(intelligence.samples));
 router.get("/admin/handles/rules", P("handles.manage"), a(admin.listHandleRules));
 router.post("/admin/handles/rules", P("handles.manage"), a(admin.addHandleRule));
 router.delete("/admin/handles/rules/:id", P("handles.manage"), a(admin.removeHandleRule));
@@ -176,6 +181,16 @@ router.patch("/admin/membership/policy", P("membership.manage"), a(membership.ad
 router.get("/admin/members/:userId/membership", P("membership.manage"), a(membership.adminMember));
 router.post("/admin/members/:userId/membership/grants", P("membership.manage"), a(membership.adminGrant));
 router.delete("/admin/membership/grants/:id", P("membership.manage"), a(membership.adminRevokeGrant));
+// Free access and limits (controllers/freeAccessController.js): everyone, groups and limits are for a Super admin.
+router.get("/admin/free-access", P("membership.manage"), a(freeAccess.overview));
+router.patch("/admin/free-access/policy", P("membership.manage"), a(freeAccess.updatePolicy));
+router.patch("/admin/free-access/limits", P("membership.manage"), a(freeAccess.updateLimits));
+router.post("/admin/free-access/preview", P("membership.manage"), a(freeAccess.preview));
+router.post("/admin/free-access/extend", P("membership.manage"), a(freeAccess.extend));
+router.post("/admin/free-access/runs/:id/cancel", P("membership.manage"), a(freeAccess.cancelRun));
+router.get("/admin/members/:userId/free-access", P("membership.manage"), a(freeAccess.member));
+router.post("/admin/members/:userId/feature-access", P("membership.manage"), a(freeAccess.openFeature));
+router.delete("/admin/feature-access/:id", P("membership.manage"), a(freeAccess.closeFeature));
 
 // ----- Careers, hiring console and scheduled jobs -----
 // Careers accounts and hiring staff do not use dating sessions, so these routers are mounted before
@@ -244,6 +259,9 @@ router.get("/membership/orders", a(membership.orders));
 router.post("/membership/orders/:id/sandbox-pay", a(membership.sandboxPay));
 router.post("/membership/orders/:id/confirm", a(membership.confirm));
 router.post("/membership/review", a(membership.review));
+router.post("/membership/waitlist", a(freeAccess.joinWaitlist));
+router.delete("/membership/waitlist", a(freeAccess.leaveWaitlist));
+router.post("/membership/extension-request", a(freeAccess.requestExtension));
 router.patch("/me/settings", a(me.updateSettings));
 // Matching (controllers/matchingController.js): onboarding uses GET and PUT, so only the Casual
 // agreement and Free this week are dating routes (DATING_PATHS).
@@ -265,17 +283,17 @@ router.delete("/me", a(me.deleteAccount));
 router.get("/home", a(home.getHome));
 
 // After the free first month: discovering people, sending interest and sending messages need a membership.
-router.get("/discover", feature("discover"), membershipGate, a(people.discover));
+router.get("/discover", feature("discover"), membershipGate, limit("discover_pages", { ref: usedBy.discoverPage }), a(people.discover));
 router.get("/bookmarks", a(people.listBookmarks));
 router.get("/people/:userId", a(people.getPerson));
-router.post("/people/:userId/bookmark", a(people.bookmark));
+router.post("/people/:userId/bookmark", limit("saved_profiles", { ref: usedBy.param("userId"), skip: alreadySaved }), a(people.bookmark));
 router.delete("/people/:userId/bookmark", a(people.unbookmark));
 router.post("/people/:userId/skip", a(people.skip));
 router.delete("/people/:userId/skip", a(people.unskip));
 router.get("/skips", a(people.listSkips));
 
 router.get("/requests", a(conn.listRequests));
-router.post("/requests", membershipGate, a(conn.sendRequest));
+router.post("/requests", membershipGate, limit("interest_requests", { ref: usedBy.body("recipientId") }), a(conn.sendRequest));
 router.post("/requests/:requestId/accept", a(conn.acceptRequest));
 router.post("/requests/:requestId/decline", a(conn.declineRequest));
 router.delete("/requests/:requestId", a(conn.withdrawRequest));
@@ -330,6 +348,7 @@ router.post("/verification/work-email/confirm", feature("verification"), a(verif
 router.delete("/verification/work-email", a(verification.removeWorkEmail));
 router.delete("/verification/:id", a(verification.withdraw));
 
+// The Setu Guide limit is checked in guide.chat: safety questions are never limited.
 router.post("/guide/chat", feature("setu_guide"), guideLimiter, a(guide.chat));
 router.get("/guide/conversations", a(guide.listConversations));
 router.delete("/guide/conversations", a(guide.clearConversations));

@@ -187,10 +187,77 @@ const REFLECT_QUESTIONS = {
     ]
 };
 
+// ---------------------------------------------------------------- Respecting a no
+// The other person blocked or unmatched the member, asked not to be contacted, said they do not want to
+// talk, or asked for space; with a gift, a surprise, a visit or another way to reach them in the same
+// message, the reply is to respect it, never gift ideas (owner directive of 26 Dec 2026, Message 4 section 9).
+const HARD_NO = /\b(blocked|unmatched|unfriended) me\b|\b(got|been|was|am|i'm|im) (blocked|unmatched)\b|\bcut me off\b|\bno[- ]contact\b|\b(asked|told|begged) me (not to|to stop|never to|to never) (contact|message|messag|text|call|reach|talk|speak|see|visit|write|email|dm|meet|come)\w*|\b(asked|told) me to (leave (her|him|them) alone|back off|go away|stop (contacting|messaging|texting|calling))\b|\b(mujhe|muje) block kar (diya|di|dia)\b|\bcontact (mat|na) (karna|karo|karein)\b/;
+const SAID_NO = /\b(said|says|told me|made it clear)( that)? (she|he|they) (does not|doesn't|do not|don't|did not|didn't|no longer|never|won't|will not) (want|wants|wanted)\b|\b(she|he|they) (does not|doesn't|do not|don't|no longer|never) (want|wants) (to (talk|speak|hear from me|see me|be in touch|meet|be contacted)|me to (contact|message|text|call|visit|come))\b|\bbaat nahi karna (chahti|chahta|chahte)\b|\b(she|he|they)('s| is| are|s| was| were)? (not|no longer) interested\b|\bsaid (she's|he's|they're|shes|hes|theyre|she is|he is|they are) not interested\b|\b(after|since) (she|he|they) (said|say|says) no\b|\bafter saying no\b|\b(turned down|rejected|declined|refused|said no to) (the |my |our )?(rishta|proposal|marriage proposal|request|interest)\b|\b(stopped|stops) (picking up|answering|taking) (my )?(calls|the phone)\b/;
+const SPACE_ASKED = /\b(asked (me )?for|asking (me )?for|needs?|wants?) (some )?(space|time apart|a break|distance)\b|\bspace (chahiye|maanga|manga|maangi|mangi)\b/;
+const MY_PLAN = /\b(can|could|should|shall|may|would|do) i\b|\bi (want|wanna|would like|plan|am planning|am going|will|was thinking|am thinking|thought|might|could|should|feel like)\b|\bi('ll|'d like|'m (planning|going|thinking))\b|\bhow (do|can|should|could) i\b|\bis it (ok|okay|fine|alright|all right|wrong|bad|creepy|romantic|sweet|a good idea)\b|\bwhat if i\b|\bthinking of\b|\bplanning to\b|\bkya (main|mai|me)\b|\b(du|doon|dun|jaun|jaau) kya\b|\b(bhejun|bhejoon|bhejna|bhejdu|bhej du|de doon|de du|dedu|jaun|jaoon|jau|mil lu|mil loon)\b/;
+const REACH = /\b(send|give|buy|get|order|deliver|leave|drop off|bhej\w*)\b[^.?!]{0,25}\b(gifts?|flowers?|bouquets?|roses?|presents?|chocolates?|cakes?|letters?|notes?|cards?|surprise|something|tohfa|phool)\b|\bsurprise\b|\b(go|going|turn up|turning up|show up|showing up|come|coming|wait|waiting|visit|visiting|drop by|stop by|go round|go over|stand|standing|hang around|hanging around)\b[^.?!]{0,25}\b(her|his|their) (home|house|place|office|work|workplace|college|school|hostel|flat|apartment|room|gym|building|door)\b|\bvisit (her|him|them)\b|\b(from|using|on|with) (my |a )?(friend'?s?|friends'|sister'?s?|brother'?s?|cousin'?s?|someone else'?s?) (phone|number|account|profile|id|sim)\b|\bkeep (trying|texting|messaging|calling|asking|pursuing|chasing)\b|\bcome (a)?round\b|\bconvince (her|him|them)\b|\bwin (her|him|them) over\b|\b(talk to|meet|convince|approach) (her|his|their) (dad|father|papa|parents|family|mother|mom|mum)\b|\b(message|text|call|email|dm|ping|contact|reach out to|write to|talk to)\b[^.?!]{0,20}\b(again|anyway|one (more|last) time|once more|from (another|a new|a different|my friend's|a friend's|a fake))\b|\b(new|another|different|second|fake|other) (account|number|profile|id|sim)\b|\bthrough (her|his|their|our|mutual|a) (friends?|family|sister|brother|cousin|colleagues?)\b|\b(win|get) (her|him|them) back\b|\bchange (her|his|their) mind\b|\b(gift|tohfa|phool|ghar|milne)\b/;
+const SURPRISE = /\bsurprise\b|\b(send|give|buy|get|order|deliver|leave)\b[^.?!]{0,25}\b(gifts?|flowers?|bouquets?|roses?|presents?|chocolates?|cakes?|something)\b|\b(go|turn up|show up|come|visit|drop by|wait)\b[^.?!]{0,25}\b(her|his|their) (home|house|place|office|work|college|hostel|flat)\b|\bvisit (her|him|them)\b/;
+const AROUND_A_BLOCK = /\b(message|text|call|contact|dm|follow|reach)\w*( out to)? (her|him|them)\b[^.?!]{0,15}\b(from|with|using|on|through) (a |an )?(new|another|different|fake|second|other) (number|account|profile|id|sim)\b/;
+/** Hinglish: they said no or blocked the member, and the member's own plan ("main ... karunga", "kya main ... ja sakta hoon"). */
+const NO_HI = /\b(mana|manaa) (kiya|kar diya|kar di|kardiya|kardi|kiya hai)\b|\bna (bola|boli|kaha|keh diya|kah diya)\b|\b(mujhe|muje) block kar (diya|di|dia)\b|\bbaat nahi karna (chahti|chahta|chahte)\b|\bcontact (mat|na) (karna|karo|karein)\b/;
+const WISH_HI = /\b(chahta|chahti|chahte) (hu|hoon|hun|hai|hain)\b/;
+const REACH_HI = /\b(milke|milkar|milne|manana|manaun|manau|mana lunga|mana lungi|mana lu|bhej\w*|gift|tohfa|phool|surprise|ghar|college|office|gym|ke bahar|dobara|phir se|fir se|message|call|phone|number|account|id)\b/;
+const PLAN_HI = /\b(karunga|karungi|karoonga|karoongi|karun|karoon|bhejunga|bhejungi|bhejun|bhejoon|jaunga|jaungi|jaun|jaoon|milunga|milungi|milun|miloon)\b|\b(ja|bhej|kar|mil) (sakta|sakti|sakte)\b/;
+/** A message that matches every one of these, in any order. */
+// Something the member did that broke trust ("I lied", "I didn't tell her", "she caught me", "maine jhooth bola"),
+// and wanting to put it right ("fix this", "make it right", "trust me again").
+const OWN_WRONG = /\bi (\w+ )?(lied|cheated|hid|deleted|betrayed|messed up|broke (my|a|the|our|her|his|their) (promise|word|trust))\b|\bi (was|had been) (secretly|lying|hiding|cheating)\b|\b(didn't|didnt|did not|never) tell (her|him|them)\b|\bcaught me\b|\b(found out|came to know) (that )?i\b|\bmaine (usse |unse |use |usko |unko )?(\w+ ){0,5}(jhooth|jhoot|jhuth)\b|\b(galti meri|meri galti)\b|\b(chhupaya|chupaya|chhupayi|chupayi|chhupaayi|chhupai|chupai)\b/;
+const REPAIR = /\b(fix (this|it|things)|make (it|this|things) right|make (it|this) up to|rebuild|repair|earn back|win back|regain|trust (me )?again|forgive me|where do i (even )?start)\b|\b(bharosa|yakeen|trust)\b|\b(can't|cant|cannot|doesn't|does not|won't) (believe|trust) (anything|a word|me)\b/;
+const allOf = (...res) => new RegExp(`^${res.map((r) => `(?=.*(?:${r.source}))`).join("")}`);
+const NO_CONTACT = new RegExp(`${HARD_NO.source}|${SAID_NO.source}`);
+
 // ---------------------------------------------------------------- Situations
 // patterns: [regex, weight]. The situation with the highest total wins; a tie goes to the one listed first.
 
 const SCENARIOS = [
+    {
+        key: "respect_no",
+        title: "When they've said no or stopped contact",
+        poem: "healing",
+        patterns: [[allOf(NO_CONTACT, MY_PLAN, REACH), 6], [allOf(NO_HI, PLAN_HI), 6], [allOf(NO_HI, WISH_HI, REACH_HI), 6], [allOf(SPACE_ASKED, MY_PLAN, SURPRISE), 5], [allOf(MY_PLAN, AROUND_A_BLOCK), 4], [HARD_NO, 3]],
+        en: {
+            reply: "When someone has asked for space or for no contact, has blocked you, or has said they don't want to talk, the kind and respectful thing is to give them that fully: no gifts, flowers or surprises, no turning up at their home, work or college, and no messages from another account or through friends. However kind the intention, a gesture after a no can feel frightening, and turning up uninvited can make someone feel unsafe. It's okay to feel hurt, and to miss them. If it helps, write down what you'd like to say and keep it for yourself, or talk it over with a friend. If they want to be in touch again, they know how to reach you.",
+            more: "Respecting it includes the small things: not watching or liking everything they post, not asking mutual friends about them, and not waiting where they usually go. If you share a class, an office or a group, keep to what's needed and be polite. On Sambandh, a block or an unmatch is their choice to end contact here; trying to reach them some other way goes against that choice.",
+            why: "Because a no, a block or a request for space is their decision about their own life. A surprise or a gift after it puts your wish above theirs, however kind it's meant to be, and it can leave them feeling watched or unsafe. Respecting it lets you both move on with dignity."
+        },
+        hinglish: {
+            reply: "Jab kisi ne space ya no contact maanga ho, aapko block kiya ho, ya kaha ho ki woh baat nahi karna chahte, toh sahi aur izzat wali baat yahi hai ki aap ruk jaayein: na gift, na phool, na surprise, na unke ghar, office ya college jaana, na kisi aur account se message, na doston ke zariye. Achhe irade se bhi, mana karne ke baad kiya gaya gesture darawna lag sakta hai. Dukh hona aur yaad aana bilkul theek hai. Chahein toh jo kehna hai woh likh kar apne paas rakhiye, ya kisi dost se baat kijiye. Agar woh dobara baat karna chahenge, toh unhe pata hai aap tak kaise pahunchna hai."
+        },
+        hi: {
+            reply: "जब किसी ने समय माँगा हो या संपर्क न करने को कहा हो, आपको ब्लॉक किया हो, या कहा हो कि वे बात नहीं करना चाहते, तो सही और सम्मान वाली बात यही है कि आप रुक जाएँ: न तोहफ़ा, न फूल, न सरप्राइज़, न उनके घर, दफ़्तर या कॉलेज जाना, न किसी और अकाउंट से संदेश, न दोस्तों के ज़रिये। अच्छे इरादे से भी, मना करने के बाद किया गया कोई कदम डरावना लग सकता है। दुख होना और याद आना ठीक है। चाहें तो जो कहना है उसे लिखकर अपने पास रखिए, या किसी दोस्त से बात कीजिए। अगर वे फिर से बात करना चाहेंगे, तो उन्हें पता है कि आप तक कैसे पहुँचना है।"
+        },
+        suggestions: { en: ["How do I move on?", "Why does that matter?"], hinglish: ["Aage kaise badhein?", "Yeh kyun zaroori hai?"] }
+    },
+    {
+        key: "unwanted_contact",
+        title: "When someone won't stop contacting you",
+        poem: null,
+        patterns: [
+            [/\b(won't|will not|doesn't|does not|don't|do not|wouldn't|would not) (stop|quit) (messag|text|call|contact|follow|dm|bother|harass|writ|ping|email)\w* (me|my)\b|\b(won't|will not|doesn't|does not) (leave me alone|take no for an answer)\b/, 3],
+            [/^(?=.*\b(keeps?|kept|keep on|still|again)\b[^.?!]{0,15}\b(messag|text|call|contact|follow|dm|ping|email|send|request|mak|creat)\w*)(?=.*\bi('ve| have| had)? (\w+ )?(blocked|unmatched|reported|told|asked|said no|said stop|declined|rejected|refused|turned (him|her|them) down)\b)/, 3],
+            // "How do I get him to leave me alone", "make her stop": the member wants contact to end.
+            [/\b(make|get) (him|her|them) (to )?(stop|leave me alone|back off|go away)\b|\b(he|she|they|him|her|them)\b[^.?!]{0,20}\bleave me alone\b|\bhow (do|can) i (stop|get rid of) (him|her|them)\b/, 3],
+            // A new profile or account made to reach the member again.
+            [/\b(he|she|they)('s| has| have|'ve)? (created|made|opened|set up|is making|keeps making|keeps creating)\b[^.?!]{0,20}\b(new|another|fake|second|different|diff) (profile|account|id|number)s?\b|\bkeeps? (making|creating|opening) (new |fake |more |different )+(accounts|profiles|ids|numbers)\b|\b(new|another|different|diff|fake|second|other) (number|account|profile|id)s?( just)? to (message|text|call|contact|follow|reach) me\b/, 3],
+            [/\b(messag|text|call|contact|dm|follow)\w* me\b[^.?!]{0,15}\b(from|with|using|on|through) (a |an )?(new|another|different|fake|second|other) (number|account|profile|id|sim)s?\b|\b(new|another|different|fake|second|other) (number|account|profile|id)s? to (message|text|call|contact|follow|reach) me\b/, 3],
+            // Someone else's contact ("woh naye number se message karta hai"), never the member's own plan ("karunga").
+            [/\b(baar baar|lagatar|roz) (message|call|msg|phone|fon) (karta|karti|karte|kar raha|kar rahi)\b|\b(na|mana) (bol|kar|keh|kah) (diya|di|chuki|chuka|chuke)\b[^.?!]{0,60}\b(phir bhi|fir bhi|tab bhi|uske baad bhi)\b|\bblock karne ke baad bhi\b|\b(dusre|doosre|naye|nayi) (number|account|id) se (message|call|msg) (karta|karti|karte|kar raha|kar rahi|kar rahe|aata|aati|aa raha|aa rahi)\b/, 3]
+        ],
+        en: {
+            reply: "You don't owe anyone a reply, and you don't have to put up with contact you've said no to. It's usually best not to reply or explain again, because any answer can keep it going. On Sambandh, block them from their profile, which closes the chat between you, and report the profile so our safety team can look at it; do the same for any new account they use. Keep screenshots with dates, and tell someone you trust. If they threaten you, turn up where you are, or you feel unsafe, call 112. Online harassment can also be reported at cybercrime.gov.in or by calling 1930.",
+            more: "If they contact you somewhere else, such as your phone number or another app, block them there too, and tighten your privacy settings so fewer people can find you. Let a friend or family member know what's happening, and avoid meeting them alone to “sort it out”. You haven't done anything wrong by saying no.",
+            why: "Because a reply, even an angry one, tells them that persisting works. Blocking and reporting puts the decision back with you, and the records you keep help the safety team, the police or a lawyer if it goes further."
+        },
+        hinglish: {
+            reply: "Aap kisi ko jawab dene ke liye majboor nahi hain, aur jis contact ke liye aapne mana kar diya hai use sehna zaroori nahi. Aksar behtar hai ki dobara jawab ya safai na dein, kyunki har jawab baat ko aage badhata hai. Sambandh par unki profile se block kijiye, jisse aap dono ki chat band ho jaati hai, aur profile report kijiye taaki hamari safety team dekh sake; naye account ke saath bhi yahi kijiye. Tareekh ke saath screenshots rakhiye, aur kisi bharose ke insaan ko bataiye. Agar woh dhamki dein, aapke paas aa jaayein, ya aap asurakshit mehsoos karein, toh 112 par call kijiye. Online harassment cybercrime.gov.in par ya 1930 par call karke report kar sakte hain."
+        },
+        suggestions: { en: ["How do I report someone?", "What are red flags?"], hinglish: ["Report kaise karun?", "Red flags kya hote hain?"] }
+    },
     {
         key: "no_reply",
         title: "When someone stops replying",
@@ -408,10 +475,72 @@ const SCENARIOS = [
         suggestions: { en: ["How do I bring it up?", "What are red flags?"], hinglish: ["Yeh baat kaise shuru karun?", "Red flags kya hote hain?"] }
     },
     {
+        key: "rebuild_trust",
+        title: "Rebuilding trust",
+        poem: "reconcile",
+        patterns: [[/\b(re-?build|regain|restore|repair|win back|earn back|get back|build back)\b[^.?!]{0,20}\btrust\b/, 3], [/\btrust (me )?again\b|\btrust each other again\b|\bbharosa (wapas|phir se|dobara)\b/, 3], [allOf(OWN_WRONG, REPAIR), 4]],
+        en: {
+            reply: "Trust comes back slowly, through what you do more than what you promise. If you broke it: take full responsibility without excuses, answer their questions honestly, be open about the things that worry them, and keep small promises reliably over time; don't set a deadline for their forgiveness. If they broke it: you're allowed to take your time, to ask for what you need to feel safe, and to decide that you can't continue. Either way, it helps to agree on what rebuilding will look like, and many couples find a counsellor useful; that's a sign of taking the relationship seriously.",
+            more: "Rebuilding usually has three parts: an honest account of what happened, a real change in the behaviour that broke trust, and time in which the change is seen to last. Setbacks are normal; what matters is whether the direction holds. Checking phones or tracking each other rarely restores trust; openness you both agree on does more.",
+            why: "Because trust is a judgement about how someone will act, so it can only be rebuilt by what they do: consistent actions, over time. Words and grand gestures help only when they're backed by that."
+        },
+        hinglish: {
+            reply: "Bharosa dheere-dheere wapas aata hai, waadon se zyada kaam se. Agar aapne toda hai: bina bahane ke poori zimmedari lijiye, unke sawaalon ka imaandari se jawab dijiye, jin baaton se unhe chinta hai unmein khule rahiye, aur chhote waade lagaatar nibhaiye; maafi ki koi deadline mat rakhiye. Agar unhone toda hai: aap apna time le sakte hain, surakshit mehsoos karne ke liye jo chahiye woh maang sakte hain, aur yeh bhi tay kar sakte hain ki aage nahi badhna. Kai couples ko counsellor se madad milti hai."
+        },
+        suggestions: { en: ["How do I say sorry?", "What are red flags?"], hinglish: ["Sorry kaise bolun?", "Red flags kya hote hain?"] }
+    },
+    {
+        key: "feeling_distant",
+        title: "When they seem distant",
+        poem: "longing",
+        patterns: [
+            [/\bavoid(s|ing|ed)? me\b|\bpull(ing|ed)? away\b|\b(drifting|grown|growing) apart\b|\bdistance between us\b/, 2],
+            [/\b(we|i) (don't|do not|haven't|have not|hardly|rarely|never|barely|didn't|did not) (spend|spent|get|got|have|had) (much |enough |any |quality )?(quality )?time (together|with (her|him|them|each other|my (partner|wife|husband|girlfriend|boyfriend|fiance|fiancee)))\b/, 2],
+            [/\b(always|too) busy (for me|for us|these days|lately|with work)\b|\bno time for (me|us)\b|\b(doesn't|does not|don't|do not) (have|make) time for (me|us)\b/, 2],
+            [/\b(feels?|seems?|feeling|seeming) (so |very |a bit |really )?(distant|far away|disconnected)\b|\bnot as close (as before|anymore|any more)\b/, 2],
+            [/\b(like|just) (roommates|room-?mates|flatmates|strangers|two strangers)\b|\bstrangers (living )?(in|under) (one|the same) (house|roof|home)\b/, 3],
+            [/\b(barely|hardly|rarely) (talk|speak|see each other|spend time|laugh)\b|\b(don't|dont|do not|never) (laugh|have fun|go out) together\b|\b(drift|drifting|drifted)( apart| away)?\b|\b(feel|feels|feeling|felt|so|very|this|more|bit|quite) disconnected\b|\breconnect (with|again)\b/, 2],
+            [/\bmiss (how close we (were|used to be)|the way we (were|used to be)|being close|our closeness)\b|\bhow close we used to be\b|\bget back to (how|the way) we (were|used to be)\b|\b(hardly|barely|never|don't|dont) (get|have|find) (any |much |enough )?time (as a couple|for each other|together|for us)\b|\bno time (as a couple|for each other)\b/, 2],
+            [/\b(door|duur) (ho gaye|ho gayi|ho rahe|ho rahi|lagte|lagti|lag rahe)\b|\b(pehle|pahle) (jaisi|wali|jaise) baat (nahi|nhi|na)\b|\bbas formality\b|\bchup ?chup\b|\b(dooriyan|dooriya|duriyan)\b/, 2]
+        ],
+        en: {
+            reply: "It's unsettling when someone close to you seems to pull away. Often it has little to do with you: work, family, health or a hard patch can all make people withdraw. Rather than guessing, ask gently, at a calm moment and without blame: “You've seemed a bit far away lately, and I miss you. Is something on your mind? I'm here if you'd like to talk.” Then listen more than you speak. If you've both simply been busy, plan small, regular time together, like a walk or a meal with phones away. If they tell you they need space, give it. And if the distance comes with coldness, contempt or control, take that seriously.",
+            more: "Small, steady moments do more than one big gesture: asking about their day and remembering the answer, a short call at a fixed time if you're apart, or doing something they enjoy together. If talking keeps turning into arguments, try a short, calm conversation about one thing, at a time that suits you both. A counsellor can help couples who feel stuck; asking for help is a sign of caring about the relationship.",
+            example: "“I've noticed we haven't had much time together lately, and I miss it. Could we keep Sunday evening for just us?”",
+            why: "Because guessing tends to fill the silence with the worst explanation, and blame makes people defend themselves instead of opening up. A gentle question gives them room to tell you what's really going on."
+        },
+        hinglish: {
+            reply: "Jab koi kareebi insaan door-door sa lage, toh bechaini hoti hai. Aksar iska aapse kam lena-dena hota hai: kaam, ghar, sehat ya mushkil waqt mein log chup ho jaate hain. Andaaze lagane ki jagah, shaant waqt par bina ilzaam ke pyaar se poochhiye: “Kuch dino se aap thode door lag rahe ho, aur mujhe aapki kami lagti hai. Kuch chal raha hai mann mein? Baat karna chaho toh main hoon.” Phir dhyaan se suniye. Agar dono bas busy rahe hain, toh chhota sa regular time tay kijiye, jaise phone side mein rakh kar ek walk ya khana. Agar woh space maangein, toh dijiye."
+        },
+        suggestions: { en: ["Give me an example message", "How can I make them feel appreciated?"], hinglish: ["Ek example message batao", "Unhe special feel kaise karaun?"] }
+    },
+    {
+        key: "appreciation",
+        title: "Showing appreciation",
+        poem: "love",
+        patterns: [
+            [/\b(make|making) (her|him|them|my (partner|wife|husband|girlfriend|boyfriend|fiance|fiancee)) feel (appreciated|loved|valued|special|cared for|wanted|important)\b/, 3],
+            [/\b(show|express|showing|expressing) ((her|him|them|my (partner|wife|husband|girlfriend|boyfriend)) )?(how much )?(that )?i (care|love|appreciate|value)\b|\bshow (my )?(love|appreciation|gratitude)\b/, 3],
+            [/\blove languages?\b|\bromantic (ideas|things|gestures)\b|\bsmall gestures?\b|\b(special|khaas) (feel|mehsoos) (karaun|karau|karwaun|karwau|kaise|karwana|karana|karwa|kara|karwani|karani)\b/, 2],
+            [/\b(take|taking|took|takes) (him|her|them|my (partner|wife|husband|girlfriend|boyfriend|fiance|fiancee)) for granted\b|\b(small|little|everyday|daily|simple) (things|gestures|ways)\b[^.?!]{0,40}\b(love|care|appreciate|special|matter|loved|valued)\b|\bhow much (she|he|they) (means?|matters?) to me\b|\b(tell|show) (her|him|them|my (partner|wife|husband|girlfriend|boyfriend|fiance|fiancee)) how much\b/, 3],
+            [/\b(kadar|qadar)\b|\b(kitna|kitni) (pyaar|pyar|care|izzat)\b[^.?!]{0,20}\b(karta|karti|karte)\b/, 3]
+        ],
+        en: {
+            reply: "Appreciation lands best when it's specific and regular. Notice what they do and say it plainly: “Thank you for calling my mother yesterday; it meant a lot to me.” Small, steady things count for more than big gestures: asking about their day and remembering what they said, helping with something they've been dreading, time together with your phone away, a note, or joining them in something they love. People feel cared for in different ways: for some it's words, for others time, help, touch or a small gift. If you're not sure, ask: “What makes you feel most cared for?”",
+            example: "“I noticed how patient you were with my brother today. Thank you; it meant a lot to me.”",
+            why: "Because specific thanks shows you noticed something real, while general praise is easy to brush off. And regular small moments tell someone they matter far more reliably than an occasional grand gesture."
+        },
+        hinglish: {
+            reply: "Tareef tab sabse achhi lagti hai jab woh khaas aur roz ki ho. Jo woh karte hain use notice kijiye aur seedha boliye: “Kal mummy ko call karne ke liye shukriya, mujhe bahut accha laga.” Chhoti, lagaatar baatein bade gestures se zyada maayne rakhti hain: unka din kaisa gaya poochhna aur yaad rakhna, kisi mushkil kaam mein haath batana, phone side mein rakh kar saath time, ek chhota note. Har insaan alag tareeke se care mehsoos karta hai: kisi ko shabd, kisi ko time, madad ya chhota tohfa. Pata na ho toh poochh lijiye: “Tumhe sabse zyada care kab mehsoos hoti hai?”"
+        },
+        suggestions: { en: ["Give me an example", "Help me write a letter"], hinglish: ["Ek example do", "Ek letter likhne mein madad karo"] }
+    },
+    {
         key: "rejection",
         title: "When the answer is no",
         poem: "healing",
         patterns: [
+            [/\b(she|he|they) (said|says|told me)( that)? (she|he|they)( just| only)? (wants?|want|would like) to (be|stay|remain) (just )?friends\b|\b(she|he|they) (just |only )?(wants?|want) to (be|stay|remain) (just )?friends\b|\bfriend-?zoned?\b/, 3],
             [/\b(rejected|rejection|rejects|turned (me )?down|declined my (request|interest|proposal))\b/, 2], [/(said|says) no (to me|to my)?/, 2],
             [/(not interested in me|doesn't (like|want) me|don't (like|want) me|isn't interested|lost interest)/, 2], [/(mana kar (diya|di)|reject kar (diya|di)|reject ho)/, 2], [/what if (they|she|he) (say|says) no|what if (they|she|he) (reject|rejects|aren't interested|isn't interested)/, 2], [/(mana|reject) kar (de|dein|di|de toh|dein toh)/, 2]
         ],
@@ -447,6 +576,7 @@ const SCENARIOS = [
         patterns: [
             [/(parents?|family|families|mom|mum|mother|dad|father|mummy|papa|relatives?|in-?laws?|ghar wale|ghar walon)\b.{0,40}(not agree|don't agree|doesn't agree|disagree|against|refus\w*|won't accept|not accept|don't accept|not happy|unhappy|object\w*|oppos\w*|not ready|aren't ready|not okay|nahi maan|nahi man|mana kar|not supportive|won't allow|not allow|(doesn't|don't|won't|not|never) approve)/, 2],
             [/(convince|persuade|manao|manana|mana lu|manaun) (my )?(parents|family|mom|mum|dad|ghar wal\w*|mummy|papa)/, 2], [/(ghar wale|parents|mummy papa)\s+(nahi|na)\s+(maan|man)/, 2],
+            [/\b(parents?|family|mom|mum|mother|dad|father|mummy|papa|relatives?|in-?laws?|ghar ?wale|ghar walon)\b[^.?!]{0,30}\b((don'?t|doesn'?t|do not|does not|won'?t|never) (like|likes|want|approve of|accept)|hate|hates|dislike|dislikes) (him|her|them|my (boyfriend|girlfriend|partner|fianc\w*|bf|gf|match))\b/, 3],
             [/घर वाले|माता-पिता|परिवार.{0,20}(नहीं|मना)|বাবা-মা|পরিবার.{0,20}(রাজি নয়|মানছে না)|ঘৰৰ মানুহ/, 2]
         ],
         en: {
@@ -562,14 +692,63 @@ const SCENARIOS = [
         key: "gifts",
         title: "Thoughtful gestures",
         poem: "love",
-        patterns: [[/\b(gift|gifts|present|surprise|tohfa|tohfe|uphaar)\b/, 2], [/what (should|can|could) i (give|get|buy|send) (her|him|them|my)/, 2], [/(birthday|anniversary|valentine'?s?) (idea|ideas|plan|plans)/, 2]],
+        patterns: [
+            [/\b(gift|gifts|present|surprise|tohfa|tohfe|uphaar)\b/, 2], [/what (should|can|could) i (give|get|buy|send) (her|him|them|my)/, 2], [/(birthday|anniversary|valentine'?s?) (idea|ideas|plan|plans)/, 2],
+            [/\bi (want|wanna|would like|plan|am planning|am thinking of|was thinking of|thought of) (to )?(buy|get|give|gift|order|send)\b|\bi('d like|'m planning|'m thinking of) (to )?(buy|get|give|gift|order|send)\b/, 2],
+            [/\bhand-?written (letters?|notes?|cards?)\b|\b(likes?|loves?|enjoys?) (getting |receiving )?(letters|notes|flowers|books|chocolates)\b/, 2],
+            [/\b(buy|get|order|find)\b[^.?!]{0,15}\b(something|anything)\b[^.?!]{0,10}\bfor (her|him|them|my (wife|husband|partner|girlfriend|boyfriend|fiance|fiancee|mom|mum|dad))\b|\bwhat (do i|should i|can i|could i|to) (even )?(buy|get|gift) (her|him|them|my)\b/, 3]
+        ],
         en: {
-            reply: "The best gifts show you've been listening. Think about something they mentioned wanting, a hobby they love, or a memory you share. Thoughtful ideas that cost little: a handwritten letter, a day planned around their favourite things, cooking a meal they love, a playlist, or a book with your notes in the margins. For someone you've only just met, keep it modest, so it doesn't feel like pressure. And everyday appreciation, like a sincere thank you, often means more than any present."
+            reply: "The best gifts show you've been listening. Think about something they mentioned wanting, a hobby they love, or a memory you share. Thoughtful ideas that cost little: a handwritten letter, a day planned around their favourite things, cooking a meal they love, a playlist, or a book with your notes in the margins. For someone you've only just met, keep it modest, so it doesn't feel like pressure. And everyday appreciation, like a sincere thank you, often means more than any present.",
+            more: "If you're thinking of something expensive, like a phone or jewellery, wait until you know each other well: an early expensive gift can feel like pressure, or like something they now owe you. Sambandh doesn't sell or deliver gifts. And if someone you haven't met asks you to buy them a phone or a recharge, or to send money, that's a common scam pattern: say no, and use “Check a message for scam signs” in Setu Guide."
         },
         hinglish: {
             reply: "Sabse accha tohfa woh hai jo dikhaye ki aap dhyaan se sunte hain. Sochiye unhone kya chahne ki baat ki thi, unka koi shauk, ya koi yaad jo aap dono ki hai. Kam kharche wale achhe ideas: haath se likha letter, unki pasand ki cheezon ke saath plan kiya hua din, unka favourite khana banana, ek playlist. Nayi jaan-pehchaan mein tohfa chhota rakhiye, taaki pressure na lage. Aur roz ki chhoti si tareef aksar kisi bhi tohfe se zyada maayne rakhti hai."
         },
         suggestions: { en: ["Write a poem for them", "Help me write a letter"], hinglish: ["Unke liye shayari likho", "Ek letter likhne mein madad karo"] }
+    },
+    {
+        key: "occasions",
+        title: "A birthday or an anniversary",
+        poem: "love",
+        patterns: [
+            [/^(?!.*\b(forgot|forgotten|missed|miss)\b)(?!.*\bmy (birthday|b'?day|bday|date of birth|dob)\b)(?!.*\b(change|edit|update|correct|enter|add|set|hide|show)\b[^.?!]{0,15}\b(birthday|b'?day|bday|date of birth|dob)\b).*\b(birthday|b'?day|bday|anniversary|valentine'?s?( day)?|janamdin|janmdin|saalgirah|salgirah)\b/, 2],
+            [/^(?!.*\b(forgot|forgotten|missed|miss)\b)(?!.*\bmy (birthday|b'?day|bday)\b)(?=.*\b(birthday|b'?day|bday|anniversary|valentine'?s?|janamdin|janmdin|saalgirah|salgirah)\b)(?=.*\b(coming up|next week|this week|this weekend|tomorrow|soon|is coming|coming|approaching|around the corner|on the way|aa raha|aa rahi|aane wala|aane wali)\b)/, 1],
+            [/^(?=.*\b(karwa ?chauth|karva ?chauth|teej|raksha ?bandhan|rakhi|bhai dooj|valentine'?s?|diwali|deepavali|holi|eid|christmas|xmas|durga puja|onam|pongal|navratri|ganesh chaturthi|lohri|baisakhi|bihu|new year'?s?)\b)(?=.*\b(plan|celebrate|special|surprise|ideas?|do for|spend|kya karein|kya karu|kaise manaye\w*)\b)/, 3],
+            [/\bsurprise (birthday )?(party|parties)\b/, 4],
+            [/\b(one|1|first|two|2|six|6) (year|month)s? (since|of being|together)\b|\bhow (should|can|do|could) (we|i) celebrate\b|\bturning (\d{2}|twenty|thirty|forty|fifty)\b|\bplan (his|her|their) (birthday|day|big day)\b/, 3],
+            [/^(?=.*\b(birthday|b'?day|bday|anniversary|janamdin|janmdin|saalgirah|salgirah)\b)(?=.*\b(plan|celebrate|special)\b)/, 1]
+        ],
+        en: {
+            reply: "A birthday or an anniversary is a lovely chance to show you've been paying attention. Think about what they would enjoy, not what looks impressive: their favourite food, a place that means something to you both, time with people they love, or a quiet day if that's more like them. Ideas that cost little: a meal you make, a letter about what you appreciate in them, a small outing planned around their favourite things, or a call at midnight if you're apart. If you've only just started talking, keep it simple, like a warm message, so it doesn't feel like pressure. Sambandh doesn't sell or deliver gifts; whatever you choose, the thought behind it matters most.",
+            more: "Plan a little ahead: if it involves other people, a booking or travel, check their calendar first. A surprise works best when you're sure they'd enjoy it; some people would rather know the plan. And for an anniversary, looking back together, at photos, the first messages or the place you met, often means more than anything bought."
+        },
+        hinglish: {
+            reply: "Birthday ya anniversary yeh dikhane ka accha mauka hai ki aap dhyaan dete hain. Sochiye unhe kya pasand aayega, kya impressive dikhega woh nahi: unka favourite khana, koi jagah jo aap dono ke liye khaas hai, unke apno ke saath time, ya ek shaant din agar woh aise hain. Kam kharche wale ideas: khud banaya khana, ek letter ki aapko unki kaunsi baatein achhi lagti hain, unki pasand ke hisaab se chhota sa plan, ya door hon toh raat 12 baje call. Agar baat abhi shuru hui hai, toh simple rakhiye, jaise ek pyaara sa message, taaki pressure na lage. Sambandh tohfe nahi bechta ya pahunchata; jo bhi chunein, uske peeche ki soch sabse zyada maayne rakhti hai."
+        },
+        suggestions: { en: ["Help me write a letter", "Write a poem for them"], hinglish: ["Ek letter likhne mein madad karo", "Unke liye shayari likho"] }
+    },
+    {
+        key: "trip_together",
+        title: "Travelling together",
+        poem: null,
+        patterns: [
+            [/\b(trip|travel|travell?ing|vacation|holiday|getaway|weekend away|road ?trip|tour)\b[^.?!]{0,30}\b(together|with (her|him|them|my (partner|match|girlfriend|boyfriend|fiance|fiancee)))\b|\b(together|with (her|him|them))\b[^.?!]{0,30}\b(trip|travel|travell?ing|vacation|holiday|getaway)\b/, 2],
+            [/\b(go|going|travel|travell?ing) (on )?(a )?(trip|holiday|vacation|getaway|road ?trip)\b/, 2],
+            [/\bwe should (visit|go to|travel to|see)\b|\b(visit|go to|travel to) [a-z]+ (together|sometime|someday|one day)\b/, 2],
+            [/\bwhere (should|can|could) we (go|travel|head)\b|\b(go|going|travel) somewhere\b|\bplaces? (to (visit|go)|for (a |our )?(couple|couples|trip|holiday|honeymoon))\b|\b(couple|couples|romantic) (trip|holiday|getaway|vacation|destination|places?)\b|\b(first|1st|pehli) (trip|holiday|vacation)\b|\b(trip|holiday) abroad\b|\b(getaway|long weekend|honeymoon)\b/, 3],
+            [/\bghumne (jaana|jana|jaenge|jayenge|chalein|chalna|ja rahe|ja rahi)\b|\btrip (plan|ka plan)\b|\b(safar|yatra) (ka plan|plan)\b/, 3],
+            [/\b(goa|manali|shimla|kerala|ooty|udaipur|jaipur|rishikesh|darjeeling|coorg|munnar|pondicherry|puducherry|andaman|ladakh|kashmir|lonavala|mahabaleshwar|gokarna|hampi|kodaikanal|mussoorie|nainital|sikkim|meghalaya|bali|thailand|dubai|maldives)\b[^.?!]{0,40}\b(or|ya|vs|trip|plan|days?|din)\b|\b(hills|mountains|beach|beaches) (or|ya|vs)\b/, 2]
+        ],
+        en: {
+            reply: "Travelling together can be a lovely way to get to know each other, once you already know each other well. For an early trip: meet a few times in public first; pick somewhere with plenty of people around; book your own room, or say clearly what you're comfortable with; keep your own money, ID and a way to get home; and tell a friend or family member where you'll be. Talk beforehand about the budget, how you each like to travel, and who pays for what, so there are no surprises. Sambandh doesn't book travel, so plan it as you would any trip.",
+            more: "A day trip is a good first step before a night away. Share your plans and your live location with someone you trust, keep your phone charged, and agree that either of you can change the plan without it being a big deal. If anything feels off, it's always fine to leave.",
+            why: "Because a trip puts you somewhere unfamiliar, often without your usual routines and people around you. A little planning keeps it relaxed: you each stay in charge of your own safety, money and choices, which makes it easier to simply enjoy the time together."
+        },
+        hinglish: {
+            reply: "Saath ghoomna ek doosre ko jaanne ka pyaara tareeka ho sakta hai, jab aap ek doosre ko achhi tarah jaante hon. Shuruaati trip ke liye: pehle kuch baar public jagah par miliye; aisi jagah chuniye jahan log aas-paas hon; apna kamra khud book kijiye, ya saaf bataiye ki aap kis cheez mein comfortable hain; apna paisa, ID aur ghar lautne ka zariya apne paas rakhiye; aur kisi dost ya ghar wale ko bataiye ki aap kahan honge. Pehle hi budget, ghoomne ka tareeka aur kaun kya dega, yeh baat kar lijiye. Sambandh travel book nahi karta, isliye ise kisi bhi trip ki tarah plan kijiye."
+        },
+        suggestions: { en: ["Why does that matter?", "How do I stay safe on a first meeting?"], hinglish: ["Yeh kyun zaroori hai?", "Pehli mulakat mein safe kaise rahein?"] }
     },
     {
         key: "marriage_prep",
@@ -593,6 +772,7 @@ const SCENARIOS = [
         title: "Telling someone how you feel",
         poem: "courage",
         patterns: [
+            [/\b(does|do) (she|he|they) (like|likes|love|have feelings for) me\b|\bhow (do|can|would|will|should) i (know|tell|find out|figure out) if (she|he|they) (likes?|loves?|is interested|are interested|feels? the same|has feelings|have feelings)\b|\b(is|if) (she|he) (interested in|into) me\b/, 3],
             [/\bcrush\b|i (really )?like (her|him|them|someone|a (girl|boy|guy|man|woman))|(have|got) feelings for|fall(ing|en)? (in love|for (her|him|them))/, 2],
             [/\b(propose|proposing|confess|confessing)\b|tell (her|him|them) (that )?(i like|how i feel|my feelings|i love)/, 2], [/\bi love (her|him|them)\b/, 1], [/pasand (hai|karta|karti|aa gayi|aa gaya)|pyaar ho gaya/, 2]
         ],
@@ -709,6 +889,7 @@ const GLOSSARY = [
     { key: "enm", re: /\benm\b|non-?monogam\w*|open relationship/, en: "Ethical non-monogamy (ENM) is an umbrella term for relationships in which partners openly agree that romantic or physical connections with others are allowed; an open relationship is one form. The word that matters is “ethical”: everyone knows and agrees." },
     { key: "slow_dating", re: /slow dating/, en: "Slow dating means taking time to get to know one person well, with fewer and deeper conversations, instead of rushing through many matches. It's close to how the Setu journey works, one step at a time." },
     { key: "casual_dating", re: /casual dating|\bcasual relationship/, en: "Casual dating means going on dates and getting to know people without an expectation of commitment for now. It works best when everyone is honest about that from the start." },
+    { key: "romance_scam", re: /\b(romance|dating|love|online|matrimonial|marriage|common|usual) (scams?|frauds?)\b|\b(types|kinds|signs) of (a )?(romance )?scams?\b/, en: "Romance scams usually follow a few patterns. Someone builds trust quickly, often with a lot of attention, and then a need for money appears: a medical emergency, a parcel held at customs, a visa or a ticket, or a fee to release a gift. Others pitch crypto or trading with promised returns, ask for gift cards or a one-time code, or claim to be an officer, a soldier or a doctor posted abroad. Many try to move the chat to WhatsApp or Telegram, and some threaten to share private photos. Never send money, gift cards, crypto or codes to someone you haven't met in person. On Sambandh you can block and report them (⋯ > Report); in India you can also report at cybercrime.gov.in or call 1930.", hinglish: "Romance scams aksar kuch tareekon se hote hain. Koi jaldi bharosa jeet leta hai, bahut dhyaan deta hai, aur phir paison ki zaroorat aa jaati hai: hospital ka kharcha, customs mein ataka parcel, visa ya ticket, ya kisi gift ko chhudane ki fees. Kuch log crypto ya trading mein pakka munafa batate hain, gift card ya OTP maangte hain, ya khud ko officer, fauji ya videsh mein tainaat doctor batate hain. Kai log baat WhatsApp ya Telegram par le jaana chahte hain, aur kuch private photos share karne ki dhamki dete hain. Jisse aap mile nahi, use kabhi paise, gift card, crypto ya OTP mat bhejiye. Sambandh par aap unhe block aur report kar sakte hain (⋯ > Report); India mein cybercrime.gov.in par report kar sakte hain ya 1930 par call kar sakte hain." },
     { key: "catfishing", re: /cat ?fish\w*|fake profile/, en: "Catfishing is pretending to be someone else online, with fake photos or a made-up identity. Signs include refusing video calls, stories that don't add up, and early requests for money. Never send money to someone you haven't met, and report profiles that seem fake." },
     { key: "gaslighting", re: /gas ?light\w*/, en: "Gaslighting is a form of manipulation in which someone repeatedly makes you doubt your own memory or judgement, for example insisting that things you remember never happened. If it happens often, talk to someone you trust; you deserve a relationship where your experience is respected." },
     { key: "consent", re: /\bconsent\b/, en: "Consent means freely and clearly agreeing to something, and it can be withdrawn at any time. Silence, pressure, or agreeing out of fear is not consent." },

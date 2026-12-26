@@ -98,7 +98,8 @@ export type Settings = {
   notifications: Record<string, any>;
   chat: { allowMessagesFrom: string; readReceipts: boolean; typingIndicator: boolean; mediaSharing: boolean; custom: Record<string, any> };
   guide: { enabled: boolean; useChatContext: boolean; usePrivateReflections: boolean; accessProfile: boolean; accessPreferences: boolean; accessJourney: boolean; sensitiveTopics: boolean; saveHistory: boolean; tone: string };
-  ai: { personalization: boolean; improveService: boolean; retention: string };
+  /** improveGuide: "Help improve Setu Guide" (off by default). improveService is an older key that nothing reads. */
+  ai: { personalization: boolean; improveService: boolean; improveGuide?: boolean; retention: string };
   app: { language: string; appearance: string };
 };
 
@@ -364,7 +365,8 @@ export type MembershipStep = {
   status: 'done' | 'todo' | 'expired' | 'unavailable'; method: string | null; validUntil: string | null;
   unavailableReason: string | null; worthOnMonth: number;
 };
-export type MembershipPeriod = { id: string; duration: MembershipDuration['key'] | 'intro'; source: string; startsAt: string; endsAt: string; status: string };
+/** duration: a bought period, 'intro' (the first free access), 'grant' (more free access from the team) or 'lifetime' (no end date). */
+export type MembershipPeriod = { id: string; duration: MembershipDuration['key'] | 'intro' | 'grant' | 'lifetime'; source: string; startsAt: string; endsAt: string; status: string };
 /**
  * Free first month, then discovery, new interest and sending messages need a membership: only while
  * membership checkout is open (`required`). `until`: the end of the current period and any that follow it.
@@ -372,9 +374,26 @@ export type MembershipPeriod = { id: string; duration: MembershipDuration['key']
 export type MembershipAccess = {
   required: boolean; active: boolean; endedIntro: boolean; until: string | null; source: string | null; introOnly: boolean;
   intro: { startsAt: string; endsAt: string } | null;
+  /** Payments are open (the Super admin's one switch). Off: nothing is ever charged and free access ending brings limits instead. */
+  paymentsOpen?: boolean;
+  /** The free access clock is stopped (payments off and the Super admin has not chosen to let free access end): no end date applies. */
+  paused?: boolean;
+  /** Never had any access: joined while "Give new members free access" was off. */
+  neverStarted?: boolean;
+  /** When nothing covers now: what the period that ended last was (for example 'purchase'). */
+  endedSource?: string | null;
 };
-/** The API's answer when an action needs a membership (HTTP 402). */
+/** The API's answer when an action needs a membership (HTTP 402): only while payments are open. */
 export const MEMBERSHIP_REQUIRED = 'MEMBERSHIP_REQUIRED';
+/** The API's answer when a limit is reached (HTTP 429): after free access ended while payments are off. */
+export const LIMIT_REACHED = 'LIMIT_REACHED';
+/** Free access (backend services/freeAccess.js). `until` 9999-12-31 with `lifetime`: no end date. */
+export type FreeAccessView = {
+  enabled: boolean; days: number; running: boolean; started: boolean; until: string | null; lifetime: boolean; daysLeft: number | null;
+  extended: boolean; waitlisted: boolean; extensionRequested: boolean;
+};
+export type LimitPeriod = 'day' | 'week' | 'month' | 'lifetime';
+export type MemberLimit = { feature: string; label: string; note: string; open: boolean; limits: Partial<Record<LimitPeriod, { limit: number; used: number }>> };
 export type MembershipOrder = {
   id: string; duration: MembershipDuration['key']; amount: number; standard: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded';
   provider: string; policyVersion: number; createdAt: string; paidAt: string | null; refundedAt: string | null;
@@ -387,6 +406,9 @@ export type MembershipState = {
   quote: { currency: string; policyVersion: number; durations: MembershipDuration[]; steps: MembershipStep[]; explanation: string };
   /** After paying, the identity check is highly recommended (never required). */
   idCheck?: { recommended: boolean; inReview: boolean };
+  freeAccess?: FreeAccessView;
+  /** Limits that apply to this member now; empty while none apply. */
+  limits?: { tier: string; items: MemberLimit[] };
 };
 /** What to do after checkout: the sandbox button, or Razorpay Checkout (key id and Razorpay order id only). */
 export type MembershipNext = { kind: string; orderId: string; keyId?: string; providerOrderId?: string; amount?: number; currency?: string };
@@ -401,6 +423,10 @@ export const MembershipApi = {
   confirm: (orderId: string, body: { providerOrderId: string; paymentId: string; signature: string }) =>
     api.post<{ outcome: string; order: MembershipOrder }>(`/membership/orders/${orderId}/confirm`, body),
   review: (message: string) => api.post<{ ticketId: string }>('/membership/review', { message }),
+  joinWaitlist: () => api.post<{ waitlisted: boolean }>('/membership/waitlist'),
+  leaveWaitlist: () => api.del<{ waitlisted: boolean }>('/membership/waitlist'),
+  /** One open request at a time: `repeated` when one is already open. */
+  requestExtension: (message: string) => api.post<{ ticketId: string; repeated: boolean }>('/membership/extension-request', { message }),
 };
 
 export const Home = { get: () => api.get<HomeData>('/home') };
@@ -413,7 +439,7 @@ export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?:
 /** Set when the member is looking for Casual while Casual is paused (CASUAL_PAUSED). */
 export type DiscoverNotice = { code: string; text: string };
 export const People = {
-  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string; mode?: MatchingMode; notice?: DiscoverNotice | null; needs?: 'date_genders' }>(`/discover${qs(query)}`),
+  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string; mode?: MatchingMode; notice?: DiscoverNotice | null; needs?: 'date_genders'; previewCounted?: boolean }>(`/discover${qs(query)}`),
   /** `mode` is a hint, used only when there is no connection or request between you. */
   get: (id: string, mode?: MatchingMode) => api.get<PersonProfile>(`/people/${id}${qs({ mode: mode === 'friends' ? mode : undefined })}`),
   bookmark: (id: string, on: boolean, mode?: MatchingMode) => (on ? api.post(`/people/${id}/bookmark`, mode ? { mode } : undefined) : api.del(`/people/${id}/bookmark`)),
@@ -599,6 +625,51 @@ export type AdminMatchingOverview = {
   work?: { confirmedWorkEmail: AdminCount; shownToColleagues: AdminCount; onlyConfirmed: AdminCount };
 };
 /** GET /admin/guide: Setu Guide reply counts by engine, kind, language and topic. Never any message text or member. */
+/** Team console > Free access (backend services/freeAccess.js, services/entitlements.js). */
+export type FreeAccessPolicy = {
+  version: number; enabled: boolean; defaultDays: number; startOn: 'onboarding' | 'first_use'; endsWhilePaymentsOff: boolean; paused: boolean;
+  reminderDays: number[]; updatedAt: string | null;
+};
+export type FreeAccessTarget = { kind: 'everyone' | 'members' | 'running' | 'ended' | 'verified' | 'joined' | 'location'; ids?: string[]; from?: string; to?: string; place?: string; label?: string };
+export type FreeAccessExtension = { target: FreeAccessTarget; days?: number; lifetime?: boolean; expiredFrom?: 'now' | 'end' };
+export type FreeAccessPreview = {
+  target: FreeAccessTarget & { label: string }; days: number; lifetime: boolean; expiredFrom: 'now' | 'end';
+  members: number; affected: number; addedToRunning: number; startingNow: number; clockRunning: boolean;
+  /** Members who never had free access: it starts first (freeAccessDays), then the extension follows it. */
+  startingFreeAccess: number; freeAccessDays: number;
+  sample: { id: string; name: string; currentEnd: string | null; newEnd: string; startsFreeAccess?: boolean }[];
+};
+export type FreeAccessRun = {
+  id: string; target: FreeAccessTarget & { label: string }; days: number; lifetime: boolean; expiredFrom: string; reason: string;
+  status: 'scheduled' | 'running' | 'done' | 'cancelled'; runAt: string; affected: number; failed?: number; createdBy: string | null; createdAt: string; doneAt: string | null;
+};
+export type AdminLimits = {
+  features: { key: string; label: string; note: string }[]; periods: LimitPeriod[]; tiers: { key: string; label: string; note?: string }[];
+  limits: Record<string, Record<string, Partial<Record<LimitPeriod, number>>>>; version: number; updatedAt: string | null;
+  defaults: Record<string, Record<string, Partial<Record<LimitPeriod, number>>>>;
+};
+export type AdminFreeAccess = {
+  policy: FreeAccessPolicy; clock: { running: boolean; since: string | null; frozenAt: string | null; paymentsOn: boolean };
+  dayChoices: number[]; counts: { members: number; running: number; ended: number; notStarted: number; lifetime: number; extended: number };
+  runs: FreeAccessRun[]; waitlist: number; openRequests: number; limits: AdminLimits; canChange: boolean;
+};
+/** Team console > Intelligence: what answers Setu Guide, the synthetic evaluation (an upper bound), and members helping. */
+export type AdminIntelligence = {
+  engine: { inUse: 'builtin' | 'service'; serviceConfigured: boolean; serviceRepliesLast30Days: number; builtinRepliesLast30Days: number; connected: boolean; note: string };
+  usage: { days: number; total: number; notUnderstood: number; topics: { topic: string; group: string; n: number }[] };
+  evaluation: {
+    total: number; ranAt: string; tookMs: number; caveat: string;
+    scamCheck: { scams: number; warned: number; recall: number; everyday: number; falseAlarms: number; falseAlarmRate: number; missedExamples: string[]; falseAlarmExamples: string[] };
+    /** The chat rules in a member's first `earlyMessages` messages of a chat (other apps, links and numbers noticed too), and after them. */
+    chatRules: {
+      scams: number; everyday: number; earlyMessages: number;
+      early: { scamsFlagged: number; recall: number; everydayFlagged: number; everydayRate: number; examples: string[] };
+      later: { scamsFlagged: number; recall: number; everydayFlagged: number; everydayRate: number; examples: string[] };
+    };
+    greetings: { n: number; greeted: number }; tools: { n: number; routed: number };
+  };
+  improvement: { membersHelping: number; questionsKept: number; keepDays: number; trainsModels: boolean; readsMemberChats: boolean };
+};
 export type AdminGuideOverview = {
   days: number; since: string; total: number; notUnderstood: number;
   byEngine: Record<string, number>; byGroup: Record<string, number>; byLanguage: Record<string, number>;
@@ -744,6 +815,19 @@ export const AdminApi = {
   matching: () => api.get<AdminMatchingOverview>('/admin/matching'),
   /** Setu Guide reply counts over the last `days` days (1 to 365). */
   guide: (days = 30) => api.get<AdminGuideOverview>(`/admin/guide?days=${days}`),
+  intelligence: () => api.get<AdminIntelligence>('/admin/intelligence'),
+  /** Questions Setu Guide did not understand, kept for members who chose to help; without who asked. Each read is audited. */
+  guideSamples: (limit = 50) => api.get<{ keepDays: number; total: number; items: { text: string; topic: string; lang: string; at: string }[] }>(`/admin/intelligence/samples?limit=${limit}`),
+  freeAccess: () => api.get<AdminFreeAccess>('/admin/free-access'),
+  updateFreeAccessPolicy: (b: Partial<Pick<FreeAccessPolicy, 'enabled' | 'defaultDays' | 'startOn' | 'endsWhilePaymentsOff' | 'paused' | 'reminderDays'>>) =>
+    api.patch<{ policy: FreeAccessPolicy; clock: { changed: boolean; running: boolean } }>('/admin/free-access/policy', b),
+  updateLimits: (tiers: AdminLimits['limits']) => api.patch<AdminLimits>('/admin/free-access/limits', { tiers }),
+  previewExtension: (b: FreeAccessExtension) => api.post<FreeAccessPreview>('/admin/free-access/preview', b),
+  extend: (b: FreeAccessExtension & { reason: string; idempotencyKey: string; runAt?: string }) => api.post<{ run: FreeAccessRun; repeated: boolean }>('/admin/free-access/extend', b),
+  cancelExtension: (id: string) => api.post<{ cancelled: boolean }>(`/admin/free-access/runs/${id}/cancel`),
+  memberFreeAccess: (userId: string) => api.get<{ access: FreeAccessView; limits: { tier: string; items: MemberLimit[] }; overrides: { id: string; feature: string; reason: string; expiresAt: string; createdAt: string }[] }>(`/admin/members/${userId}/free-access`),
+  openFeature: (userId: string, b: { feature: string; days: number; reason: string }) => api.post<{ id: string; feature: string; expiresAt: string; reason: string }>(`/admin/members/${userId}/feature-access`, b),
+  closeFeature: (id: string) => api.del<{ ended: boolean }>(`/admin/feature-access/${id}`),
   /** Remove a member from Casual under the Community Guidelines (consent), with a note; linked to a report when there is one. */
   restrictCasual: (userId: string, note: string, reportId?: string) => api.post<{ restricted: boolean }>(`/admin/members/${userId}/casual-restriction`, { note, ...(reportId ? { reportId } : {}) }),
   liftCasualRestriction: (userId: string) => api.del<{ restricted: boolean }>(`/admin/members/${userId}/casual-restriction`),
@@ -800,6 +884,8 @@ export type AdminPhotoQueue = {
 };
 export type AdminSignal = {
   id: string; kind: 'chat'; status: 'open' | 'dismissed' | 'actioned'; hits: number; createdAt: string; updatedAt: string;
+  /** From the rules matched (threats and codes high; money and moving off the app elevated): orders the list, decides nothing. */
+  risk?: 'high' | 'elevated' | 'low';
   rules: { code: string; label: string }[]; member: { id: string; name: string; email: string; status: string }; signals: MemberSignals | null;
   reviewedBy: string | null; reviewedAt: string | null; reviewNote: string;
 };

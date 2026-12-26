@@ -183,6 +183,12 @@ const updateSettings = async (req, res) => {
             details: Object.fromEntries(GUIDE_DATA_KEYS.map((k) => [k, settings.guide[k]]))
         });
     }
+    // Helping improve Setu Guide is a consent too. While it is off nothing is kept: the questions kept so
+    // far are deleted (again on every save, which is harmless), before the change is recorded.
+    if (!settings.ai.improveGuide) await require("../services/guideSamples").withdraw(req.user.id);
+    if (before.ai.improveGuide !== settings.ai.improveGuide) {
+        await Consents.record(req.user.id, "ai_improve", { granted: Boolean(settings.ai.improveGuide) });
+    }
     // A shorter Guide history period applies at once.
     if (before.ai.retention !== settings.ai.retention) await Retention.purgeGuideHistory(req.user.id, settings);
     H.ok(res, { settings });

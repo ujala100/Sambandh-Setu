@@ -6,6 +6,7 @@ import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button, ButtonRow, Card, ConfirmDialog, ErrorState, InfoNote, Loading, TextField, Txt, useToast } from '../../ui';
 import { formatDate } from '../../utils/format';
+import { MemberFreeAccess } from './FreeAccess';
 
 const money = (minor: number, currency = 'CHF') => `${currency} ${(minor / 100).toFixed(2)}`;
 const STEP_STATUS: Record<MembershipStep['status'], string> = { done: 'Done', todo: 'Not done', expired: 'Expired', unavailable: 'Not offered' };
@@ -94,6 +95,8 @@ function MemberDetail({ member, onClose }: { member: { id: string; name: string;
       <>
         <Text style={styles.label}>Access</Text>
         <Text style={styles.body}>{d.entitlement.active ? `Active until ${formatDate(d.entitlement.active.endsAt)}` : 'No active membership'}{d.entitlement.upcoming.length ? `, ${d.entitlement.upcoming.length} more period${d.entitlement.upcoming.length === 1 ? '' : 's'} scheduled` : ''}.</Text>
+
+        <MemberFreeAccess userId={member.id} />
 
         <Text style={styles.label}>Verification steps (policy version {q.policyVersion})</Text>
         {q.steps.map((s) => (

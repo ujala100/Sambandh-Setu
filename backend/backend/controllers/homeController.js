@@ -67,7 +67,20 @@ const getHome = async (req, res) => {
 
     // Free first month (services/membership.js): told when it starts, before it ends, and once it has ended.
     const access = await Membership.accessState(me);
-    if (access.required) {
+    if (access.required && !access.paymentsOpen) {
+        // Payments off and free access set to end: limits instead of a payment page, and a way to ask for more time.
+        await Membership.remindIfEnding(me.id, access);
+        const daysLeft = access.until ? Math.max(0, Math.ceil((Date.parse(access.until) - Date.now()) / 86400000)) : 0;
+        const lifetime = Boolean(access.until && access.until >= "9999-01-01");
+        if (!access.active && access.neverStarted) {
+            attention.unshift({ key: "membership", icon: "membership", title: "You don't have free access", description: "Some features have limits for now. Nothing is charged, and you can ask the team for free access in Membership.", target: "membership" });
+        } else if (!access.active) {
+            const title = access.endedSource === "purchase" ? "Your membership has ended" : "Your complimentary access has ended";
+            attention.unshift({ key: "membership", icon: "membership", title, description: "You can request an extension while memberships are being introduced. Nothing is charged, and your chats, safety tools and account stay as they are.", target: "membership" });
+        } else if (!lifetime && access.until && daysLeft <= 5) {
+            attention.unshift({ key: "membership", icon: "membership", title: `Your complimentary access ends ${daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}`, description: "After that, some features have limits. Nothing is charged, and you can ask for more time in Membership.", target: "membership" });
+        }
+    } else if (access.required) {
         await Membership.remindIfEnding(me.id, access);
         const daysLeft = access.until ? Math.max(0, Math.ceil((Date.parse(access.until) - Date.now()) / 86400000)) : 0;
         const what = "discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.";

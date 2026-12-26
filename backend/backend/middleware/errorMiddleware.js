@@ -8,7 +8,17 @@ const errorHandler = (error, req, res, next) => {
     if (res.headersSent) {
         return next(error);
     }
+    // A use counted against a limit (services/entitlements.js) is given back before the answer is sent,
+    // so a retry straight after a failed request is not refused. release() never throws.
+    const use = req.limitUse;
+    if (use && typeof use.release === "function") {
+        req.limitUse = null;
+        return void use.release().then(() => send(error, req, res));
+    }
+    return send(error, req, res);
+};
 
+const send = (error, req, res) => {
     let apiError = error;
     if (error.type === "entity.parse.failed") {
         apiError = ApiError.badRequest("Request body must contain valid JSON");

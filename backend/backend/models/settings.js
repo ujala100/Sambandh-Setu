@@ -8,8 +8,11 @@
  * turned on per device instead: services/push.js), notifications.email and notifications.frequency
  * (no email or digest notifications are sent), chat.typingIndicator and chat.mediaSharing (chat has neither), guide.useChatContext and
  * guide.usePrivateReflections (Setu Guide never reads chats or Reflect answers), guide.accessJourney,
- * guide.sensitiveTopics, guide.tone, ai.personalization, ai.improveService, app.language and
- * app.appearance. discovery.distanceVisibility "50", "100" and "200" behave as "anywhere" (only the
+ * guide.sensitiveTopics, guide.tone, ai.personalization, app.language and app.appearance.
+ * ai.improveService is no longer read: it belonged to an older "Help improve Sambandh" switch that did
+ * nothing, so it is never taken as consent. ai.improveGuide (off by default) is "Help improve Setu
+ * Guide", which keeps questions Setu Guide did not understand: services/guideSamples.js, only with a
+ * granted ai_improve consent. discovery.distanceVisibility "50", "100" and "200" behave as "anywhere" (only the
  * profile city is known). ai.retention is applied by services/retention.js.
  */
 const { getDb, nowIso } = require("../db");
@@ -94,6 +97,7 @@ const DEFAULTS = Object.freeze({
     ai: {
         personalization: true,
         improveService: false,
+        improveGuide: false,
         retention: "strict"
     },
     app: {

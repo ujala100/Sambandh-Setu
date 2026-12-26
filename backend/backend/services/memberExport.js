@@ -33,6 +33,7 @@ const SECTIONS = {
     reflections: "Your own Reflect answers and who you chose to share each one with. Other people's answers are never included.",
     familyAccess: "Family members you invited, what each can see, and the status of each invitation.",
     guideConversations: "Your Setu Guide conversations that are still kept under your history retention setting.",
+    guideQuestionsKept: "If you chose to help improve Setu Guide: the questions it did not understand that are still kept (90 days), as the team sees them, with emails, links and numbers removed.",
     reportsFiled: "Reports you made. Reports about you are not included.",
     blocks: "People you blocked.",
     savedProfiles: "Profiles you saved for later.",
@@ -192,6 +193,7 @@ const buildExport = async (userId) => {
             canSee: keepPermissions(f.permissions), acceptedAt: f.accepted_at || null, createdAt: f.created_at, updatedAt: f.updated_at
         })),
         guideConversations,
+        guideQuestionsKept: (await all("SELECT text, topic, created_at FROM guide_samples WHERE user_id = ? ORDER BY created_at", uid)).map((s) => ({ text: s.text, topic: s.topic, at: s.created_at })),
         reportsFiled: (await all("SELECT id, content_type, reason, details, photo_ids, status, created_at FROM reports WHERE reporter_id = ? ORDER BY created_at", uid)).map((r) => ({
             id: r.id, about: r.content_type, reason: r.reason, details: r.details, evidencePhotos: parseJson(r.photo_ids, []).length, status: r.status, createdAt: r.created_at
         })),
@@ -221,7 +223,12 @@ const buildExport = async (userId) => {
             orders: (await all("SELECT id, duration, amount_minor, standard_minor, currency, status, provider, policy_version, created_at, paid_at, refunded_at FROM membership_orders WHERE user_id = ? ORDER BY created_at", uid))
                 .map((o) => ({ id: o.id, duration: o.duration, amountMinor: o.amount_minor, standardMinor: o.standard_minor, currency: o.currency, status: o.status, provider: o.provider, policyVersion: o.policy_version, createdAt: o.created_at, paidAt: o.paid_at || null, refundedAt: o.refunded_at || null })),
             equivalentVerification: (await all("SELECT id, action_group, expires_at, revoked_at, created_at FROM membership_grants WHERE user_id = ? ORDER BY created_at", uid))
-                .map((g) => ({ id: g.id, step: g.action_group, recordedAt: g.created_at, expiresAt: g.expires_at || null, revokedAt: g.revoked_at || null }))
+                .map((g) => ({ id: g.id, step: g.action_group, recordedAt: g.created_at, expiresAt: g.expires_at || null, revokedAt: g.revoked_at || null })),
+            waitlistSince: (await all("SELECT created_at FROM membership_waitlist WHERE user_id = ?", uid))[0]?.created_at || null,
+            limitUsage: (await all("SELECT feature, day, COUNT(*) AS count FROM entitlement_uses WHERE user_id = ? GROUP BY feature, day ORDER BY day, feature", uid))
+                .map((u) => ({ feature: u.feature, day: u.day, count: Number(u.count) })),
+            featuresOpened: (await all("SELECT feature, reason, expires_at, revoked_at, created_at FROM entitlement_overrides WHERE user_id = ? ORDER BY created_at", uid))
+                .map((o) => ({ feature: o.feature, reason: o.reason, openedAt: o.created_at, until: o.expires_at, endedAt: o.revoked_at || null }))
         },
         // The device tokens themselves are never included (only their hashes are stored).
         signInSecurity: { ...(await Mfa.status(uid)), trustedDevices: await TrustedDevices.list(uid) },

@@ -35,8 +35,8 @@ const TEXT = {
     family_declined: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} declined the invitation`, body: "You can invite them again later.", target: "family" }),
     report_reviewed: (n, p) => reportReviewed(p),
     // Free first month (services/membership.js).
-    membership_intro: (n, p) => ({ title: "Your first month on Sambandh is free", body: `It lasts ${Number(p.days) || 30} days. After that, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.`, target: "membership" }),
-    membership_ending: (n, p) => ({ title: p.intro ? "Your free month ends soon" : "Your membership ends soon", body: "After it ends, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.", target: "membership" }),
+    membership_intro: (n, p) => (p.paymentsOpen === false ? { title: "Your complimentary access has started", body: `It lasts ${Number(p.days) || 30} days. Nothing is charged, and you can ask for more time in Membership.`, target: "membership" } : { title: "Your first month on Sambandh is free", body: `It lasts ${Number(p.days) || 30} days. After that, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.`, target: "membership" }),
+    membership_ending: (n, p) => (p.paymentsOpen === false ? { title: "Your complimentary access ends soon", body: "After it ends, some features have limits. Nothing is charged, and you can ask for more time in Membership. Your chats, safety tools and account stay as they are.", target: "membership" } : { title: p.intro ? "Your free month ends soon" : "Your membership ends soon", body: "After it ends, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.", target: "membership" }),
     support_reply: (n, p) => ({ title: `Support update on ${p.reference || "your request"}`, body: p.reply || "Your support request has been resolved.", target: "support" }),
     // Only identity verification shows a badge to other members.
     verification_update: (n, p) => ({ title: p.status === "verified" ? "Your verification is complete" : "Your verification needs attention", body: p.status !== "verified" ? "Open Verification to see what to do next." : p.type === "identity" || !p.type ? "A person from our team checked your document. A verified badge now shows on your profile." : "A person from our team checked the document you sent.", target: "verification" }),
@@ -143,8 +143,8 @@ const PUSH_OVERRIDE = {
     moderation_action: () => ({ title: "An update about your account", body: "Open Sambandh to read it." }),
     appeal_decided: () => ({ title: "We reviewed your request", body: "Open Sambandh to read the decision." }),
     support_reply: (p) => ({ title: `Support replied${p.reference ? ` about ${p.reference}` : ""}`, body: "Open Sambandh to read the reply." }),
-    membership_intro: (p) => ({ title: "Your first month on Sambandh is free", body: `It lasts ${Number(p.days) || 30} days.` }),
-    membership_ending: (p) => ({ title: p.intro ? "Your free month ends soon" : "Your membership ends soon", body: "Your chats, safety tools and account stay free." })
+    membership_intro: (p) => (p.paymentsOpen === false ? { title: "Your complimentary access has started", body: `It lasts ${Number(p.days) || 30} days. Nothing is charged.` } : { title: "Your first month on Sambandh is free", body: `It lasts ${Number(p.days) || 30} days.` }),
+    membership_ending: (p) => (p.paymentsOpen === false ? { title: "Your complimentary access ends soon", body: "Nothing is charged. You can ask for more time in Membership." } : { title: p.intro ? "Your free month ends soon" : "Your membership ends soon", body: "Your chats, safety tools and account stay free." })
 };
 
 /** The page a notification opens, as an address in the app. Only fixed paths and ids. */

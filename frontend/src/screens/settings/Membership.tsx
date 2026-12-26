@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MembershipApi, MembershipDuration, MembershipNext, MembershipOrder, MembershipState, MembershipStep, errorMessage } from '../../api';
+import { LimitPeriod, MemberLimit, MembershipApi, MembershipDuration, MembershipNext, MembershipOrder, MembershipPeriod, MembershipState, MembershipStep, errorMessage } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, space } from '../../theme';
@@ -13,7 +13,19 @@ import { MEMBERSHIP_STAYS_FREE } from '../../components/MembershipNeeded';
 /** Amounts arrive in minor units (centimes). */
 const money = (minor: number, currency = 'CHF') => `${currency} ${(minor / 100).toFixed(2)}`;
 
-const DURATION_NAMES: Record<MembershipDuration['key'] | 'intro', string> = { day: '24 hours', week: '7 days', month: '1 month', quarter: '3 months', intro: 'Free first month' };
+const DURATION_NAMES: Record<MembershipDuration['key'] | 'intro' | 'grant' | 'lifetime', string> = { day: '24 hours', week: '7 days', month: '1 month', quarter: '3 months', intro: 'Free first month', grant: 'More free access', lifetime: 'Free access with no end date' };
+/** A period with no end date (lifetime access given by the team). */
+const noEnd = (iso: string) => iso >= '9999-01-01';
+/** One period still to come, as a sentence; while the countdown is stopped its dates are on hold. */
+const upcomingLine = (p: MembershipPeriod, paused: boolean) => {
+  const name = DURATION_NAMES[p.duration] || 'More time';
+  if (p.duration === 'lifetime' || noEnd(p.endsAt)) return `Then free access with no end date${paused ? '' : `, from ${formatDate(p.startsAt)}`}.`;
+  if (paused) {
+    const days = Math.max(1, Math.round((Date.parse(p.endsAt) - Date.parse(p.startsAt)) / 86400000));
+    return `Then ${name.charAt(0).toLowerCase()}${name.slice(1)}, ${days} day${days === 1 ? '' : 's'}: on hold, with no dates, while the countdown is stopped.`;
+  }
+  return `Then ${name.charAt(0).toLowerCase()}${name.slice(1)} from ${formatDate(p.startsAt)} to ${formatDate(p.endsAt)}.`;
+};
 /** What needs a membership after the free first month, and what stays free (backend services/membership.js). */
 const NEEDS = 'Discovering people, sending interest and sending messages need a membership.';
 
@@ -187,6 +199,131 @@ function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; o
   );
 }
 
+const PERIOD_WORDS: Record<LimitPeriod, string> = { day: 'a day', week: 'in any 7 days', month: 'in any 30 days', lifetime: 'in total' };
+const USED_WORDS: Record<LimitPeriod, string> = { day: 'today', week: 'in the last 7 days', month: 'in the last 30 days', lifetime: 'so far' };
+
+/** What a member can still do after free access ended while payments are off. Safety, support and privacy are never limited. */
+function Limits({ items }: { items: MemberLimit[] }) {
+  if (!items.length) return null;
+  return (
+    <Card style={{ marginBottom: space.lg }}>
+      <Text style={styles.h} accessibilityRole="header">Your limits</Text>
+      {items.map((it, i) => (
+        <View key={it.feature} style={[styles.step, i < items.length - 1 && styles.rule]}>
+          <Text style={styles.stepTitle}>{it.label}</Text>
+          {it.open ? <Text style={[styles.small, { color: colors.success }]}>No limit for now: opened for you by the team.</Text> : (
+            (Object.keys(it.limits) as LimitPeriod[]).map((p) => (
+              <Text key={p} style={styles.small}>{it.limits[p]!.limit} {PERIOD_WORDS[p]} · {it.limits[p]!.used} used {USED_WORDS[p]}</Text>
+            ))
+          )}
+          <Text style={styles.tiny}>Counts {it.note}.</Text>
+        </View>
+      ))}
+      <Text style={[styles.small, { marginTop: space.md }]}>Daily limits start again at midnight UTC (05:30 in India). Reporting, blocking, privacy, your existing chats, support and requests for review are never limited.</Text>
+    </Card>
+  );
+}
+
+/** Ask for more free time (a request the team answers in Help & Support) and hear when memberships open. */
+function MoreTime({ state, onChanged }: { state: MembershipState; onChanged: () => void }) {
+  const toast = useToast();
+  const fa = state.freeAccess!;
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState<'ask' | 'list' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const ask = async () => {
+    setError(null);
+    setBusy('ask');
+    try {
+      const r = await MembershipApi.requestExtension(message.trim());
+      toast.show(r.repeated ? 'Your earlier request is still with the team' : 'Sent to the team');
+      setOpen(false); setMessage('');
+      onChanged();
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
+  };
+  const toggleList = async () => {
+    setError(null);
+    setBusy('list');
+    try {
+      if (fa.waitlisted) { await MembershipApi.leaveWaitlist(); toast.show('Removed from the list'); } else { await MembershipApi.joinWaitlist(); toast.show('You will hear when memberships open'); }
+      onChanged();
+    } catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
+  };
+  return (
+    <Card style={{ marginBottom: space.lg }}>
+      <Text style={styles.h} accessibilityRole="header">More time</Text>
+      {fa.extensionRequested ? (
+        <Text style={styles.body}>Your request for more time is with the team. They reply in Help & Support.</Text>
+      ) : open ? (
+        <>
+          <Text style={[styles.small, { marginBottom: space.md }]}>Optional: tell the team anything that helps. Don't include passwords or document numbers.</Text>
+          <TextField label="Message (optional)" value={message} onChangeText={setMessage} multiline numberOfLines={3} maxLength={1000} />
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <Button title="Send the request" size="sm" full={false} onPress={ask} loading={busy === 'ask'} />
+            <Button title="Cancel" variant="ghost" size="sm" full={false} onPress={() => setOpen(false)} />
+          </View>
+        </>
+      ) : (
+        <>
+          <Text style={styles.body}>You can request an extension while memberships are being introduced. A person on the team reads each request.</Text>
+          <View style={{ flexDirection: 'row', marginTop: space.md }}>
+            <Button title="Request an extension" size="sm" full={false} onPress={() => setOpen(true)} />
+          </View>
+        </>
+      )}
+      <View style={[styles.rule, { marginVertical: space.md }]} />
+      <Text style={styles.body}>{fa.waitlisted ? 'You are on the list to hear when memberships open. Nothing is charged by joining.' : 'Join the list to hear when memberships open. Nothing is charged by joining.'}</Text>
+      <TextLink title={fa.waitlisted ? 'Leave the list' : 'Join the waitlist'} size={13} onPress={toggleList} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
+      {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: space.md }} /> : null}
+    </Card>
+  );
+}
+
+/** The status line and what it means, while payments are off (nothing is ever charged). */
+function FreeStatus({ state }: { state: MembershipState }) {
+  const fa = state.freeAccess;
+  const a = state.access;
+  if (!fa || !a) return null;
+  const ended = a.required && !a.active;
+  if (ended && a.neverStarted) {
+    return (
+      <>
+        <Text style={styles.status}>You don't have free access</Text>
+        <Text style={[styles.body, { marginTop: space.sm }]}>Nothing is charged: you can use Sambandh within the limits below, and you can ask the team for free access.</Text>
+      </>
+    );
+  }
+  if (ended) {
+    return (
+      <>
+        <Text style={styles.status}>{a.endedSource === 'purchase' ? 'Your membership has ended' : 'Your complimentary access has ended'}</Text>
+        <Text style={[styles.body, { marginTop: space.sm }]}>You can request an extension while memberships are being introduced. Nothing is charged: you can keep using Sambandh within the limits below.</Text>
+      </>
+    );
+  }
+  if (fa.lifetime) return <><Text style={styles.status}>Free access, no end date</Text><Text style={styles.body}>Given to you by the team. Nothing is charged.</Text></>;
+  if (a.paused || !fa.running) {
+    return (
+      <>
+        <Text style={styles.status}>Free while memberships are being introduced</Text>
+        <Text style={[styles.body, { marginTop: space.sm }]}>Nothing is charged, and no end date applies while payments are not open{fa.started ? ': your free time is on hold and does not count down' : ''}. You will be told before anything changes.</Text>
+      </>
+    );
+  }
+  if (fa.until) {
+    return (
+      <>
+        <Text style={styles.status}>Complimentary access until {formatDate(fa.until)}</Text>
+        <Text style={[styles.body, { marginTop: space.sm }]}>
+          {fa.daysLeft === 0 ? 'It ends today.' : `${fa.daysLeft} day${fa.daysLeft === 1 ? '' : 's'} left.`} Nothing is charged when it ends: some features get daily limits, and you can request an extension.
+        </Text>
+      </>
+    );
+  }
+  return <Text style={styles.status}>Free while memberships are being introduced</Text>;
+}
+
 function PriceReview() {
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -228,22 +365,26 @@ export function Membership({ navigation }: any) {
   const q = data.quote;
   const month = q.durations.find((d) => d.key === 'month');
   const orders = history.data || [];
+  // Payments off (the Super admin's one switch): nothing is charged, and free access ending brings limits, never a payment page.
+  const paymentsOpen = data.access?.paymentsOpen ?? data.checkout.available;
+  const fa = data.freeAccess;
+  const showMoreTime = !!fa && !paymentsOpen && !fa.lifetime && (!!(data.access?.required && !data.access.active) || (fa.running && fa.daysLeft !== null && fa.daysLeft <= 7) || fa.waitlisted || fa.extensionRequested);
 
   return page(
     <>
       <Card style={{ marginBottom: space.lg }}>
         <Text style={styles.over}>Your membership</Text>
-        {data.active?.source === 'introductory' ? (
+        {!paymentsOpen && data.freeAccess && !(data.active && !['introductory', 'complimentary'].includes(data.active.source)) ? <FreeStatus state={data} /> : data.active?.source === 'introductory' ? (
           <Text style={styles.status}>Free first month, until {formatDate(data.active.endsAt)}</Text>
         ) : data.active ? (
-          <Text style={styles.status}>Active until {formatDate(data.active.endsAt)}</Text>
+          <Text style={styles.status}>{noEnd(data.active.endsAt) ? 'Active, with no end date' : `Active until ${formatDate(data.active.endsAt)}`}</Text>
         ) : (
           <Text style={styles.status}>No membership</Text>
         )}
         {data.upcoming.map((p) => (
-          <Text key={p.id} style={styles.small}>Then {DURATION_NAMES[p.duration]} from {formatDate(p.startsAt)} to {formatDate(p.endsAt)}.</Text>
+          <Text key={p.id} style={styles.small}>{upcomingLine(p, !!data.access?.paused)}</Text>
         ))}
-        {data.access?.required ? (
+        {data.access?.required && paymentsOpen ? (
           <Text style={[styles.body, { marginTop: space.sm }]}>
             {data.active?.source === 'introductory'
               ? `When it ends, ${NEEDS.charAt(0).toLowerCase()}${NEEDS.slice(1)} ${MEMBERSHIP_STAYS_FREE} A membership you buy now starts when your free month ends.`
@@ -252,6 +393,9 @@ export function Membership({ navigation }: any) {
         ) : null}
         {!data.checkout.available ? <Text style={[styles.body, { marginTop: space.sm }]}>{data.checkout.reason}</Text> : null}
       </Card>
+
+      <Limits items={data.limits?.items || []} />
+      {showMoreTime ? <MoreTime state={data} onChanged={reload} /> : null}
 
       {data.idCheck?.recommended ? (
         <Card style={{ marginBottom: space.lg }} accessibilityLabel="Verify your identity">

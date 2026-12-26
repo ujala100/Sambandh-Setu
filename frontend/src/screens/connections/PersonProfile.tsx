@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
-import { MEMBERSHIP_REQUIRED, MatchingMode, People, PersonProfile as P, Requests, errorMessage } from '../../api';
-import { MembershipNeeded } from '../../components/MembershipNeeded';
+import { LIMIT_REACHED, MEMBERSHIP_REQUIRED, MatchingMode, People, PersonProfile as P, Requests, errorMessage } from '../../api';
+import { LimitReached, MembershipNeeded, limitPeriod } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { space } from '../../theme';
@@ -122,8 +122,12 @@ export default function PersonProfile({ route, navigation }: any) {
   const userId = route.params?.userId;
   // A hint from Discover, Saved or Requests; an open connection or a request decides the view first.
   const mode: MatchingMode | undefined = route.params?.mode === 'friends' ? 'friends' : undefined;
-  const { data, error, errorCode, loading, reload } = useLoad(() => People.get(userId, mode), [userId, mode]);
+  const { data: loaded, error, errorCode, errorDetails, loading, reload } = useLoad(() => People.get(userId, mode), [userId, mode]);
+  // Only this person's profile, and none once a limit stopped it (never the previous person's).
+  const data = loaded && loaded.id === userId && !(error && errorCode === LIMIT_REACHED) ? loaded : null;
   const { wide } = useLayout();
+  // From Discover and Saved: the name, so reporting and blocking are offered even when a limit stops the profile.
+  const name: string = route.params?.name || 'this member';
   const { bar, menu, dialog } = usePersonActions(data, reload, navigation, { stacked: wide });
   const aside = data ? (
     <Card>
@@ -136,7 +140,7 @@ export default function PersonProfile({ route, navigation }: any) {
     <Screen title={data ? nameAge(data) : 'Profile'} variant="center" back="Main" maxWidth={720} aside={aside}
       headerRight={menu} footer={!wide && data ? bar : undefined}>
       {loading && !data ? <Loading /> : error && !data ? (
-        errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
+        errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : errorCode === LIMIT_REACHED ? <LimitReached message={error} period={limitPeriod(errorDetails)} navigation={navigation} person={{ id: userId, name }} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
       ) : data ? (
         <View style={{ paddingBottom: space.lg }}>
           {data.mode === 'friends' ? <FriendsProfileDetail p={data} /> : <ProfileDetail p={data} tab={route.params?.tab} />}

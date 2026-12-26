@@ -123,14 +123,19 @@ const profileColumns = (p) => {
     };
 };
 
+/** Choices that are a consent are never imported: the member makes them again here (services/consents.js). */
+const NOT_IMPORTED = new Set(["ai.improveService", "ai.improveGuide"]);
+
 /** Only the settings this version knows and accepts; anything else keeps its default. */
 const validSettings = (patch, defaults = Settings.DEFAULTS, prefix = "") => {
     const out = {};
     if (!isPlain(patch)) return out;
     for (const [key, value] of Object.entries(patch)) {
         if (!(key in defaults)) continue;
+        const path = prefix ? `${prefix}.${key}` : key;
+        if (NOT_IMPORTED.has(path)) continue;
         if (isPlain(defaults[key])) {
-            const sub = validSettings(value, defaults[key], prefix ? `${prefix}.${key}` : key);
+            const sub = validSettings(value, defaults[key], path);
             if (Object.keys(sub).length) out[key] = sub;
             continue;
         }

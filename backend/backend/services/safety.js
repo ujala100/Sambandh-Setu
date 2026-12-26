@@ -298,16 +298,38 @@ const slowCompare = async (plain) => {
 /** The sender's first messages in a chat, where links, numbers and other apps get a tip. */
 const EARLY_MESSAGES = 10;
 
+// Codes, threats and money reuse Setu Guide's scam-check patterns (services/guideCheck.js), so a message
+// the Guide warns about and a message in a chat are read the same way. Where a sign has a narrower
+// `chat` set, that is used: in a chat only a request for the member's own code counts (not "OTP for the
+// cab is 4821"), and only a threat from the sender (not a mention of "blackmail"). Looked up once.
+const shared = {};
+const guideSign = (...keys) => {
+    const id = keys.join(",");
+    if (!shared[id]) {
+        const signs = require("./guideCheck").SIGNS;
+        shared[id] = keys.flatMap((key) => {
+            const sign = signs.find((s) => s.key === key);
+            return sign.chat || sign.patterns;
+        });
+    }
+    return shared[id];
+};
+
 const CHAT_RULES = {
+    threat: {
+        label: "Threat to share private photos or demand money",
+        get patterns() { return guideSign("threat"); }
+    },
+    codes: {
+        label: "Asking for a code, PIN or password",
+        get patterns() { return guideSign("codes"); }
+    },
     money: {
         label: "Money, gift cards, crypto or bank details",
-        patterns: [
-            /\b(send|transfer|lend|loan|borrow|need|give|pay|wire|deposit)\b[^.?!\n]{0,40}\b(money|cash|rs\.?|inr|rupees?|lakhs?|dollars?|usd|payment|fees?|funds?)\b/i,
-            /\bgift ?cards?\b|\b(amazon|google ?play|itunes|apple|steam|flipkart) (gift )?(cards?|vouchers?|codes?)\b/i,
-            /\b(bitcoin|btc|crypto(currency)?|usdt|ethereum|binance|wallet address)\b/i,
-            /\b(bank (account|details|transfer)|account (number|no)|ifsc|upi( id)?|paytm|phonepe|gpay|google pay|western union|moneygram|net ?banking)\b/i,
-            /\b(investment|trading) (opportunity|platform|plan|scheme)\b|\bdouble your money\b|\bguaranteed returns?\b/i
-        ]
+        // Setu Guide's money, gift card, investment and bank patterns: "send money", amounts such as
+        // ₹20,000, "send 50k" or 2 lakh, Hinglish, a QR code "to receive the money". Not "I'm fine",
+        // "the charges for the gym" or "10k steps".
+        get patterns() { return guideSign("money", "gift_cards", "investment", "bank_details"); }
     },
     off_platform: {
         label: "Asking to move to another app early",
@@ -325,9 +347,41 @@ const CHAT_RULES = {
         ]
     }
 };
-const RULE_ORDER = ["money", "off_platform", "contact"];
+const RULE_ORDER = ["threat", "codes", "money", "off_platform", "contact"];
+
+/**
+ * How urgently the team should look at a chat signal, from its rules and how often they matched.
+ * high: a threat, a request for a code, or money with a link, number or another app; elevated: money,
+ * or two kinds of rule; low: a link, number or another app alone. A level orders the team's queue and
+ * changes nothing for the member: no automatic suspension or ban ever follows from it.
+ */
+const RISK_ORDER = { high: 0, elevated: 1, low: 2 };
+const riskOf = (rules, hits = 1) => {
+    const has = (c) => rules.includes(c);
+    if (has("threat") || has("codes") || (has("money") && (has("off_platform") || has("contact"))) || (has("money") && hits >= 3)) return "high";
+    if (has("money") || rules.length >= 2) return "elevated";
+    return "low";
+};
+/**
+ * riskOf in SQL, so the database orders signals by risk before a LIMIT and an older threat is never cut
+ * off by newer low ones: RISK_ORDER's number for the row. safety_signals.rules is TEXT holding the JSON
+ * array recordChatSignal writes (["money","off_platform"]); rule codes have no commas or quotes.
+ */
+const riskSql = (t = "s") => {
+    const has = (code) => `${t}.rules LIKE '%"${code}"%'`;
+    return `CASE WHEN ${has("threat")} OR ${has("codes")} OR (${has("money")} AND (${has("off_platform")} OR ${has("contact")} OR ${t}.hits >= 3)) THEN 0`
+        + ` WHEN ${has("money")} OR ${t}.rules LIKE '%,%' THEN 1 ELSE 2 END`;
+};
 
 const NOTICES = {
+    threat: {
+        title: "If someone threatens you, it is not your fault",
+        text: "Don't pay or send anything. Keep the messages, then block and report. In India you can also report at cybercrime.gov.in or call 1930."
+    },
+    codes: {
+        title: "Never share a code, PIN or password",
+        text: "Nobody genuine needs a code sent to your phone, your PIN or your password. Sharing one can let someone take over your accounts or your money. Sambandh never asks for them in a chat."
+    },
     money: {
         title: "Never send money to someone you haven't met",
         text: "Don't send money, gift cards or crypto, or share bank, card or UPI details with someone you haven't met in person, whatever the reason. If someone asks, you can report them."
@@ -343,11 +397,16 @@ const NOTICES = {
 };
 
 /** Rule codes a message matches. Only the codes are stored, never extra message content. */
-const scanText = (text, { early }) => RULE_ORDER.filter((code) => {
-    const rule = CHAT_RULES[code];
-    if (rule.early && !early) return false;
-    return rule.patterns.some((re) => re.test(text));
-});
+const scanText = (text, { early }) => {
+    // Lower case with straight apostrophes, and everyday phrases such as a postal "pin code" set aside
+    // (the shared patterns expect that).
+    const lower = require("./guideCheck").lowerOf(text);
+    return RULE_ORDER.filter((code) => {
+        const rule = CHAT_RULES[code];
+        if (rule.early && !early) return false;
+        return rule.patterns.some((re) => re.test(lower));
+    });
+};
 
 const scanChatMessage = async ({ chatId, senderId, text }) => {
     const sent = Number((await getDb().prepare("SELECT COUNT(*) AS n FROM messages WHERE chat_id = ? AND sender_id = ?").get(chatId, String(senderId)))?.n || 0);
@@ -389,5 +448,5 @@ module.exports = {
     placeHold, releaseHold, isOnHold, openHoldReports,
     OUTCOMES, GUIDELINES, guidelineView, guidelinePayload, PHOTO_REASONS, recordAction, currentSuspension,
     APPEAL_COOLDOWN_DAYS, suspensionAppealState, suspendedError, hasPendingAppeal, createAppeal, slowCompare,
-    CHAT_RULES, NOTICES, scanText, scanChatMessage, noticeFor, recordChatSignal
+    EARLY_MESSAGES, CHAT_RULES, NOTICES, RISK_ORDER, riskOf, riskSql, scanText, scanChatMessage, noticeFor, recordChatSignal
 };

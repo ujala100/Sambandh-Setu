@@ -22,6 +22,7 @@ const Settings = require("../models/settings");
 const Access = require("../services/access");
 const Rec = require("../services/recommender");
 const Membership = require("../services/membership");
+const Entitlements = require("../services/entitlements");
 const Matching = require("../services/matching");
 const Places = require("../services/places");
 const Career = require("../services/career");
@@ -184,6 +185,8 @@ const discover = async (req, res) => {
 
     // Date asks first who the member would like to meet (members from before this choice existed).
     if (mode === "date" && myProfile?.dateMode && !Matching.dateGendersOf(myProfile).length) {
+        // Nothing was shown, so the Discover page is not counted (services/entitlements.js).
+        if (req.limitUse) await req.limitUse.release();
         return H.ok(res, { items: [], newProfiles: [], page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1, sort, mode, notice: null, needs: "date_genders" });
     }
     let visible = (await loadCandidates(me, myProfile, { mode, flags, meCtx })).filter((t) => matchesQuery(t, q, mode) && matchesFilters(t, filters, mode));
@@ -212,8 +215,12 @@ const discover = async (req, res) => {
     Rec.logImpressions(me.id, pageItems.map((t) => t.user.id), mode).catch(() => {});
     // While Casual is paused, a member looking for Casual is shown to nobody, in either mode, and is told why.
     const notice = myProfile.intent === "casual" && !flags.casual ? { code: "CASUAL_PAUSED", text: Matching.CASUAL_PAUSED_TEXT } : null;
+    // A page with nobody on it is not counted.
+    if (req.limitUse && !pageItems.length) await req.limitUse.release();
+    // Whether opening a profile counts towards a limit now: the app then opens none by itself.
+    const previewCounted = await Entitlements.applies(me, "profile_views", req.access);
 
-    H.ok(res, { items: pageItems.map(card), newProfiles: newest.map(card), page, pageSize: PAGE_SIZE, total, totalPages, sort, mode, notice });
+    H.ok(res, { items: pageItems.map(card), newProfiles: newest.map(card), page, pageSize: PAGE_SIZE, total, totalPages, sort, mode, notice, previewCounted });
 };
 
 /**
@@ -239,7 +246,13 @@ const getPerson = async (req, res) => {
     if (!(await Access.canViewProfile(me, myProfile, t, { mode, flags, viewerCtx: meCtx }))) throw notAvailable();
     // Profiles of people the member is not connected with and has no request with are discovery: after the
     // free first month they need a membership. Requesters, connections and earlier connections stay free.
-    if (t.relation === "none") await Membership.assertAccess(me);
+    let viewLimit = null;
+    if (t.relation === "none") {
+        const access = await Membership.assertAccess(me);
+        // The same profile again on the same day is not counted again.
+        viewLimit = await Entitlements.check(me, "profile_views", access, { ref: targetId });
+        Entitlements.releaseOnFailure(req, res, viewLimit);
+    }
     const verified = await Access.isVerified(targetId);
     const bookmarked = Boolean(await db.prepare("SELECT 1 AS x FROM bookmarks WHERE user_id = ? AND target_id = ?").get(me.id, targetId));
     const skipped = Boolean(await db.prepare("SELECT 1 AS x FROM skips WHERE user_id = ? AND target_id = ?").get(me.id, targetId));

@@ -1,0 +1,128 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { AdminApi, errorMessage } from '../../api';
+import { useLoad } from '../../hooks/useAsync';
+import { colors, fonts, space } from '../../theme';
+import { Button, Card, ErrorState, InfoNote, Loading, Txt } from '../../ui';
+import { formatDate, timeAgo } from '../../utils/format';
+
+/**
+ * Team console > Intelligence (permission analytics.view): what answers Setu Guide, how its checks do
+ * on the synthetic scenarios (an upper bound), and the questions members chose to share. A connected
+ * model is claimed only when replies from it were counted.
+ */
+
+function Line({ label, value, last }: { label: string; value: string; last?: boolean }) {
+  return (
+    <View style={[styles.line, last && { borderBottomWidth: 0 }]}>
+      <Text style={[styles.body, { flex: 1 }]}>{label}</Text>
+      <Text style={[styles.body, { color: colors.text, textAlign: 'right', flexShrink: 1 }]}>{value}</Text>
+    </View>
+  );
+}
+
+function Samples() {
+  const [items, setItems] = useState<{ text: string; topic: string; lang: string; at: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = async () => {
+    setBusy(true);
+    setError(null);
+    try { setItems((await AdminApi.guideSamples(50)).items); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  if (!items) {
+    return (
+      <View style={{ marginTop: space.md }}>
+        <Button title="Read the questions it did not understand" variant="secondary" size="sm" full={false} onPress={load} loading={busy} style={{ alignSelf: 'flex-start' }} />
+        <Text style={[styles.small, { marginTop: 6 }]}>Reading them is recorded in the audit log.</Text>
+        {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: space.md }} /> : null}
+      </View>
+    );
+  }
+  if (!items.length) return <Text style={[styles.small, { marginTop: space.md }]}>None kept now.</Text>;
+  return (
+    <View style={{ marginTop: space.md }}>
+      {items.map((s, i) => (
+        <View key={`${s.at}${i}`} style={[styles.sample, i === items.length - 1 && { borderBottomWidth: 0 }]}>
+          <Text style={[styles.body, { color: colors.text }]}>{s.text}</Text>
+          <Text style={styles.small}>{timeAgo(s.at)}{s.lang && s.lang !== 'en' ? ` · ${s.lang}` : ''}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const count = (n: number) => n.toLocaleString('en-IN');
+
+export function IntelligenceAdmin() {
+  const { data, error, loading, reload } = useLoad(() => AdminApi.intelligence());
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  const d = data!;
+  const e = d.evaluation;
+  const c = e.chatRules;
+  return (
+    <View style={{ gap: space.lg }}>
+      <Card>
+        <Txt variant="section">What answers Setu Guide</Txt>
+        <Line label="Answering now" value={d.engine.inUse === 'service' ? 'A separate model service, with the built-in rules as fallback' : 'The built-in rules'} />
+        <Line label="Model service address set" value={d.engine.serviceConfigured ? 'Yes' : 'No'} />
+        <Line label="Model service connected" value={d.engine.connected ? 'Yes: replies counted' : 'No'} />
+        <Line label="Replies in the last 30 days, built-in" value={String(d.engine.builtinRepliesLast30Days)} />
+        <Line label="Replies in the last 30 days, model service" value={String(d.engine.serviceRepliesLast30Days)} last />
+        <Text style={[styles.small, { marginTop: space.md }]}>{d.engine.note}</Text>
+      </Card>
+
+      <Card>
+        <Txt variant="section">Synthetic evaluation · {e.total.toLocaleString('en-IN')} scenarios</Txt>
+        <Line label="Scam messages Setu Guide's check warns about" value={`${count(e.scamCheck.warned)} of ${count(e.scamCheck.scams)}`} />
+        <Line label="Everyday messages it wrongly warns about" value={`${count(e.scamCheck.falseAlarms)} of ${count(e.scamCheck.everyday)}`} />
+        <Line label={`Scam messages the chat safety rules notice, in a chat's first ${c.earlyMessages} messages`} value={`${count(c.early.scamsFlagged)} of ${count(c.scams)}`} />
+        <Line label={`Scam messages the chat safety rules notice, after the first ${c.earlyMessages}`} value={`${count(c.later.scamsFlagged)} of ${count(c.scams)}`} />
+        <Line label={`Everyday messages the chat rules notice, in a chat's first ${c.earlyMessages} messages`} value={`${count(c.early.everydayFlagged)} of ${count(c.everyday)}`} />
+        <Line label={`Everyday messages the chat rules notice, after the first ${c.earlyMessages}`} value={`${count(c.later.everydayFlagged)} of ${count(c.everyday)}`} />
+        <Line label="Greetings answered as greetings" value={`${e.greetings.greeted} of ${e.greetings.n}`} />
+        <Line label="Check and reply-help requests sent to the right tool" value={`${e.tools.routed} of ${e.tools.n}`} last />
+        <Text style={[styles.small, { marginTop: space.md }]}>In the first {c.earlyMessages} messages each member sends in a chat, the chat rules also notice another app, a link, a phone number or an email address, so more everyday messages get a tip there.</Text>
+        <InfoNote icon="information-circle" text={`${e.caveat} Run ${formatDate(e.ranAt)} on this server.`} style={{ marginTop: space.md }} />
+        {e.scamCheck.missedExamples.length ? (
+          <>
+            <Text style={styles.label}>Missed, for example</Text>
+            {e.scamCheck.missedExamples.map((t) => <Text key={t} style={styles.small}>{t}</Text>)}
+          </>
+        ) : null}
+        {e.scamCheck.falseAlarmExamples.length ? (
+          <>
+            <Text style={styles.label}>Wrong warnings, for example</Text>
+            {e.scamCheck.falseAlarmExamples.map((t) => <Text key={t} style={styles.small}>{t}</Text>)}
+          </>
+        ) : null}
+        {c.early.examples.length ? (
+          <>
+            <Text style={styles.label}>Everyday messages the chat rules notice, for example</Text>
+            {c.early.examples.map((t) => <Text key={t} style={styles.small}>{t}</Text>)}
+          </>
+        ) : null}
+      </Card>
+
+      <Card>
+        <Txt variant="section">Members helping improve Setu Guide</Txt>
+        <Line label="Members who turned it on (off by default)" value={String(d.improvement.membersHelping)} />
+        <Line label="Questions kept now" value={String(d.improvement.questionsKept)} />
+        <Line label="Kept for" value={`${d.improvement.keepDays} days`} />
+        <Line label="Used to train an AI model" value="No" />
+        <Line label="Chats between members used" value="Never" last />
+        <Text style={[styles.small, { marginTop: space.md }]}>Only questions Setu Guide did not understand are kept, without who asked, with emails, links, numbers and handles removed. They are deleted when the member turns the choice off and with their account.</Text>
+        {d.improvement.questionsKept ? <Samples /> : null}
+      </Card>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 20, color: colors.textSoft },
+  small: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.muted },
+  label: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text, marginTop: space.md, marginBottom: 6 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
+  sample: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
+});

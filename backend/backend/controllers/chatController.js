@@ -22,6 +22,7 @@ const Matching = require("../services/matching");
 const { cardFor, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
+const Entitlements = require("../services/entitlements");
 
 const loadChat = async (req) => {
     const id = H.id(req.params.chatId, "chatId");
@@ -132,6 +133,11 @@ const sendMessage = async (req, res) => {
     const now = nowIso();
     const id = generateId();
     const db = getDb();
+    // The first message in a chat starts a conversation, which can have a limit (services/entitlements.js);
+    // a chat that already has messages, from either person, never does, so a reply is never limited.
+    const first = !(await db.prepare("SELECT 1 AS x FROM messages WHERE chat_id = ? LIMIT 1").get(chat.id));
+    const started = first ? await Entitlements.check(req.user, "new_conversations", req.access, { ref: chat.id }) : null;
+    Entitlements.releaseOnFailure(req, res, started);
     // Rule codes only (for example "money"); a failed check never stops the message.
     const flags = await Safety.scanChatMessage({ chatId: chat.id, senderId: req.user.id, text }).catch(() => []);
     await db.prepare("INSERT INTO messages (id, chat_id, sender_id, text, safety_flags, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, chat.id, req.user.id, text, flags.join(","), now);

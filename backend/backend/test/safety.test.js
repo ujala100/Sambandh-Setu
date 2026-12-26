@@ -385,6 +385,57 @@ test("chat: money requests and early contact details show the recipient a tip an
     assert.match((await api.call("GET", `/admin/reports/${rep}/message`, { token: b.token })).data.text, /send money/);
 });
 
+test("chat signals: the database orders by risk before the limit of 200, so an older threat is not left out", async () => {
+    const b = await superAdmin();
+    const sender = await member(api.call);
+    const { getDb, generateId } = require("../db");
+    const Safety = require("../services/safety");
+    const db = getDb();
+    const at = (minutesAgo) => new Date(Date.now() - minutesAgo * 60000).toISOString();
+    const ids = [];
+    const add = async (rules, hits, minutesAgo) => {
+        const id = generateId();
+        ids.push(id);
+        await db.prepare("INSERT INTO safety_signals (id, kind, chat_id, subject_id, rules, hits, status, created_at, updated_at) VALUES (?, 'chat', NULL, ?, ?, ?, 'open', ?, ?)")
+            .run(id, sender.id, JSON.stringify(rules), hits, at(minutesAgo), at(minutesAgo));
+        return id;
+    };
+    try {
+        // 205 newer low signals (a link in a chat's first messages), then older ones that matter more.
+        for (let i = 0; i < 205; i += 1) await add(["contact"], 1, i);
+        const expected = [
+            await add(["threat"], 1, 600), await add(["contact", "codes"], 1, 700), await add(["money", "off_platform"], 1, 800), await add(["money"], 3, 900),
+            await add(["money"], 1, 1000), await add(["off_platform", "contact"], 1, 1100)
+        ];
+        const items = (await api.call("GET", "/admin/signals", { token: b.token })).data.items;
+        assert.equal(items.length, 200);
+        const order = items.map((s) => Safety.RISK_ORDER[s.risk]);
+        assert.deepEqual(order, [...order].sort((x, y) => x - y), "highest risk first");
+        const mine = items.filter((s) => s.member.id === sender.id);
+        // High (threat, codes, money with another app, money three times), then elevated, each newest first.
+        assert.deepEqual(mine.slice(0, 6).map((s) => s.id), expected);
+        assert.deepEqual(mine.slice(0, 6).map((s) => s.risk), ["high", "high", "high", "high", "elevated", "elevated"]);
+        assert.ok(mine.slice(6).every((s) => s.risk === "low"));
+        assert.ok(mine[6].updatedAt > mine[mine.length - 1].updatedAt, "within a level, the most recent first");
+
+        // The SQL and Safety.riskOf agree for every set of rules, matched once or three times.
+        const codes = ["threat", "codes", "money", "off_platform", "contact"];
+        const cases = [];
+        for (let mask = 1; mask < 32; mask += 1) {
+            for (const hits of [1, 3]) {
+                const rules = codes.filter((_, i) => mask & (1 << i));
+                cases.push({ id: await add(rules, hits, 2000), rules, hits });
+            }
+        }
+        for (const c of cases) {
+            const row = await db.prepare(`SELECT ${Safety.riskSql("s")} AS r FROM safety_signals s WHERE s.id = ?`).get(c.id);
+            assert.equal(Number(row.r), Safety.RISK_ORDER[Safety.riskOf(c.rules, c.hits)], `${c.rules.join("+")} x${c.hits}`);
+        }
+    } finally {
+        for (const id of ids) await db.prepare("DELETE FROM safety_signals WHERE id = ?").run(id);
+    }
+});
+
 test("members without console access cannot use the safety console", async () => {
     const m = await member(api.call);
     for (const path of ["/admin/reports", "/admin/appeals", "/admin/photos", "/admin/signals"]) {

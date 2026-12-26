@@ -34,6 +34,8 @@ const Retention = require("../services/retention");
 const { callService } = require("../services/guideService");
 const Matching = require("../services/matching");
 const Metrics = require("../services/guideMetrics");
+const Entitlements = require("../services/entitlements");
+const Check = require("../services/guideCheck");
 const { myConnection, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -71,6 +73,16 @@ const recentIdeasOf = async (userId, settings) => {
         if (p.intent === "conversation_ideas" && typeof p.title === "string" && !titles.includes(p.title)) titles.push(p.title);
     }
     return titles;
+};
+
+/**
+ * Never limited (services/entitlements.js, "guide_requests"): safety replies, a request to check a
+ * message for scam signs, and help with the app. Over the limit these are still answered.
+ */
+const ALWAYS_ANSWERED = new Set(["privacy_safety", "scam_check", "unwanted_contact", "respect_no", "def:romance_scam", "def:catfishing"]);
+const alwaysAnswered = (topic) => {
+    const t = String(topic || "");
+    return ALWAYS_ANSWERED.has(t) || t.startsWith("safety:") || t.startsWith("app_help");
 };
 
 const chat = async (req, res) => {
@@ -122,8 +134,24 @@ const chat = async (req, res) => {
 
     // Safety runs here first, whatever the AI service does.
     const flags = Engine.checkInput(message);
+    // The limit on Setu Guide messages: a message with a safety sign, the privacy and safety topic and a
+    // message to check for scam signs are not counted; over the limit, only replies that are always
+    // answered are given (the built-in responder, never the AI service).
+    let use = null;
+    let limited = null;
+    const checkRequest = !intent && Check.parseRequest(message)?.kind === "check";
+    if (!flags.length && intent !== "privacy_safety" && !checkRequest) {
+        try {
+            use = await Entitlements.check(req.user, "guide_requests");
+            // Given back if anything below fails.
+            Entitlements.releaseOnFailure(req, res, use);
+        } catch (error) {
+            if (error.code !== "LIMIT_REACHED") throw error;
+            limited = error;
+        }
+    }
     let result = null;
-    if (!flags.length) {
+    if (!flags.length && !limited) {
         result = await callService({
             user_id: req.user.id, match_id: connectionId || "none", stage, intent, message: message || undefined,
             context: { viewer, match }
@@ -138,7 +166,14 @@ const chat = async (req, res) => {
         const friendsOn = (await Matching.flagsFor(req.user)).friends;
         result = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings) });
     }
+    if (limited && !alwaysAnswered(result.topic || result.intent)) throw limited;
+    // A safety reply or help with the app is not counted.
+    if (use && use.counted && alwaysAnswered(result.topic || result.intent)) await use.release();
     await Metrics.record({ engine, topic: result.topic || result.intent, lang: result.lang || "en", understood: result.understood });
+    // Only with "Help improve Setu Guide" on (off by default): a question it did not understand, without names attached.
+    if (settings.ai.improveGuide && result.understood === false && message) {
+        await require("../services/guideSamples").record({ userId: req.user.id, text: message, topic: result.topic || result.intent, lang: result.lang || "en" }).catch(() => {});
+    }
 
     let conversationId = null;
     if (settings.guide.saveHistory) {

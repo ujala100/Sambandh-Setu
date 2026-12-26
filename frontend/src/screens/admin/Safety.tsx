@@ -388,6 +388,20 @@ export function Photos() {
 
 // ---------------- Chat safety signals ----------------
 
+/**
+ * When to look at a signal, said from the rules behind its risk (the server's Safety.riskOf): high is a
+ * threat, a request for a code, or money with another app, a link or a number, or in 3 or more messages.
+ */
+function lookAt(s: AdminSignal): string {
+  const has = (code: string) => s.rules.some((r) => r.code === code);
+  if (s.risk === 'high') {
+    if (has('threat') || has('codes')) return 'First: a threat or a request for a code';
+    return has('off_platform') || has('contact') ? 'First: money, with another app, a link or a number' : 'First: money, in 3 or more messages';
+  }
+  if (s.risk === 'elevated') return has('money') ? 'Soon: a request for money' : 'Soon: another app, with a link or a number';
+  return 'When you can';
+}
+
 export function Signals() {
   const toast = useToast();
   const [status, setStatus] = useState<'open' | 'reviewed' | 'all'>('open');
@@ -398,7 +412,7 @@ export function Signals() {
   };
   return (
     <View style={{ gap: space.lg }}>
-      <InfoNote icon="information-circle" text="Low priority. A chat appears here when someone's messages matched a plain rule (asking for money, moving to another app early, links or numbers in the first messages). The recipient was shown a safety tip. Only the rule and a count are kept here, never message text, and nothing happens to the member unless you act." />
+      <InfoNote icon="information-circle" text="A chat appears here when someone's messages matched a plain rule (a threat or blackmail, asking for a code or OTP, asking for money, moving to another app early, links or numbers in the first messages). The recipient was shown a safety tip. Threats, requests for a code, and money together with another app, a link or repeated asks are listed first, then other money requests, then the rest; newest first within each. Only the rule and a count are kept here, never message text, and nothing happens to the member unless you act." />
       <FilterPills value={status} onChange={setStatus} options={[{ key: 'open', label: 'Open' }, { key: 'reviewed', label: 'Reviewed' }, { key: 'all', label: 'All' }]} />
       {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? (
         <Card><EmptyState icon="chatbubbles-outline" tint="green" title="No signals" text="No chat has matched a safety rule in this list." /></Card>
@@ -411,6 +425,7 @@ export function Signals() {
             </View>
             <StatePill state={s.status === 'open' ? 'pending' : 'completed'} label={s.status === 'open' ? 'Open' : s.status === 'dismissed' ? 'Dismissed' : 'Handled'} />
           </View>
+          {s.risk ? <KeyValue label="Look at it" value={lookAt(s)} /> : null}
           <KeyValue label="Rules matched" value={s.rules.map((r) => r.label).join('; ')} last />
           <SignalsLine s={s.signals} />
           {s.status !== 'open' && s.reviewNote ? <Text style={[styles.small, { marginTop: 6 }]}>{s.reviewedBy}: {s.reviewNote}</Text> : null}

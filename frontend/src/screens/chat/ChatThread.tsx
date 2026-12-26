@@ -3,8 +3,8 @@ import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { ApiError, Chats as Api, MEMBERSHIP_REQUIRED, Message, errorMessage } from '../../api';
-import { MembershipComposerNote } from '../../components/MembershipNeeded';
+import { ApiError, Chats as Api, LIMIT_REACHED, MEMBERSHIP_REQUIRED, Message, errorMessage } from '../../api';
+import { LimitComposerNote, MembershipComposerNote } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { useLiveRefresh } from '../../context/LiveContext';
@@ -40,6 +40,7 @@ export function ChatThread({ route, navigation }: any) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [needsMembership, setNeedsMembership] = useState(false);
+  const [limitNote, setLimitNote] = useState<string | null>(null);
   const [kb, setKb] = useState(0);
   const { height: winH } = useWindowDimensions();
 const [cardTop, setCardTop] = useState(0);
@@ -109,6 +110,9 @@ const cardRef = useRef<any>(null);
     setSending(true);
     try {
       const saved = await Api.send(chatId, body);
+      // Sent: any earlier note about a limit or a membership no longer applies.
+      setLimitNote(null);
+      setNeedsMembership(false);
       setMessages((m) =>
   m.some((x) => x.id === saved.id)
     ? m.filter((x) => x.id !== tmp.id)
@@ -120,6 +124,8 @@ const cardRef = useRef<any>(null);
       setText(body);
       // After the free first month, sending needs a membership; reading stays free.
       if (e instanceof ApiError && e.code === MEMBERSHIP_REQUIRED) { setNeedsMembership(true); return; }
+      // After free access ended while payments are off: a limit on new conversations, never a charge.
+      if (e instanceof ApiError && e.code === LIMIT_REACHED) { setLimitNote(errorMessage(e)); return; }
       toast.show(errorMessage(e), 'error');
     } finally { setSending(false); }
   };
@@ -240,6 +246,7 @@ for (const m of messages) {
         ) : null}
       </ScrollView>
       {needsMembership ? <MembershipComposerNote navigation={navigation} /> : null}
+      {limitNote ? <LimitComposerNote message={limitNote} navigation={navigation} /> : null}
       <View style={styles.composer}>
         {ideas.length > 0 && !paused ? (
           <IconButton icon={showIdeas ? 'bulb' : 'bulb-outline'} label={showIdeas ? 'Hide conversation ideas' : 'Show conversation ideas'} size={40} color={colors.primary} onPress={() => setIdeasOpen(!showIdeas)} />
@@ -370,7 +377,7 @@ export function ChatProfile({ route, navigation }: any) {
             <ListRow icon="close-circle-outline" title="Close connection" onPress={() => close.ask(data.connectionId, data.person.name)} />
             <ListRow icon="ban-outline" title="Block" danger onPress={() => block.ask(data.person.id, data.person.name)} last />
           </Card>
-          <InfoNote icon="lock-closed" text={kind ? 'Chats are private between the two of you.' : "Chats are private between the two of you. Setu Guide only reads them if you turn on 'Use chat context' in Settings."} />
+          <InfoNote icon="lock-closed" text="Chats are private between the two of you. Setu Guide never reads them." />
         </View>
       ) : null}
       {block.dialog}

@@ -6,7 +6,8 @@
 const Membership = require("../services/membership");
 
 const membershipGate = (req, res, next) => {
-    Membership.assertAccess(req.user).then(() => next(), next);
+    // The access is kept for the limits checked next (services/entitlements.js limit).
+    Membership.assertAccess(req.user).then((state) => { req.access = state; next(); }, next);
 };
 
 module.exports = { membershipGate };

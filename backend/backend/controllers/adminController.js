@@ -435,14 +435,14 @@ const updateFeature = async (req, res) => {
         throw new ApiError(403, "SUPER_ADMIN_ONLY", "Only a Super admin can turn payments on or off.");
     }
     Features.invalidate();
-    const before = (await Features.load()).find((f) => f.key === key);
+    const FreeAccess = require("../services/freeAccess");
+    // The free access clock as it was before the change (stored on its first read).
+    if (key === "membership_checkout") { FreeAccess.invalidate(); await FreeAccess.clock(); }
     const flag = await Features.update(key, req.body || {}, req.staff.id);
     await audit(req, "update_feature", key, `${flag.enabled ? "on" : "off"} ${flag.rollout}%${flag.roles.length ? ` roles=${flag.roles.join("|")}` : ""}`);
-    // Payments back on: the free months and memberships that were running pick up where they stopped.
-    if (key === "membership_checkout" && before && !before.enabled && flag.enabled && before.updatedAt) {
-        const moved = await require("../services/membership").resumeAfterPause(before.updatedAt);
-        if (moved.count) await audit(req, "membership_resume", null, `${moved.count} free months or memberships extended by ${moved.days} days (payments were off since ${before.updatedAt})`);
-    }
+    // Payments on or off starts or stops the clock; starting it gives running free access and
+    // memberships back the time it was stopped.
+    if (key === "membership_checkout") await require("./freeAccessController").auditClock(req, await FreeAccess.sync());
     H.ok(res, flag);
 };
 

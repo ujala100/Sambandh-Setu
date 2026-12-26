@@ -21,6 +21,7 @@
 const { getDb, generateId, nowIso } = require("../db");
 const ApiError = require("../utils/ApiError");
 const { parseJson } = require("../utils/helpers");
+const { background } = require("../utils/background");
 const { isEmailConfigured } = require("./mailer");
 const Features = require("./features");
 const Payments = require("./payments");
@@ -285,24 +286,29 @@ const INTRO_SOURCE = "introductory";
 const INTRO_DAYS = 30;
 const MEMBERSHIP_REQUIRED_MESSAGE = "Discovering people, sending interest and sending messages need a membership. Your chats, answering interest, safety tools and your account stay free.";
 
-/** The member's free first month: created once per account, never again (unique index). */
-const ensureIntro = async (userId) => {
+/**
+ * The member's free access (the free first month by default; its length is the Super admin's, in
+ * services/freeAccess.js): created once per account, never again (unique index). `at` is when it
+ * starts (while the clock is stopped, the moment it stopped, so it moves on with everyone else).
+ */
+const ensureIntro = async (userId, { at = null, days = INTRO_DAYS, notify: tell = true } = {}) => {
     const db = getDb();
     const find = () => db.prepare("SELECT * FROM memberships WHERE user_id = ? AND source = ?").get(userId, INTRO_SOURCE);
     const existing = await find();
     if (existing) return existing;
     const now = nowIso();
+    const start = at || now;
     const id = generateId();
     try {
         await db.prepare(`INSERT INTO memberships (id, user_id, order_id, source, duration, starts_at, ends_at, status, note, created_by, created_at)
             VALUES (?, ?, NULL, ?, 'intro', ?, ?, 'active', 'Free first month', NULL, ?)`)
-            .run(id, userId, INTRO_SOURCE, now, addDays(now, INTRO_DAYS), now);
+            .run(id, userId, INTRO_SOURCE, start, addDays(start, days), now);
     } catch (error) {
         if (!isUniqueViolation(error)) throw error;
         return find();
     }
-    // Told in the app (owner decision): what the free month is and what follows it.
-    await notify(userId, { type: "membership_intro", refId: id, payload: { days: INTRO_DAYS }, essential: true });
+    // Told in the app (owner decision): what the free access is and what follows it.
+    if (tell) await notify(userId, { type: "membership_intro", refId: id, payload: { days, paymentsOpen: Boolean((await checkoutState({ id: userId })).available) }, essential: true });
     return find();
 };
 
@@ -311,10 +317,20 @@ const ensureIntro = async (userId) => {
  * (the end of the current period and any that follow it without a gap). `lastPeriodId` is the period
  * that ends at `until`; `introOnly` says whether that is the free month.
  */
-const accessState = async (user) => {
-    if (!(await checkoutState(user)).available) return { required: false, active: true, endedIntro: false, until: null, source: null, intro: null, introOnly: false, lastPeriodId: null };
-    const intro = await ensureIntro(user.id);
+const accessState = async (user, { use = false, readOnly = false } = {}) => {
+    const FreeAccess = require("./freeAccess");
+    // Scheduled extensions that are due run after the answer (utils/background.js).
+    if (!readOnly) background(FreeAccess.runDue());
+    const paymentsOpen = Boolean((await checkoutState(user)).available);
+    const { running, policy } = await FreeAccess.now();
+    // While the clock is stopped (payments off and free access not set to end, or paused), nobody's
+    // access ends and no free access starts.
+    if (!running) return { required: false, active: true, endedIntro: false, endedSource: null, neverStarted: false, until: null, source: null, intro: null, introOnly: false, lastPeriodId: null, paymentsOpen, paused: true, notStarted: false };
     const db = getDb();
+    // Free access starts when sign-up is finished, or at the first use if the Super admin chose that.
+    // A read-only look (a team member's view) never starts it.
+    const starts = !readOnly && policy.enabled && (policy.startOn === "onboarding" || use);
+    const intro = starts ? await ensureIntro(user.id, { days: policy.defaultDays }) : await db.prepare("SELECT * FROM memberships WHERE user_id = ? AND source = ?").get(user.id, INTRO_SOURCE);
     const now = nowIso();
     const rows = await db.prepare("SELECT * FROM memberships WHERE user_id = ? AND status = 'active' AND ends_at > ? ORDER BY starts_at, ends_at").all(user.id, now);
     const current = rows.filter((m) => m.starts_at <= now);
@@ -327,10 +343,19 @@ const accessState = async (user) => {
     }
     // When nothing covers now: whether the period that ended last was the free month.
     const ended = current.length ? null : await db.prepare("SELECT source FROM memberships WHERE user_id = ? AND status = 'active' AND ends_at <= ? ORDER BY ends_at DESC LIMIT 1").get(user.id, now);
+    // Free access that has not started yet (at the first use, or for a read-only look at the next
+    // visit): nothing has ended.
+    const notStarted = !intro && policy.enabled && (policy.startOn === "first_use" || readOnly) && !rows.length && !ended;
     return {
         required: true,
-        active: Boolean(current.length),
+        paymentsOpen,
+        paused: false,
+        notStarted,
+        // Never had any access: joined while "Give new members free access" was off.
+        neverStarted: !intro && !notStarted && !rows.length && !ended,
+        active: Boolean(current.length) || notStarted,
         endedIntro: Boolean(ended && ended.source === INTRO_SOURCE),
+        endedSource: ended ? ended.source : null,
         until,
         source: last ? last.source : null,
         intro: intro ? { startsAt: intro.starts_at, endsAt: intro.ends_at } : null,
@@ -345,23 +370,26 @@ const accessState = async (user) => {
  * could not use and nobody is asked to pay the moment payments come back. Periods that start after
  * `offSince` move too, so a renewal still follows its period without a gap. Returns how many moved.
  */
-const resumeAfterPause = async (offSince, now = new Date().toISOString()) => {
+const resumeAfterPause = async (offSince, now = new Date().toISOString(), db = getDb()) => {
     const delta = Date.parse(now) - Date.parse(offSince);
     if (!Number.isFinite(delta) || delta <= 0) return { count: 0, days: 0 };
-    const db = getDb();
     const shift = (iso) => new Date(Date.parse(iso) + delta).toISOString();
     const rows = await db.prepare("SELECT id, starts_at, ends_at FROM memberships WHERE status = 'active' AND ends_at > ?").all(offSince);
     for (const m of rows) {
+        // Lifetime access (ends in the year 9999) keeps its end.
+        const lifetime = m.ends_at >= "9999-01-01";
         await db.prepare("UPDATE memberships SET starts_at = ?, ends_at = ? WHERE id = ? AND ends_at = ?")
-            .run(m.starts_at > offSince ? shift(m.starts_at) : m.starts_at, shift(m.ends_at), m.id, m.ends_at);
+            .run(m.starts_at > offSince ? shift(m.starts_at) : m.starts_at, lifetime ? m.ends_at : shift(m.ends_at), m.id, m.ends_at);
     }
     return { count: rows.length, days: Math.round((delta / 86400000) * 10) / 10 };
 };
 
 /** Throws 402 MEMBERSHIP_REQUIRED when a membership is needed and the member has none. */
 const assertAccess = async (user) => {
-    const state = await accessState(user);
-    if (state.required && !state.active) {
+    const state = await accessState(user, { use: true });
+    // Payments not open: no paywall; the limits for members whose free access ended apply instead
+    // (services/entitlements.js), and nobody is sent to a payment page.
+    if (state.required && !state.active && state.paymentsOpen) {
         throw new ApiError(402, "MEMBERSHIP_REQUIRED", MEMBERSHIP_REQUIRED_MESSAGE, [{ introEndedAt: state.intro ? state.intro.endsAt : null }]);
     }
     return state;
@@ -374,10 +402,16 @@ const assertAccess = async (user) => {
 const remindIfEnding = async (userId, state) => {
     try {
         if (!state || !state.required || !state.active || !state.until || !state.lastPeriodId) return;
-        if (Date.parse(state.until) - Date.now() > 3 * 86400000) return;
-        const sent = await getDb().prepare("SELECT 1 AS x FROM notifications WHERE recipient_id = ? AND type = 'membership_ending' AND ref_id = ?").get(userId, state.lastPeriodId);
+        if (state.until >= "9999-01-01") return;
+        const left = Date.parse(state.until) - Date.now();
+        const { reminderDays } = await require("./freeAccess").loadPolicy();
+        // The nearest reminder day not yet passed; each is sent once per period.
+        const due = [...reminderDays].sort((a, b) => a - b).find((d) => left <= d * 86400000);
+        if (!due) return;
+        const refId = due === 3 ? state.lastPeriodId : `${state.lastPeriodId}:${due}`;
+        const sent = await getDb().prepare("SELECT 1 AS x FROM notifications WHERE recipient_id = ? AND type = 'membership_ending' AND ref_id = ?").get(userId, refId);
         if (sent) return;
-        await notify(userId, { type: "membership_ending", refId: state.lastPeriodId, payload: { intro: state.introOnly }, essential: true });
+        await notify(userId, { type: "membership_ending", refId, payload: { intro: state.introOnly, complimentary: state.source === "complimentary", paymentsOpen: state.paymentsOpen, days: due }, essential: true });
     } catch (error) {
         console.error("Membership reminder failed: code=%s", error.code || error.name || "none");
     }
@@ -388,8 +422,10 @@ const checkout = async (user, { duration, idempotencyKey }) => {
     if (!state.available) throw new ApiError(403, "CHECKOUT_UNAVAILABLE", state.reason);
     if (!DURATION_KEYS.includes(duration)) throw ApiError.badRequest(`duration must be one of: ${DURATION_KEYS.join(", ")}`, [{ field: "duration" }]);
     if (!/^[A-Za-z0-9_-]{8,80}$/.test(String(idempotencyKey || ""))) throw ApiError.badRequest("idempotencyKey is required (8–80 letters, digits, - or _)", [{ field: "idempotencyKey" }]);
-    // The free month exists before anything is bought, so a purchase always starts after it ends.
-    await ensureIntro(user.id);
+    // Free access (as the Super admin set it) exists before anything is bought, so a purchase always
+    // starts after it ends; while the clock is stopped it is placed at the moment it stopped.
+    const { at: base, policy } = await require("./freeAccess").now();
+    if (policy.enabled) await ensureIntro(user.id, { at: base, days: policy.defaultDays });
     const db = getDb();
     const existing = await db.prepare("SELECT * FROM membership_orders WHERE user_id = ? AND idempotency_key = ?").get(user.id, idempotencyKey);
     if (existing) return repeatOrder(existing);
@@ -452,6 +488,9 @@ const applyEvent = async (providerKey, event) => {
     if (!EVENT_TYPES.includes(event.type)) throw ApiError.badRequest("Unsupported event type");
     if (!/^[0-9a-f]{24}$/.test(String(event.orderId || ""))) throw ApiError.badRequest("Event order id is missing");
     const db = getDb();
+    // Where access is placed: now, or while the clock is stopped the moment it stopped, so that what is
+    // bought or refunded meanwhile moves with everything else when the clock starts again.
+    const { at: base } = await require("./freeAccess").now();
     try {
         return await db.transaction(async (tx) => {
             const now = nowIso();
@@ -466,8 +505,8 @@ const applyEvent = async (providerKey, event) => {
                 else if (Number(event.amountMinor) !== Number(order.amount_minor) || String(event.currency) !== order.currency) outcome = "amount_mismatch";
                 else if (!order.user_id) outcome = "account_deleted";
                 else {
-                    const latest = await tx.prepare("SELECT MAX(ends_at) AS e FROM memberships WHERE user_id = ? AND status = 'active' AND ends_at > ?").get(order.user_id, now);
-                    const start = latest?.e && latest.e > now ? latest.e : now;
+                    const latest = await tx.prepare("SELECT MAX(ends_at) AS e FROM memberships WHERE user_id = ? AND status = 'active' AND ends_at > ?").get(order.user_id, base);
+                    const start = latest?.e && latest.e > base ? latest.e : base;
                     await tx.prepare(`INSERT INTO memberships (id, user_id, order_id, source, duration, starts_at, ends_at, status, note, created_by, created_at)
                         VALUES (?, ?, ?, 'purchase', ?, ?, ?, 'active', '', NULL, ?)`)
                         .run(generateId(), order.user_id, order.id, order.duration, start, periodEnd(start, order.duration), now);
@@ -484,8 +523,8 @@ const applyEvent = async (providerKey, event) => {
                 else {
                     await tx.prepare("UPDATE membership_orders SET status = 'refunded', refunded_at = ?, updated_at = ? WHERE id = ?").run(now, now, order.id);
                     // Access bought with this payment ends now (or never starts, if it was scheduled).
-                    await tx.prepare("UPDATE memberships SET status = 'cancelled' WHERE order_id = ? AND starts_at > ?").run(order.id, now);
-                    await tx.prepare("UPDATE memberships SET ends_at = ? WHERE order_id = ? AND status = 'active' AND starts_at <= ? AND ends_at > ?").run(now, order.id, now, now);
+                    await tx.prepare("UPDATE memberships SET status = 'cancelled' WHERE order_id = ? AND starts_at > ?").run(order.id, base);
+                    await tx.prepare("UPDATE memberships SET ends_at = ? WHERE order_id = ? AND status = 'active' AND starts_at <= ? AND ends_at > ?").run(base, order.id, base, base);
                     outcome = "refunded";
                 }
             }

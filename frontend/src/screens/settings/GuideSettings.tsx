@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { Guide, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
+import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button, Card, CheckItem, ConfirmDialog, EmptyState, ErrorState, Group, InfoNote, ListRow, Loading, ToggleRow, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
@@ -16,6 +17,9 @@ function useSetting() {
 
 /** Shown wherever Setu Guide's replies appear: what kind of answers they are. */
 export const GUIDE_AI_NOTE = 'Setu Guide is an automated guide. Its replies are suggestions, not facts about you or anyone else. It never decides for you and never sends anything to anyone for you.';
+
+/** "Help improve Setu Guide" (settings ai.improveGuide, off by default; backend services/guideSamples.js). */
+export const IMPROVE_NOTE = "Off unless you turn it on. When Setu Guide doesn't understand a question, the team may read that question to write better answers: without your name, with emails, links and numbers removed, for 90 days. Turning it off deletes them. Your chats with other members are never used, and nothing is used to train an AI model.";
 
 const RETENTION_LABEL: Record<string, string> = { strict: 'Until deleted', '30d': '30 days', '90d': '90 days' };
 
@@ -41,13 +45,14 @@ const NEVER_USED = [
 // reads chats or Reflect answers, and the others had no effect. Their stored values do nothing.
 export function GuideSettings({ navigation }: any) {
   const { settings } = useAuth();
+  const { wide } = useLayout();
   const set = useSetting();
   if (!settings) return null;
   const g = settings.guide;
   const allowed = ACCESS.filter(([k]) => (g as any)[k]).map(([, t]) => t);
   return (
     <SettingsPage active="guide" title="Setu Guide" subtitle="Manage Setu Guide and what it may use.">
-      <Image source={require('../../../assets/illustrations/guide-robot.png')} style={{ width: 110, height: 100, alignSelf: 'flex-end', marginTop: -70, marginBottom: 8 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+      {wide ? <Image source={require('../../../assets/illustrations/guide-robot.png')} style={{ width: 110, height: 100, alignSelf: 'flex-end', marginTop: -70, marginBottom: 8 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : null}
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
         <ToggleRow icon="sparkles-outline" tint="purple" title="Setu Guide" description="An automated guide for conversation ideas, everyday questions and next steps." value={g.enabled} onChange={(v) => set({ guide: { enabled: v } })} last />
       </Card>
@@ -60,6 +65,11 @@ export function GuideSettings({ navigation }: any) {
         <ListRow icon="list-outline" tint="blue" title="Setu Guide history" subtitle="View or delete your Setu Guide chats" onPress={() => navigation.navigate('GuideHistory')} />
         <ListRow icon="warning-outline" tint="purple" title="Sensitive topics" subtitle="How Setu Guide handles religion, health, money and similar topics" onPress={() => navigation.navigate('SensitiveTopics')} last />
       </Group>
+      <Card padded={false} style={{ paddingHorizontal: 16, marginTop: space.lg }}>
+        <ToggleRow icon="construct-outline" tint="slate" title="Help improve Setu Guide"
+          description={IMPROVE_NOTE}
+          value={!!settings.ai.improveGuide} onChange={(v) => set({ ai: { improveGuide: v } })} last />
+      </Card>
       <InfoNote icon="sparkles" title="Suggestions, not facts" text={GUIDE_AI_NOTE} />
     </SettingsPage>
   );

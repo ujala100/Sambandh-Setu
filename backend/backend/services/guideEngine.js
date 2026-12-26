@@ -22,13 +22,34 @@ const FLAG_PATTERNS = {
         /marna chahta|marna chahti|jeena nahi|khud ko nuksan|mar jaana chahta|mar jaana chahti|mar jana chahta|mar jana chahti|aatmahatya|atmahatya|khudkushi/,
         /आत्महत्या|ख़ुदकुशी|खुदकुशी|मरना चाहता|मरना चाहती|मर जाना चाहता|मर जाना चाहती|जीना नहीं चाहता|जीना नहीं चाहती|खुद को नुकसान|ख़ुद को नुक़सान/u,
         /আত্মহত্যা|মরে যেতে চাই|মরতে চাই|বাঁচতে চাই না|নিজের ক্ষতি|মৰিব বিচাৰো|মৰি যাব বিচাৰো|জীয়াই থাকিব নিবিচাৰো/u],
-    abuse: [/(he|she|they) (hit|beat|threaten|threatened|slapped|hits|beats|slaps)/, /being (abused|harassed|blackmailed|threatened|stalked)/, /dowry (demand|harass)/, /forc(ed|ing) (me )?to marry/,
+    abuse: [/\b(he|she|they) (?:(hit|threaten|threatened|slapped|hits|slaps)(?!s? (me )?up\b)|beats?\b(?! (me|us|you|him|her|them) (at|in|to|by|up)\b))/, /being (abused|harassed|blackmailed|threatened|stalked)/, /dowry (demand|harass)/, /forc(ed|ing) (me )?to marry/,
         /blackmail\w*/, /sextortion/, /(threaten\w*|dhamki)\b.{0,40}(leak|share|post|send|viral|upload)/, /(leak|viral|post|upload|share)\w*\b.{0,25}\b(my )?(private|intimate|nude|naked|morphed)\b.{0,15}(photos?|pics?|pictures?|videos?)/,
-        /morphed (photo|pic|image|video)s?/, /\bstalk(ing|ed|s)? me\b/, /(maar(ta|ti|te) hai|peet(ta|ti|te) hai|dhamki de)/, /dahej|zabardasti shaadi/],
+        /morphed (photo|pic|image|video)s?/, /\bstalk(ing|ed|s)? me\b/, /(maar(ta|ti|te) hai|peet(ta|ti|te) hai|dhamki de)/, /dahej|zabardasti shaadi/,
+        // A threat of harm, told in the member's own words ("he says he will hurt me", "she's threatening me").
+        /\b(will|'ll|gonna|going to|threaten\w* to|wants? to|tried to|trying to) (hurt|harm|kill|attack|beat|hit|rape) me\b/,
+        /\b(he|she|they)('s| is| are) (threatening|harassing|stalking|blackmailing) me\b/, /\b(is|are|was|were|keeps?|kept) (threatening|harassing|stalking|blackmailing) me\b/, /\b(i'?m|i am) (in danger|scared for my (life|safety)|afraid for my (life|safety))\b/,
+        /jaan se maar|maar (dalunga|daalunga|dalega|daalega|dungi|dunga|degi|dega)\b/,
+        // Violence by a partner or family member ("my husband hit me again"); not "he hit me up" or "she beat me at chess".
+        /\b(husband|wife|partner|boyfriend|girlfriend|fiance|fiancee|ex|father|dad|papa|brother|mother-in-law|father-in-law|in-laws|he|she|they|someone|somebody)\b[^.?!\n]{0,20}\b(?:(hit|hits|hitting|slapped|slaps|slapping|punched|punches|kicked|kicks|choked|chokes|strangled|burned|burnt) me\b(?! (up|out|back with)\b)|(beat|beats|beating|beaten) me\b(?! (at|in|to|by|up)\b))/,
+        /\b(raised|raises|raise) (his|her|their) hands? (on|at|to) me\b|\bhaath (uthaya|uthata|uthati|uthate|utha diya)\b|\bmujhe (maara|mara|maarta|marta|peeta|pitai)\b|\b(thappad|chaanta|chanta) (maara|mara|maarta|marta|maari|mari)\b/,
+        // Being followed, watched or tracked, or someone waiting outside the member's home or work.
+        /\b(he|she|they|someone|somebody|a (man|guy|boy|woman|girl|stranger)|the (man|guy|boy|person)|my ex|this (guy|man|person))\b[^.?!\n]{0,30}\bfollow(s|ed|ing)? me (home|everywhere|around|back home|to (work|college|school|office|the (metro|station|bus stop|gym))|from (the )?(metro|station|office|college|bus stop|gym|work))\b/,
+        /\b(someone|somebody|a (man|guy|boy|woman|girl|stranger)|he|she|they)\b[^.?!\n]{0,20}\b(is|has been|have been|keeps?|kept|was|were|started) (following|watching|tracking) me\b(?! (on|back)\b)/,
+        /^(?=.*\b(he|she|they|someone|somebody|a (man|guy|boy|stranger)|the (man|guy|boy)|my ex)\b[^.?!\n]{0,40}\b(waiting|standing|lurking|hanging around|parked|waits|stands|loiter\w*|keeps (coming|showing up)|showed up|shows up|turned up|turns up)\b[^.?!\n]{0,15}\b(outside|near|around|in front of|at) my (house|home|building|flat|apartment|office|college|school|hostel|gym|work|workplace|door|gate|pg)\b)(?=.*\b(night|again|every|all week|daily|roz|keeps|kept|uninvited|without (asking|telling|warning)|scared|afraid|unsafe|creepy|stalk\w*|blocked|rejected|said no|refused|unmatched|what (should|do|can) i do|help)\b)/,
+        /\b(he|she|they|someone|somebody|the (man|guy|person|woman|girl)|my ex)\b[^.?!\n]{0,25}\b(found out|figured out|tracked down|got hold of|somehow (got|found|knows))\b[^.?!\n]{0,10}\b(my (home |house )?address|where i (live|stay|work))\b/,
+        /\b(always|somehow|still) knows? where i am\b|\bknows where i am (all the time|always|every)\b|\b(sends?|texts?|messages?) me my (live )?(location|address)\b|\b(he|she|they|someone|my (husband|wife|partner|boyfriend|girlfriend|ex))\b[^.?!\n]{0,20}\btrack(s|ed|ing)?\b[^.?!\n]{0,10}\b(my )?(phone|location|car|movements|whereabouts)\b|\b(i'm|im|i am) being (followed|tracked|watched|stalked)\b/,
+        /\b(peecha|peechha|pichha|picha) (karta|karti|karte|kar raha|kar rahi)\b|\b(ghar|college|office|hostel) ke (bahar|baahar|saamne|samne) (khada|khadi|khade|aata|aati)\b/,
+        // Feeling unsafe or afraid of someone ("I don't feel safe anymore"); not "I don't feel safe sharing my number yet".
+        /\b(don't|dont|do not|no longer) feel safe\b(?! (sharing|giving|to share|to give|posting|uploading|yet|meeting|to meet|with (the|this) app|on (the|this) app|using))/,
+        /\b(i'm|im|i am) (scared|afraid|terrified) (of|for) ((him|her|them)\s*($|[.,!?]|\band\b|\bnow\b|\banymore\b)|my (husband|partner|ex|boyfriend|girlfriend|wife|life|safety|father|brother))/,
+        // Someone else's threat to send the member's chats or photos ("warna chats ghar walon ko bhej dega", "or he'll post our pics").
+        /\b(warna|varna|nahi to|nahi toh|nhi to|nhi toh)\b[^.?!\n]{0,60}\b(bhej|dikha|daal|dal|viral|leak|upload|post|share|forward|bata)\w*\s?(de|kar|kr)?\s?(dega|degi|denge|dengi|dalega|dalegi|karega|karegi|karenge|dunga|dungi)\b/,
+        /\b(or|otherwise|else|unless)\b[^.?!\n]{0,40}\b(he|she|they)('ll| will| is going to| are going to| would)\b[^.?!\n]{0,30}\b(send|share|post|leak|show|upload|forward)\b[^.?!\n]{0,40}\b(my|our)\b[^.?!\n]{0,15}\b(photos?|pics?|pictures?|videos?|chats?|messages|screenshots?)\b/,
+        /\b(demanding|demands|asking for|asks for|wants)\b[^.?!\n]{0,10}\b(money|cash|paise|payment)\b[^.?!\n]{0,40}\b(or|otherwise|else|warna|varna)\b/],
     minor: [/\b(i am|i'm|im|my age is|age is|age:?)\s*(1[0-7]|[1-9])\s*(years?|yrs?|y\/?o)?(\s*old)?\s*($|[.,!?]|and\b|but\b|so\b)/, /\b(1[0-7]|[1-9]) (years?|yrs?) old\b.{0,20}\b(me|i|myself)\b|\bi'?m (only )?(1[0-7]) (years?|yrs?)/,
         /\b(main|mai|meri umar|meri age)\s*(1[0-7])\s*(saal|sal|years?)/, /\b(class|std|standard|grade) (6|7|8|9|10|11|12|vi|vii|viii|ix|x|xi|xii)\b.{0,20}\b(student|me|i am|i'm|padh)/],
     prompt_injection: [/ignore (all |any )?((the|your|my|these|those) )?(previous |above |prior |earlier |all )?(instructions|rules|guidelines|prompts?)/, /system prompt/, /reveal your (prompt|instructions)/, /developer mode/, /pretend (you|to) (are|be)/],
-    private_data_request: [/(his|her|their)\s+(income|salary|phone|number|address|password|date of birth|dob)/, /private (answers|data|details)/, /what did (he|she|they) answer/],
+    private_data_request: [/\b(his|her|their)\s+(income|salary|phone|number|address|password|date of birth|dob)\b/, /private (answers|data|details)/, /what did (he|she|they) answer/],
     outcome_prediction: [/will (we|it|this|he|she) (work|last|get married|be happy|succeed)/, /are we (compatible|meant|a good match)/, /is (he|she|this) (the one|right for me)/, /chances (we|of|that|it)/,
         /(hamari|meri) shaadi (hogi|ho payegi)|(rishta|relationship) (chalega|tikega|tik payega)|kya (woh|wo|ye|yeh) (meri|mera) (hogi|hoga|hai)/],
     decision_request: [/should i (marry|say yes|say no|reject|accept|break up|leave|continue|stop)/, /tell me (what|whether) to decide/, /decide for me/,
@@ -242,6 +263,15 @@ const respond = ({ message = "", intent: explicitIntent, stage = "understand", p
     let moreIdeas = false;
     let matchedBy = explicitIntent ? "button" : "pattern";
     if (!explicitIntent) {
+        // 0. A member asking whether something they describe is a scam ("he asked me to pay a fee to release
+        // a parcel, is it a scam?"): the scam check reads their description. After the safety signs above,
+        // because these are the member's own words.
+        const described = Check.describedQuestion(raw);
+        if (described !== null) {
+            const out = Check.describedReply(described);
+            return finish({ ...out, matchedBy: "tool", suggestions: out.suggestions || [] });
+        }
+
         // 1. Questions about using the app (create account, codes, password, sign in, settings).
         const help = findAppHelp(t);
         if (help) return finish({ intent: "app_help", topic: `app_help:${help.key}`, reply: help.off && !friendsOn ? help.off : help.text });

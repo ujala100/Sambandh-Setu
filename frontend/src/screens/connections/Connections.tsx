@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ConnectionItem, Connections as ConnApi, DiscoverQuery, MEMBERSHIP_REQUIRED, MatchingApi, MatchingMode, People, Person, RequestItem, Requests, errorMessage } from '../../api';
+import { ConnectionItem, Connections as ConnApi, DiscoverQuery, LIMIT_REACHED, MEMBERSHIP_REQUIRED, MatchingApi, MatchingMode, People, Person, RequestItem, Requests, errorMessage } from '../../api';
 import { MeetChooser } from '../../components/MeetChooser';
-import { MembershipNeeded } from '../../components/MembershipNeeded';
+import { LimitNote, LimitReached, MembershipNeeded, limitPeriod } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, space } from '../../theme';
@@ -98,13 +98,15 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<string | null>(null);
-  const { data, setData, error, errorCode, loading, reload, refreshing, refresh } = useLoad(() => People.discover(query), [JSON.stringify(query)]);
+  const { data, setData, error, errorCode, errorDetails, loading, reload, refreshing, refresh } = useLoad(() => People.discover(query), [JSON.stringify(query)]);
   const bookmark = useBookmark();
   useEffect(() => { if (initialQ !== undefined) { setQ(initialQ); setQuery((s) => ({ ...s, q: initialQ, page: 1 })); } }, [initialQ]);
   const setMode = (m: MatchingMode) => navigation.setParams({ mode: m === 'friends' ? 'friends' : undefined });
   // Right after a switch the previous mode's list is still in memory: it is never shown in the new mode.
   const stale = !!data?.mode && data.mode !== mode;
-  useEffect(() => { if (wide && !stale && data?.items.length && !data.items.find((p) => p.id === selected)) setSelected(data.items[0].id); }, [data, wide, stale]);
+  // Wide screens open the first profile beside the list, except while opening a profile counts towards a
+  // limit: then the member chooses whom to open.
+  useEffect(() => { if (wide && !stale && !data?.previewCounted && data?.items.length && !data.items.find((p) => p.id === selected)) setSelected(data.items[0].id); }, [data, wide, stale]);
 
   // Phones: "Show more" adds the next page below. Wide screens: the pager.
   const [more, setMore] = useState<Person[]>([]);
@@ -207,7 +209,7 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
       toast.show(friends ? `Friend request sent to ${p.name}` : `Interest sent to ${p.name}`);
     } catch (e) { setSent((s) => ({ ...s, [p.id]: false })); toast.show(errorMessage(e), 'error'); }
   };
-  const view = (p: Person) => navigation.navigate('PersonProfile', { userId: p.id, ...(friends ? { mode: 'friends' } : {}) });
+  const view = (p: Person) => navigation.navigate('PersonProfile', { userId: p.id, name: p.name, ...(friends ? { mode: 'friends' } : {}) });
   const activeFilters = ['ageMin', 'ageMax', 'location', 'education', 'profession', 'verifiedOnly', 'lookingFor', 'careerStage', 'activities', 'freeThisWeek'].filter((k) => (query as any)[k]).length;
 
   const searchBar = (
@@ -273,12 +275,14 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
       <MeetChooser intro={MEET_TEXT.discover} initial={meetChoiceOf(user?.profile)} saveLabel="Show people" onSave={saveMeet} />
     </Card>
   ) : (loading && !data) || (stale && !error) ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && (!data || stale) ? (
-    errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Discovering people needs a membership" navigation={navigation} /> : <ErrorState message={error} onRetry={reload} />
+    errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Discovering people needs a membership" navigation={navigation} /> : errorCode === LIMIT_REACHED ? <LimitReached message={error} period={limitPeriod(errorDetails)} navigation={navigation} /> : <ErrorState message={error} onRetry={reload} />
   ) : !data?.items.length ? (
     // While Casual is paused the notice above says why the list is empty.
     data?.notice && !filtered ? null : <Card><EmptyState icon={friends ? 'people-outline' : 'compass-outline'} tint="blue" title={empty.title} text={empty.text} action={empty.action} onAction={empty.onAction} /></Card>
   ) : (
     <View style={{ gap: space.lg }} ref={listTop}>
+      {/* The page asked for was refused at a limit: the page already shown stays, with the reason. */}
+      {error && errorCode === LIMIT_REACHED ? <LimitNote message={error} period={limitPeriod(errorDetails)} navigation={navigation} /> : null}
       {!wide && data.newProfiles.length ? (
         <View>
           <Text style={styles.h}>Recommended for you</Text>
@@ -332,7 +336,8 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
 
   return (
     <Screen variant="none" tab refreshing={refreshing} onRefresh={refresh} maxWidth={wide ? 560 : undefined} asideWidth={440}
-      aside={wide && selected && !stale ? <PreviewPanel userId={selected} mode={mode} navigation={navigation} onChanged={reload} onSkipped={(p) => setSkipped({ id: p.id, name: p.name })} /> : undefined}>
+      aside={wide && selected && !stale ? <PreviewPanel key={selected} userId={selected} name={data?.items.find((p) => p.id === selected)?.name} mode={mode} navigation={navigation} onChanged={reload} onSkipped={(p) => setSkipped({ id: p.id, name: p.name })} />
+        : wide && !stale && data?.previewCounted && data.items.length ? <Card><Txt variant="body">Choose someone to see their profile here. Each new profile you open counts towards your limit for today.</Txt></Card> : undefined}>
       {header}
       {modeSwitch}
       {searchBar}
@@ -345,14 +350,14 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
   );
 }
 
-function PreviewPanel({ userId, mode, navigation, onChanged, onSkipped }: { userId: string; mode: MatchingMode; navigation: any; onChanged: () => void; onSkipped: (p: Person) => void }) {
-  const { data, error, errorCode, loading, reload } = useLoad(() => People.get(userId, mode), [userId, mode], { onFocus: false });
+function PreviewPanel({ userId, name, mode, navigation, onChanged, onSkipped }: { userId: string; name?: string; mode: MatchingMode; navigation: any; onChanged: () => void; onSkipped: (p: Person) => void }) {
+  const { data, error, errorCode, errorDetails, loading, reload } = useLoad(() => People.get(userId, mode), [userId, mode], { onFocus: false });
   const { bar, menu, dialog } = usePersonActions(data, () => { reload(); onChanged(); }, navigation, { onSkipped });
   return (
     <View>
       <Card>
-        {loading && !data ? <Loading label="Loading profile" /> : error && !data ? (
-          errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
+        {loading && !data ? <Loading label="Loading profile" /> : error && (!data || errorCode === LIMIT_REACHED) ? (
+          errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : errorCode === LIMIT_REACHED ? <LimitReached message={error} period={limitPeriod(errorDetails)} navigation={navigation} person={{ id: userId, name: name || 'this member' }} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
         ) : data ? (
           <>
             {data.mode === 'friends' ? <FriendsProfileDetail p={data} compact headerRight={menu} /> : <ProfileDetail p={data} compact headerRight={menu} />}
@@ -739,7 +744,7 @@ function SavedTab({ header, navigation, list: listParam }: { header: React.React
       ) : (
         <View style={{ gap: 12 }}>
           {data.items.map((p) => (
-            <PersonLine key={p.id} p={p} subtitle={p.mode === 'friends' ? undefined : p.profession} onPress={() => navigation.navigate('PersonProfile', { userId: p.id, ...(p.mode === 'friends' ? { mode: 'friends' } : {}) })}
+            <PersonLine key={p.id} p={p} subtitle={p.mode === 'friends' ? undefined : p.profession} onPress={() => navigation.navigate('PersonProfile', { userId: p.id, name: p.name, ...(p.mode === 'friends' ? { mode: 'friends' } : {}) })}
               extra={<Text style={styles.time}>{p.mode === 'friends' ? 'Friends. ' : ''}{saved ? `Saved on ${formatDate(p.savedAt)}` : `Marked not interested on ${formatDate(p.skippedAt)}`}</Text>}
               right={<Button title={saved ? 'Remove' : 'Show again'} variant="outline" size="sm" full={false} loading={busy === p.id} onPress={() => remove(p)}
                 accessibilityLabel={saved ? `Remove ${p.name} from Saved` : `Show ${p.name} in Discover again`} />} />

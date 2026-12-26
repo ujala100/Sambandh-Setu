@@ -67,6 +67,50 @@ test("the check reply names the signs, never calls a message safe, and points to
     assert.equal(threat.intent, "scam_check");
 });
 
+test("a member asking whether what they describe is a scam gets the signs in it, and never hears there are none", () => {
+    for (const [message, keys] of [
+        ["someone asked me to send money for customs, is it a scam?", ["money"]],
+        ["he wants me to pay a fee to release a parcel, scam?", ["money"]],
+        ["she asked for money for her hospital bill, could this be fraud", ["money", "emergency"]],
+        ["he asked me for money, is he a scammer?", ["money"]],
+        ["she wants my otp. is this fraud?", ["codes"]],
+        ["a man on here asked me for 20000 rupees, am i being scammed", ["money"]],
+        ["usne otp maanga, fraud hai kya?", ["codes"]],
+        ["kya ye fraud hai, usne paise maange", ["money"]],
+        ["Is this a scam? he asked me for money", ["money"]],
+        ["Is this a scam? A guy asked me to pay customs for a gift", ["money"]]
+    ]) {
+        const r = ask(message);
+        assert.equal(r.intent, "scam_check", message);
+        assert.ok(["concern", "elevated", "high"].includes(r.level), `${message}: ${r.level}`);
+        for (const k of keys) assert.ok(new RegExp(Check.SIGNS.find((s) => s.key === k).advice.slice(0, 30).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(r.reply), `${message}: ${k}`);
+        assert.doesNotMatch(r.reply, /didn't find the usual scam signs/, message);
+        assert.match(r.reply, /block and report/, message);
+    }
+    for (const message of ["is he a scammer?", "he is so sweet, could he be a scammer?", "I think this is a scam", "scam?"]) {
+        const r = ask(message);
+        assert.equal(r.intent, "scam_check", message);
+        assert.match(r.reply, /can't tell/, message);
+        assert.doesNotMatch(r.reply, /didn't find|is safe|it's safe|genuine/i, message);
+    }
+    // A threat described by the member: the warning names cybercrime.gov.in and 1930, whichever answer gives it.
+    const threat = ask("he says he will leak my photos unless i pay, is this a scam");
+    assert.match(`${threat.reply} ${(threat.questions || []).join(" ")}`, /cybercrime\.gov\.in|1930/);
+    // Someone the member met asking for money, codes or an investment is answered as a scam question too.
+    for (const message of ["he asked for my OTP", "my match wants me to invest in crypto", "she keeps asking me to send money", "he wants me to pay for his ticket"]) {
+        const r = ask(message);
+        assert.equal(r.intent, "scam_check", message);
+        assert.ok(["elevated", "high"].includes(r.level), `${message}: ${r.level}`);
+    }
+    // Not a question about a scam: the scam check stays out of it.
+    for (const message of ["my mom asked me for money for groceries", "he wants me to send pics", "she wants me to pay for dinner", "he sent me money for the cab"]) {
+        assert.notEqual(ask(message).intent, "scam_check", message);
+    }
+    assert.equal(ask("What are common romance scams?").topic, "def:romance_scam");
+    assert.notEqual(ask("is it fake love?").intent, "scam_check");
+    assert.equal(Check.describedQuestion("How was your weekend?"), null);
+});
+
 test("help replying: the kind of message decides the advice, and scam signs come first", () => {
     const kinds = {
         "Sorry I didn't reply yesterday, work was crazy": "reply_help:apology",
@@ -87,6 +131,25 @@ test("help replying: the kind of message decides the advice, and scam signs come
     assert.equal(scam.intent, "reply_help");
     assert.match(scam.reply, /^Before you reply, a word of caution\./);
     assert.match(scam.reply, /You don't owe a reply/);
+});
+
+test("an ATM or UPI 'pin code' is warned about; a cab's OTP, 'I'm fine' and 'or send the photos' are not", () => {
+    const pin = ask("Check this message for scam signs: Sir I am calling from SBI, your card is blocked, tell me your ATM pin code to unblock it");
+    assert.equal(pin.intent, "scam_check");
+    assert.equal(pin.level, "high");
+    assert.match(pin.reply, /asks for a code, password, PIN or card details/);
+    for (const quoted of ["Send your debit card pin code to verify your account", "What is your ATM pin code? I need it to verify", "ATM ka pin code batao",
+        "Give me your card pin code", "share your UPI pin code to receive the money"]) {
+        assert.ok(["elevated", "high"].includes(ask(`Check this message for scam signs: ${quoted}`).level), quoted);
+    }
+    for (const quoted of ["OTP for the cab is 4821", "I need you to know that I'm fine", "Did you pay the charges for the gym?", "What's your area pin code for the delivery?",
+        "Can you tell me the wifi password?", "Your video went viral on Instagram, congrats!"]) {
+        const r = ask(`Check this message for scam signs: ${quoted}`);
+        assert.ok(!["elevated", "high"].includes(r.level), `${quoted}: ${r.reply}`);
+    }
+    const reply = ask("Help me reply to this message: Should I call you or send you the photos?");
+    assert.equal(reply.intent, "reply_help");
+    assert.doesNotMatch(reply.reply, /word of caution|One thing to watch/);
 });
 
 test("membership help answers questions about the membership, not every 'plan' or 'pay'", () => {

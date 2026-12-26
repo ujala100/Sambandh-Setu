@@ -7,6 +7,8 @@ const H = require("../utils/helpers");
 const ApiError = require("../utils/ApiError");
 const Membership = require("../services/membership");
 const Payments = require("../services/payments");
+const FreeAccess = require("../services/freeAccess");
+const Entitlements = require("../services/entitlements");
 
 const audit = (req, action, refId, note = "") => getDb()
     .prepare("INSERT INTO admin_audit (id, actor_id, action, ref_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?)")
@@ -24,7 +26,8 @@ const get = async (req, res) => {
     ]);
     res.set("Cache-Control", "no-store");
     const { lastPeriodId, ...shown } = access;
-    H.ok(res, { ...periods, access: shown, checkout, idCheck, quote: Membership.publicQuote(quote) });
+    const [freeAccess, limits] = await Promise.all([FreeAccess.memberView(req.user.id), Entitlements.memberView(req.user, access)]);
+    H.ok(res, { ...periods, access: shown, checkout, idCheck, quote: Membership.publicQuote(quote), freeAccess, limits });
 };
 
 /** POST /membership/checkout { duration, idempotencyKey }: the amount always comes from the server. */

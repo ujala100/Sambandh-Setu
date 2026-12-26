@@ -65,8 +65,10 @@ test("turning payments back on extends every running free month and membership b
         VALUES (?, ?, NULL, 'grant', 'month', ?, ?, 'active', 'Next', NULL, ?)`).run("mem-next", m.id, iso(now + 20 * day), iso(now + 50 * day), iso(now - 10 * day));
     await db.prepare(`INSERT INTO memberships (id, user_id, order_id, source, duration, starts_at, ends_at, status, note, created_by, created_at)
         VALUES (?, ?, NULL, 'grant', 'month', ?, ?, 'active', 'Old', NULL, ?)`).run("mem-old", m.id, iso(now - 60 * day), iso(now - 30 * day), iso(now - 60 * day));
-    await db.prepare("UPDATE feature_flags SET updated_at = ? WHERE key = 'membership_checkout'").run(iso(now - 5 * day));
+    // The free access clock stopped when payments went off, five days ago (services/freeAccess.js).
+    await db.prepare("UPDATE app_config SET value = ? WHERE key = 'free_access.clock'").run(JSON.stringify({ running: false, since: iso(now - 5 * day) }));
     require("../services/features").invalidate();
+    require("../services/freeAccess").invalidate();
     assert.equal((await api.call("PATCH", "/admin/features/membership_checkout", { token: boss.token, body: { enabled: true } })).status, 200);
     const row = async (id) => db.prepare("SELECT starts_at, ends_at FROM memberships WHERE id = ?").get(id);
     const close = (a, b) => Math.abs(Date.parse(a) - b) < 60000;

@@ -44,6 +44,9 @@ const FOLLOW = {
     more: /^(tell me more|more|say more|go on|continue|elaborate|explain|explain more|explain it|please explain|and|and then|then|what else|anything else|aur batao|aur bataiye|aur|aage|aage batao|aur kuch|more please|please continue|keep going|details|more details|in detail|what do you mean|meaning|matlab|samjhao|samjhaiye|how|how so|how do i do that|how to do that|how can i do that|kaise|kaise karun|kivabe|kibhabe|কিভাবে|কীভাবে|কেনেকৈ|कैसे|ok and|ok then|tell me|haan batao|ha batao|yes tell me|yes please|go ahead|sure tell me|ok tell me more|how do i bring it up|how do i say it|how should i say it|how do i talk about it|how do i tell (her|him|them)|how do i start|(yeh|ye) baat kaise (karun|karu|karein|bolun|kahun)|kaise (bolun|kahun|karun)|another( one)?( please)?|please another( one)?|one more( please)?|(ek aur|aur ek)( (likho|likhiye|batao|bataiye|do|dijiye|sunao|sunaiye|please))?)$/u
 };
 
+/** The story goes on after a situation: "she still won't talk to me", "it's been a week", "now what?", "how do we keep it going?". */
+const CONTINUES = /^(it'?s|its|it has) been\b|^been (a|one|two|three|four|five|six|\d+|a few|few|many|several) (day|days|week|weeks|month|months|hour|hours)\b|\b(still|yet)\b.{0,30}\b(no reply|not replying|won'?t|wont|doesn'?t|doesnt|isn'?t|isnt|not talking|not speaking|nothing|no answer|no response|silent|ignoring|ignores|angry|upset|mad)\b|^(now what|what now|what next|what do i do now|what should i do now|and now|still nothing|no change|nothing changed|it didn'?t work|didn'?t work|that didn'?t help|it did not work)\b|^how (do|can|should) (we|i) keep (it|this|things|the conversation|the spark) going\b/;
+
 const POEM = /(poem|poetry|poems|kavita|kavitha|kabita|shayari|shayri|shairi|\bsher\b|verse|couplet|rhyme|কবিতা|कविता|शायरी|শায়েরি)/u;
 const LETTER = /(write|draft|likh\w*|help me (with|write)|madad).{0,30}\b(letter|note|card|chitthi|khat|patra)\b|\b(love letter|letter for (her|him|them)|note for (her|him|them))\b|\b(letter|chitthi|khat|patra)\b.{0,30}(likh\w*|write|madad|help)/;
 const POEM_THEMES = [
@@ -250,6 +253,13 @@ const understand = (raw, ctx = {}) => {
         if (FOLLOW[kind].test(b) && (kind !== "example" || lastGuide(history)?.topic)) return followUp(kind, history, lang, ctx, turn);
     }
 
+    // 1b. The story goes on after a situation: the next part of that situation, unless another one is named.
+    const lastTopic = lastGuide(history)?.topic;
+    if (lastTopic && scenarioByKey(lastTopic) && ws.length <= 10 && CONTINUES.test(b)) {
+        const named = scoreAll(t)[0];
+        if (!named || named.total < 2 || named.key === lastTopic) return followUp("more", history, lang, ctx, turn);
+    }
+
     // 2. A poem or shayari; a note or letter.
     if (POEM.test(t)) return poemReply(t, history, lang, ctx, turn);
     if (LETTER.test(t)) {
@@ -331,8 +341,9 @@ const understand = (raw, ctx = {}) => {
     }
 
     // 7. No written pattern matched: the closest example phrasing, when it is close enough.
+    // Social replies ("bye", "thanks") only for short messages: "just gm gn texts" in a longer message is not a goodbye.
     const near = Similar.classify(raw);
-    if (near) {
+    if (near && !(ws.length > 6 && ["greeting", "how_are_you", "thanks", "bye", "identity", "capabilities"].includes(near.topic))) {
         const found = fromTopic(near.topic, t, history, lang, ctx, turn);
         if (found && !found.delegate && !found.appHelp && found.reply) {
             // Less certain than a written pattern, so say what it was taken to mean and offer a way back.

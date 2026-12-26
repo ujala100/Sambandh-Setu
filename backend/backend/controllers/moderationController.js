@@ -603,17 +603,22 @@ const photoImage = async (req, res) => {
 
 const SIGNAL_FILTERS = ["open", "reviewed", "all"];
 
-/** GET /admin/signals: chats where messages matched a safety rule. Rule names and counts only, never text. */
+/**
+ * GET /admin/signals: chats where messages matched a safety rule. Rule names and counts only, never text.
+ * Highest risk first, then the most recent (Safety.riskOf; it orders the queue and decides nothing). The
+ * database orders by risk before the limit, so an older threat is not left out by 200 newer low signals.
+ */
 const listSignals = async (req, res) => {
     const status = SIGNAL_FILTERS.includes(req.query.status) ? req.query.status : "open";
     const where = status === "open" ? "WHERE s.status = 'open'" : status === "reviewed" ? "WHERE s.status <> 'open'" : "";
     const rows = await getDb().prepare(`SELECT s.*, u.display_name, u.email, u.status AS member_status, r.display_name AS reviewer_name
         FROM safety_signals s JOIN users u ON u.id = s.subject_id LEFT JOIN users r ON r.id = s.reviewed_by
-        ${where} ORDER BY s.updated_at DESC LIMIT 200`).all();
+        ${where} ORDER BY ${Safety.riskSql("s")}, s.updated_at DESC LIMIT 200`).all();
     const signals = await Safety.memberSignals(rows.map((s) => s.subject_id));
+    const risk = (s) => Safety.riskOf(H.parseJson(s.rules, []), Number(s.hits));
     H.ok(res, {
         items: rows.map((s) => ({
-            id: s.id, kind: s.kind, status: s.status, hits: Number(s.hits), createdAt: s.created_at, updatedAt: s.updated_at,
+            id: s.id, kind: s.kind, status: s.status, hits: Number(s.hits), createdAt: s.created_at, updatedAt: s.updated_at, risk: risk(s),
             rules: H.parseJson(s.rules, []).map((code) => ({ code, label: Safety.CHAT_RULES[code]?.label || code })),
             member: { id: s.subject_id, name: s.display_name, email: s.email, status: s.member_status },
             signals: signals[s.subject_id] || null,

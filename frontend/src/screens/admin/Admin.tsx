@@ -18,8 +18,10 @@ import { Appeals, CasualRestrictSheet, MemberSafety, Photos, Reports, Signals, S
 import { MembershipAdmin } from './Membership';
 import { MailAdmin } from './Mail';
 import { HandlesAdmin } from './Handles';
+import { FreeAccessAdmin } from './FreeAccess';
+import { IntelligenceAdmin } from './Intelligence';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'audit' | 'health';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'freeaccess' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'intelligence' | 'audit' | 'health';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -32,11 +34,13 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'mail', label: 'Mail', icon: 'mail-outline', perms: ['mail.use', 'mail.manage'] },
   { key: 'members', label: 'Members', icon: 'people-outline', perms: ['members.view'] },
   { key: 'membership', label: 'Membership', icon: 'card-outline', perms: ['membership.manage'] },
+  { key: 'freeaccess', label: 'Free access', icon: 'gift-outline', perms: ['membership.manage'] },
   { key: 'handles', label: 'Pen handles', icon: 'at-outline', perms: ['handles.manage'] },
   { key: 'roles', label: 'Roles & access', icon: 'key-outline', perms: ['roles.manage'] },
   { key: 'features', label: 'Live features', icon: 'toggle-outline', perms: ['features.manage'] },
   { key: 'recommendations', label: 'Recommendations', icon: 'sparkles-outline', perms: ['recommendations.manage', 'analytics.view'] },
   { key: 'guide', label: 'Setu Guide', icon: 'chatbubble-ellipses-outline', perms: ['analytics.view'] },
+  { key: 'intelligence', label: 'Intelligence', icon: 'bulb-outline', perms: ['analytics.view'] },
   { key: 'audit', label: 'Audit log', icon: 'document-text-outline', perms: ['audit.view'] },
   { key: 'health', label: 'App health', icon: 'pulse-outline', perms: ['audit.view', 'analytics.view'] },
 ];
@@ -124,11 +128,13 @@ export default function Admin({ route, navigation }: any) {
     mail: <MailAdmin />,
     members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} canReview={can('reports.review')} />,
     membership: <MembershipAdmin canSearch={can('members.view')} />,
+    freeaccess: <FreeAccessAdmin />,
     handles: <HandlesAdmin />,
     roles: <Roles />,
     features: <Features />,
     recommendations: <Recommendations canEdit={can('recommendations.manage')} />,
     guide: <GuideOverview />,
+    intelligence: <IntelligenceAdmin />,
     audit: <Audit />,
     health: <Health />,
   }[section];
@@ -384,7 +390,7 @@ function GuideOverview() {
           </>
         )
       ) : null}
-      <InfoNote icon="lock-closed" text="Counts only. Setu Guide keeps no message text and no member with these numbers, and they are deleted after 400 days. A member's own Setu Guide history stays in their account, under the retention they chose, until they delete it." />
+      <InfoNote icon="lock-closed" text="Counts only: no message text and no member is kept with these numbers, and they are deleted after 400 days. Questions it did not understand are kept only for members who chose to help (see Intelligence). A member's own Setu Guide history stays in their account, under the retention they chose, until they delete it." />
     </View>
   );
 }
@@ -791,18 +797,21 @@ function Features() {
   const [drafts, setDrafts] = useState<Record<string, Partial<AdminFeature>>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [confirmPayments, setConfirmPayments] = useState(false);
+  // The feature being saved: its switch waits for the answer, so a second tap cannot race the first.
+  const [saving, setSaving] = useState<string | null>(null);
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   const names: Record<string, string> = Object.fromEntries(data!.roles.map((r) => [r.key, r.name]));
   const clear = (key: string) => setDrafts((dr) => { const n = { ...dr }; delete n[key]; return n; });
   const save = async (key: string, patch: Partial<AdminFeature>, keepDraft = false) => {
+    setSaving(key);
     try {
       const f = await AdminApi.updateFeature(key, patch as any);
       setData((d) => d && { ...d, features: d.features.map((x) => (x.key === key ? f : x)) });
       if (!keepDraft) { clear(key); setOpen(null); }
       refreshFeatures();
       toast.show(`${f.name}: ${audienceText(f, names).toLowerCase()}`);
-    } catch (e) { toast.show(errorMessage(e), 'error'); }
+    } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setSaving(null); }
   };
   const groups = [...new Set(data!.features.map((f) => f.group))];
   return (
@@ -833,7 +842,7 @@ function Features() {
                       {f.setup ? <Text style={[styles.small, { color: f.setup.ready ? colors.success : colors.danger, marginTop: 4 }]}>{f.setup.note}</Text> : null}
                       {f.superAdminOnly ? <Text style={[styles.small, { marginTop: 4 }]}>Super admin only.</Text> : null}
                     </View>
-                    <Toggle value={f.enabled} onChange={(v) => (f.key === 'membership_checkout' && v ? setConfirmPayments(true) : save(f.key, { enabled: v }, true))} label={f.name} />
+                    <Toggle value={f.enabled} disabled={saving === f.key || (f.key === 'membership_checkout' && confirmPayments)} onChange={(v) => (f.key === 'membership_checkout' && v ? setConfirmPayments(true) : save(f.key, { enabled: v }, true))} label={f.name} />
                   </View>
                   <View style={styles.featureMeta}>
                     <Text style={[styles.metaText, { color: f.enabled ? colors.text : colors.muted }]}>{targetable ? audienceText(f, names) : f.enabled ? 'On' : 'Off'}</Text>
