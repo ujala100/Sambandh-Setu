@@ -9,7 +9,6 @@ process.env.RATE_LIMIT_PUSH_TEST_MAX = "1000";
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const { before, after, beforeEach, test } = require("node:test");
-const webpush = require("web-push");
 const ece = require("http_ece");
 const { start, member, PW, NEW_PW } = require("./helpers");
 const Push = require("../services/push");
@@ -27,6 +26,8 @@ let replies = {};
 
 before(async () => {
     process.env.ADMIN_API_KEY = KEY;
+    // An ES module, loaded the way services/push.js loads it.
+    const webpush = await import("web-push");
     const vapid = webpush.generateVAPIDKeys();
     process.env.VAPID_PUBLIC_KEY = vapid.publicKey;
     process.env.VAPID_PRIVATE_KEY = vapid.privateKey;

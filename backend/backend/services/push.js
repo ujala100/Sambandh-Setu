@@ -27,7 +27,6 @@
  * app does not offer it. The web_push feature flag switches it on and off for everyone.
  */
 const crypto = require("crypto");
-const webpush = require("web-push");
 const { getDb, generateId, nowIso } = require("../db");
 const Users = require("../models/users");
 const Settings = require("../models/settings");
@@ -192,10 +191,18 @@ let sender = null;
 /** Tests: replace the HTTP call to the push service. fn(details) resolves to { status }. */
 const setSender = (fn) => { sender = fn; };
 
+// web-push 4 is an ES module: import() loads it everywhere, while require() of an ES module fails on
+// Vercel's Node runtime (ERR_REQUIRE_ESM). Loaded on the first push; a failed load is tried again later.
+let webpushLoad = null;
+const webpush = () => {
+    if (!webpushLoad) webpushLoad = import("web-push").catch((error) => { webpushLoad = null; throw error; });
+    return webpushLoad;
+};
+
 /** Sends one encrypted push. Resolves to the push service's HTTP status (0 when it could not be reached). */
-const sendOne = async (row, message, { urgency = "normal", topic = null } = {}) => {
+const sendOne = async (wp, row, message, { urgency = "normal", topic = null } = {}) => {
     const k = keys();
-    const details = webpush.generateRequestDetails(
+    const details = wp.generateRequestDetails(
         { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
         JSON.stringify(message),
         { vapidDetails: { subject: k.subject, publicKey: k.publicKey, privateKey: k.privateKey }, TTL: TTL_SECONDS, urgency, ...(topic ? { topic } : {}) }
@@ -227,12 +234,14 @@ const recordOutcome = async (row, status) => {
 };
 
 const sendToRows = async (rows, message, opts) => {
+    // Not loading the library is our fault, not the device's: it throws here, before any outcome is recorded.
+    const wp = await webpush();
     const out = { sent: 0, removed: 0, failed: 0 };
     await Promise.all(rows.map(async (row) => {
         let status = 0;
         // Safari requires a notification for every push; a test is shown even while Sambandh is open.
         const alwaysShow = message.alwaysShow === true || /^https:\/\/web\.push\.apple\.com\//.test(row.endpoint);
-        try { status = await sendOne(row, { ...message, alwaysShow }, opts); } catch { status = 0; }
+        try { status = await sendOne(wp, row, { ...message, alwaysShow }, opts); } catch { status = 0; }
         out[await recordOutcome(row, status).catch(() => "failed")] += 1;
     }));
     return out;
