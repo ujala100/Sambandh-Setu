@@ -246,6 +246,7 @@ test("suspended accounts are refused; a deactivated account is reactivated, as w
 
 test("rename and remove; removing works with the switch off, and a removed passkey cannot sign in", async () => {
     const m = await member(api.call);
+    assert.equal((await api.call("GET", "/me/passkeys", { token: m.token })).data.userHandle, null, "no handle is made for a member without passkeys");
     const authr = new SoftAuthenticator();
     const added = await addPasskey(m, authr, { label: "  My   phone " });
     assert.equal(added.data.passkey.label, "My phone");
@@ -257,7 +258,9 @@ test("rename and remove; removing works with the switch off, and a removed passk
     await setFlag(false);
     try {
         assert.equal((await api.call("GET", "/me/passkeys", { token: m.token })).data.passkeys.length, 1);
-        assert.equal((await api.call("DELETE", `/me/passkeys/${id}`, { token: m.token })).data.passkeys.length, 0);
+        const removed = (await api.call("DELETE", `/me/passkeys/${id}`, { token: m.token })).data;
+        assert.equal(removed.passkeys.length, 0);
+        assert.equal(removed.userHandle, added.data.userHandle, "the handle stays known, so the browser can be told none are left");
     } finally {
         await setFlag(true);
     }

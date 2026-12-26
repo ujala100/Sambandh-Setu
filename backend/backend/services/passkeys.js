@@ -176,10 +176,17 @@ const view = (row) => ({
 const list = async (userId) => (await listRows(userId)).map(view);
 const count = async (userId) => Number((await getDb().prepare("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?").get(userId)).n);
 
-/** What Settings shows: the passkeys, the user handle (for the Signal API) and the limit. */
+/** The member's user handle if they ever had a passkey, without making one. */
+const knownHandle = async (userId) => (await getDb().prepare("SELECT handle FROM passkey_users WHERE user_id = ?").get(userId))?.handle || null;
+
+/**
+ * What Settings shows: the passkeys, the user handle (for the Signal API) and the limit. The handle
+ * stays known after the last passkey is removed, so the browser can be told that none are left; a
+ * member who never had one gets null (no handle is made for them).
+ */
 const state = async (userId) => {
     const passkeys = await list(userId);
-    const handle = passkeys.length ? await handleFor(userId) : null;
+    const handle = passkeys.length ? await handleFor(userId) : await knownHandle(userId);
     return { passkeys, userHandle: handle, rpId: relyingParty()?.rpId || null, max: MAX_PASSKEYS };
 };
 

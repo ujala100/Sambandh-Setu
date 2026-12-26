@@ -1,5 +1,6 @@
 import { api, qs, request } from './client';
 import { deviceTrust } from './deviceTrust';
+import type { CreationOptionsJSON, CredentialJSON, RequestOptionsJSON } from '../passkeys/webAuthn';
 
 export * from './client';
 export { deviceTrust } from './deviceTrust';
@@ -268,7 +269,16 @@ export const Auth = {
   requestLoginCode: (email: string) => api.post('/auth/login/code', { email }),
   loginWithCode: async (email: string, code: string) => api.post<SignIn>('/auth/login/verify', { email, code, deviceTokens: await deviceTrust.tokens() }),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
-  resetPassword: (email: string, code: string, newPassword: string) => api.post<SignIn>('/auth/reset-password', { email, code, newPassword }),
+  /** `passkeysRemoved`: how many passkeys the reset took off the account (whoever knew the old password may have added one). */
+  resetPassword: (email: string, code: string, newPassword: string) =>
+    api.post<SignIn<{ passkeysRemoved?: number }> & { passkeysRemoved?: number }>('/auth/reset-password', { email, code, newPassword }),
+  /**
+   * Logging in with a passkey (website only, behind the `passkeys` switch): options for
+   * navigator.credentials.get() with a challenge that works once for 6 minutes, then the device's
+   * answer. The device checked the member, so there is no second step.
+   */
+  passkeyOptions: () => api.post<{ publicKey: RequestOptionsJSON }>('/auth/passkey/options'),
+  passkeyLogin: (credential: CredentialJSON) => api.post<Session & { reactivated: boolean }>('/auth/passkey', { credential }),
   verifyEmail: (code: string) => api.post<Session>('/auth/verify-email', { code }),
   /** The link in the confirmation email (24 hours, once). With this member's session it returns a fresh one. */
   verifyEmailLink: (token: string) => api.post<{ verified: true; token?: string; user?: Me }>('/auth/verify-email/link', { token }),
@@ -312,6 +322,25 @@ export const SecurityApi = {
   newRecoveryCodes: (password: string, code: string) => api.post<SecurityStatus & { recoveryCodes: string[] }>('/me/security/recovery-codes', { password, code }),
   forgetDevice: (id: string) => api.del<SecurityStatus>(`/me/security/trusted-devices/${encodeURIComponent(id)}`),
   forgetAllDevices: () => api.del<SecurityStatus>('/me/security/trusted-devices'),
+};
+
+/**
+ * Passkeys of the signed-in member (backend services/passkeys.js). `provider` names the password
+ * manager that holds one when the device says ("Google Password Manager"); `synced` says it is copied
+ * to the member's other devices. `credentialId` and `userHandle` are not secret: they let the browser
+ * stop offering passkeys removed here (WebAuthn Signal API). Listing, renaming and removing work with
+ * the `passkeys` switch off; adding needs it on.
+ */
+export type Passkey = { id: string; label: string; provider: string | null; synced: boolean; createdAt: string; lastUsedAt: string | null; credentialId: string };
+export type PasskeyState = { passkeys: Passkey[]; userHandle: string | null; rpId: string | null; max: number };
+export const PasskeyApi = {
+  list: () => api.get<PasskeyState>('/me/passkeys'),
+  /** Needs the password; an account without one: a log-in in the last 15 minutes (RECENT_SIGN_IN_REQUIRED). */
+  addOptions: (password?: string) => api.post<{ publicKey: CreationOptionsJSON }>('/me/passkeys/options', password ? { password } : {}),
+  /** `emailed`: the member was told by email that a passkey was added. */
+  add: (credential: CredentialJSON, label?: string) => api.post<PasskeyState & { passkey: Passkey; emailed: boolean }>('/me/passkeys', { credential, ...(label ? { label } : {}) }),
+  rename: (id: string, label: string) => api.patch<PasskeyState>(`/me/passkeys/${encodeURIComponent(id)}`, { label }),
+  remove: (id: string) => api.del<PasskeyState>(`/me/passkeys/${encodeURIComponent(id)}`),
 };
 
 /** Membership (backend services/membership.js). Amounts are in minor units (centimes). */
@@ -512,7 +541,7 @@ export const Guide = {
 
 // ---------- Live features & realtime ----------
 
-export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push';
+export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' | 'passkeys';
 export type FeatureState = {
   features: Record<FeatureKey, boolean>;
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null;

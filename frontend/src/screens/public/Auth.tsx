@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiError, Auth, MfaChallenge, SuspensionInfo, deviceTrust, errorMessage, needsSecondStep } from '../../api';
@@ -8,6 +8,8 @@ import { colors, fonts, radius, space } from '../../theme';
 import { Button, CheckRow, Divider, InfoNote, OtpInput, PasswordField, PhoneField, TextField, TextLink, useToast } from '../../ui';
 import { useLayout } from '../../hooks/useLayout';
 import { useLive } from '../../context/LiveContext';
+import { PasskeyError } from '../../passkeys/webAuthn';
+import { usePasskeyLogin } from '../../passkeys/useLogin';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -136,6 +138,20 @@ export function Login({ navigation }: any) {
   const [suspension, setSuspension] = useState<SuspensionInfo | null>(null);
   // Set when the account has an authenticator app: the second step replaces the form.
   const [mfa, setMfa] = useState<MfaChallenge | null>(null);
+  const live = useLive();
+  // Read when a passkey picked from the email field's suggestions finishes, which can be much later.
+  const rememberRef = useRef(remember);
+  rememberRef.current = remember;
+  const passkey = usePasskeyLogin({
+    enabled: live.on('passkeys') && !mfa,
+    onSession: (r) => startSession(r.token, r.user, { remember: rememberRef.current }),
+    onError: (e) => {
+      if (e instanceof PasskeyError) return fail(e.message || null);
+      fail(errorMessage(e), e instanceof ApiError ? e.code : null);
+      setSuspension(e instanceof ApiError && e.code === 'ACCOUNT_SUSPENDED' ? (e.details?.[0] as SuspensionInfo) || null : null);
+      if (e instanceof ApiError && e.code === 'FEATURE_OFF') live.refreshFeatures();
+    },
+  });
 
   const submit = async () => {
     fail(null);
@@ -197,7 +213,9 @@ export function Login({ navigation }: any) {
         <>
         <CardTitle title="Log in to Sambandh" subtitle="Continue your journey towards meaningful connections." />
         <TextField label={mode === 'password' ? 'Email address or mobile number' : 'Email address'} required icon="mail-outline" value={identifier} onChangeText={setIdentifier}
-          placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" autoComplete="username" textContentType="username" editable={mode !== 'code-sent'} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
+          placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" textContentType="username" editable={mode !== 'code-sent'} palette={appTheme ? AUTH_APP_PALETTE : undefined}
+          // "webauthn" lets the browser offer passkeys among the suggestions (usePasskeyLogin).
+          autoComplete={passkey.suggest ? ('username webauthn' as any) : 'username'} />
         {mode === 'password' ? (
           <>
             <PasswordField label="Password" required value={password} onChangeText={setPassword} placeholder="Enter your password" autoComplete="current-password" textContentType="password" onSubmitEditing={submit} palette={appTheme ? AUTH_APP_PALETTE : undefined} />
@@ -232,6 +250,10 @@ export function Login({ navigation }: any) {
             onPress={() => { fail(null); setCode(''); setMode(mode === 'password' ? 'code' : 'password'); }} />
         ) : null}
         <OrDivider />
+        {passkey.available && mode !== 'code-sent' ? (
+          <Button title="Log in with a passkey" variant="outline" tone={appTheme ? 'green' : undefined} icon="key-outline" onPress={() => { fail(null); passkey.start(); }} loading={passkey.busy}
+            accessibilityHint="Uses the fingerprint, face, PIN or pattern that unlocks this device" style={{ marginBottom: space.lg }} />
+        ) : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
           <Text style={[styles.muted, appTheme && styles.authBodyApp]}>Don't have an account? </Text>
           <TextLink title="Create one" color={appTheme ? '#4B7857' : undefined} onPress={() => navigation.navigate('SignUp')} />
@@ -357,6 +379,7 @@ export function ForgotPassword({ navigation, route }: any) {
   const { wide } = useLayout();
   const appTheme = !wide;
   const { startSession, config } = useAuth();
+  const toast = useToast();
   const [email, setEmail] = useState<string>(route?.params?.email || '');
   const [step, setStep] = useState<'request' | 'reset'>('request');
   const [code, setCode] = useState('');
@@ -390,6 +413,13 @@ export function ForgotPassword({ navigation, route }: any) {
     setBusy(true);
     try {
       const r = await Auth.resetPassword(email.trim(), code, password);
+      // Whoever knew the old password may have added a passkey, so the reset removed them (backend services/passkeys.js).
+      const removed = Number(r.passkeysRemoved) || 0;
+      if (removed > 0) {
+        toast.show(removed === 1
+          ? 'Your password is changed, and your passkey was removed. You can add a new one in Settings > Password & Security > Passkeys.'
+          : `Your password is changed, and your ${removed} passkeys were removed. You can add new ones in Settings > Password & Security > Passkeys.`, 'info');
+      }
       if (needsSecondStep(r)) setMfa(r);
       else await startSession(r.token, r.user);
     } catch (e) {

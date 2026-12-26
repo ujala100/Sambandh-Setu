@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
-import { Auth, MeApi, errorMessage } from '../../api';
+import { Auth, MeApi, PasskeyApi, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useLive } from '../../context/LiveContext';
+import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, space } from '../../theme';
 import { Avatar, Button, ButtonRow, Card, CheckItem, IconTile, ConfirmDialog, DateField, InfoNote, ListRow, OtpInput, PasswordField, PhoneField, RadioRow, ResultView, Screen, SelectField, StatePill, TextField, TextLink, useGoBack, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
@@ -323,11 +325,19 @@ export function DeleteAccount({ navigation }: any) {
 export function PasswordSecurity({ navigation }: any) {
   const { user, signOut } = useAuth();
   const [confirm, setConfirm] = useState(false);
+  // Passkeys: shown while the switch is on, and to a member who has some even when it is off (to remove them).
+  const passkeysOn = useLive().on('passkeys');
+  const passkeys = useLoad(() => PasskeyApi.list()).data?.passkeys.length || 0;
   return (
     <SettingsPage active="security" title="Password & Security" subtitle="Keep your account safe.">
       <Card padded={false}>
         <ListRow icon="key-outline" tint="purple" title="Change password" subtitle={user?.hasPassword ? 'Update your password regularly' : 'Set a password for your account'} onPress={() => navigation.navigate('ChangePassword')} />
         <ListRow icon="phone-portrait-outline" tint="green" title="Authenticator app" subtitle="Ask for a code from your phone when you log in" onPress={() => navigation.navigate('AuthenticatorApp')} />
+        {passkeysOn || passkeys > 0 ? (
+          <ListRow icon="finger-print-outline" tint="blue" title="Passkeys"
+            subtitle={passkeys ? `${passkeys === 1 ? '1 passkey' : `${passkeys} passkeys`}: log in with your screen lock` : 'Log in with your fingerprint, face or screen lock'}
+            onPress={() => navigation.navigate('Passkeys')} />
+        ) : null}
         <ListRow icon="log-out-outline" tint="blue" title="Log out of all devices" subtitle="Sign out everywhere, including this device" onPress={() => setConfirm(true)} />
         <ListRow icon="shield-checkmark-outline" tint="green" title="Verification" subtitle="Verify your identity to build trust" onPress={() => navigation.navigate('Verification')} last />
       </Card>

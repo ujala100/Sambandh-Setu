@@ -7,7 +7,7 @@
  * older /info/<slug> addresses keep working. Set `updated` only when an article's content changes.
  */
 /** `onlyWith`: the section is shown only while that live feature is on (for example Casual, which ships switched off). */
-export type ArticleSection = { heading?: string; body?: string; bullets?: string[]; tone?: 'green' | 'red'; onlyWith?: 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' };
+export type ArticleSection = { heading?: string; body?: string; bullets?: string[]; tone?: 'green' | 'red'; onlyWith?: 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' | 'passkeys' };
 
 export type Article = {
   title: string;
@@ -307,6 +307,7 @@ const ARTICLE_LIST = {
         'We don\'t sell your data and we don\'t show ads.',
       ] },
       { heading: 'Push notifications', onlyWith: 'web_push', body: 'If you turn on push notifications on a device, your browser gives us an address at its push service (run by Google, Mozilla, Apple or Microsoft, depending on the browser) and keys that let only that browser read what we send. We keep them with a short name for the device, such as "Chrome on Android", and the dates. Each notification is encrypted for your device, so the push service delivers it without being able to read it. A notification never includes what someone wrote to you, and with "Show names and details" off it only says what kind of update it is. You choose which kinds you get in Settings > Notifications. A device stops getting them when you turn them off there, log out on it, log out of all devices or reset your password; changing your password stops them on your other devices. A device you have not used Sambandh on for 35 days is removed.' },
+      { heading: 'Passkeys', onlyWith: 'passkeys', body: 'If you add a passkey, your phone, computer or password manager makes a pair of keys. The private key stays with your device or password manager. We keep the public key, which can check a log-in but cannot be used to make one, with an ID for the passkey, the name of the password manager that holds it when your browser tells us (such as "Google Password Manager"), whether it is synced across your devices, the name you give it, and when it was added and last used. Your fingerprint, face, PIN or pattern is checked by your device and never reaches us. We email you when a passkey is added. You can rename or remove passkeys in Settings > Password & Security > Passkeys. Resetting your password removes them all, and deleting your account deletes them.' },
       { heading: 'Casual', onlyWith: 'casual_mode', body: 'If you choose Casual, or say you are open to it, we keep that choice and a record of when you agreed to its rules. It is shown only to adults who also chose Casual or are open to it: never to anyone else, to family members you invite or to Setu Guide. You can leave Casual at any time in Settings > Matching, and it takes effect straight away.' },
       { heading: 'How long we keep it', bullets: [
         'Most information is kept while your account exists.',
