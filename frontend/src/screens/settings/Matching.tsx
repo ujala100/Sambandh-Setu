@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { ApiError, Dealbreakers, MatchingApi, MatchingPatch, MatchingState, errorMessage } from '../../api';
+import { ApiError, Dealbreakers, MatchingApi, MatchingPatch, MatchingState, MatchingWork, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, space } from '../../theme';
@@ -12,15 +12,17 @@ import { OFFERED_INTENTS, intentLabel } from '../../content/forms';
 import {
   ACTIVITIES, ACTIVITY_GROUPS, CASUAL_AGREEMENT, DEALBREAKER_NOT_SET, DEALBREAKER_ORDER, DEALBREAKER_TEXT, DealbreakerKey, FREE_DAYS, FRIENDS_GENDERS,
   FRIENDS_NOTE, FreeDays, MATCHING_TEXT, MAX_ACTIVITIES, MAX_FREE_ACTIVITIES, OPEN_TO_CASUAL_TYPES, SHOW_IN, ShowIn, activityLabel, activitySentence,
-  MEET_GENDERS, MEET_TEXT, agreementLines, closeTypes, daysPhrase, friendsAgesFor, listOf, toggleFriendsGender, toggleMeetGender,
+  MEET_GENDERS, MEET_TEXT, WORK_TEXT, agreementLines, closeTypes, daysPhrase, friendsAgesFor, listOf, toggleFriendsGender, toggleMeetGender,
 } from '../../content/matching';
+import { careerList } from '../../content/career';
 import { MeetChooser } from '../../components/MeetChooser';
 import { SettingsPage } from './SettingsHome';
 
 /**
  * Settings > Matching: Date and Friends, Looking for (with Casual behind its own agreement),
- * dealbreakers, the Friends profile, activities and Free this week. The server checks every rule
- * again (PUT /me/matching, POST and DELETE /me/matching/casual, PUT and DELETE /me/availability).
+ * dealbreakers, work (colleagues and a confirmed work email), the Friends profile, activities and
+ * Free this week. The server checks every rule again (PUT /me/matching, POST and DELETE
+ * /me/matching/casual, PUT and DELETE /me/availability).
  */
 
 const AGES = Array.from({ length: 63 }, (_, i) => String(18 + i)); // 18 to 80
@@ -414,12 +416,30 @@ function MatchingBody({ s, m, navigation }: { s: MatchingState; m: MatchingHook;
     }
     if (k === 'maritalStatus') return t.text({ status: String(basic.maritalStatus || '').toLowerCase() });
     if (k === 'languages') return t.text({ languages: listOf(languages, 'or') });
+    if (k === 'career') return t.text({ stages: careerList(basic.careerStages) });
     return t.text({});
   };
+  // Only the dealbreakers this server knows (an older one has no career stage).
+  const dealbreakerKeys = DEALBREAKER_ORDER.filter((k) => s.dealbreakerAvailable[k] !== undefined);
   const setDealbreaker = (k: DealbreakerKey, v: boolean) => {
     const change = { [k]: v } as Partial<Dealbreakers>;
     m.save(review({ dealbreakers: change }), { optimistic: (x) => reviewed({ ...x, dealbreakers: { ...x.dealbreakers, ...change } }) }).catch(() => {});
   };
+  // Work: hide from colleagues (Date and Friends) and only people with a confirmed work email (Date).
+  const work = s.work;
+  const setWork = (change: Partial<Pick<MatchingWork, 'hideColleagues' | 'confirmedOnly'>>) => {
+    m.save(review({ work: change }), {
+      optimistic: (x) => {
+        if (!x.work) return reviewed(x);
+        const next = { ...x.work, ...change };
+        return reviewed({ ...x, work: { ...next, confirmedOnlyActive: next.confirmedOnly && next.confirmed } });
+      },
+    }).catch(() => {});
+  };
+  const hideText = !work ? '' : !work.confirmed ? WORK_TEXT.hideNoEmail : !work.organisation ? WORK_TEXT.hideShared
+    : work.hideColleagues ? WORK_TEXT.hideOn(work.organisation) : WORK_TEXT.hideOff(work.organisation);
+  const confirmedText = !work ? '' : work.confirmedOnly && !work.confirmed ? WORK_TEXT.confirmedLapsed
+    : work.confirmed ? WORK_TEXT.confirmedText : `${WORK_TEXT.confirmedText} ${WORK_TEXT.confirmedNeeds}`;
 
   const openOffered = flags.casual && s.casual.offered && OPEN_TO_CASUAL_TYPES.includes(s.lookingFor);
   // Withdrawing stays one tap away while Casual or Friends is paused (consent can always be withdrawn).
@@ -482,10 +502,10 @@ function MatchingBody({ s, m, navigation }: { s: MatchingState; m: MatchingHook;
         <Card style={styles.card}>
           <Text style={styles.h} accessibilityRole="header">Dealbreakers</Text>
           <Text style={styles.body}>{MATCHING_TEXT.dealbreakers}</Text>
-          {DEALBREAKER_ORDER.map((k, i) => {
-            const available = s.dealbreakerAvailable[k];
+          {dealbreakerKeys.map((k, i) => {
+            const available = !!s.dealbreakerAvailable[k];
             const needsPreference = !available && k !== 'type';
-            const last = i === DEALBREAKER_ORDER.length - 1;
+            const last = i === dealbreakerKeys.length - 1;
             return (
               <View key={k} style={!last ? styles.rule : undefined}>
                 <ToggleRow title={DEALBREAKER_TEXT[k].title} description={describe(k)} value={available && !!s.dealbreakers[k]} onChange={(v) => setDealbreaker(k, v)} disabled={!available} last />
@@ -496,6 +516,23 @@ function MatchingBody({ s, m, navigation }: { s: MatchingState; m: MatchingHook;
               </View>
             );
           })}
+        </Card>
+      ) : null}
+
+      {work ? (
+        <Card style={styles.card}>
+          <Text style={styles.h} accessibilityRole="header">{WORK_TEXT.heading}</Text>
+          <View style={s.modes.date ? styles.rule : undefined}>
+            <ToggleRow title={WORK_TEXT.hideTitle} description={hideText} value={work.hideColleagues} onChange={(v) => setWork({ hideColleagues: v })} last />
+          </View>
+          {s.modes.date ? (
+            <ToggleRow title={WORK_TEXT.confirmedTitle} description={confirmedText} value={work.confirmedOnly}
+              onChange={(v) => setWork({ confirmedOnly: v })} disabled={!work.confirmed && !work.confirmedOnly} last />
+          ) : null}
+          {!work.confirmed ? (
+            <TextLink title={work.confirmedOnly ? WORK_TEXT.confirmAgain : WORK_TEXT.confirmLink} size={13} style={{ marginTop: space.xs }}
+              onPress={() => navigation.navigate('WorkEmail')} />
+          ) : null}
         </Card>
       ) : null}
 

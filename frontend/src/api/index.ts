@@ -16,6 +16,8 @@ export type Profile = {
   location: string;
   education: string;
   profession: string;
+  /** Career stage key (content/career.ts), '' when not chosen. Missing from an older server. */
+  careerStage?: string;
   bio: string;
   intent: string;
   avatarPhotoId: string | null;
@@ -36,7 +38,7 @@ export type Profile = {
   friendsMode?: boolean;
   openToCasual?: boolean;
   activities?: string[];
-  matching?: { friends?: Partial<MatchingState['friends']>; dealbreakers?: Partial<Dealbreakers>; reviewedAt?: string };
+  matching?: { friends?: Partial<MatchingState['friends']>; dealbreakers?: Partial<Dealbreakers>; work?: Partial<Pick<MatchingWork, 'hideColleagues' | 'confirmedOnly'>>; reviewedAt?: string };
 };
 
 // ---------- Matching: Date and Friends, Looking for, activities, Free this week ----------
@@ -46,7 +48,12 @@ export type ConnectionKind = 'setu' | 'casual' | 'friends';
 export type ActivityRef = { key: string; label: string };
 export type FreeThisWeekCard = { activities: ActivityRef[]; days: 'weekdays' | 'weekend' | 'any' };
 export type MyAvailability = { activities: string[]; days: 'weekdays' | 'weekend' | 'any'; showIn: 'date' | 'friends' | 'both'; endsAt: string; endsLabel: string };
-export type Dealbreakers = { type: boolean; ageRange: boolean; maritalStatus: boolean; languages: boolean; diet: boolean };
+export type Dealbreakers = { type: boolean; ageRange: boolean; maritalStatus: boolean; languages: boolean; diet: boolean; career?: boolean };
+/**
+ * Work (Settings > Matching): colleagues come only from confirmed work emails. `organisation` is the
+ * member's own (shown only to them); `confirmedOnlyActive` is false while their own email is not confirmed.
+ */
+export type MatchingWork = { confirmed: boolean; organisation: string; hideColleagues: boolean; confirmedOnly: boolean; confirmedOnlyActive: boolean };
 export type MatchingState = {
   modes: { date: boolean; friends: boolean }; lookingFor: string; openToCasual: boolean;
   /** Who the member would like to meet in Date: any of Woman, Man and Non-binary, or only Everyone. Empty until chosen. */
@@ -55,8 +62,10 @@ export type MatchingState = {
   friends: { genders: string[]; ageMin: number; ageMax: number; bio: string };
   dealbreakers: Dealbreakers; dealbreakerAvailable: Dealbreakers; activities: string[];
   availability: MyAvailability | null; reviewed: boolean; features: { friends: boolean; casual: boolean; activities: boolean };
+  /** Missing from an older server. */
+  work?: MatchingWork;
 };
-export type MatchingPatch = Partial<{ modes: Partial<MatchingState['modes']>; lookingFor: string; date: { genders: string[] }; friends: Partial<MatchingState['friends']>; dealbreakers: Partial<Dealbreakers>; activities: string[]; reviewed: boolean }>;
+export type MatchingPatch = Partial<{ modes: Partial<MatchingState['modes']>; lookingFor: string; date: { genders: string[] }; friends: Partial<MatchingState['friends']>; dealbreakers: Partial<Dealbreakers>; work: Partial<Pick<MatchingWork, 'hideColleagues' | 'confirmedOnly'>>; activities: string[]; reviewed: boolean }>;
 /** A suggestion to start the Setu journey on a friends or casual connection. */
 export type JourneyInvite = { status: 'pending' | 'declined' | null; byMe: boolean; at: string | null; canInvite: boolean; canInviteFrom: string | null };
 
@@ -106,6 +115,8 @@ export type Person = {
   age: number | null;
   location: string;
   profession: string;
+  /** Career stage label ('' when not chosen or the profession is not shared). Date cards only. */
+  careerStage?: string;
   education: string;
   bio: string;
   interests: string[];
@@ -398,7 +409,7 @@ export const Home = { get: () => api.get<HomeData>('/home') };
  * `activities` and `lookingFor` are comma-separated keys. `lookingFor` applies in Date only; in
  * Friends the server ignores `education` and `profession`.
  */
-export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?: number; ageMax?: number; location?: string; education?: string; profession?: string; verifiedOnly?: boolean; mode?: MatchingMode; activities?: string; freeThisWeek?: boolean; lookingFor?: string };
+export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?: number; ageMax?: number; location?: string; education?: string; profession?: string; verifiedOnly?: boolean; mode?: MatchingMode; activities?: string; freeThisWeek?: boolean; lookingFor?: string; careerStage?: string };
 /** Set when the member is looking for Casual while Casual is paused (CASUAL_PAUSED). */
 export type DiscoverNotice = { code: string; text: string };
 export const People = {
@@ -582,6 +593,8 @@ export type AdminMatchingOverview = {
   freeThisWeekActive: AdminCount;
   connectionsByKind: Record<ConnectionKind, AdminCount>;
   journeyInvites: { pending: AdminCount };
+  careerStage?: Record<string, AdminCount>;
+  work?: { confirmedWorkEmail: AdminCount; shownToColleagues: AdminCount; onlyConfirmed: AdminCount };
 };
 /** GET /admin/guide: Setu Guide reply counts by engine, kind, language and topic. Never any message text or member. */
 export type AdminGuideOverview = {
@@ -594,6 +607,7 @@ export type AdminMemberMatching = {
   dateMode: boolean; friendsMode: boolean; lookingFor: string; openToCasual: boolean;
   casualConsent: { granted: boolean; at: string; version: string } | null;
   casualRestricted: boolean; activities: number; freeThisWeekUntil: string | null;
+  work?: { hideColleagues: boolean; confirmedOnly: boolean };
 };
 /**
  * App health (POST /client-errors reports, aggregated): one item per kind of problem across the

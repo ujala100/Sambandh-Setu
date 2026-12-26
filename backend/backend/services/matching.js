@@ -12,6 +12,12 @@
  *   seventh day, shows no time or place, and is deleted when it ends.
  * - The hard rules (compatible) are checked both ways; everything else only orders the results
  *   (services/recommender.js). Reasons are never scores.
+ * - Work (Phase 2, professional mode): two members whose work emails, confirmed in the last year,
+ *   name the same organisation are colleagues, and they do not see each other in Date or Friends
+ *   while either hides from colleagues (on unless turned off, as The League does). In Date a
+ *   member with a confirmed work email can meet only people who have one too, and is then seen
+ *   only by them. Nothing here is inferred: only the confirmed domain counts, never a profession
+ *   or an employer someone typed. Career stage (services/career.js) can be a dealbreaker.
  *
  * This module must not require services/access.js or services/recommender.js: both require it.
  */
@@ -23,6 +29,7 @@ const Safety = require("./safety");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 const { validateBio } = require("../utils/validateBio");
+const Career = require("./career");
 
 const lc = (s) => String(s ?? "").trim().toLowerCase();
 const placeholders = (n) => Array.from({ length: n }, () => "?").join(",");
@@ -85,7 +92,7 @@ const DAYS = ["weekdays", "weekend", "any"];
 const DAY_LABELS = { weekdays: "Weekdays", weekend: "The weekend", any: "Any day" };
 const SHOW_IN = ["date", "friends", "both"];
 const FRIENDS_GENDERS = ["Woman", "Man", "Non-binary", "Everyone"];
-const DEALBREAKERS = ["type", "ageRange", "maritalStatus", "languages", "diet"];
+const DEALBREAKERS = ["type", "ageRange", "maritalStatus", "languages", "diet", "career"];
 /** profiles.matching is validated and kept small. */
 const MATCHING_MAX_BYTES = 4096;
 
@@ -190,7 +197,8 @@ const dealbreakerAvailable = (p) => {
         ageRange: Number.isInteger(b.ageMin) || Number.isInteger(b.ageMax),
         maritalStatus: typeof b.maritalStatus === "string" && Boolean(b.maritalStatus.trim()) && lc(b.maritalStatus) !== "any",
         languages: langs.length > 0 && !langs.includes("open to more"),
-        diet: wantsVegetarian(p?.preferences)
+        diet: wantsVegetarian(p?.preferences),
+        career: Career.wantedStages(p?.preferences).length > 0
     };
 };
 const dealbreakersOf = (p) => Object.fromEntries(DEALBREAKERS.map((k) => [k, p?.matching?.dealbreakers?.[k] === true]));
@@ -206,23 +214,98 @@ const meetsDealbreakers = (setter, other, flags) => {
     if (on.maritalStatus && can.maritalStatus && lc(o.maritalStatus) !== lc(b.maritalStatus)) return false;
     if (on.languages && can.languages && !(o.languages || []).some((l) => langSet(s).has(lc(l)))) return false;
     if (on.diet && can.diet && !VEG.has(dietOf(o))) return false;
+    if (on.career && can.career && !Career.wantedStages(s.preferences).includes(o.careerStage)) return false;
     return true;
 };
 
+// ---------------- Work: colleagues and a confirmed work email ----------------
+
+/**
+ * Second-level names under which organisations register (tcs.co.in, iitb.ac.in): there the
+ * organisation is the third label from the right. Not the whole Public Suffix List, only the names
+ * work and college addresses in India and abroad commonly use.
+ */
+const MULTI_PART_SUFFIXES = new Set([
+    "co.in", "net.in", "org.in", "firm.in", "gen.in", "ind.in", "biz.in", "ac.in", "edu.in", "res.in", "gov.in", "nic.in", "mil.in",
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "ltd.uk", "plc.uk", "nhs.uk", "net.uk", "me.uk",
+    "com.au", "net.au", "org.au", "edu.au", "gov.au", "co.nz", "org.nz", "ac.nz", "govt.nz",
+    "com.sg", "edu.sg", "gov.sg", "org.sg", "co.jp", "ac.jp", "go.jp", "or.jp", "ne.jp", "co.kr", "ac.kr",
+    "com.br", "gov.br", "co.za", "ac.za", "gov.za", "org.za", "com.my", "edu.my", "gov.my", "com.hk", "edu.hk", "gov.hk",
+    "co.ae", "ac.ae", "gov.ae", "com.sa", "edu.sa", "com.qa", "com.kw", "com.om", "com.bh", "co.il", "ac.il",
+    "com.cn", "edu.cn", "gov.cn", "com.tw", "edu.tw", "com.mx", "com.ar", "co.id", "ac.id", "com.pk", "edu.pk",
+    "com.bd", "ac.bd", "com.np", "edu.np", "com.lk", "ac.lk", "com.ng", "co.ke", "co.th", "ac.th", "com.ph", "com.vn", "com.tr"
+]);
+
+/**
+ * The organisation an email domain belongs to: "mail.tcs.com" gives "tcs.com", "cse.iitb.ac.in"
+ * gives "iitb.ac.in". "" when the address names no single organisation (an address directly at
+ * gov.in or nic.in is shared by many departments).
+ */
+const organisationOf = (domain) => {
+    const labels = lc(domain).replace(/\.+$/, "").split(".").filter(Boolean);
+    if (labels.length < 2) return "";
+    const take = MULTI_PART_SUFFIXES.has(labels.slice(-2).join(".")) ? 3 : 2;
+    return labels.length < take ? "" : labels.slice(-take).join(".");
+};
+
+const NO_WORK = Object.freeze({ confirmed: false, org: "" });
+
+/**
+ * Work emails confirmed within the last year (controllers/verificationController.js) of many
+ * members: Map id -> { confirmed: true, org }. Members without one are not in the map: read them
+ * as NO_WORK. Only the confirmed domain is used, never a profession or employer someone typed.
+ */
+const workAmong = async (ids, now = Date.now()) => {
+    const list = [...new Set((ids || []).map(String))];
+    const out = new Map();
+    if (!list.length) return out;
+    const rows = await getDb().prepare(`SELECT user_id, details FROM verifications WHERE type = 'work_email' AND status = 'verified' AND user_id IN (${placeholders(list.length)})`).all(...list);
+    for (const r of rows) {
+        const d = H.parseJson(r.details, {});
+        const until = Date.parse(d.validUntil || "");
+        // The same rule as the Verification screen: a confirmation counts for a year.
+        if (Number.isFinite(until) && until <= now) continue;
+        out.set(String(r.user_id), { confirmed: true, org: organisationOf(d.domain) });
+    }
+    return out;
+};
+const workOf = async (id) => (await workAmong([id])).get(String(id)) || NO_WORK;
+
+/** "Hide me from people at my workplace or college": on unless the member turned it off. */
+const hidesColleagues = (p) => p?.matching?.work?.hideColleagues !== false;
+/** "Only people with a confirmed work email" (Date): counts only while the member's own is confirmed. */
+const confirmedOnlyOn = (ctx) => ctx?.profile?.matching?.work?.confirmedOnly === true && ctx?.work?.confirmed === true;
+
+/**
+ * Colleagues are two members whose confirmed work emails name the same organisation. They do not
+ * see each other, in Date or in Friends, while either of them hides from colleagues.
+ */
+const colleagueRule = (a, b) => {
+    const oa = a.work?.org, ob = b.work?.org;
+    if (!oa || !ob || oa !== ob) return true;
+    return !hidesColleagues(a.profile) && !hidesColleagues(b.profile);
+};
+
+/** Date: a member who meets only people with a confirmed work email is seen only by them too. */
+const confirmedRule = (a, b) => (!confirmedOnlyOn(a) || b.work?.confirmed === true) && (!confirmedOnlyOn(b) || a.work?.confirmed === true);
+
 /**
  * Hard rules both ways for Date: each person's choice of who they would like to meet includes the
- * other (reciprocal, as dating apps do), the Casual pool, and both people's dealbreakers. The
- * target's own visibility settings stay in access.js.
+ * other (reciprocal, as dating apps do), the Casual pool, both people's dealbreakers, colleagues,
+ * and a confirmed work email for members who meet only such people. The target's own visibility
+ * settings stay in access.js. Contexts come from contextFor (or carry the same `work`).
  */
 const dateCompatible = (viewer, target, flags) => Boolean(viewer.profile.dateMode) && Boolean(target.profile.dateMode)
     && casualRule(viewer, target, flags)
     && gendersFit(dateGendersOf(viewer.profile), target.profile.gender)
     && gendersFit(dateGendersOf(target.profile), viewer.profile.gender)
-    && meetsDealbreakers(viewer, target, flags) && meetsDealbreakers(target, viewer, flags);
+    && meetsDealbreakers(viewer, target, flags) && meetsDealbreakers(target, viewer, flags)
+    && colleagueRule(viewer, target) && confirmedRule(viewer, target);
 
 /**
  * Friends: both have it on, each fits the other's Friends choices (who and ages), and the Casual
  * pool rule holds here too: a member looking for Casual meets only adults in the Casual pool (D2).
+ * Colleagues who hide from each other are not shown in Friends either.
  */
 const friendsCompatible = (viewer, target, flags) => {
     const v = viewer.profile, t = target.profile;
@@ -230,7 +313,7 @@ const friendsCompatible = (viewer, target, flags) => {
     const vf = v.matching?.friends || {}, tf = t.matching?.friends || {};
     const fits = (f, p) => (f.genders || []).length > 0 && gendersFit(f.genders, p.gender)
         && Boolean(p.age) && p.age >= (f.ageMin ?? 18) && p.age <= (f.ageMax ?? 80);
-    return fits(vf, t) && fits(tf, v) && casualRule(viewer, target, flags);
+    return fits(vf, t) && fits(tf, v) && casualRule(viewer, target, flags) && colleagueRule(viewer, target);
 };
 
 const compatible = (mode, viewer, target, flags) => (mode === "friends" ? friendsCompatible : dateCompatible)(viewer, target, flags);
@@ -276,7 +359,10 @@ const journeyInviteView = (conn, viewerId, check, now = Date.now()) => {
 const poolSql = (mode, me, flags) => {
     const friends = mode === "friends";
     if (friends ? !(flags?.friends && me.profile.friendsMode) : !me.profile.dateMode) return { sql: " AND 1 = 0", args: [] };
-    const on = friends ? " AND p.friends_mode = 1" : " AND p.date_mode = 1";
+    // Date, "Only people with a confirmed work email": the year's limit is checked per person (confirmedRule).
+    const confirmed = !friends && confirmedOnlyOn(me)
+        ? " AND p.user_id IN (SELECT v.user_id FROM verifications v WHERE v.type = 'work_email' AND v.status = 'verified')" : "";
+    const on = (friends ? " AND p.friends_mode = 1" : " AND p.date_mode = 1") + confirmed;
     // The Casual pool rule (casualRule), in both modes.
     if (me.profile.intent === "casual") return inCasualPool(me.profile, flags)
         ? { sql: `${on} AND (p.intent = ? OR p.open_to_casual = 1)`, args: ["casual"] }
@@ -409,11 +495,15 @@ const isVerified = async (userId) => Boolean(await getDb()
 
 // ---------------- Contexts ----------------
 
-/** { id, profile, casualConsent } for the rules above. The consent is loaded only for members in the pool. */
+/**
+ * { id, profile, casualConsent, work } for the rules above. The consent is loaded only for members
+ * in the pool; `work` is the member's confirmed work email (workAmong), NO_WORK without one.
+ */
 const contextFor = async (user, profile, flags) => ({
     id: String(user.id),
     profile,
-    casualConsent: inCasualPool(profile, flags) ? await casualConsentActive(user.id) : false
+    casualConsent: inCasualPool(profile, flags) ? await casualConsentActive(user.id) : false,
+    work: await workOf(user.id)
 });
 
 // ---------------- Looking for ----------------
@@ -562,7 +652,8 @@ const DEALBREAKER_NEEDS = {
     ageRange: "Set an age range in Partner preferences first.",
     maritalStatus: "Set a marital status in Partner preferences first.",
     languages: "Set the languages you are looking for in Partner preferences first.",
-    diet: "Set a vegetarian food preference in Partner preferences first."
+    diet: "Set a vegetarian food preference in Partner preferences first.",
+    career: "Choose the career stages you are looking for in Partner preferences first."
 };
 /** PUT /me/matching `dealbreakers`: named keys, booleans, each needing its preference. */
 const validateDealbreakers = (input, profile) => {
@@ -577,6 +668,36 @@ const validateDealbreakers = (input, profile) => {
             throw new ApiError(400, "DEALBREAKER_NEEDS_PREFERENCE", message, [{ field: `dealbreakers.${k}` }]);
         }
         next[k] = v;
+    }
+    return next;
+};
+
+/** The work choices as stored in profiles.matching.work: only the two known booleans. */
+const storedWork = (p) => {
+    const w = p?.matching?.work;
+    const out = {};
+    if (w && typeof w === "object") {
+        if (typeof w.hideColleagues === "boolean") out.hideColleagues = w.hideColleagues;
+        if (typeof w.confirmedOnly === "boolean") out.confirmedOnly = w.confirmedOnly;
+    }
+    return out;
+};
+
+/**
+ * PUT /me/matching `work`: hide from colleagues, and (Date) only people with a confirmed work email.
+ * Turning the second on needs the member's own work email confirmed, because it applies both ways.
+ */
+const validateWork = (input, profile, work) => {
+    plainBody(input, "work");
+    onlyKeys(input, "work", ["hideColleagues", "confirmedOnly"]);
+    const next = storedWork(profile);
+    for (const k of ["hideColleagues", "confirmedOnly"]) {
+        if (input[k] === undefined) continue;
+        if (typeof input[k] !== "boolean") throw ApiError.badRequest(`work.${k} must be true or false`, [{ field: `work.${k}` }]);
+        next[k] = input[k];
+    }
+    if (input.confirmedOnly === true && !work?.confirmed) {
+        throw new ApiError(400, "WORK_EMAIL_REQUIRED", "Confirm your work email first. This choice works both ways, so you need one too.", [{ field: "work.confirmedOnly" }]);
     }
     return next;
 };
@@ -636,6 +757,7 @@ const stateFor = async (user) => {
     const f = storedFriends(profile);
     const [lo, hi] = friendsAgeDefaults(profile.age);
     const latest = await latestCasualConsent(user.id);
+    const work = await workOf(user.id);
     return {
         modes: { date: profile.dateMode !== false, friends: Boolean(profile.friendsMode) },
         lookingFor: profile.intent || "",
@@ -661,6 +783,14 @@ const stateFor = async (user) => {
         dealbreakerAvailable: dealbreakerAvailable(profile),
         activities: activitiesOf(profile),
         availability: availabilityView(await availabilityFor(user.id)),
+        // The member's own work email organisation is shown only to them, to say who counts as a colleague.
+        work: {
+            confirmed: work.confirmed,
+            organisation: work.org,
+            hideColleagues: hidesColleagues(profile),
+            confirmedOnly: storedWork(profile).confirmedOnly === true,
+            confirmedOnlyActive: confirmedOnlyOn({ profile, work })
+        },
         reviewed: Boolean(m.reviewedAt),
         features: { friends: flags.friends, casual: flags.casual, activities: flags.activities }
     };
@@ -678,6 +808,7 @@ const exportFor = async (userId) => {
         openToCasual: Boolean(p.openToCasual),
         friends: { genders: Array.isArray(f.genders) ? f.genders : [], ageMin: f.ageMin ?? null, ageMax: f.ageMax ?? null, bio: typeof f.bio === "string" ? f.bio : "" },
         dealbreakers: dealbreakersOf(p),
+        work: { hideFromColleagues: hidesColleagues(p), onlyConfirmedWorkEmail: storedWork(p).confirmedOnly === true },
         activities: activitiesOf(p).map((k) => ACTIVITY_BY_KEY.get(k).label),
         freeThisWeek: a ? { activities: a.activities.map((k) => ACTIVITY_BY_KEY.get(k).label), days: DAY_LABELS[a.days], showIn: a.showIn, endsAt: a.endsAt } : null,
         checkedAt: p.matching?.reviewedAt || null
@@ -695,6 +826,7 @@ module.exports = {
     availabilityEndsAt, endsLabel, dateLabel, activeAvailabilityAmong, shownIn, availabilityFor, setAvailability, clearAvailability,
     purgeExpiredAvailability, trimAvailability, availabilityView, cardAvailability,
     casualConsentAmong, casualConsentActive, latestCasualConsent, casualRestricted, recentCasualEvents, isVerified,
+    organisationOf, NO_WORK, workAmong, workOf, hidesColleagues, confirmedOnlyOn, colleagueRule, confirmedRule, storedWork, validateWork,
     contextFor, normaliseLegacyType, checkType, applyType, endCasual,
     validateDate, validateFriends, withFriendsDefaults, friendsAgeDefaults, validateDealbreakers, validateActivities, validateAvailability, activitiesOf, modesOn,
     typeLabel, activityRefs, activityRef, activityPhrase, activitySentence, activityIdea, stateFor, exportFor

@@ -231,16 +231,34 @@ export const FRIENDS_NOTE = {
 
 // ---------- Dealbreakers ----------
 
-export type DealbreakerKey = 'type' | 'ageRange' | 'maritalStatus' | 'languages' | 'diet';
-export const DEALBREAKER_ORDER: DealbreakerKey[] = ['type', 'ageRange', 'maritalStatus', 'languages', 'diet'];
+export type DealbreakerKey = 'type' | 'ageRange' | 'maritalStatus' | 'languages' | 'diet' | 'career';
+export const DEALBREAKER_ORDER: DealbreakerKey[] = ['type', 'ageRange', 'maritalStatus', 'languages', 'diet', 'career'];
 
 /** Titles, the Partner preferences section where each is set, and the description built from the member's own choices. */
-export const DEALBREAKER_TEXT: Record<DealbreakerKey, { title: string; section: string; text: (v: { label?: string; close?: string; min?: number; max?: number; status?: string; languages?: string }) => string }> = {
+export const DEALBREAKER_TEXT: Record<DealbreakerKey, { title: string; section: string; text: (v: { label?: string; close?: string; min?: number; max?: number; status?: string; languages?: string; stages?: string }) => string }> = {
   type: { title: 'Looking for', section: '', text: (v) => `Only people looking for something close to ${v.label}${v.close ? `: ${v.close}` : ''}.` },
   ageRange: { title: 'Age range', section: 'basic', text: (v) => `Only people aged ${v.min} to ${v.max}.` },
   maritalStatus: { title: 'Marital status', section: 'basic', text: (v) => `Only people who are ${v.status}.` },
   languages: { title: 'A shared language', section: 'additional', text: (v) => `Only people who speak ${v.languages}.` },
   diet: { title: 'Vegetarian', section: 'lifestyle', text: () => 'Only people who eat vegetarian.' },
+  career: { title: 'Career stage', section: 'basic', text: (v) => `Only people at these career stages: ${v.stages}.` },
+};
+
+// ---------- Work: colleagues and a confirmed work email (services/matching.js) ----------
+
+export const WORK_TEXT = {
+  heading: 'Work',
+  hideTitle: 'Hide me from people at my workplace or college',
+  hideOn: (org: string) => `Members who confirmed a work email at ${org} don't see you, and you don't see them, in Date or Friends.`,
+  hideOff: (org: string) => `Members who confirmed a work email at ${org} can see you if they turned this off too.`,
+  hideNoEmail: 'This starts when you confirm a work or college email. Only its organisation counts, never a profession or an employer someone typed.',
+  hideShared: 'Your work email is at an address many organisations share, so we cannot tell who your colleagues are.',
+  confirmedTitle: 'Only people with a confirmed work email',
+  confirmedText: 'In Date, you see only members who confirmed a work or college email in the last year, and only they see you.',
+  confirmedNeeds: 'Confirm your own work email first. This works both ways.',
+  confirmedLapsed: 'Your work email needs confirming again. Until you do, this is paused and members who fit your other choices can see you.',
+  confirmLink: 'Confirm a work email',
+  confirmAgain: 'Confirm your work email again',
 };
 export const DEALBREAKER_NOT_SET = 'Set this in Partner preferences first';
 

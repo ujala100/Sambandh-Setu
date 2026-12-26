@@ -163,15 +163,15 @@ test("the marital status and vegetarian dealbreakers; a missing answer fails the
 
 test("turning on a dealbreaker whose preference is not set gets 400 DEALBREAKER_NEEDS_PREFERENCE", async () => {
     const m = await member(api.call);
-    for (const key of ["type", "ageRange", "maritalStatus", "languages", "diet"]) {
+    for (const key of ["type", "ageRange", "maritalStatus", "languages", "diet", "career"]) {
         const r = await put(m, { dealbreakers: { [key]: true } });
         assert.equal(r.status, 400, key);
         assert.equal(r.error.code, "DEALBREAKER_NEEDS_PREFERENCE", key);
         assert.deepEqual(r.error.details, [{ field: `dealbreakers.${key}` }], key);
     }
     const s = (await api.call("GET", "/me/matching", { token: m.token })).data;
-    assert.deepEqual(s.dealbreakerAvailable, { type: false, ageRange: false, maritalStatus: false, languages: false, diet: false });
-    assert.deepEqual(s.dealbreakers, { type: false, ageRange: false, maritalStatus: false, languages: false, diet: false });
+    assert.deepEqual(s.dealbreakerAvailable, { type: false, ageRange: false, maritalStatus: false, languages: false, diet: false, career: false });
+    assert.deepEqual(s.dealbreakers, { type: false, ageRange: false, maritalStatus: false, languages: false, diet: false, career: false });
     // Turning one off never needs anything.
     assert.equal((await put(m, { dealbreakers: { languages: false } })).status, 200);
     // Looking for chosen in the same request counts.

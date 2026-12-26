@@ -36,7 +36,7 @@ const updateUser = async (id, fields) => {
 const getProfile = (userId) => getDb().prepare("SELECT * FROM profiles WHERE user_id = ?").get(String(userId));
 
 const PROFILE_SCALARS = ["date_of_birth", "gender", "height_cm", "marital_status", "location", "education", "profession", "bio", "intent", "avatar_photo_id", "profile_status",
-    "date_mode", "friends_mode", "open_to_casual"];
+    "date_mode", "friends_mode", "open_to_casual", "career_stage"];
 const PROFILE_JSON = ["languages", "interests", "values_list", "lifestyle", "family", "preferences", "communication", "activities", "matching"];
 
 const updateProfile = async (userId, fields) => {
@@ -60,6 +60,8 @@ const expandProfile = (row) => {
         location: row.location || "",
         education: row.education || "",
         profession: row.profession || "",
+        // Optional, chosen by the member from a fixed list (services/career.js); never inferred.
+        careerStage: row.career_stage || "",
         bio: row.bio || "",
         intent: row.intent || "",
         avatarPhotoId: row.avatar_photo_id || null,

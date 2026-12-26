@@ -116,11 +116,11 @@ const sendRequest = async (req, res) => {
     // A quick look first; the count that decides is taken again below, with the insert.
     if (Number((await getDb().prepare(countSql).get(me.id, since)).n) >= requestsPerDay()) throw limitReached();
     const t = await Access.loadTarget(me, recipientId);
-    if (!t || !(await Access.canViewProfile(me, myProfile, t, { mode, flags }))) throw ApiError.notFound("This profile is not available");
+    const sender = await Matching.contextFor(me, myProfile, flags);
+    if (!t || !(await Access.canViewProfile(me, myProfile, t, { mode, flags, viewerCtx: sender }))) throw ApiError.notFound("This profile is not available");
     // The recipient's side too: their Requests list shows a request only while the sender fits their
     // own choices in this mode (Access.requestsShownTo), so one that would be hidden is refused here.
-    const sender = await Matching.contextFor(me, myProfile, flags);
-    const recipient = { id: String(t.user.id), profile: t.profile, casualConsent: t.casualConsent === true };
+    const recipient = { id: String(t.user.id), profile: t.profile, casualConsent: t.casualConsent === true, work: t.work || Matching.NO_WORK };
     if (!Matching.compatible(mode, recipient, sender, flags)) throw ApiError.notFound("This profile is not available");
     if (activity) {
         // One of their activities, or of their Free this week activities shown in this mode.

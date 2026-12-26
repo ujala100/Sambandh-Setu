@@ -8,6 +8,7 @@ import { Button, ButtonRow, Card, Chip, ChipGroup, InfoNote, ListRow, OptionTile
 import { SchemaFields, summarise } from '../../components/SchemaForm';
 import { BUILDER, LANGUAGES, LIFESTYLE, PREFERENCES, PREFERENCE_ORDER, VALUE_OPTIONS, intentLabel } from '../../content/forms';
 import { EducationField, OccupationField } from '../../components/ProfileFields';
+import { CAREER_STAGES, careerList } from '../../content/career';
 import { pickImage } from '../../utils/image';
 import { useLayout } from '../../hooks/useLayout';
 import { ProfileSection } from '../../components/ProfileSection';
@@ -22,7 +23,7 @@ export function EditAbout({ navigation }: any) {
   const toast = useToast();
   const p = user!.profile;
   // Looking for is not saved from here: Casual needs the agreement in Settings > Matching first.
-  const [f, setF] = useState({ bio: p.bio, education: p.education, profession: p.profession, languages: p.languages, interests: p.interests, values: p.values });
+  const [f, setF] = useState({ bio: p.bio, education: p.education, profession: p.profession, careerStage: p.careerStage || '', languages: p.languages, interests: p.interests, values: p.values });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bioError, setBioError] = useState<string | null>(null);
@@ -86,6 +87,10 @@ setBusy(true); setError(null);
             <OccupationField label="Profession" value={f.profession} onChange={(v) => set('profession', v)} />
           </View>
         </View>
+        {/* Optional, never worked out from the profession. Shown on the Date profile with the profession; never in Friends. */}
+        <SelectField label="Career stage" optional value={f.careerStage} onChange={(v) => set('careerStage', v)} placeholder="Choose a stage"
+          options={[{ value: '', label: 'Prefer not to say' }, ...CAREER_STAGES.map((c) => ({ value: c.key, label: c.label, description: c.sub }))]}
+          footnote="Shown on your Date profile with your profession, and hidden whenever your profession is. Never shown in Friends." />
         {/* The choice is in the title, which wraps: as a value beside it, the longer choices squeezed the title on phones. */}
         <ListRow icon="heart-outline" tint="pink" title={`Looking for: ${p.dateMode === false ? 'Friends only' : intentLabel(p.intent) || 'Not chosen yet'}`} subtitle="Change it in Settings > Matching" onPress={() => navigation.navigate('MatchingSettings')} last />
       </ProfileSection>
@@ -183,6 +188,7 @@ export function PreferencesReview({ navigation }: any) {
     ['Location', prefs.basic?.location, 'basic'],
     ['Education', prefs.basic?.education, 'basic'],
     ['Profession', prefs.basic?.profession, 'basic'],
+    ['Career stage', careerList(prefs.basic?.careerStages), 'basic'],
     ['Marital Status', prefs.basic?.maritalStatus, 'basic'],
     ['Lifestyle', summarise(prefs.lifestyle, 3), 'lifestyle'],
     ['Family', summarise(prefs.family, 3), 'family'],

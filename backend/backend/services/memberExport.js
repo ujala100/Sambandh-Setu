@@ -46,7 +46,7 @@ const SECTIONS = {
     membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh does not store card or bank details.",
     signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included.",
     movedAccount: "If your account moved here from the earlier Sambandh service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
-    matching: "What you are looking for, whether Date and Friends are on, your Friends profile, dealbreakers, activities, and Free this week if it is on now. Earlier Free this week entries are not kept.",
+    matching: "What you are looking for, whether Date and Friends are on, your Friends profile, dealbreakers, your work choices (hiding from colleagues, meeting only people with a confirmed work email), activities, and Free this week if it is on now. Earlier Free this week entries are not kept.",
     pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications. Other members appear by their Pen handle only."
 };
 

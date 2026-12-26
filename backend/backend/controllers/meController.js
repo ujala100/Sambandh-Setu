@@ -15,6 +15,7 @@ const Consents = require("../services/consents");
 const Retention = require("../services/retention");
 const MemberExport = require("../services/memberExport");
 const Matching = require("../services/matching");
+const Career = require("../services/career");
 const { session } = require("./authController");
 const jwt = require("jsonwebtoken");
 const { bearer, RENEWABLE_FOR_SECONDS } = require("../middleware/requireAuth");
@@ -76,6 +77,8 @@ const updateProfile = async (req, res) => {
     optStr("education", 100);
     optStr("profession", 100);
     optStr("location", 80);
+    // Career stage: a key from the fixed list, or "" / null to clear it (services/career.js).
+    if (b.careerStage !== undefined) f.career_stage = Career.checkStage(b.careerStage);
     if (b.bio !== undefined) {
     f.bio = H.str(b.bio, "bio", { max: 300, optional: true }) || "";
     const bioProblem = validateBio(f.bio);
@@ -96,6 +99,8 @@ const updateProfile = async (req, res) => {
             }
         }
         if (basic.ageMin && basic.ageMax && basic.ageMin > basic.ageMax) throw ApiError.badRequest("Minimum age must not exceed maximum age");
+        // The career stages a member is looking for: known keys only, each once.
+        if (basic.careerStages !== undefined) prefs.basic = Career.cleanPreferences(prefs).basic;
         // Who to meet in Date is kept in matching.date (private, Settings > Matching); older apps send it here.
         if (basic.genders !== undefined) {
             const g = basic.genders;

@@ -17,6 +17,7 @@ import { useFeature, useLive, useLiveRefresh } from '../../context/LiveContext';
 import { INTENTS, OFFERED_INTENTS } from '../../content/forms';
 import { searchPlaceFilter } from '../../content/location';
 import { searchOccupations } from '../../content/occupations';
+import { CAREER_STAGES } from '../../content/career';
 import { ACTIVITIES, ACTIVITY_GROUPS, MATCHING_TEXT, MAX_ACTIVITIES, MEET_TEXT, OPEN_TO_CASUAL_TYPES, activityRefsSentence, meetChoiceOf } from '../../content/matching';
 import { FeaturePaused } from '../../components/Live';
 import { formatDate, nameAge, timeAgo } from '../../utils/format';
@@ -82,7 +83,7 @@ function Discover(props: { header: React.ReactNode; navigation: any; q?: string;
   return <DiscoverList {...props} />;
 }
 
-const DATE_ONLY_FILTERS = { education: '', profession: '', lookingFor: '' };
+const DATE_ONLY_FILTERS = { education: '', profession: '', lookingFor: '', careerStage: '' };
 
 function DiscoverList({ header, navigation, q: initialQ, modes }: { header: React.ReactNode; navigation: any; q?: string; modes: DiscoverModes }) {
   const { wide } = useLayout();
@@ -207,7 +208,7 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
     } catch (e) { setSent((s) => ({ ...s, [p.id]: false })); toast.show(errorMessage(e), 'error'); }
   };
   const view = (p: Person) => navigation.navigate('PersonProfile', { userId: p.id, ...(friends ? { mode: 'friends' } : {}) });
-  const activeFilters = ['ageMin', 'ageMax', 'location', 'education', 'profession', 'verifiedOnly', 'lookingFor', 'activities', 'freeThisWeek'].filter((k) => (query as any)[k]).length;
+  const activeFilters = ['ageMin', 'ageMax', 'location', 'education', 'profession', 'verifiedOnly', 'lookingFor', 'careerStage', 'activities', 'freeThisWeek'].filter((k) => (query as any)[k]).length;
 
   const searchBar = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: space.lg }}>
@@ -382,7 +383,8 @@ function FiltersSheet({ open, onClose, query, onApply, mode, casualPool }: { ope
   const types = [...OFFERED_INTENTS, ...(casualOn && casualPool ? INTENTS.filter((i) => i.casual) : [])];
   const chosenTypes = keysOf(f.lookingFor);
   const chosenActivities = keysOf(f.activities);
-  const toggleKey = (k: 'lookingFor' | 'activities', key: string, max?: number) => setF((s) => {
+  const chosenStages = keysOf(f.careerStage);
+  const toggleKey = (k: 'lookingFor' | 'activities' | 'careerStage', key: string, max?: number) => setF((s) => {
     const cur = keysOf(s[k]);
     const next = cur.includes(key) ? cur.filter((x) => x !== key) : max && cur.length >= max ? cur : [...cur, key];
     return { ...s, [k]: next.join(',') };
@@ -406,6 +408,13 @@ function FiltersSheet({ open, onClose, query, onApply, mode, casualPool }: { ope
           {types.map((t) => <CheckRow key={t.value} label={t.label} boxed={false} checked={chosenTypes.includes(t.value)} onPress={() => toggleKey('lookingFor', t.value)} />)}
         </View>
       ) : null}
+      {!friends ? (
+        <View style={{ marginTop: space.md }}>
+          <Text style={styles.filterHead} accessibilityRole="header">Career stage</Text>
+          <Text style={styles.sub}>People who chose any of these and show their profession.</Text>
+          {CAREER_STAGES.map((c) => <CheckRow key={c.key} label={c.label} boxed={false} checked={chosenStages.includes(c.key)} onPress={() => toggleKey('careerStage', c.key)} />)}
+        </View>
+      ) : null}
       {activitiesOn ? (
         <View style={{ marginTop: space.md }}>
           <ToggleRow title="Free this week only" description="People who are free to meet this week." value={!!f.freeThisWeek} onChange={(v) => setF((s) => ({ ...s, freeThisWeek: v }))} last />
@@ -424,7 +433,7 @@ function FiltersSheet({ open, onClose, query, onApply, mode, casualPool }: { ope
       ) : null}
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-        <View style={{ flex: 1 }}><Button title="Clear" variant="ghost" onPress={() => onApply({ ageMin: undefined, ageMax: undefined, location: '', education: '', profession: '', verifiedOnly: false, lookingFor: '', activities: '', freeThisWeek: false })} /></View>
+        <View style={{ flex: 1 }}><Button title="Clear" variant="ghost" onPress={() => onApply({ ageMin: undefined, ageMax: undefined, location: '', education: '', profession: '', verifiedOnly: false, lookingFor: '', careerStage: '', activities: '', freeThisWeek: false })} /></View>
         <View style={{ flex: 1 }}><Button title="Apply" onPress={() => onApply(f)} /></View>
       </View>
     </Sheet>

@@ -19,6 +19,7 @@ const { notify } = require("../services/notify");
 const Safety = require("../services/safety");
 const Retention = require("../services/retention");
 const Matching = require("../services/matching");
+const Career = require("../services/career");
 const { userFromToken, bearer } = require("../middleware/requireAuth");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -308,7 +309,8 @@ const getMember = async (req, res) => {
             casualConsent: await Matching.latestCasualConsent(u.id),
             casualRestricted: await Matching.casualRestricted(u.id),
             activities: Matching.activitiesOf(p).length,
-            freeThisWeekUntil: (await Matching.availabilityFor(u.id))?.endsAt || null
+            freeThisWeekUntil: (await Matching.availabilityFor(u.id))?.endsAt || null,
+            work: { hideColleagues: Matching.hidesColleagues(p), confirmedOnly: Matching.storedWork(p).confirmedOnly === true }
         }
     });
 };
@@ -451,7 +453,10 @@ const updateRecommender = async (req, res) => {
 /** A count from 1 to 4 is shown as "fewer than 5", so no small group of members can be singled out. */
 const small = (n) => (n >= 1 && n <= 4 ? "fewer than 5" : n);
 
-/** GET /admin/matching: Date and Friends, Looking for, Casual, Free this week and connection kinds, for active onboarded members. */
+/**
+ * GET /admin/matching: Date and Friends, Looking for, Casual, Free this week, connection kinds, career
+ * stages and the work choices, for active onboarded members. Counts only.
+ */
 const matchingOverview = async (req, res) => {
     const db = getDb();
     const members = "FROM users u JOIN profiles p ON p.user_id = u.id WHERE u.status = 'active' AND u.onboarding_completed = 1";
@@ -470,13 +475,33 @@ const matchingOverview = async (req, res) => {
     const free = await count(`SELECT COUNT(*) AS n FROM member_availability a JOIN users u ON u.id = a.user_id
         WHERE a.ends_at > ? AND u.status = 'active' AND u.onboarding_completed = 1`, nowIso());
     const invites = await count("SELECT COUNT(*) AS n FROM connections WHERE status = 'active' AND journey_invite_status = 'pending'");
+    // Career stage (services/career.js); "none" for no choice.
+    const careerStage = Object.fromEntries([...Career.KEYS, "none"].map((k) => [k, 0]));
+    for (const r of await db.prepare(`SELECT p.career_stage AS stage, COUNT(*) AS n ${members} GROUP BY p.career_stage`).all()) {
+        careerStage[Career.isStage(r.stage) ? r.stage : "none"] += Number(r.n);
+    }
+    // Work: members whose work email confirmation still counts (a year), and the two work choices.
+    const confirmed = new Set();
+    for (const r of await db.prepare(`SELECT v.user_id AS id, v.details AS details FROM verifications v JOIN users u ON u.id = v.user_id
+        WHERE v.type = 'work_email' AND v.status = 'verified' AND u.status = 'active' AND u.onboarding_completed = 1`).all()) {
+        const until = Date.parse(H.parseJson(r.details, {}).validUntil || "");
+        if (!(Number.isFinite(until) && until <= Date.now())) confirmed.add(String(r.id));
+    }
+    let shownToColleagues = 0, onlyConfirmed = 0;
+    for (const r of await db.prepare(`SELECT p.matching AS matching ${members} AND p.matching LIKE ?`).all('%"work"%')) {
+        const w = H.parseJson(r.matching, {})?.work || {};
+        if (w.hideColleagues === false) shownToColleagues += 1;
+        if (w.confirmedOnly === true) onlyConfirmed += 1;
+    }
     H.ok(res, {
         members: { dateOn: small(Number(m?.date_on || 0)), friendsOn: small(Number(m?.friends_on || 0)), both: small(Number(m?.both_on || 0)) },
         lookingFor: Object.fromEntries(Object.entries(lookingFor).map(([k, n]) => [k, small(n)])),
         openToCasual: small(Number(m?.open_casual || 0)),
         freeThisWeekActive: small(free),
         connectionsByKind: Object.fromEntries(Object.entries(kinds).map(([k, n]) => [k, small(n)])),
-        journeyInvites: { pending: small(invites) }
+        journeyInvites: { pending: small(invites) },
+        careerStage: Object.fromEntries(Object.entries(careerStage).map(([k, n]) => [k, small(n)])),
+        work: { confirmedWorkEmail: small(confirmed.size), shownToColleagues: small(shownToColleagues), onlyConfirmed: small(onlyConfirmed) }
     });
 };
 

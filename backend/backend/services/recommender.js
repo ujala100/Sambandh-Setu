@@ -4,7 +4,8 @@
  * A reciprocal, explainable ranking for Discover. People only meet when BOTH are interested, so a
  * profile is ranked by how well each person fits the other's stated preferences (harmonic mean,
  * as in reciprocal recommenders), blended with:
- *   - content similarity: shared values, interests, languages, lifestyle and intent, location;
+ *   - content similarity: shared values, interests, languages, lifestyle and intent, location,
+ *     and a similar career stage when both chose one (services/career.js);
  *   - learned taste: what this member showed interest in, saved, viewed or skipped before;
  *   - collaborative signal: people who liked the same profiles as you also liked ...;
  *   - quality: recent activity, profile completeness, identity verification;
@@ -19,21 +20,22 @@ const { parseJson } = require("../utils/helpers");
 const ApiError = require("../utils/ApiError");
 const Matching = require("./matching");
 const Places = require("./places");
+const Career = require("./career");
 
 const DEFAULT_WEIGHTS = {
     reciprocal: 0.22, values: 0.14, interests: 0.10, lifestyle: 0.08, location: 0.10, intent: 0.08,
     language: 0.04, activity: 0.06, completeness: 0.04, verified: 0.03, taste: 0.07, collaborative: 0.04,
-    sharedActivities: 0.05, freeThisWeek: 0.02
+    sharedActivities: 0.05, freeThisWeek: 0.02, career: 0.03
 };
 const DEFAULT_TUNING = { diversity: 0.25, freshDays: 7, freshBoost: 0.04, exploreEvery: 5, popularityDamping: 0.15 };
 const WEIGHT_LABELS = {
     reciprocal: "Both fit each other's preferences", values: "Shared values", interests: "Shared interests", lifestyle: "Lifestyle compatibility",
     location: "Location", intent: "Looking for something close", language: "Shared languages", activity: "Recently active",
     completeness: "Profile completeness", verified: "Verified identity", taste: "Learned from your activity", collaborative: "Liked by people with similar taste",
-    sharedActivities: "Activities both enjoy", freeThisWeek: "Free this week"
+    sharedActivities: "Activities both enjoy", freeThisWeek: "Free this week", career: "Similar career stage"
 };
 /** Weights that use dating details or dating history: not used in Friends (services/matching.js). */
-const DATE_ONLY_WEIGHTS = ["reciprocal", "lifestyle", "intent", "taste", "collaborative"];
+const DATE_ONLY_WEIGHTS = ["reciprocal", "lifestyle", "intent", "taste", "collaborative", "career"];
 const EVENT_WEIGHTS = { interest: 1, accept: 1, bookmark: 0.6, view: 0.15, skip: -0.8 };
 
 // ---------------- Config ----------------
@@ -117,6 +119,7 @@ const tokensOf = (p, { mode = "date" } = {}) => {
     for (const a of activitiesOf(p)) t.add(`a:${a}`);
     if (friends) return t;
     if (p.profession) t.add(`p:${lc(p.profession)}`);
+    if (Career.isStage(p.careerStage)) t.add(`k:${p.careerStage}`);
     if (p.education) t.add(`e:${lc(p.education)}`);
     if (p.intent) t.add(`n:${p.intent}`);
     if (dietOf(p)) t.add(`d:${dietOf(p)}`);
@@ -190,6 +193,8 @@ const prefFit = (seeker, other) => {
     if (famPref && !famPref.includes("doesn") && !famPref.includes("open") && lc(other.family?.familyType)) checks.push(lc(other.family.familyType).startsWith(famPref.split(" ")[0]) ? 1 : 0.3);
     const langPref = set(prefs.additional?.languages);
     if (langPref.size && !langPref.has("open to more") && (other.languages || []).length) checks.push(jaccard(langPref, set(other.languages)) > 0 ? 1 : 0.3);
+    const stages = Career.wantedStages(prefs);
+    if (stages.length && Career.isStage(other.careerStage)) checks.push(stages.includes(other.careerStage) ? 1 : 0);
     if (!checks.length) return null;
     return checks.reduce((a, x) => a + x, 0) / checks.length;
 };
@@ -323,6 +328,11 @@ const preferenceReason = (me, p, sharing) => {
         checked += 1;
         if (lc(b.maritalStatus) === lc(p.maritalStatus)) met.push("marital status");
     }
+    const stages = Career.wantedStages(me.preferences);
+    if (sharing.profession !== false && stages.length && Career.isStage(p.careerStage)) {
+        checked += 1;
+        if (stages.includes(p.careerStage)) met.push("career stage");
+    }
     return checked && met.length === checked ? `Fits your partner preferences for ${listOf(met)}` : null;
 };
 
@@ -330,8 +340,8 @@ const preferenceReason = (me, p, sharing) => {
  * Plain reasons for showing candidate `c` ({ user, profile, settings, availability }) to a viewer
  * whose profile is `me`, most relevant first (at most three). Built only from what both people added
  * and the candidate shows on their card or profile in this mode: values, interests, Looking for,
- * languages, food preference, activities, Free this week, and location, age or education only when
- * the candidate shares them. In Friends there is no Looking for, partner preference or food reason,
+ * languages, food preference, activities, Free this week, and location, age, education or career
+ * stage only when the candidate shares them. In Friends there is no Looking for, partner preference or food reason,
  * because the Friends profile does not show them. Never a score, never the candidate's own partner
  * preferences, last-active time or anything else private.
  * Options: `activities` false while that feature is off; `typeVisible` false when the viewer may not
@@ -364,6 +374,8 @@ const explain = (me, c, { weights = DEFAULT_WEIGHTS, freshDays = DEFAULT_TUNING.
     const sl = sharedItems(me.languages, p.languages);
     if (sl.length) out.push([w("language") * (1 + sl.length), `You both speak ${listOf(sl.slice(0, 2))}`]);
     if (!friends && dietOf(me) && dietOf(me) === dietOf(p)) out.push([w("lifestyle"), `You share a food preference: ${String(p.lifestyle.food.diet).trim()}`]);
+    const stage = friends || sharing.profession === false ? null : Career.reasonFor(me.careerStage, p.careerStage);
+    if (stage) out.push([w("career") * 4, stage]);
     if (activities) {
         const sa = sharedItems(activitiesOf(me), activitiesOf(p)).map(Matching.activityPhrase).filter(Boolean);
         if (sa.length) out.push([w("sharedActivities") * (1 + sa.length), `Activities you both enjoy: ${listOf(sa.slice(0, 2))}`]);
@@ -434,7 +446,8 @@ const rank = async (viewer, candidates, signals, { mode = "date", activities = t
             taste: tasteScore(signals.taste, toks),
             collaborative: 1 - Math.exp(-(signals.co.get(c.user.id) || 0) / 2),
             sharedActivities: Math.min(1, jaccard(myActivities, set(activitiesOf(p))) * 2),
-            freeThisWeek: c.availability ? (sharedItems(activitiesOf(me), c.availability.activities).length ? 1 : 0.5) : 0
+            freeThisWeek: c.availability ? (sharedItems(activitiesOf(me), c.availability.activities).length ? 1 : 0.5) : 0,
+            career: friends ? 0 : Career.nearness(me.careerStage, p.careerStage)
         };
         let score = 0;
         for (const k of Object.keys(weights)) score += weights[k] * (f[k] ?? 0);

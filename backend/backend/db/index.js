@@ -672,7 +672,9 @@ const MIGRATIONS = [
     { table: "rec_events", column: "mode", ddl: "TEXT NOT NULL DEFAULT 'date'" },
     // Pen handles (services/pen/handles.js): the lookalike form of the handle, and when the team confirmed who owns it.
     { table: "pen_profiles", column: "handle_key", ddl: "TEXT NOT NULL DEFAULT ''" },
-    { table: "pen_profiles", column: "confirmed_at", ddl: "TEXT" }
+    { table: "pen_profiles", column: "confirmed_at", ddl: "TEXT" },
+    // Career stage (services/career.js): optional, chosen by the member from a fixed list.
+    { table: "profiles", column: "career_stage", ddl: "TEXT NOT NULL DEFAULT ''" }
 ];
 
 /** Indexes on columns the migrations add: run after them. */

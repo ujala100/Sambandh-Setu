@@ -242,7 +242,8 @@ function About({ p, who }: { p: PersonProfile; who: string }) {
       <Card>
         <Text style={[styles.h, { marginBottom: 6 }]}>Education & Career</Text>
         <KeyValue label="Education" value={p.education} />
-        <KeyValue label="Profession" value={p.profession} last />
+        <KeyValue label="Profession" value={p.profession} last={!p.careerStage} />
+        {p.careerStage ? <KeyValue label="Career stage" value={p.careerStage} last /> : null}
       </Card>
       <Card>
         <Text style={[styles.h, { marginBottom: 6 }]}>Values & Outlook</Text>

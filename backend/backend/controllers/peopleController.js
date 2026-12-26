@@ -24,6 +24,7 @@ const Rec = require("../services/recommender");
 const Membership = require("../services/membership");
 const Matching = require("../services/matching");
 const Places = require("../services/places");
+const Career = require("../services/career");
 const { personCard, friendsCard, personProfile, friendsProfile } = require("../services/views");
 const { canBeShown } = require("../services/eligibility");
 const ApiError = require("../utils/ApiError");
@@ -79,6 +80,8 @@ const matchesFilters = (t, f, mode = "date") => {
     }
     if (f.freeThisWeek && !t.availability) return false;
     if (!friends && f.lookingFor?.length && !f.lookingFor.includes(p.intent)) return false;
+    // Career stage (Date): only what the card may show, so a hidden profession hides the stage too.
+    if (!friends && f.careerStages?.length && (t.settings?.privacy?.sharing?.profession === false || !f.careerStages.includes(p.careerStage))) return false;
     return true;
 };
 
@@ -107,8 +110,9 @@ const relatedIds = async (meId) => {
 
 /**
  * Everyone the viewer could see in Discover in this mode, with profile, settings, verification,
- * Casual consent and Free this week loaded. The pool is narrowed in SQL first (Matching.poolSql),
- * then the two-way rules and the member's own visibility settings are applied to each person.
+ * Casual consent, confirmed work email and Free this week loaded. The pool is narrowed in SQL first
+ * (Matching.poolSql), then the two-way rules and the member's own visibility settings are applied
+ * to each person.
  */
 const loadCandidates = async (me, myProfile, { mode = "date", flags, meCtx }) => {
     const db = getDb();
@@ -120,9 +124,10 @@ const loadCandidates = async (me, myProfile, { mode = "date", flags, meCtx }) =>
     if (!users.length) return [];
     const ids = users.map((u) => u.id);
     const [profiles, settings, blocked, related, verifiedIds] = await Promise.all([profilesOf(ids), Settings.getMany(ids), Access.blockedIdsFor(me.id), relatedIds(me.id), verifiedAmong(ids)]);
-    const [consented, availability] = await Promise.all([
+    const [consented, availability, work] = await Promise.all([
         Matching.casualConsentAmong(poolIdsOf(ids, profiles)),
-        flags.activities ? Matching.activeAvailabilityAmong(ids) : new Map()
+        flags.activities ? Matching.activeAvailabilityAmong(ids) : new Map(),
+        Matching.workAmong(ids)
     ]);
     const verifiedViewer = await Access.isVerified(me.id);
     // "Only people in my city" means the same city, never the wider metro area.
@@ -133,10 +138,11 @@ const loadCandidates = async (me, myProfile, { mode = "date", flags, meCtx }) =>
         if (blocked.has(u.id) || related.has(u.id) || !profiles[u.id]) continue;
         const t = {
             user: u, profile: profiles[u.id], settings: settings[u.id], relation: "none", verified: verifiedIds.has(u.id),
-            casualConsent: consented.has(u.id), availability: Matching.shownIn(availability.get(u.id) || null, mode)
+            casualConsent: consented.has(u.id), work: work.get(u.id) || Matching.NO_WORK,
+            availability: Matching.shownIn(availability.get(u.id) || null, mode)
         };
-        if (!Matching.compatible(mode, meCtx, { id: u.id, profile: t.profile, casualConsent: t.casualConsent }, flags)) continue;
-        if (!(await Access.canAppearInDiscover(me, myProfile, t, { verifiedViewer, mode, flags, viewerConsent: meCtx.casualConsent }))) continue;
+        if (!Matching.compatible(mode, meCtx, { id: u.id, profile: t.profile, casualConsent: t.casualConsent, work: t.work }, flags)) continue;
+        if (!(await Access.canAppearInDiscover(me, myProfile, t, { verifiedViewer, mode, flags, viewerCtx: meCtx }))) continue;
         if (t.settings.discovery.distanceVisibility === "city" && !sameCity(t.profile.location, myProfile.location)) continue;
         t.completeness = Users.completeness(u, t.profile).percent;
         out.push(t);
@@ -161,6 +167,8 @@ const discover = async (req, res) => {
     const lookingFor = mode === "date"
         ? listParam(req.query.lookingFor).filter((k) => Matching.TYPE_KEYS.includes(k) && (k !== "casual" || Matching.inCasualPool(myProfile, flags)))
         : [];
+    // Career stage is a Date filter; unknown keys are ignored (services/career.js).
+    const careerStages = mode === "date" ? [...new Set(listParam(req.query.careerStage).filter(Career.isStage))] : [];
     const filters = {
         ageMin: Number.parseInt(req.query.ageMin, 10) || null,
         ageMax: Number.parseInt(req.query.ageMax, 10) || null,
@@ -170,7 +178,8 @@ const discover = async (req, res) => {
         verifiedOnly: req.query.verifiedOnly === "true",
         activities: flags.activities ? knownActivities : [],
         freeThisWeek: flags.activities && req.query.freeThisWeek === "true",
-        lookingFor
+        lookingFor,
+        careerStages
     };
 
     // Date asks first who the member would like to meet (members from before this choice existed).
@@ -227,7 +236,7 @@ const getPerson = async (req, res) => {
     const reqRow = await Access.pendingRequestBetween(me.id, targetId);
     const mode = open ? Matching.modeOfKind(conn.kind) : reqRow ? Matching.modeOfKind(reqRow.mode) : hint;
     const meCtx = await Matching.contextFor(me, myProfile, flags);
-    if (!(await Access.canViewProfile(me, myProfile, t, { mode, flags, viewerConsent: meCtx.casualConsent }))) throw notAvailable();
+    if (!(await Access.canViewProfile(me, myProfile, t, { mode, flags, viewerCtx: meCtx }))) throw notAvailable();
     // Profiles of people the member is not connected with and has no request with are discovery: after the
     // free first month they need a membership. Requesters, connections and earlier connections stay free.
     if (t.relation === "none") await Membership.assertAccess(me);
@@ -240,7 +249,7 @@ const getPerson = async (req, res) => {
     if (t.relation === "none" || t.relation === "closed") interest = await Access.canSendRequest(me, myProfile, t, { verifiedSender: await Access.isVerified(me.id) });
     if (t.relation === "none") Rec.logEvent(me.id, targetId, "view", mode);
     t.availability = flags.activities ? Matching.shownIn(await Matching.availabilityFor(targetId), mode) : null;
-    const tCtx = { id: targetId, profile: t.profile, casualConsent: t.casualConsent };
+    const tCtx = { id: targetId, profile: t.profile, casualConsent: t.casualConsent, work: t.work };
     // Casual is named only inside the Casual pool, also to people who were connected before.
     const typeVisible = Matching.typeVisibleTo(meCtx, tCtx, flags);
     const kind = open ? conn.kind || "setu" : null;
@@ -308,9 +317,10 @@ const visibleCards = async (viewer, ids, { bookmarkedIds = new Set(), modes = {}
     const users = await db.prepare(`SELECT * FROM users WHERE id IN (${placeholders(ids.length)})`).all(...ids);
     const [profiles, settings, blocked, verifiedIds] = await Promise.all([profilesOf(ids), Settings.getMany(ids), Access.blockedIdsFor(viewer.id), verifiedAmong(ids)]);
     const flags = await Matching.flagsFor(viewer);
-    const [consented, availability] = await Promise.all([
+    const [consented, availability, work] = await Promise.all([
         Matching.casualConsentAmong(poolIdsOf(ids, profiles)),
-        flags.activities ? Matching.activeAvailabilityAmong(ids) : new Map()
+        flags.activities ? Matching.activeAvailabilityAmong(ids) : new Map(),
+        Matching.workAmong(ids)
     ]);
     const conns = {};
     for (const c of await db.prepare("SELECT * FROM connections WHERE participant_a = ? OR participant_b = ?").all(viewer.id, viewer.id)) {
@@ -323,20 +333,20 @@ const visibleCards = async (viewer, ids, { bookmarkedIds = new Set(), modes = {}
         pendingMode[other] = Matching.modeOfKind(r.mode);
     }
     const myProfile = Users.expandProfile(await Users.getProfile(viewer.id));
-    const viewerConsent = (await Matching.contextFor(viewer, myProfile, flags)).casualConsent;
+    const viewerCtx = await Matching.contextFor(viewer, myProfile, flags);
     for (const u of users) {
         // Same rules as Access.loadTarget: active, not blocked either way, adult with a finished profile.
         if (u.status !== "active" || blocked.has(u.id) || !profiles[u.id] || !canBeShown(u, profiles[u.id].dateOfBirth)) continue;
         const conn = conns[u.id];
         // Same order as Access.relationOf: open connection, pending request, closed connection.
         const relation = conn && conn.status !== "closed" ? "connected" : pending[u.id] || (conn ? "closed" : "none");
-        const t = { user: u, profile: profiles[u.id], settings: settings[u.id], relation, casualConsent: consented.has(u.id) };
+        const t = { user: u, profile: profiles[u.id], settings: settings[u.id], relation, casualConsent: consented.has(u.id), work: work.get(u.id) || Matching.NO_WORK };
         // An open connection (its kind) or a pending request decides the mode, as on the profile page
         // (getPerson); a saved or skipped entry's own mode applies only without one.
         const fixed = relation === "connected" ? Matching.modeOfKind(conn.kind)
             : relation === "request_sent" || relation === "request_received" ? pendingMode[u.id] : null;
         for (const mode of fixed ? [fixed] : [].concat(modes[u.id] || "date")) {
-            if (!(await Access.canViewProfile(viewer, myProfile, t, { mode, flags, viewerConsent }))) continue;
+            if (!(await Access.canViewProfile(viewer, myProfile, t, { mode, flags, viewerCtx }))) continue;
             const shown = { ...t, availability: Matching.shownIn(availability.get(u.id) || null, mode) };
             const opts = { verified: verifiedIds.has(u.id), bookmarked: bookmarkedIds.has(u.id), activities: flags.activities };
             out[u.id] = mode === "friends" ? friendsCard(shown, opts) : personCard(shown, { ...opts, mode });

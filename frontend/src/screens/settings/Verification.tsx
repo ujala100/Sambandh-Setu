@@ -5,7 +5,7 @@ import { Verification as V, VerificationApi, VerificationRetention, errorMessage
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
-import { Button, Card, CheckItem, CheckRow, ConfirmDialog, ErrorState, InfoNote, ListRow, Loading, OtpInput, RadioRow, ResultView, Screen, StatePill, StepBar, TextField, useToast } from '../../ui';
+import { Button, Card, CheckItem, CheckRow, ConfirmDialog, ErrorState, InfoNote, ListRow, Loading, OtpInput, RadioRow, ResultView, Screen, StatePill, StepBar, TextField, TextLink, useToast } from '../../ui';
 import { SettingsPage } from './SettingsHome';
 import { formatDate, formatTime } from '../../utils/format';
 import { pickImage } from '../../utils/image';
@@ -302,6 +302,8 @@ export function WorkEmail({ navigation }: any) {
           <View style={styles.row}><Ionicons name="checkmark-circle" size={20} color={colors.success} /><Text style={styles.name}>{current.details?.maskedEmail || 'Work email confirmed'}</Text></View>
           <Text style={[styles.body, { marginTop: 8 }]}>Confirmed on {formatDate(current.createdAt)}. We ask you to confirm it again after a year{current.details?.validUntil ? `, by ${formatDate(current.details.validUntil)}` : ''}.</Text>
           <Text style={[styles.body, { marginTop: 8 }]}>Other members see “Work email confirmed” on your profile. They do not see the address or the organisation.</Text>
+          <Text style={[styles.body, { marginTop: 8 }]}>Members who confirmed an email at the same organisation don't see you, and you don't see them, unless you both turn this off.</Text>
+          <TextLink title="Work choices in Settings > Matching" size={13} style={{ marginTop: 8 }} onPress={() => navigation.navigate('MatchingSettings')} />
         </Card>
         <Button title="Remove work email" variant="outline" onPress={() => setRemoving(true)} style={{ marginTop: space.lg }} />
         <ConfirmDialog visible={removing} title="Remove your work email?" message="Your profile will no longer say that a work email is confirmed. You can confirm one again at any time."
@@ -328,7 +330,7 @@ export function WorkEmail({ navigation }: any) {
             helper="Personal mail services such as Gmail, Outlook or Yahoo can't be used." />
           <CheckRow checked={consent} onPress={() => setConsent((c) => !c)} style={{ marginTop: space.md }}
             label="Send a 6-digit code to this address."
-            description={`We keep only its domain and a masked copy, for ${days === 365 ? 'a year' : `${days} days`}. Other members see “Work email confirmed”, not the address.`} />
+            description={`We keep only its domain and a masked copy, for ${days === 365 ? 'a year' : `${days} days`}. Other members see “Work email confirmed”, not the address. Members who confirmed an email at the same organisation won't see you, unless you both change that in Settings > Matching.`} />
         </>
       )}
     </SettingsPage>

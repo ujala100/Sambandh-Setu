@@ -163,7 +163,13 @@ const ARTICLE_LIST = {
         'Date is for dating and marriage, with the Setu journey.',
         'Looking for says what you want: Marriage; Long-term relationship; Long-term, open to short; Short-term, open to long; Getting to know people; or Still figuring it out. You can change it at any time.',
         'In Date you see people looking for something close to what you are looking for.',
-        'Dealbreakers are things you will not compromise on: Looking for, an age range, marital status, a shared language and vegetarian. They work both ways. You don\'t see people who don\'t meet them, and they don\'t see you. People who have not answered that question are left out too.',
+        'Dealbreakers are things you will not compromise on: Looking for, an age range, marital status, a shared language, vegetarian and career stage. They work both ways. You don\'t see people who don\'t meet them, and they don\'t see you. People who have not answered that question are left out too.',
+        'Career stage is optional: you choose it on your profile, from Student to CEO, founder, investor, homemaker or retired. It is shown with your profession and hidden whenever your profession is. We never work it out from anything else.',
+      ] },
+      { heading: 'Work', bullets: [
+        'If you confirm a work or college email, members who confirmed one at the same organisation don\'t see you, and you don\'t see them, in Date or Friends. You can turn this off in Settings > Matching; you see each other only when you have both turned it off.',
+        'Only a confirmed email counts. We never decide who your colleagues are from a profession or an employer someone typed.',
+        'In Date, members with a confirmed work email can choose to meet only people who have one too. It works both ways: they are then shown only to those people.',
       ] },
       { heading: 'Friends', bullets: [
         'Friends is for friendship only. People you meet in Friends never see your dating profile.',
@@ -275,8 +281,8 @@ const ARTICLE_LIST = {
       { body: 'This policy explains how Sambandh handles your information on the website and in the Android and iOS apps.' },
       { heading: 'What we collect', bullets: [
         'Account details: your name, email address, optional mobile number and password. Passwords are stored only as salted hashes.',
-        'Profile details you add: date of birth, gender, marital status, the city you live in, height, languages, education, profession, income if you add it, photos, introduction, interests, values, lifestyle, communication style, family background (which can include religion and community) and partner preferences.',
-        'Matching choices: what you are looking for, whether Date and Friends are on, your dealbreakers, who you would like to meet as friends and their ages, About me for friends, up to five activities you enjoy, and Free this week while it is on.',
+        'Profile details you add: date of birth, gender, marital status, the city you live in, height, languages, education, profession, career stage, income if you add it, photos, introduction, interests, values, lifestyle, communication style, family background (which can include religion and community) and partner preferences.',
+        'Matching choices: what you are looking for, whether Date and Friends are on, your dealbreakers, your work choices (whether you hide from colleagues, and whether you meet only people with a confirmed work email), who you would like to meet as friends and their ages, About me for friends, up to five activities you enjoy, and Free this week while it is on.',
         'What you do in the service: interest requests, connections, journey progress, Reflect answers, chats, saved and skipped profiles, and which profiles you view, save or skip in Discover.',
         'Reports, support requests and requests for review that you send us.',
         'Verification documents, if you choose to submit them, and the domain and a masked copy of a work email address you confirm.',
@@ -290,6 +296,7 @@ const ARTICLE_LIST = {
         'To show your profile to other members as your privacy settings allow.',
         'To suggest profiles. Suggestions are ordered using your preferences, what you have in common with each person and your activity in Discover. Each suggestion shows what you share; there are no compatibility scores.',
         'Date and Friends are kept apart: what you do in Friends does not change your Date suggestions, and what you do in Date does not change your Friends suggestions. Dealbreakers and your Friends choices only decide who you see and who sees you.',
+        'If you confirm a work email, we use the organisation in its domain to keep you apart from colleagues who confirmed one too, unless you both turn that off, and, if you choose, to show you only members with a confirmed work email. We never work out where you work from your profession or anything else you typed, and other members never see the organisation.',
         'To run interest requests, connections, chats, the Setu journey, Family Access and Setu Guide.',
         'To review verification requests and reports, and to keep the service safe. For example, simple automatic checks look for messages that ask for money or push to move to another app early, so the person receiving them can be shown a safety tip.',
         'To send the emails you need: sign-in and verification codes, password reset and account deletion codes, and family invitations you ask us to send.',

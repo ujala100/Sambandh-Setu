@@ -5,6 +5,7 @@
 const Users = require("../models/users");
 const { isAdult } = require("./eligibility");
 const Matching = require("./matching");
+const Career = require("./career");
 
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
@@ -35,6 +36,8 @@ const personCard = (t, { verified = false, bookmarked = false, mode = "date", ac
         age: s.age === false ? null : profile.age,
         location: s.location === false ? "" : profile.location,
         profession: s.profession === false ? "" : profile.profession,
+        // Career stage goes with the profession switch (services/career.js); "" when not chosen.
+        careerStage: s.profession === false ? "" : Career.labelOf(profile.careerStage),
         education: s.education === false ? "" : profile.education,
         bio: profile.bio,
         interests: (profile.interests || []).slice(0, 6),

@@ -99,7 +99,8 @@ const unavailableAmong = async (ids) => {
 /**
  * Loads everything needed to decide visibility of `targetId` for `viewer`.
  * Returns null when the target must be treated as not existing (blocked, deleted, deactivated).
- * `casualConsent` is loaded for a target who chose Casual or Open to casual (services/matching.js).
+ * `casualConsent` is loaded for a target who chose Casual or Open to casual, and `work` is their
+ * confirmed work email (services/matching.js).
  */
 const loadTarget = async (viewer, targetId) => {
     const target = await Users.findById(targetId);
@@ -111,20 +112,20 @@ const loadTarget = async (viewer, targetId) => {
     const settings = await Settings.getSettings(target.id);
     const relation = await relationOf(viewer.id, target.id);
     const casualConsent = profile.intent === "casual" || profile.openToCasual ? await Matching.casualConsentActive(target.id) : false;
-    return { user: target, profile, settings, relation, casualConsent };
+    const work = await Matching.workOf(target.id);
+    return { user: target, profile, settings, relation, casualConsent, work };
 };
 
 /**
  * The two-way matching rules for this mode (services/matching.js): the mode is on for both, the
- * Casual pool, each person's choice of who they would like to meet, and both people's dealbreakers.
+ * Casual pool, each person's choice of who they would like to meet, both people's dealbreakers,
+ * colleagues, and a confirmed work email where one of them asks for it. `viewerCtx` is the
+ * viewer's Matching.contextFor, when the caller has it already.
  */
-const matchesBothWays = async (viewer, viewerProfile, t, mode, flags, viewerConsent) => {
-    const consent = viewerConsent !== undefined ? viewerConsent
-        : Matching.inCasualPool(viewerProfile, flags) ? await Matching.casualConsentActive(viewer.id) : false;
-    return Matching.compatible(mode,
-        { id: String(viewer.id), profile: viewerProfile, casualConsent: consent === true },
-        { id: t.user.id, profile: t.profile, casualConsent: t.casualConsent === true },
-        flags);
+const matchesBothWays = async (viewer, viewerProfile, t, mode, flags, viewerCtx) => {
+    const me = viewerCtx || await Matching.contextFor(viewer, viewerProfile, flags);
+    const work = t.work !== undefined ? t.work : await Matching.workOf(t.user.id);
+    return Matching.compatible(mode, me, { id: t.user.id, profile: t.profile, casualConsent: t.casualConsent === true, work }, flags);
 };
 
 /**
@@ -132,7 +133,7 @@ const matchesBothWays = async (viewer, viewerProfile, t, mode, flags, viewerCons
  * caller picks the view). Otherwise the matching rules apply both ways first, in every case, and the
  * answer is the same "not available" whatever the reason.
  */
-const canViewProfile = async (viewer, viewerProfile, t, { mode = "date", flags, viewerConsent } = {}) => {
+const canViewProfile = async (viewer, viewerProfile, t, { mode = "date", flags, viewerCtx } = {}) => {
     if (!t) return false;
     if (["self", "connected"].includes(t.relation)) return true;
     // Visibility hold (services/safety.js): while a moderator reviews an under-18 report, only
@@ -141,7 +142,7 @@ const canViewProfile = async (viewer, viewerProfile, t, { mode = "date", flags, 
     // A hidden profile is seen only by the member's connections until they show it again.
     if (isHidden(t.settings)) return false;
     const f = flags || await Matching.flagsFor(viewer);
-    if (!(await matchesBothWays(viewer, viewerProfile, t, mode, f, viewerConsent))) return false;
+    if (!(await matchesBothWays(viewer, viewerProfile, t, mode, f, viewerCtx))) return false;
     if (["request_received", "request_sent"].includes(t.relation)) return true;
     if (t.profile.profileStatus !== "active") return false;
     const who = t.settings.privacy.whoCanSeeProfile;
@@ -152,7 +153,7 @@ const canViewProfile = async (viewer, viewerProfile, t, { mode = "date", flags, 
 };
 
 /** May the target appear in the viewer's Discover in this mode? */
-const canAppearInDiscover = async (viewer, viewerProfile, t, { verifiedViewer, mode = "date", flags, viewerConsent } = {}) => {
+const canAppearInDiscover = async (viewer, viewerProfile, t, { verifiedViewer, mode = "date", flags, viewerCtx } = {}) => {
     if (!t || t.relation !== "none") return false;
     if (t.profile?.visibilityHold) return false;
     if (!t.user.onboarding_completed || t.profile.profileStatus !== "active") return false;
@@ -160,7 +161,7 @@ const canAppearInDiscover = async (viewer, viewerProfile, t, { verifiedViewer, m
     const { privacy, discovery } = t.settings;
     if (!privacy.showInDiscover || discovery.hideProfile) return false;
     const f = flags || await Matching.flagsFor(viewer);
-    if (!(await matchesBothWays(viewer, viewerProfile, t, mode, f, viewerConsent))) return false;
+    if (!(await matchesBothWays(viewer, viewerProfile, t, mode, f, viewerCtx))) return false;
     // In Friends, "people who match" and "use my partner preferences" are met by the Friends choices.
     const friends = mode === "friends";
     switch (discovery.peopleWhoCanFindMe) {
@@ -230,11 +231,12 @@ const requestsShownTo = async (user, rows, { flags, profile } = {}) => {
     const profileRows = await getDb().prepare(`SELECT * FROM profiles WHERE user_id IN (${left.map(() => "?").join(", ")})`).all(...left);
     const profiles = new Map(profileRows.map((r) => [r.user_id, Users.expandProfile(r)]));
     const consented = await Matching.casualConsentAmong(left.filter((id) => profiles.has(id) && Matching.inCasualPool(profiles.get(id), f)));
+    const work = await Matching.workAmong(left);
     const kept = rows.filter((r) => {
         const id = partnerOf(r);
         const p = profiles.get(id);
         if (!p || blocked.has(id) || away.has(id)) return false;
-        return Matching.compatible(Matching.modeOfKind(r.mode), myCtx, { id, profile: p, casualConsent: consented.has(id) }, f);
+        return Matching.compatible(Matching.modeOfKind(r.mode), myCtx, { id, profile: p, casualConsent: consented.has(id), work: work.get(id) || Matching.NO_WORK }, f);
     });
     return { rows: kept, profiles, flags: f };
 };

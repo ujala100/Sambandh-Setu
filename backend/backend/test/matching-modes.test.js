@@ -383,7 +383,7 @@ test("the team console: GET /admin/matching, the member's matching block, connec
 
     const detail = await api.call("GET", `/admin/members/${A.id}`, { token: boss.token });
     assert.equal(detail.status, 200);
-    assert.deepEqual(detail.data.matching, { dateMode: true, friendsMode: true, lookingFor: "serious", openToCasual: false, casualConsent: null, casualRestricted: false, activities: 0, freeThisWeekUntil: null });
+    assert.deepEqual(detail.data.matching, { dateMode: true, friendsMode: true, lookingFor: "serious", openToCasual: false, casualConsent: null, casualRestricted: false, activities: 0, freeThisWeekUntil: null, work: { hideColleagues: true, confirmedOnly: false } });
 
     // A report between connected people shows the kind of their connection.
     const report = await api.call("POST", "/reports", { token: A.token, body: { userId: B.id, contentType: "user", reason: "Spam" } });

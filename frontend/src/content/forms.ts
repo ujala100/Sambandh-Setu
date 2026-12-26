@@ -2,6 +2,8 @@
  * Form schemas for lifestyle, partner preferences and the profile builder. One renderer
  * (components/SchemaForm) draws all of them, so options live here and nowhere else.
  */
+import { CAREER_OPTIONS } from './career';
+
 export type FieldKind = 'tiles' | 'chips' | 'checklist' | 'radio' | 'select' | 'text' | 'tags' | 'range';
 export type Opt = string | { value: string; label?: string; icon?: string; sub?: string };
 export type FieldDef = {
@@ -144,6 +146,7 @@ export const PREFERENCES: Record<string, SectionDef> = {
       { title: 'Basic Preferences', subtitle: 'Education, profession and more.', fields: [
         { key: 'education', kind: 'select', label: 'Education', options: ['Any', 'Graduate or above', "Bachelor's degree or higher", "Master's degree or higher", 'Doctorate', 'Diploma or above'] },
         { key: 'profession', kind: 'select', label: 'Profession', options: ['Any', 'Working Professional', 'Business / Self-employed', 'Government / Public sector', 'Doctor / Healthcare', 'Engineer / Technology', 'Teacher / Academic', 'Student'] },
+        { key: 'careerStages', kind: 'chips', label: 'Career stage', optional: true, hint: 'Choose any that fit. Leave them all off for any stage. You can make this a dealbreaker in Settings > Matching.', options: CAREER_OPTIONS },
         { key: 'workMode', kind: 'radio', label: 'Work Mode', options: ['Any', 'On-site', 'Remote', 'Hybrid', 'Prefer not to say'] },
         { key: 'maritalStatus', kind: 'select', label: 'Marital Status', options: ['Never Married', 'Divorced', 'Widowed', 'Any'] },
       ] },

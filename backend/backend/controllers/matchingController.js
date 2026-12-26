@@ -1,6 +1,6 @@
 /**
  * Settings > Matching (services/matching.js): Date and Friends, Looking for, the Casual agreement,
- * dealbreakers, activities and Free this week. Every change is validated here, field by field; the
+ * dealbreakers, work (colleagues and a confirmed work email), activities and Free this week. Every change is validated here, field by field; the
  * request body is never written as it is.
  */
 const { nowIso } = require("../db");
@@ -12,7 +12,7 @@ const Matching = require("../services/matching");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 
-const UPDATE_KEYS = ["modes", "lookingFor", "date", "friends", "dealbreakers", "activities", "reviewed"];
+const UPDATE_KEYS = ["modes", "lookingFor", "date", "friends", "dealbreakers", "work", "activities", "reviewed"];
 
 const plain = (value, field) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) throw ApiError.badRequest(`${field} must be an object`, [{ field }]);
@@ -35,6 +35,8 @@ const storedMatching = (p) => {
     if (m.date && typeof m.date === "object" && Array.isArray(m.date.genders)) out.date = { genders: m.date.genders };
     if (m.friends && typeof m.friends === "object") out.friends = m.friends;
     if (m.dealbreakers && typeof m.dealbreakers === "object") out.dealbreakers = m.dealbreakers;
+    const work = Matching.storedWork(p);
+    if (Object.keys(work).length) out.work = work;
     if (typeof m.reviewedAt === "string" && m.reviewedAt) out.reviewedAt = m.reviewedAt;
     return out;
 };
@@ -80,6 +82,8 @@ const updateMatching = async (req, res) => {
     // Dealbreakers are checked against the Looking for value this same request leaves in place.
     const dealbreakers = b.dealbreakers === undefined ? null : Matching.validateDealbreakers(b.dealbreakers, { ...profile, intent });
     const activities = b.activities === undefined ? null : Matching.validateActivities(b.activities);
+    // Work: hide from colleagues, and only people with a confirmed work email (needs the member's own).
+    const work = b.work === undefined ? null : Matching.validateWork(b.work, profile, await Matching.workOf(user.id));
     if (b.reviewed !== undefined && typeof b.reviewed !== "boolean") throw ApiError.badRequest("reviewed must be true or false", [{ field: "reviewed" }]);
 
     // 2. The modes that result.
@@ -105,8 +109,9 @@ const updateMatching = async (req, res) => {
     if (date) matching.date = date;
     if (friends) matching.friends = friends;
     if (dealbreakers) matching.dealbreakers = dealbreakers;
+    if (work) matching.work = work;
     // Choosing who to meet on its own (for example from Discover) does not answer the check-in.
-    const changesSomething = ["modes", "lookingFor", "friends", "dealbreakers", "activities"].some((k) => b[k] !== undefined);
+    const changesSomething = ["modes", "lookingFor", "friends", "dealbreakers", "work", "activities"].some((k) => b[k] !== undefined);
     if ((b.reviewed === true || changesSomething) && !matching.reviewedAt) matching.reviewedAt = nowIso();
     if (Buffer.byteLength(JSON.stringify(matching), "utf8") > Matching.MATCHING_MAX_BYTES) {
         throw ApiError.badRequest("These matching choices are too long to save.", [{ field: "matching" }]);

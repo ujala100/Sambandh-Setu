@@ -13,6 +13,7 @@ import {
 } from '../../ui';
 import { dayInWords, formatDate, timeAgo } from '../../utils/format';
 import { intentLabel } from '../../content/forms';
+import { CAREER_STAGES } from '../../content/career';
 import { Appeals, CasualRestrictSheet, MemberSafety, Photos, Reports, Signals, SuspendSheet } from './Safety';
 import { MembershipAdmin } from './Membership';
 import { MailAdmin } from './Mail';
@@ -302,6 +303,22 @@ function MatchingOverview() {
       <KeyValue label="Setu journey" value={n(kinds.setu)} />
       <KeyValue label="Casual" value={n(kinds.casual)} />
       <KeyValue label="Friends" value={n(kinds.friends)} last />
+      {data.careerStage ? (
+        <>
+          <Text style={styles.label}>Career stage</Text>
+          {[...CAREER_STAGES.map((c) => [c.key, c.label]), ['none', 'Not chosen']].map(([k, label], i, all) => (
+            <KeyValue key={k} label={label} value={n(data.careerStage![k])} last={i === all.length - 1} />
+          ))}
+        </>
+      ) : null}
+      {data.work ? (
+        <>
+          <Text style={styles.label}>Work</Text>
+          <KeyValue label="Work email confirmed in the last year" value={n(data.work.confirmedWorkEmail)} />
+          <KeyValue label="Turned off hiding from colleagues" value={n(data.work.shownToColleagues)} />
+          <KeyValue label="Chose only people with a confirmed work email" value={n(data.work.onlyConfirmed)} last />
+        </>
+      ) : null}
     </Card>
   );
 }
@@ -381,6 +398,8 @@ function memberMatchingLines(mt: AdminMemberMatching) {
       mt.openToCasual ? 'Open to casual' : '',
       `${mt.activities} ${mt.activities === 1 ? 'activity' : 'activities'}`,
       mt.freeThisWeekUntil ? `Free this week until ${dayInWords(mt.freeThisWeekUntil)}` : 'Free this week off',
+      mt.work && !mt.work.hideColleagues ? 'Shown to colleagues' : '',
+      mt.work?.confirmedOnly ? 'Only people with a confirmed work email' : '',
     ].filter(Boolean).join(' · '),
     casual: [
       consent ? `Consent ${consent.granted ? 'given' : 'withdrawn'} on ${formatDate(consent.at)} (${consent.version})` : 'No Casual consent on file',

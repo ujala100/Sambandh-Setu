@@ -245,7 +245,7 @@ test("the schema adds the columns with their defaults; an existing member has Da
     const s = await state(m);
     assert.deepEqual(s.modes, { date: true, friends: false });
     assert.equal(s.openToCasual, false);
-    assert.deepEqual(s.dealbreakers, { type: false, ageRange: false, maritalStatus: false, languages: false, diet: false });
+    assert.deepEqual(s.dealbreakers, { type: false, ageRange: false, maritalStatus: false, languages: false, diet: false, career: false });
 
     // Rows written the way older code wrote them (without the new columns) get the defaults.
     const now = new Date().toISOString();

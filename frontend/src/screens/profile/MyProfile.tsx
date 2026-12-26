@@ -14,6 +14,7 @@ import { colors, fonts, radius, space } from '../../theme';
 import { Avatar, Button, Card, IconButton, InfoNote, KeyValue, ListRow, ProgressBar, Screen, StatePill, Tag, TextLink, UnderlineTabs, useToast } from '../../ui';
 import { LIFESTYLE, LIFESTYLE_ORDER, PREFERENCES, PREFERENCE_ORDER, intentLabel } from '../../content/forms';
 import { modesLabel } from '../../content/matching';
+import { careerLabel } from '../../content/career';
 import { summarise } from '../../components/SchemaForm';
 import { cmToFeet } from '../../utils/format';
 import { pickImage } from '../../utils/image';
@@ -254,7 +255,7 @@ export function MyProfileTabs({ route, navigation }: any) {
             <KeyValue label="Location" value={p.location} />
             <KeyValue label="Languages" value={p.languages.join(', ')} last />
           </Card>
-          <Card>{head('Education & Career', 'school-outline', () => navigation.navigate('EditAbout'))}<KeyValue label="Education" value={p.education} /><KeyValue label="Profession" value={p.profession} last /></Card>
+          <Card>{head('Education & Career', 'school-outline', () => navigation.navigate('EditAbout'))}<KeyValue label="Education" value={p.education} /><KeyValue label="Profession" value={p.profession} /><KeyValue label="Career stage" value={careerLabel(p.careerStage)} last /></Card>
           <Card>{head('Values & Interests', 'heart-outline', () => navigation.navigate('EditAbout'))}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[...p.values, ...p.interests].map((v) => <Tag key={v} label={v} />)}{!p.values.length && !p.interests.length ? <Text style={styles.small}>Not added yet</Text> : null}</View></Card>
         </View>
       ) : null}
@@ -301,7 +302,9 @@ export function MyProfileTabs({ route, navigation }: any) {
           <View style={wide ? { flexDirection: 'row', flexWrap: 'wrap', gap: 16 } : { gap: 12 }}>
             {PREFERENCE_ORDER.map((k) => {
               const d = PREFERENCES[k];
-              const v = p.preferences?.[k] || {};
+              const raw = p.preferences?.[k] || {};
+              // Career stages are kept as keys: show their labels.
+              const v = Array.isArray(raw.careerStages) ? { ...raw, careerStages: raw.careerStages.map((c: string) => careerLabel(c)).filter(Boolean) } : raw;
               return (
                 <Card key={k} style={wide ? { width: '48.5%' as any } : undefined} hoverStyle={{ backgroundColor: colors.primarySoft, borderColor: colors.primaryLine }} onPress={() => navigation.navigate('PreferencesEdit', { section: k })} accessibilityLabel={`${d.title}. Edit`}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
