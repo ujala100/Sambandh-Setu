@@ -552,7 +552,7 @@ export const Guide = {
 
 // ---------- Live features & realtime ----------
 
-export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' | 'passkeys';
+export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' | 'passkeys' | 'membership_checkout' | 'careers';
 export type FeatureState = {
   features: Record<FeatureKey, boolean>;
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null;
@@ -580,6 +580,8 @@ export const FeaturesApi = {
 export type AdminMe = { role: string; roleName: string; permissions: string[]; via: string };
 export type AdminRole = { key: string; name: string; description: string; builtIn: boolean; locked: boolean; permissions: string[]; members: number; grantable: boolean };
 export type AdminFeature = { key: FeatureKey; name: string; group: string; description: string; configFields: string[]; enabled: boolean; rollout: number; roles: string[]; config: Record<string, string>; updatedAt: string | null;
+  /** Only a Super admin can change it (payments). */
+  superAdminOnly?: boolean;
   /** What the feature needs in the server settings (for example web_push: the VAPID keys). */
   setup?: { ready: boolean; note: string } };
 export type AdminMember = { id: string; name: string; email: string; status: string; role: string; age: number | null; location: string; profession: string; onboardingCompleted: boolean; emailVerified: boolean; verified: boolean; createdAt: string; lastActiveAt: string | null };

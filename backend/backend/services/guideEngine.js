@@ -13,6 +13,7 @@
 const KB = require("../data/guide_kb.json");
 const Lang = require("./guideLanguage");
 const Conversation = require("./guideConversation");
+const Check = require("./guideCheck");
 const Text = require("../data/guide_conversation");
 
 const FLAG_PATTERNS = {
@@ -142,7 +143,8 @@ const APP_HELP = [
     },
     {
         key: "membership",
-        re: /\b(membership|subscription|premium|plan|price|pricing|payment|pay|paid|refund|charged|cancel (my )?(plan|subscription|membership))\b/,
+        // Not "plan" or "pay" alone: "plan a first meeting" and "who should pay on a date" are not about the membership.
+        re: /\b(membership|subscription|premium|pricing|refunds?|charged|cancel (my )?(plan|subscription|membership)|(membership|premium|paid|subscription|my|current|sambandh) plans?|price (of|for) (sambandh|membership|the app|premium)|how much (does|is|do) (sambandh|it|membership|premium|the app)( cost)?|(pay|payment) (for|to use) (sambandh|the app|membership|premium)|payments? (failed|method|options?|issue|problem)|how (do|can) i pay)\b/,
         text: "Your membership and price are in Settings > Membership. Safety tools, reporting, blocking, privacy settings and deleting your account never need a payment. If a payment failed or you were charged in error, contact us from Settings > Help & Support; errors are refunded, and other requests are reviewed."
     },
     {
@@ -185,11 +187,34 @@ const cleanHistory = (history) => (Array.isArray(history) ? history.slice(-12) :
     }));
 
 /**
- * @param {{ message?:string, intent?:string, stage?:string, partnerName?:string, partnerInterests?:string[], history?:Array, friendsOn?:boolean }} input
+ * The idea bank for "Conversation ideas": the one asked about, else the next in turn that the member
+ * was not shown recently (recentIdeas: titles of the banks shown in their saved conversations, newest
+ * first), so pressing the button in a new chat does not bring the same questions back.
+ */
+const ideaBank = ({ asked, fallback, wantsMore, turn, recentIdeas }) => {
+    if (asked) return asked;
+    const start = wantsMore ? (TOPIC_KEYS.indexOf(fallback) + Math.max(1, turn)) % TOPIC_KEYS.length : TOPIC_KEYS.indexOf(fallback);
+    const order = TOPIC_KEYS.map((_, i) => TOPIC_KEYS[(start + i) % TOPIC_KEYS.length]);
+    const recent = (Array.isArray(recentIdeas) ? recentIdeas : []).slice(0, TOPIC_KEYS.length - 1);
+    const fresh = order.find((k) => !recent.includes(TOPIC_QUESTIONS[k].title));
+    if (fresh) return fresh;
+    // Every bank was shown lately: the one shown longest ago.
+    return [...order].sort((a, b) => recent.lastIndexOf(TOPIC_QUESTIONS[b].title) - recent.lastIndexOf(TOPIC_QUESTIONS[a].title))[0];
+};
+
+/**
+ * @param {{ message?:string, intent?:string, stage?:string, partnerName?:string, partnerInterests?:string[], history?:Array, friendsOn?:boolean, recentIdeas?:string[] }} input
  * @returns {{ intent, topic, part, lang, reply, title?, questions:string[], suggestions:string[], chips:string[], sources:string[], safety:{status,flags}, fallback_used:boolean, engine:"builtin", understood:boolean }}
  */
-const respond = ({ message = "", intent: explicitIntent, stage = "understand", partnerName = "", partnerInterests = [], history = [], friendsOn = false }) => {
+const respond = ({ message = "", intent: explicitIntent, stage = "understand", partnerName = "", partnerInterests = [], history = [], friendsOn = false, recentIdeas = [] }) => {
     const raw = String(message || "");
+    // A pasted message to check for scam signs or to reply to (guideCheck.js), before anything else:
+    // the pasted text is someone else's, so its words must not be read as the member's own.
+    const request = explicitIntent ? null : Check.parseRequest(raw);
+    if (request) {
+        const out = request.kind === "check" ? Check.checkReply(request.quoted) : Check.replyHelp(request.quoted);
+        return finish({ ...out, matchedBy: "tool", suggestions: out.suggestions || [] });
+    }
     const t = Lang.normalise(raw);
     const lang = raw.trim() ? Lang.languageOf(raw) : "en";
     const turns = cleanHistory(history);
@@ -250,7 +275,7 @@ const respond = ({ message = "", intent: explicitIntent, stage = "understand", p
         const fallback = stage === "family" ? "family" : stage === "discuss" ? "future" : "lifestyle";
         // "More ideas" (or the button again later in a chat) moves on to the next bank instead of repeating one.
         const wantsMore = moreIdeas || /\b(more|another|other|different|aur)\b/.test(t) || (!raw && turn > 0);
-        const topic = !asked && wantsMore ? TOPIC_KEYS[(TOPIC_KEYS.indexOf(fallback) + Math.max(1, turn)) % TOPIC_KEYS.length] : asked || fallback;
+        const topic = ideaBank({ asked, fallback, wantsMore, turn, recentIdeas });
         const bank = TOPIC_QUESTIONS[topic];
         return finish({
             intent, topic: "conversation_ideas", title: bank.title,

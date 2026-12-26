@@ -24,7 +24,7 @@ const DEFS = [
     { key: "friends_mode", name: "Friends", group: "Matching", description: "Members can turn on Friends to meet people for friendship, apart from dating. Off: Friends suggestions, friend requests and the Friends settings are paused; existing friends connections and chats keep working.", default: true },
     { key: "casual_mode", name: "Casual", group: "Matching", description: "Adults who agree to the Casual rules can choose Casual under Looking for; they are shown only to others in Casual. Off: nobody can choose it, members who chose it are hidden from Date and Friends until it is back, and existing connections keep working.", default: false },
     { key: "activities", name: "Activities and Free this week", group: "Matching", description: "Activities on profiles, the activity filters and Free this week. Off: they are hidden and kept.", default: true },
-    { key: "membership_checkout", name: "Membership payments", group: "Membership", description: "Let members pay for access. Needs an approved payment provider; until then only the sandbox exists, and never in production. Prices are shown either way.", default: false },
+    { key: "membership_checkout", name: "Payments (the one switch)", group: "Membership", superAdminOnly: true, description: "The one switch for taking money. Off (the default, also when the setting is missing, so a restart or a new deployment never turns it on): nobody can pay for anything and nobody is asked to; the free month and memberships pause, and when it is turned back on every running free month and membership is extended by the time it was off. Records, refunds and existing memberships are kept. Anything Sambandh charges for later must use this switch. On: members can pay through the configured provider. Only a Super admin can change it.", default: false },
     { key: "pen", name: "Pen", group: "Pen", description: "Publishing on Pen: the Pen feed, publications, responses, follows and the public Pen pages, sitemap and RSS. Off: Pen is paused for everyone and nothing is deleted; dating is not affected.", default: true },
     { key: "careers", name: "Careers", group: "Careers", description: "Public job listings, saved roles and new applications on the Careers pages. Off: these are paused; candidates can still sign in, follow and withdraw their applications, reply to messages and manage their data, and the hiring console keeps working.", default: true },
     { key: "passkeys", name: "Passkeys", group: "Access", description: "Members can add passkeys and log in with the screen lock of their phone or computer (fingerprint, face or PIN) instead of a password, on the website. Off: passkeys cannot be added or used to log in, and the setting is hidden from members who have none; saved passkeys are kept (members can still rename or remove them) and work again when it is back on.", default: false },
@@ -34,6 +34,8 @@ const DEFS = [
     { key: "announcement", name: "Announcement banner", group: "Platform", description: "Show a message at the top of the app for everyone.", default: false, configFields: ["text", "tone"] }
 ];
 const KEYS = DEFS.map((d) => d.key);
+/** Switches only a Super admin may change (payments). */
+const isSuperAdminOnly = (key) => Boolean(DEFS.find((d) => d.key === key)?.superAdminOnly);
 
 let cache = { at: 0, flags: null };
 const TTL_MS = 3000;
@@ -46,7 +48,7 @@ const load = async () => {
     const flags = DEFS.map((d) => {
         const r = byKey[d.key];
         return {
-            key: d.key, name: d.name, group: d.group, description: d.description, configFields: d.configFields || [],
+            key: d.key, name: d.name, group: d.group, description: d.description, configFields: d.configFields || [], superAdminOnly: Boolean(d.superAdminOnly),
             enabled: r ? Boolean(r.enabled) : d.default,
             rollout: r ? Number(r.rollout) : 100,
             roles: r ? parseJson(r.roles, []) : [],
@@ -149,4 +151,4 @@ const update = async (key, input, actorId) => {
     return (await load()).find((f) => f.key === key);
 };
 
-module.exports = { DEFS, KEYS, load, evaluate, isEnabled, requireFeature, update, invalidate, version, bucket };
+module.exports = { DEFS, KEYS, isSuperAdminOnly, load, evaluate, isEnabled, requireFeature, update, invalidate, version, bucket };

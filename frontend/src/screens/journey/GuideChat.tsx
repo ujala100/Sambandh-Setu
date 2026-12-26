@@ -6,20 +6,26 @@ import { Connections, Guide, GuideReply, GuideTurn, errorMessage } from '../../a
 import { useAuth } from '../../context/AuthContext';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, shadow, space } from '../../theme';
-import { Card, InfoNote, ListRow, Screen, useToast } from '../../ui';
+import { Card, InfoNote, ListRow, Screen, Sheet, useToast } from '../../ui';
 import { formatTime } from '../../utils/format';
 import { GUIDE_AI_NOTE } from '../settings/GuideSettings';
 
 /** How many earlier turns go with each message, so follow-ups such as "why?" can be answered. */
 const HISTORY_TURNS = 12;
 
-type Msg = { id: string; role: 'user' | 'guide'; text: string; at: string; reply?: GuideReply; welcome?: boolean };
+type Msg = { id: string; role: 'user' | 'guide'; text: string; at: string; reply?: GuideReply; welcome?: boolean; retry?: { message?: string; intent?: string } };
 const CHIPS = [
   { label: 'Conversation ideas', intent: 'conversation_ideas', icon: 'chatbubble-ellipses-outline' },
   { label: 'Help me understand', intent: 'help_me_understand', icon: 'book-outline' },
   { label: 'Tips for next steps', intent: 'next_steps', icon: 'sparkles-outline' },
   { label: 'Privacy & safety', intent: 'privacy_safety', icon: 'shield-checkmark-outline' },
 ] as const;
+
+/** Text put in the message box by the + menu: the member pastes the message after the colon and sends it. */
+const REPLY_PREFIX = 'Help me reply to this message: ';
+const SCAM_PREFIX = 'Check this message for scam signs: ';
+/** Replies whose list items are worth copying (questions to ask, openings to adapt). */
+const COPYABLE = new Set(['conversation_ideas', 'reply_help']);
 
 export default function GuideChat({ route, navigation }: any) {
   const { settings } = useAuth();
@@ -32,8 +38,15 @@ export default function GuideChat({ route, navigation }: any) {
   const [busy, setBusy] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(route.params?.conversationId || null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [menu, setMenu] = useState(false);
   const scroller = useRef<any>(null);
+  const input = useRef<any>(null);
   const started = useRef(false);
+  // One request at a time; the same message sent twice within two seconds counts once. `seq` lets
+  // Stop drop a reply that is still on its way.
+  const inFlight = useRef(false);
+  const lastSent = useRef<{ key: string; at: number } | null>(null);
+  const seq = useRef(0);
 
   useEffect(() => {
     (async () => {
@@ -62,19 +75,71 @@ export default function GuideChat({ route, navigation }: any) {
   const send = async (message?: string, intent?: string) => {
     const body = (message ?? text).trim();
     if (!body && !intent) return;
+    // A prefix from the + menu with nothing pasted after it: ask for the message instead of sending.
+    if (!intent && (body === REPLY_PREFIX.trim() || body === SCAM_PREFIX.trim())) { input.current?.focus(); toast.show('Paste the message after the colon', 'info'); return; }
+    const key = `${intent || ''}|${body.toLowerCase()}`;
+    if (inFlight.current || (lastSent.current && lastSent.current.key === key && Date.now() - lastSent.current.at < 2000)) return;
+    inFlight.current = true;
+    lastSent.current = { key, at: Date.now() };
+    const mine = ++seq.current;
     const label = body || CHIPS.find((c) => c.intent === intent)?.label || '';
     const history = historyOf(messages);
-    setText('');
+    if (!message) setText('');
     setMessages((m) => [...m, { id: `u${Date.now()}`, role: 'user', text: label, at: new Date().toISOString() }]);
     setBusy(true);
     try {
       const r = await Guide.chat({ message: body || undefined, intent: body ? undefined : intent, connectionId, conversationId, history });
+      if (mine !== seq.current) return;
       if (r.conversationId) setConversationId(r.conversationId);
       setMessages((m) => [...m, { id: `g${Date.now()}`, role: 'guide', text: r.reply, at: new Date().toISOString(), reply: r }]);
     } catch (e) {
-      setMessages((m) => [...m, { id: `e${Date.now()}`, role: 'guide', text: errorMessage(e, 'Setu Guide could not answer right now. Please try again.'), at: new Date().toISOString() }]);
-    } finally { setBusy(false); }
+      if (mine !== seq.current) return;
+      setMessages((m) => [...m, { id: `e${Date.now()}`, role: 'guide', text: errorMessage(e, 'Setu Guide could not answer right now. Please try again.'), at: new Date().toISOString(), retry: { message: body || undefined, intent: body ? undefined : intent } }]);
+    } finally {
+      if (mine === seq.current) { inFlight.current = false; setBusy(false); }
+    }
   };
+
+  /** Stop waiting for the reply on its way (it is dropped when it arrives). */
+  const stop = () => {
+    seq.current += 1;
+    inFlight.current = false;
+    setBusy(false);
+    setMessages((m) => [...m, { id: `e${Date.now()}`, role: 'guide', text: 'Stopped. Ask again whenever you like.', at: new Date().toISOString() }]);
+  };
+
+  /** Start over in a new conversation (the earlier one stays in Conversation history if you keep history). */
+  const restart = () => {
+    seq.current += 1;
+    inFlight.current = false;
+    lastSent.current = null;
+    setBusy(false);
+    setConversationId(null);
+    setExpanded({});
+    setMessages((m) => m.filter((x) => x.welcome).slice(0, 1));
+    toast.show('New conversation', 'info');
+  };
+
+  /** Put the start of a request in the message box, for the member to paste a message after it. */
+  const prefill = (prefix: string) => {
+    setText(prefix);
+    setTimeout(() => input.current?.focus(), 80);
+  };
+
+  /** The + menu: every row does something now; opening it never sends anything. */
+  const MENU: { icon: any; title: string; subtitle: string; run: () => void }[] = [
+    { icon: 'chatbubble-ellipses-outline', title: 'Conversation ideas', subtitle: 'Questions to get to know each other better.', run: () => send(undefined, 'conversation_ideas') },
+    { icon: 'return-down-forward-outline', title: 'Suggest a reply', subtitle: 'Paste a message you received and get ways to answer it.', run: () => prefill(REPLY_PREFIX) },
+    { icon: 'shield-checkmark-outline', title: 'Check a message for scam signs', subtitle: 'Paste a message and see the warning signs in it.', run: () => prefill(SCAM_PREFIX) },
+    { icon: 'cafe-outline', title: 'Plan a first meeting', subtitle: 'Where to meet, staying safe and what to talk about.', run: () => send('Ideas for a first meeting') },
+    { icon: 'gift-outline', title: 'Gift ideas', subtitle: 'Thoughtful gestures that show you listened.', run: () => send('Thoughtful gift ideas') },
+    { icon: 'book-outline', title: 'Help me understand', subtitle: 'What your current journey stage is about.', run: () => send(undefined, 'help_me_understand') },
+    { icon: 'sparkles-outline', title: 'Tips for next steps', subtitle: 'Gentle next steps for where you are now.', run: () => send(undefined, 'next_steps') },
+    { icon: 'lock-closed-outline', title: 'Privacy & safety', subtitle: 'How your information is protected.', run: () => send(undefined, 'privacy_safety') },
+    { icon: 'add-circle-outline', title: 'Start a new conversation', subtitle: 'Clear this chat and begin again.', run: restart },
+    { icon: 'time-outline', title: 'Conversation history', subtitle: 'Your earlier conversations, if you keep history.', run: () => navigation.navigate('GuideHistory') },
+  ];
+  const pick = (run: () => void) => { setMenu(false); setTimeout(run, 50); };
 
   const copy = async (q: string) => { await Clipboard.setStringAsync(q); toast.show('Question copied', 'info'); };
   // Suggested next messages show under the latest reply only.
@@ -95,9 +160,9 @@ export default function GuideChat({ route, navigation }: any) {
 
   const composer = (
     <View style={styles.composer}>
-      <Pressable onPress={() => send(undefined, 'conversation_ideas')} style={styles.plus} accessibilityRole="button" accessibilityLabel="Suggest conversation ideas"><Ionicons name="add" size={22} color="#fff" /></Pressable>
+      <Pressable onPress={() => setMenu(true)} disabled={!!disabled} style={[styles.plus, disabled && { opacity: 0.5 }]} accessibilityRole="button" accessibilityLabel="More ways Setu Guide can help" accessibilityHint="Opens a menu. Nothing is sent until you choose."><Ionicons name="add" size={22} color="#fff" /></Pressable>
       <View style={styles.inputWrap}>
-        <TextInput value={text} onChangeText={setText} placeholder="Type a message..." placeholderTextColor={colors.faint} style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} onSubmitEditing={() => send()} editable={!busy && !disabled} accessibilityLabel="Message Setu Guide" maxLength={500} returnKeyType="send" />
+        <TextInput ref={input} value={text} onChangeText={setText} placeholder="Type a message..." placeholderTextColor={colors.faint} style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} onSubmitEditing={() => send()} editable={!busy && !disabled} accessibilityLabel="Message Setu Guide" maxLength={500} returnKeyType="send" />
         <Pressable onPress={() => send()} disabled={!text.trim() || busy} accessibilityRole="button" accessibilityLabel="Send" hitSlop={8}><Ionicons name="send" size={20} color={text.trim() ? colors.primary : colors.faint} /></Pressable>
       </View>
     </View>
@@ -147,13 +212,16 @@ export default function GuideChat({ route, navigation }: any) {
                     {(expanded[m.id] ? m.reply.questions : m.reply.questions.slice(0, 5)).map((q) => (
                       <View key={q} style={styles.qRow}>
                         <Text style={styles.bullet}>•</Text><Text style={[styles.guideText, { flex: 1 }]}>{q}</Text>
-                        <Pressable onPress={() => copy(q)} accessibilityRole="button" accessibilityLabel="Copy question" hitSlop={8}><Ionicons name="copy-outline" size={16} color={colors.faint} /></Pressable>
+                        {COPYABLE.has(m.reply?.intent || '') ? <Pressable onPress={() => copy(q)} accessibilityRole="button" accessibilityLabel="Copy" hitSlop={8}><Ionicons name="copy-outline" size={16} color={colors.faint} /></Pressable> : null}
                       </View>
                     ))}
                     {m.reply.intent === 'conversation_ideas' ? (
                       <Pressable onPress={() => send('More conversation ideas')} style={{ alignSelf: 'center', marginTop: 6 }} accessibilityRole="button" disabled={busy || !!disabled}><Text style={styles.link}>Show more questions</Text></Pressable>
                     ) : null}
                   </View>
+                ) : null}
+                {m.retry && m.id === lastGuideId ? (
+                  <Pressable onPress={() => send(m.retry!.message, m.retry!.intent)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}><Text style={styles.link}>Try again</Text></Pressable>
                 ) : null}
                 {m.reply?.suggestions?.length && m.id === lastGuideId ? (
                   <View style={styles.next} accessibilityLabel="You could ask next">
@@ -168,11 +236,22 @@ export default function GuideChat({ route, navigation }: any) {
               </View>
             </View>
           ))}
-          {busy ? <View style={{ flexDirection: 'row', gap: 8 }}><View style={styles.bot}><Ionicons name="happy-outline" size={16} color={colors.primary} /></View><View style={styles.guideBubble}><Text style={styles.time}>Setu Guide is thinking…</Text></View></View> : null}
+          {busy ? (
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }} accessibilityLiveRegion="polite">
+              <View style={styles.bot}><Ionicons name="happy-outline" size={16} color={colors.primary} /></View>
+              <View style={styles.guideBubble}><Text style={styles.time}>Setu Guide is thinking…</Text></View>
+              <Pressable onPress={stop} accessibilityRole="button" accessibilityLabel="Stop waiting for the reply" hitSlop={8}><Text style={styles.link}>Stop</Text></Pressable>
+            </View>
+          ) : null}
         </ScrollView>
         {!wide ? <Text style={styles.aiNote}>Automated suggestions, not facts. Setu Guide never decides or sends anything for you.</Text> : null}
         {composer}
       </View>
+      <Sheet visible={menu} onClose={() => setMenu(false)} title="How can Setu Guide help?" focusTitle>
+        <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
+          {MENU.map((a, i) => <ListRow key={a.title} icon={a.icon} title={a.title} subtitle={a.subtitle} onPress={() => pick(a.run)} last={i === MENU.length - 1} />)}
+        </ScrollView>
+      </Sheet>
     </Screen>
   );
 }

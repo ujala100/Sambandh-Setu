@@ -192,7 +192,7 @@ export function MembershipAdmin({ canSearch }: { canSearch: boolean }) {
       <Card>
         <Txt variant="section">Payments</Txt>
         <View style={styles.line}><Text style={[styles.body, { flex: 1 }]}>Payment provider</Text><Text style={styles.body}>{d.provider ? d.provider.name : 'None approved yet'}</Text></View>
-        <View style={styles.line}><Text style={[styles.body, { flex: 1 }]}>Checkout (Live features: Membership payments)</Text><Text style={styles.body}>{d.checkoutFlag ? 'On' : 'Off'}</Text></View>
+        <View style={styles.line}><Text style={[styles.body, { flex: 1 }]}>Payments (Live features: Payments, the one switch)</Text><Text style={styles.body}>{d.checkoutFlag ? 'On' : 'Off'}</Text></View>
         <View style={styles.line}><Text style={[styles.body, { flex: 1 }]}>Members with access now</Text><Text style={styles.body}>{d.activeMembers}</Text></View>
         <View style={[styles.line, { borderBottomWidth: 0 }]}><Text style={[styles.body, { flex: 1 }]}>Orders</Text><Text style={styles.body}>{orderLine}</Text></View>
         {!d.provider ? <InfoNote icon="information-circle" text="Members can see their prices, but no one can pay until a payment provider is approved and connected and checkout is turned on." style={{ marginTop: space.md }} /> : null}

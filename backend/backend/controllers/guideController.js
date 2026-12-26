@@ -56,6 +56,23 @@ const preferenceSummary = (prefs) => {
     return parts.join("; ").slice(0, 200);
 };
 
+/**
+ * Titles of the conversation idea banks shown to the member lately (newest first), from their saved
+ * Guide history only, so a new chat starts with questions they have not just seen. Nothing when
+ * they do not keep history.
+ */
+const recentIdeasOf = async (userId, settings) => {
+    if (!settings.guide.saveHistory) return [];
+    const rows = await getDb().prepare(`SELECT m.payload FROM guide_messages m JOIN guide_conversations c ON c.id = m.conversation_id
+        WHERE c.user_id = ? AND m.role = 'guide' ORDER BY m.created_at DESC LIMIT 30`).all(userId);
+    const titles = [];
+    for (const r of rows) {
+        const p = H.parseJson(r.payload, {});
+        if (p.intent === "conversation_ideas" && typeof p.title === "string" && !titles.includes(p.title)) titles.push(p.title);
+    }
+    return titles;
+};
+
 const chat = async (req, res) => {
     const settings = await Settings.getSettings(req.user.id);
     if (!settings.guide.enabled) throw ApiError.forbidden("Setu Guide is turned off. You can turn it on in Settings > Setu Guide.");
@@ -119,7 +136,7 @@ const chat = async (req, res) => {
     } else {
         engine = "builtin";
         const friendsOn = (await Matching.flagsFor(req.user)).friends;
-        result = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn });
+        result = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings) });
     }
     await Metrics.record({ engine, topic: result.topic || result.intent, lang: result.lang || "en", understood: result.understood });
 

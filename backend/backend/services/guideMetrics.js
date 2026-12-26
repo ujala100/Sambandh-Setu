@@ -34,6 +34,8 @@ const groupOf = (topic) => {
     if (["clarify", "out_of_scope", "explicit"].includes(topic)) return topic;
     if (["conversation_ideas", "help_me_understand", "next_steps", "privacy_safety"].includes(topic)) return "journey";
     if (["poem", "letter"].includes(topic)) return "writing";
+    if (topic === "scam_check") return "scam_check";
+    if (topic.startsWith("reply_help")) return "reply_help";
     return "situation";
 };
 

@@ -329,6 +329,7 @@ const GUIDE_GROUPS: Record<string, string> = {
   situation: 'Relationship situations', journey: 'Journey questions', definition: 'Terms explained', social: 'Greetings and small talk',
   follow_up: 'Follow-ups (why, more, an example)', writing: 'Poems and letters', app_help: 'Help with the app', safety: 'Safety replies',
   clarify: 'Asked to say it another way', out_of_scope: 'Outside what the guide covers', explicit: 'Explicit requests declined',
+  scam_check: 'Messages checked for scam signs', reply_help: 'Help replying to a message',
 };
 const GUIDE_LANGS: Record<string, string> = { en: 'English', hinglish: 'Hinglish', hi: 'Hindi', bn: 'Bengali', as: 'Assamese' };
 const GUIDE_ENGINES: Record<string, string> = { builtin: 'Built-in guide', service: 'Connected AI service' };
@@ -789,6 +790,7 @@ function Features() {
   const { data, error, loading, reload, setData } = useLoad(() => AdminApi.features());
   const [drafts, setDrafts] = useState<Record<string, Partial<AdminFeature>>>({});
   const [open, setOpen] = useState<string | null>(null);
+  const [confirmPayments, setConfirmPayments] = useState(false);
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   const names: Record<string, string> = Object.fromEntries(data!.roles.map((r) => [r.key, r.name]));
@@ -806,6 +808,10 @@ function Features() {
   return (
     <View style={{ gap: space.lg }}>
       <InfoNote icon="flash-outline" text="Changes are live: the API enforces them at once and open apps update within seconds. Turning a feature off never deletes anyone's data." />
+      <ConfirmDialog visible={confirmPayments} title="Turn payments on?" icon="card-outline"
+        message="Members will be able to pay real money through the payment provider, and the free month and memberships start counting again (each running one is extended by the time payments were off). You can turn payments off again at any time."
+        confirmLabel="Turn payments on" onCancel={() => setConfirmPayments(false)}
+        onConfirm={() => { setConfirmPayments(false); save('membership_checkout', { enabled: true }, true); }} />
       {groups.map((g) => (
         <View key={g} style={{ gap: space.sm }}>
           <Txt variant="overline">{g}</Txt>
@@ -814,7 +820,8 @@ function Features() {
               const d = { ...f, ...drafts[f.key] };
               const dirty = !!drafts[f.key];
               const set = (patch: Partial<AdminFeature>) => setDrafts((dr) => ({ ...dr, [f.key]: { ...dr[f.key], ...patch } }));
-              const targetable = !['maintenance', 'announcement', 'signups'].includes(f.key);
+              // Payments is one switch for everyone: no share of members, no roles.
+              const targetable = !['maintenance', 'announcement', 'signups', 'membership_checkout'].includes(f.key);
               const expanded = targetable && (open === f.key || (dirty && (drafts[f.key]?.rollout !== undefined || drafts[f.key]?.roles !== undefined)));
               const hasText = f.configFields.includes('text') || f.configFields.includes('message');
               return (
@@ -824,8 +831,9 @@ function Features() {
                       <Text style={styles.name}>{f.name}</Text>
                       <Text style={styles.small}>{f.description}</Text>
                       {f.setup ? <Text style={[styles.small, { color: f.setup.ready ? colors.success : colors.danger, marginTop: 4 }]}>{f.setup.note}</Text> : null}
+                      {f.superAdminOnly ? <Text style={[styles.small, { marginTop: 4 }]}>Super admin only.</Text> : null}
                     </View>
-                    <Toggle value={f.enabled} onChange={(v) => save(f.key, { enabled: v }, true)} label={f.name} />
+                    <Toggle value={f.enabled} onChange={(v) => (f.key === 'membership_checkout' && v ? setConfirmPayments(true) : save(f.key, { enabled: v }, true))} label={f.name} />
                   </View>
                   <View style={styles.featureMeta}>
                     <Text style={[styles.metaText, { color: f.enabled ? colors.text : colors.muted }]}>{targetable ? audienceText(f, names) : f.enabled ? 'On' : 'Off'}</Text>

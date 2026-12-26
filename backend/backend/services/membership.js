@@ -339,6 +339,25 @@ const accessState = async (user) => {
     };
 };
 
+/**
+ * Payments were switched off at `offSince` and are on again now: every free month and membership
+ * that was still running then is moved on by the time payments were off, so nobody loses days they
+ * could not use and nobody is asked to pay the moment payments come back. Periods that start after
+ * `offSince` move too, so a renewal still follows its period without a gap. Returns how many moved.
+ */
+const resumeAfterPause = async (offSince, now = new Date().toISOString()) => {
+    const delta = Date.parse(now) - Date.parse(offSince);
+    if (!Number.isFinite(delta) || delta <= 0) return { count: 0, days: 0 };
+    const db = getDb();
+    const shift = (iso) => new Date(Date.parse(iso) + delta).toISOString();
+    const rows = await db.prepare("SELECT id, starts_at, ends_at FROM memberships WHERE status = 'active' AND ends_at > ?").all(offSince);
+    for (const m of rows) {
+        await db.prepare("UPDATE memberships SET starts_at = ?, ends_at = ? WHERE id = ? AND ends_at = ?")
+            .run(m.starts_at > offSince ? shift(m.starts_at) : m.starts_at, shift(m.ends_at), m.id, m.ends_at);
+    }
+    return { count: rows.length, days: Math.round((delta / 86400000) * 10) / 10 };
+};
+
 /** Throws 402 MEMBERSHIP_REQUIRED when a membership is needed and the member has none. */
 const assertAccess = async (user) => {
     const state = await accessState(user);
@@ -595,6 +614,6 @@ const overview = async () => {
 };
 
 module.exports = {
-    CURRENCY, DURATIONS, STEPS, INTRO_DAYS, quote, publicQuote, entitlement, hasAccess, checkoutState, accessState, assertAccess, ensureIntro, remindIfEnding, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
+    CURRENCY, DURATIONS, STEPS, INTRO_DAYS, resumeAfterPause, quote, publicQuote, entitlement, hasAccess, checkoutState, accessState, assertAccess, ensureIntro, remindIfEnding, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
     orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor, idCheckAdvice
 };

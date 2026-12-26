@@ -430,8 +430,19 @@ const listFeatures = async (req, res) => {
 
 const updateFeature = async (req, res) => {
     const key = String(req.params.key);
+    // Payments: only a Super admin (or the setup key, which acts as one) changes the one switch.
+    if (Features.isSuperAdminOnly(key) && req.staff.role !== "super_admin") {
+        throw new ApiError(403, "SUPER_ADMIN_ONLY", "Only a Super admin can turn payments on or off.");
+    }
+    Features.invalidate();
+    const before = (await Features.load()).find((f) => f.key === key);
     const flag = await Features.update(key, req.body || {}, req.staff.id);
     await audit(req, "update_feature", key, `${flag.enabled ? "on" : "off"} ${flag.rollout}%${flag.roles.length ? ` roles=${flag.roles.join("|")}` : ""}`);
+    // Payments back on: the free months and memberships that were running pick up where they stopped.
+    if (key === "membership_checkout" && before && !before.enabled && flag.enabled && before.updatedAt) {
+        const moved = await require("../services/membership").resumeAfterPause(before.updatedAt);
+        if (moved.count) await audit(req, "membership_resume", null, `${moved.count} free months or memberships extended by ${moved.days} days (payments were off since ${before.updatedAt})`);
+    }
     H.ok(res, flag);
 };
 
