@@ -33,23 +33,23 @@ const ARTICLE_LIST = {
   'ai-data-usage': {
     title: 'Data Usage & Privacy',
     subtitle: 'How Setu Guide and Sambandh use your information.',
-    icon: 'shield-checkmark-outline', tint: 'blue', updated: UPDATED,
+    icon: 'shield-checkmark-outline', tint: 'blue', updated: '2026-12-26',
     sections: [
-      { body: 'Setu Guide is an AI assistant. It helps with conversation ideas, understanding each stage of the journey and next steps. Its replies are suggestions, not facts or advice, and it never makes decisions or sends messages for you.' },
-      { heading: 'In short', bullets: ['Setu Guide can use your profile, preferences and journey only if you turn each one on. They are off until you do.', 'It uses your private Reflect answers only if you allow it, and never shows them to anyone else.', 'What you send to Setu Guide is processed by an AI service to write a reply. See How Your Data Is Used.', 'You can delete Setu Guide history at any time.', 'We don\'t show ads and we don\'t sell your data.'] },
+      { body: 'Setu Guide is an automated guide. It helps with conversation ideas, everyday relationship questions, understanding each stage of the journey and next steps. Its replies come from guidance prepared by the Sambandh team; they are suggestions, not facts or advice, and it never makes decisions or sends messages for you.' },
+      { heading: 'In short', bullets: ['Setu Guide can use your profile, preferences and journey only if you turn each one on. They are off until you do.', 'It uses your private Reflect answers only if you allow it, and never shows them to anyone else.', 'Replies are written by the guide built into Sambandh. What you type is not sent to an outside AI service. See How Your Data Is Used.', 'You can delete Setu Guide history at any time.', 'We don\'t show ads and we don\'t sell your data.'] },
     ],
     related: ['ai-how-used', 'ai-not-used', 'privacy-policy'],
   },
   'ai-how-used': {
     title: 'How Your Data Is Used',
     subtitle: 'What Setu Guide uses to give you helpful suggestions.',
-    icon: 'git-network-outline', tint: 'purple', updated: UPDATED,
+    icon: 'git-network-outline', tint: 'purple', updated: '2026-12-26',
     sections: [
       { heading: 'What you type', body: 'Your message to Setu Guide is used to answer you. It is checked first for signs that someone may be in danger or distress, so that helpline numbers can be shown.' },
-      { heading: 'Where replies come from', body: 'Your message, and only the information you allow below, is sent to the Setu Guide service. That service uses an AI model, which may be run by an outside provider, to write the reply. If the service is not available, a simpler responder built into Sambandh answers instead.' },
+      { heading: 'Where replies come from', body: 'Replies are written by the guide built into Sambandh, from guidance prepared by the Sambandh team, and are labelled "Automated suggestion". Your message, and only the information you allow below, is used by Sambandh to choose a reply; it is not sent to an outside AI service. If an outside AI service is ever connected, its replies are labelled "AI suggestion" instead.' },
       { heading: 'Your journey stage', body: 'When you ask about a connection, Setu Guide uses the current stage of that journey (for example "Understand") so suggestions fit where you are.' },
       { heading: 'Information you allow', bullets: ['Profile information: interests, values and languages, only if "Profile information" is on.', 'Partner preferences: only if "Partner preferences" is on.', 'About the other person: only their first name and the interests already shown on their profile.'] },
-      { heading: 'History', body: 'If "Save conversation history" is on, your conversations are kept so you can read them again. In Settings > AI & Privacy > History retention you choose whether they are kept until you delete them, or for 30 or 90 days, after which older messages are deleted automatically. You can delete one conversation or all of them at any time from Settings > Setu Guide > AI conversation history.' },
+      { heading: 'History', body: 'If "Save conversation history" is on, your conversations are kept so you can read them again. In Settings > AI & Privacy > History retention you choose whether they are kept until you delete them, or for 30 or 90 days, after which older messages are deleted automatically. You can delete one conversation or all of them at any time from Settings > Setu Guide > Setu Guide history.' },
     ],
     related: ['ai-not-used', 'ai-controls'],
   },
@@ -259,10 +259,10 @@ const ARTICLE_LIST = {
   about: {
     title: 'About Sambandh',
     subtitle: 'Find with purpose. Connect with trust.',
-    icon: 'information-circle-outline', tint: 'blue', updated: UPDATED,
+    icon: 'information-circle-outline', tint: 'blue', updated: '2026-12-26',
     sections: [
       { body: 'Sambandh is a relationship platform for adults (18 and over) who are looking for a serious, long-term relationship. It helps you think about what matters to you, find people who share your values, and get to know each other at a pace you both agree on.' },
-      { heading: 'How it works', bullets: ['Create a profile and choose what other members can see.', 'Discover people and send interest. You can chat only after you have both accepted the connection.', 'Move through an eight-stage journey together. A stage is complete only when you both complete it.', 'Reflect privately. Each answer stays private unless you choose to share it.', 'Involve family if you want to, by sharing selected information through Family Access.', 'Ask Setu Guide, an AI assistant, for conversation ideas. It suggests; you decide.'] },
+      { heading: 'How it works', bullets: ['Create a profile and choose what other members can see.', 'Discover people and send interest. You can chat only after you have both accepted the connection.', 'Move through an eight-stage journey together. A stage is complete only when you both complete it.', 'Reflect privately. Each answer stays private unless you choose to share it.', 'Involve family if you want to, by sharing selected information through Family Access.', 'Ask Setu Guide, an automated guide, for conversation ideas and everyday advice. It suggests; you decide.'] },
       { heading: 'What we don\'t do', bullets: ['We don\'t show ads or sell your data.', 'We don\'t give compatibility scores or predict whether a relationship will work.', 'We don\'t make decisions for you.'] },
     ],
     related: ['community-guidelines', 'safety', 'privacy-policy', 'terms'],

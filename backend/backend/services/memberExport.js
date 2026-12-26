@@ -132,7 +132,7 @@ const buildExport = async (userId) => {
         const messages = await all("SELECT role, text, created_at FROM guide_messages WHERE conversation_id = ? ORDER BY created_at, id", c.id);
         guideConversations.push({
             id: c.id, title: c.title, topic: c.topic, connectionId: c.connection_id, createdAt: c.created_at, updatedAt: c.updated_at,
-            messages: messages.map((m) => ({ from: m.role === "user" ? "you" : "Setu Guide (AI suggestions)", text: m.text, at: m.created_at }))
+            messages: messages.map((m) => ({ from: m.role === "user" ? "you" : "Setu Guide (automated suggestions)", text: m.text, at: m.created_at }))
         });
     }
 

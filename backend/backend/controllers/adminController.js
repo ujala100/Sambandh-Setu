@@ -480,6 +480,14 @@ const matchingOverview = async (req, res) => {
     });
 };
 
+/**
+ * Setu Guide (GET /admin/guide?days=30): how many replies of each kind, by engine and language, and
+ * how often the Guide said it did not understand. Counts only: no member and no message text.
+ */
+const guideOverview = async (req, res) => {
+    H.ok(res, await require("../services/guideMetrics").summary(req.query.days));
+};
+
 // ---------------- Audit ----------------
 
 const listAudit = async (req, res) => {
@@ -501,6 +509,6 @@ module.exports = {
     listTickets, closeTicket,
     listMembers, getMember, suspendMember, reactivateMember, confirmEmail, setRole,
     listRoles, createRole, updateRole, deleteRole,
-    listFeatures, updateFeature, getRecommender, updateRecommender, matchingOverview,
+    listFeatures, updateFeature, getRecommender, updateRecommender, matchingOverview, guideOverview,
     listAudit
 };

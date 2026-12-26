@@ -547,7 +547,7 @@ export default function RootNavigator() {
           <Stack.Screen name="WorkEmail" component={WorkEmailG} options={{ title: 'Work email' }} />
           <Stack.Screen name="GuideSettings" component={GuideSettings} options={{ title: 'Setu Guide Settings' }} />
           <Stack.Screen name="GuideAccess" component={GuideAccess} options={{ title: 'What Setu Guide can access' }} />
-          <Stack.Screen name="GuideHistory" component={GuideHistory} options={{ title: 'AI Conversation History' }} />
+          <Stack.Screen name="GuideHistory" component={GuideHistory} options={{ title: 'Setu Guide history' }} />
           <Stack.Screen name="GuideConversation" component={GuideConversation} options={{ title: 'Conversation' }} />
           <Stack.Screen name="SensitiveTopics" component={SensitiveTopics} options={{ title: 'Sensitive Topics' }} />
           <Stack.Screen name="AIPrivacy" component={AIPrivacy} options={{ title: 'AI & Privacy' }} />

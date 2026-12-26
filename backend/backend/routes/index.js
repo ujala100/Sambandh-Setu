@@ -144,6 +144,7 @@ router.patch("/admin/features/:key", P("features.manage"), a(admin.updateFeature
 router.get("/admin/recommendations", P("recommendations.manage", "analytics.view"), a(admin.getRecommender));
 router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.updateRecommender));
 router.get("/admin/matching", P("analytics.view", "recommendations.manage"), a(admin.matchingOverview));
+router.get("/admin/guide", P("analytics.view"), a(admin.guideOverview));
 router.get("/admin/audit", P("audit.view"), a(admin.listAudit));
 router.get("/admin/client-errors", P("audit.view", "analytics.view"), a(clientErrors.list));
 

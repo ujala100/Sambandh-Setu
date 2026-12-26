@@ -23,14 +23,14 @@ const FEATURES = [
   { icon: 'heart-outline', title: 'Self-Reflection First', text: 'Understand your readiness, values and preferences.' },
   { icon: 'chatbubble-ellipses-outline', title: 'Meaningful Conversations', text: 'Guided prompts for deeper, more authentic conversations.' },
   { icon: 'people-outline', title: 'Involve Family (Optional)', text: "Bring your family in when you're ready." },
-  { icon: 'flash-outline', title: 'AI Guidance', text: 'Get thoughtful suggestions throughout your journey.' },
+  { icon: 'flash-outline', title: 'Setu Guide', text: 'Suggestions for conversations and next steps, throughout your journey.' },
 ] as const;
 
 const PATH = [
   { icon: 'document-text-outline', title: 'Self-Reflection', text: 'Explore your values, lifestyle, and relationship expectations.' },
   { icon: 'person-add-outline', title: 'Discover', text: 'Find compatible profiles aligned with your preferences.' },
   { icon: 'chatbubbles-outline', title: 'Connect', text: 'Start guided conversations with thoughtful prompts.' },
-  { icon: 'heart-outline', title: 'Understand', text: 'Build mutual understanding over time with AI support.' },
+  { icon: 'heart-outline', title: 'Understand', text: 'Build mutual understanding over time, at a pace you both choose.' },
   { icon: 'people-outline', title: 'Next Steps', text: 'Involve family (optional) and take the relationship forward at your pace.' },
 ] as const;
 
@@ -226,7 +226,7 @@ function Welcome({ navigation }: any) {
                     <Text style={styles.journeyCardTitle}>04 | Reflect, with{'\n'}Setu Guide Ideas</Text>
                     <View style={styles.journeyIconMint}><Ionicons name="leaf-outline" size={25} color="#477D68" /></View>
                   </View>
-                  <Text style={styles.journeyCardText}>Reflect privately on your shared life vision. Setu Guide, an AI assistant, can suggest questions.</Text>
+                  <Text style={styles.journeyCardText}>Reflect privately on your shared life vision. Setu Guide, an automated guide, can suggest questions.</Text>
                   <Pressable
                     onPress={() => setShowPromptPreview((shown) => !shown)}
                     accessibilityRole="button"
@@ -687,7 +687,7 @@ function WebLanding({ navigation, request }: any) {
           </View>
         </View>
 
-        {/* AI support */}
+        {/* Setu Guide */}
         <View style={[styles.section, { backgroundColor: colors.bgTint }]} onLayout={mark('approach')}>
           <View style={[styles.wrap, { flexDirection: 'row', gap: 56, alignItems: 'center' }]}>
             <View style={[styles.mock, width < 1200 && { width: 440 }]} {...DECORATIVE}>
@@ -707,9 +707,9 @@ function WebLanding({ navigation, request }: any) {
               </View>
             </View>
             <View style={{ flex: 1 }}>
-              <View style={styles.badge}><Text style={styles.badgeText}>AI SUPPORT</Text></View>
+              <View style={styles.badge}><Text style={styles.badgeText}>SETU GUIDE</Text></View>
               <Text style={styles.h2} accessibilityRole="header" {...H2}>Guidance when you need it,{'\n'}choices always yours</Text>
-              <Text style={styles.body}>Setu Guide is an AI assistant. It helps you with conversation ideas, an understanding of each stage, and next-step guidance. Its suggestions can be wrong, and it never judges people or decides for you. You remain in control.</Text>
+              <Text style={styles.body}>Setu Guide is an automated guide. It helps you with conversation ideas, everyday questions, an understanding of each stage, and next-step guidance. Its suggestions can be wrong, and it never judges people or decides for you. You remain in control.</Text>
               {['Conversation prompts for meaningful discussions', 'Suggestions based on the interests and values you share', 'Ideas for the next step at each stage of your journey', 'Uses only the information you allow'].map((t) => (
                 <View key={t} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 14 }}><Ionicons name="checkmark" size={18} color={colors.primary} /><Text style={styles.check}>{t}</Text></View>
               ))}

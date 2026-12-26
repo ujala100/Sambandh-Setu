@@ -78,13 +78,13 @@ export const OPTION_SCREENS: Record<string, OptionDef> = {
     ],
   },
   aiRetention: {
-    title: 'AI history retention', subtitle: 'How long Setu Guide keeps your conversation history.', path: 'ai.retention', active: 'ai', result: 'settings',
+    title: 'History retention', subtitle: 'How long Setu Guide keeps your conversation history.', path: 'ai.retention', active: 'ai', result: 'settings',
     options: [
       { value: 'strict', label: 'Until I delete it', description: 'Keep your Setu Guide chats until you delete them.' },
       { value: '30d', label: '30 days', description: 'Messages older than 30 days are deleted automatically.' },
       { value: '90d', label: '90 days', description: 'Messages older than 90 days are deleted automatically.' },
     ],
-    note: 'A shorter period applies as soon as you save. You can also delete any conversation yourself in AI conversation history.',
+    note: 'A shorter period applies as soon as you save. You can also delete any conversation yourself in Setu Guide history.',
   },
 };
 

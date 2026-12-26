@@ -23,8 +23,8 @@ const GROUPS: { label: string; icon: IconName; items: Item[] }[] = [
     { key: 'verification', route: 'Verification', icon: 'checkmark-circle-outline', tint: 'green', title: 'Verification', subtitle: 'View your verification status', badge: ({ user }) => user?.verification.identity?.status === 'verified' ? <StatePill state="verified" label="Verified Profile" /> : null },
   ] },
   { label: 'Setu & AI', icon: 'bookmark-outline', items: [
-    { key: 'guide', route: 'GuideSettings', icon: 'sparkles-outline', tint: 'purple', title: 'Setu Guide', subtitle: 'Manage your AI companion settings' },
-    { key: 'ai', route: 'AIPrivacy', icon: 'hardware-chip-outline', tint: 'blue', title: 'AI & Privacy', subtitle: 'Control what AI can access' },
+    { key: 'guide', route: 'GuideSettings', icon: 'sparkles-outline', tint: 'purple', title: 'Setu Guide', subtitle: 'What it can use, and your history' },
+    { key: 'ai', route: 'AIPrivacy', icon: 'hardware-chip-outline', tint: 'blue', title: 'AI & Privacy', subtitle: 'Control what Setu Guide can use' },
   ] },
   { label: 'Preferences', icon: 'options-outline', items: [
     { key: 'matching', route: 'MatchingSettings', icon: 'options-outline', tint: 'green', title: 'Matching', subtitle: 'Looking for, Date and Friends', value: ({ user }) => modesLabel(user?.profile) },
@@ -94,7 +94,7 @@ export function Settings({ navigation }: any) {
   const { wide } = useLayout();
   const [q, setQ] = useState('');
   return (
-    <Screen title="Settings" subtitle="Manage your account, privacy, AI guide, and app preferences." back="Main" maxWidth={820} breadcrumb={wide ? ['Home', 'Settings'] : undefined}
+    <Screen title="Settings" subtitle="Manage your account, privacy, Setu Guide and app preferences." back="Main" maxWidth={820} breadcrumb={wide ? ['Home', 'Settings'] : undefined}
       headerRight={wide ? (
         <View style={styles.search}>
           <Ionicons name="search" size={16} color={colors.faint} />

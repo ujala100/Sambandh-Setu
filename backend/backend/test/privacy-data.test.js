@@ -3,7 +3,7 @@
  * about anyone else, deleting an account cleans every table, Guide history follows the retention
  * setting, verification photos are deleted after a decision or the retention period, family
  * access needs (and records) consent, private Reflect answers stay private, consents are recorded
- * at sign-up, and Setu Guide replies are labelled as AI suggestions.
+ * at sign-up, and Setu Guide replies are labelled as automated suggestions.
  */
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
@@ -92,7 +92,7 @@ test("data export: every section is present, readable, and holds only what the m
     assert.equal(data.reflections.length, 1, "only A's own Reflect answers");
     assert.deepEqual(data.reflections[0].answer, ["A own reflection text"]);
     assert.ok(data.guideConversations.length >= 1);
-    assert.ok(data.guideConversations[0].messages.some((m) => /AI/.test(m.from)), "Guide replies are labelled in the export");
+    assert.ok(data.guideConversations[0].messages.some((m) => /automated suggestions/.test(m.from)), "Guide replies are labelled in the export");
 
     const text = JSON.stringify(data);
     assert.ok(!text.includes("B private reflection text"), "another member's private reflection is never exported");
@@ -208,7 +208,7 @@ test("Guide history follows the retention setting, on read and in the sweep", as
     const m = await member(api.call);
     const chat = await api.call("POST", "/guide/chat", { token: m.token, body: { intent: "conversation_ideas" } });
     assert.equal(chat.status, 200);
-    assert.equal(chat.data.label, "AI suggestion", "replies are labelled as AI suggestions");
+    assert.equal(chat.data.label, "Automated suggestion", "replies are labelled as automated suggestions");
     assert.match(chat.data.notice, /not facts/);
 
     // An old conversation, 40 days back.
@@ -231,7 +231,7 @@ test("Guide history follows the retention setting, on read and in the sweep", as
     const mixed = await api.call("GET", `/guide/conversations/${mixedId}`, { token: m.token });
     assert.deepEqual(mixed.data.messages.map((x) => x.text), ["recent"], "only messages inside the period are kept");
     assert.notEqual(mixed.data.title, "Quoted first message", "a title quoting a deleted message is replaced");
-    assert.ok((await api.call("GET", `/guide/conversations/${chat.data.conversationId}`, { token: m.token })).data.messages.filter((x) => x.role === "guide").every((x) => x.label === "AI suggestion"));
+    assert.ok((await api.call("GET", `/guide/conversations/${chat.data.conversationId}`, { token: m.token })).data.messages.filter((x) => x.role === "guide").every((x) => x.label === "Automated suggestion"));
 
     // The periodic sweep applies the same rule without the member opening anything.
     const sweptId = newId();

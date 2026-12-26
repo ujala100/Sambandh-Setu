@@ -151,6 +151,8 @@ const sweep = () => {
         try { out.availability = await require("./matching").purgeExpiredAvailability(); } catch (error) { console.error("Retention sweep failed: part=availability code=%s", error.code || "none"); }
         out.push = 0;
         try { out.push = await require("./push").purgeStale(); } catch (error) { console.error("Retention sweep failed: part=push code=%s", error.code || "none"); }
+        out.guideMetrics = 0;
+        try { out.guideMetrics = await require("./guideMetrics").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=guide_metrics code=%s", error.code || "none"); }
         lastSweepAt = Date.now();
         return out;
     })().finally(() => { running = null; });

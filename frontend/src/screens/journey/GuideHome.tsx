@@ -44,8 +44,8 @@ export default function GuideHome({ navigation }: any) {
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="add" size={18} color={colors.navy} /><Text style={styles.h}>Setu Guide AI</Text></View>
-            <Text style={[styles.body, { marginVertical: 8 }]}>Chat with Setu Guide for personalised guidance, conversation ideas and insights.</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Ionicons name="add" size={18} color={colors.navy} /><Text style={styles.h}>Setu Guide</Text></View>
+            <Text style={[styles.body, { marginVertical: 8 }]}>Ask about conversations, someone going quiet, what a term means, or your journey stages.</Text>
             <Button title="Chat with Setu Guide" variant="outline" size="sm" arrow full={false} onPress={() => navigation.navigate('GuideChat', { connectionId: j?.connection.id })} />
           </View>
           <Image source={require('../../../assets/illustrations/guide-robot.png')} style={{ width: 90, height: 82 }} resizeMode="contain" />

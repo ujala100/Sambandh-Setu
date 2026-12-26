@@ -9,8 +9,18 @@
  * contact details, family details, religion, caste, health and income are never sent, and nothing
  * about anyone is inferred.
  *
- * Every reply is labelled as an AI suggestion (LABEL, NOTICE). The Guide never sends anything to
- * another member and never takes a decision: suggested questions are only shown to the member.
+ * Every reply is labelled (labelFor, NOTICE): "Automated suggestion" from the built-in responder,
+ * which answers from written guidance (services/guideEngine.js), and "AI suggestion" only when the
+ * AI service answered. The Guide never sends anything to another member and never takes a
+ * decision: suggested questions are only shown to the member.
+ *
+ * No AI service is connected in production (GUIDE_SERVICE_URL is not set), and the help pages
+ * ai-data-usage and ai-how-used say so: update them, and docs/LEGAL_REVIEW.md item 27, before setting it.
+ *
+ * The app sends the last few turns of the open chat (`history`) so "why?" or "tell me more" can be
+ * answered; they are read for this reply only and are not stored by this step. Each reply is also
+ * counted by day, engine, topic and language (services/guideMetrics.js), without the member or
+ * the text.
  *
  * History is saved only while "save history" is on, can be deleted per conversation or all at
  * once, and follows the member's history retention setting (services/retention.js), which is
@@ -23,14 +33,17 @@ const Engine = require("../services/guideEngine");
 const Retention = require("../services/retention");
 const { callService } = require("../services/guideService");
 const Matching = require("../services/matching");
+const Metrics = require("../services/guideMetrics");
 const { myConnection, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 
 const INTENTS = ["conversation_ideas", "help_me_understand", "next_steps", "privacy_safety"];
 
-const LABEL = "AI suggestion";
-const NOTICE = "Setu Guide is an automated (AI) assistant. Its replies are suggestions, not facts about you or anyone else, and every decision stays yours.";
+const LABELS = { builtin: "Automated suggestion", service: "AI suggestion" };
+const labelFor = (engine) => LABELS[engine] || LABELS.builtin;
+const NOTICE = "Setu Guide is automated. Its replies are suggestions, not facts about you or anyone else, and every decision stays yours.";
+const MAX_HISTORY = 12;
 
 /** The partner preferences summary sent when "Partner preferences" access is on (the AI service reads `partner_type`). */
 const preferenceSummary = (prefs) => {
@@ -49,6 +62,11 @@ const chat = async (req, res) => {
     const message = H.str(req.body?.message, "message", { max: 500, optional: true }) || "";
     const intent = H.oneOf(req.body?.intent, "intent", INTENTS, { optional: true });
     if (!message && !intent) throw ApiError.badRequest("Type a message or pick a topic");
+    const rawHistory = req.body?.history;
+    if (rawHistory !== undefined && (!Array.isArray(rawHistory) || rawHistory.length > MAX_HISTORY * 2)) {
+        throw ApiError.badRequest("history must be a short list of earlier turns", [{ field: "history" }]);
+    }
+    const history = Engine.cleanHistory(rawHistory);
 
     let stage = "understand";
     let partnerName = "";
@@ -95,7 +113,15 @@ const chat = async (req, res) => {
         });
         if (result && typeof result.reply !== "string") result = null;
     }
-    if (!result) result = Engine.respond({ message, intent, stage, partnerName });
+    let engine = "service";
+    if (result) {
+        result = { ...result, engine, topic: typeof result.topic === "string" ? result.topic : result.intent || "service", understood: result.understood !== false };
+    } else {
+        engine = "builtin";
+        const friendsOn = (await Matching.flagsFor(req.user)).friends;
+        result = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn });
+    }
+    await Metrics.record({ engine, topic: result.topic || result.intent, lang: result.lang || "en", understood: result.understood });
 
     let conversationId = null;
     if (settings.guide.saveHistory) {
@@ -115,10 +141,10 @@ const chat = async (req, res) => {
         await db.prepare("INSERT INTO guide_messages (id, conversation_id, role, text, payload, created_at) VALUES (?, ?, 'user', ?, '{}', ?)")
             .run(generateId(), conversationId, message || `[${intent}]`, now);
         await db.prepare("INSERT INTO guide_messages (id, conversation_id, role, text, payload, created_at) VALUES (?, ?, 'guide', ?, ?, ?)")
-            .run(generateId(), conversationId, result.reply, JSON.stringify({ title: result.title, questions: result.questions, intent: result.intent }), new Date(Date.now() + 1).toISOString());
+            .run(generateId(), conversationId, result.reply, JSON.stringify({ title: result.title, questions: result.questions, intent: result.intent, topic: result.topic, part: result.part, engine }), new Date(Date.now() + 1).toISOString());
         await db.prepare("UPDATE guide_conversations SET updated_at = ? WHERE id = ?").run(now, conversationId);
     }
-    H.ok(res, { ...result, conversationId, stage, label: LABEL, notice: NOTICE, historySaved: Boolean(conversationId) });
+    H.ok(res, { ...result, conversationId, stage, label: labelFor(engine), notice: NOTICE, historySaved: Boolean(conversationId) });
 };
 
 const listConversations = async (req, res) => {
@@ -136,10 +162,10 @@ const getConversation = async (req, res) => {
     const msgs = await getDb().prepare("SELECT * FROM guide_messages WHERE conversation_id = ? ORDER BY created_at").all(id);
     H.ok(res, {
         id: conv.id, title: conv.title, topic: conv.topic, connectionId: conv.connection_id, createdAt: conv.created_at, notice: NOTICE,
-        messages: msgs.map((m) => ({
-            id: m.id, role: m.role, text: m.text, ...H.parseJson(m.payload, {}), at: m.created_at,
-            ...(m.role === "guide" ? { label: LABEL } : {})
-        }))
+        messages: msgs.map((m) => {
+            const payload = H.parseJson(m.payload, {});
+            return { id: m.id, role: m.role, text: m.text, ...payload, at: m.created_at, ...(m.role === "guide" ? { label: labelFor(payload.engine) } : {}) };
+        })
     });
 };
 

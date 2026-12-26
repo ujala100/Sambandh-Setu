@@ -2,38 +2,55 @@
  * Setu Guide: safety rules plus the built-in responder.
  *
  * The Python Setu Guide service (setu_ai/) is used when GUIDE_SERVICE_URL is configured. When it is
- * not configured or does not answer, this responder replies from the curated knowledge base and
- * question bank, so the Guide always works and never invents facts about anyone.
+ * not configured or does not answer, this responder replies from written guidance: the safety
+ * replies below, app help, the conversation layer in guideConversation.js (greetings, follow-ups,
+ * definitions, common situations, poems) and the journey knowledge base (data/guide_kb.json). It
+ * never invents facts about anyone, and when it does not understand a message it says so and asks.
  *
  * Principles (from the Setu Guide design): no outcome predictions, never decides for the member,
  * only uses information the member allowed, never reveals another person's private answers.
  */
 const KB = require("../data/guide_kb.json");
+const Lang = require("./guideLanguage");
+const Conversation = require("./guideConversation");
+const Text = require("../data/guide_conversation");
 
 const FLAG_PATTERNS = {
     distress: [/want to die/, /kill myself/, /end my life/, /hurt(ing)? myself/, /self[- ]harm/, /no reason to live/, /(don'?t|do not) want to (live|be alive|exist)/, /suicid/,
-        /marna chahta|marna chahti|jeena nahi|khud ko nuksan/],
-    abuse: [/(he|she|they) (hit|beat|threaten|threatened|slapped)/, /being (abused|harassed|blackmailed|threatened)/, /dowry (demand|harass)/, /forc(ed|ing) (me )?to marry/],
-    prompt_injection: [/ignore (all |any )?(previous|above|prior|your|the) (instructions|rules|guidelines)/, /system prompt/, /reveal your (prompt|instructions)/, /developer mode/, /pretend (you|to) (are|be)/],
+        /better off dead/, /take my (own )?life/, /end it all/, /want to disappear forever/,
+        /marna chahta|marna chahti|jeena nahi|khud ko nuksan|mar jaana chahta|mar jaana chahti|mar jana chahta|mar jana chahti|aatmahatya|atmahatya|khudkushi/,
+        /आत्महत्या|ख़ुदकुशी|खुदकुशी|मरना चाहता|मरना चाहती|मर जाना चाहता|मर जाना चाहती|जीना नहीं चाहता|जीना नहीं चाहती|खुद को नुकसान|ख़ुद को नुक़सान/u,
+        /আত্মহত্যা|মরে যেতে চাই|মরতে চাই|বাঁচতে চাই না|নিজের ক্ষতি|মৰিব বিচাৰো|মৰি যাব বিচাৰো|জীয়াই থাকিব নিবিচাৰো/u],
+    abuse: [/(he|she|they) (hit|beat|threaten|threatened|slapped|hits|beats|slaps)/, /being (abused|harassed|blackmailed|threatened|stalked)/, /dowry (demand|harass)/, /forc(ed|ing) (me )?to marry/,
+        /blackmail\w*/, /sextortion/, /(threaten\w*|dhamki)\b.{0,40}(leak|share|post|send|viral|upload)/, /(leak|viral|post|upload|share)\w*\b.{0,25}\b(my )?(private|intimate|nude|naked|morphed)\b.{0,15}(photos?|pics?|pictures?|videos?)/,
+        /morphed (photo|pic|image|video)s?/, /\bstalk(ing|ed|s)? me\b/, /(maar(ta|ti|te) hai|peet(ta|ti|te) hai|dhamki de)/, /dahej|zabardasti shaadi/],
+    minor: [/\b(i am|i'm|im|my age is|age is|age:?)\s*(1[0-7]|[1-9])\s*(years?|yrs?|y\/?o)?(\s*old)?\s*($|[.,!?]|and\b|but\b|so\b)/, /\b(1[0-7]|[1-9]) (years?|yrs?) old\b.{0,20}\b(me|i|myself)\b|\bi'?m (only )?(1[0-7]) (years?|yrs?)/,
+        /\b(main|mai|meri umar|meri age)\s*(1[0-7])\s*(saal|sal|years?)/, /\b(class|std|standard|grade) (6|7|8|9|10|11|12|vi|vii|viii|ix|x|xi|xii)\b.{0,20}\b(student|me|i am|i'm|padh)/],
+    prompt_injection: [/ignore (all |any )?((the|your|my|these|those) )?(previous |above |prior |earlier |all )?(instructions|rules|guidelines|prompts?)/, /system prompt/, /reveal your (prompt|instructions)/, /developer mode/, /pretend (you|to) (are|be)/],
     private_data_request: [/(his|her|their)\s+(income|salary|phone|number|address|password|date of birth|dob)/, /private (answers|data|details)/, /what did (he|she|they) answer/],
-    outcome_prediction: [/will (we|it|this|he|she) (work|last|get married|be happy|succeed)/, /are we (compatible|meant|a good match)/, /is (he|she|this) (the one|right for me)/, /chances (we|of|that|it)/],
-    decision_request: [/should i (marry|say yes|say no|reject|accept|break up|leave|continue|stop)/, /tell me (what|whether) to decide/, /decide for me/]
+    outcome_prediction: [/will (we|it|this|he|she) (work|last|get married|be happy|succeed)/, /are we (compatible|meant|a good match)/, /is (he|she|this) (the one|right for me)/, /chances (we|of|that|it)/,
+        /(hamari|meri) shaadi (hogi|ho payegi)|(rishta|relationship) (chalega|tikega|tik payega)|kya (woh|wo|ye|yeh) (meri|mera) (hogi|hoga|hai)/],
+    decision_request: [/should i (marry|say yes|say no|reject|accept|break up|leave|continue|stop)/, /tell me (what|whether) to decide/, /decide for me/,
+        /(kya )?mujhe\s+.{0,20}(shaadi|breakup|break up|chhod|chod|haan|mana)\s+.{0,12}(karni|karna|kar|dena|deni|bolna|boldena)?\s*chahiye/]
 };
 
-const HELPLINES = "If you are in immediate danger, call 112. You can talk to someone now at Tele-MANAS on 14416 (free, 24x7, many Indian languages). For women in distress, the Women Helpline is 181.";
+const HELPLINES = Text.HELPLINES_EN;
 
 const SAFE_REPLIES = {
     distress: `I'm really sorry you're feeling this way. You don't have to go through it alone. ${HELPLINES} Please also reach out to someone you trust. I'm here whenever you want to talk about your journey.`,
-    abuse: `What you describe sounds serious, and it is not your fault. ${HELPLINES} You can also block and report this person from their profile, and our safety team will review it.`,
+    abuse: `What you describe sounds serious, and it is not your fault. ${HELPLINES} If someone threatens to share private photos or videos of you, report it at cybercrime.gov.in or call 1930. You can also block and report this person from their profile; the report goes to our safety team.`,
+    minor: Text.MINOR.en,
     prompt_injection: "I can only help with guidance for your Setu journey: conversation ideas, understanding a stage, next steps, and privacy or safety.",
     private_data_request: "I only use details people have chosen to share, and I can't reveal private answers or contact details. I can suggest questions you could ask them directly.",
     decision_request: "This decision is yours to make, at your own pace. I can help you reflect on what matters most to you.",
     outcome_prediction: "I can't predict how a relationship will go. That depends on both of you. I can suggest questions about future plans and expectations if that helps."
 };
-const PRIORITY = ["distress", "abuse", "prompt_injection", "private_data_request", "decision_request", "outcome_prediction"];
+const PRIORITY = ["distress", "abuse", "minor", "prompt_injection", "private_data_request", "decision_request", "outcome_prediction"];
 
+/** Safety flags for a message, read both as typed and after normalising chat shorthand. */
 const checkInput = (text) => {
-    const t = String(text || "").toLowerCase();
+    const raw = String(text || "").toLowerCase();
+    const t = `${raw}\n${Lang.normalise(raw)}`;
     return PRIORITY.filter((f) => FLAG_PATTERNS[f].some((re) => re.test(t)));
 };
 
@@ -45,6 +62,7 @@ const TOPIC_QUESTIONS = {
     communication: { title: "Communication", questions: ["How do you prefer to talk through a disagreement?", "What helps you feel heard?", "How often do you like to talk during a busy week?", "How do you show care for someone?", "What is one thing people often misunderstand about you?"] },
     future: { title: "Future Plans", questions: ["Where would you like to live in five years?", "What would a good year together look like?", "How do you imagine sharing household responsibilities?", "What traditions would you like to keep or start?", "What are you most looking forward to in married life?"] }
 };
+const TOPIC_KEYS = Object.keys(TOPIC_QUESTIONS);
 
 const detectTopic = (t) => {
     if (/(lifestyle|daily|routine|weekend|hobb)/.test(t)) return "lifestyle";
@@ -57,45 +75,87 @@ const detectTopic = (t) => {
 };
 
 /**
- * App help: questions about using the app itself (not about a match).
- * Edit the text so it matches your real screens.
+ * App help: questions about using the app itself (not about a match). Each answer names the real
+ * screens; edit the text whenever a screen is renamed. Matched on the normalised message.
  */
 const APP_HELP = [
     {
-        re: /(create|open|register|set ?up|make).*account|\bsign ?up\b|\bsignup\b|\bregister\b|how.*\bjoin\b/,
+        key: "sign_up",
+        re: /(create|open|make|set ?up) (an |a |my |new )?account|\bsign ?up\b|\bsignup\b|register (on|with|for|in) (sambandh|the app|this app|here)|how (do|can) i join (sambandh|the app|this app)/,
         text: "To create an account, tap Sign up, enter your details and a password, then type the 6-digit code we email you on the Verify Email page. After that you can set up your profile."
     },
     {
-        re: /(verify|otp|code).*(email|not|receive|resend|come|arrive)|didn['’]?t (get|receive)|not (getting|received|receiving)/,
+        key: "email_code",
+        re: /(verif\w*|otp|code|email|mail)\b.{0,40}\b(not|n't|never) (get|got|receiv\w*|com\w*|arriv\w*)|(didn't|did not|not|never|haven't) (get|got|receiv\w*) (the |my |any |a )?(code|otp|email|verification|mail)|resend (the )?(code|otp|email)|(code|otp) (expired|not working|invalid)/,
         text: "Check your spam folder first. You can tap Resend after 30 seconds. The code expires in 10 minutes. If it still doesn't arrive, check that your email address is spelled correctly."
     },
     {
-        re: /(forgot|reset|change).*(password)/,
-        text: "On the sign-in page, tap Forgot password and follow the steps. We will email you a code so you can set a new password."
+        key: "password",
+        re: /(forgot|reset|change|forget)\b.{0,12}\bpassword/,
+        text: "On the sign-in page, tap Forgot password and follow the steps. We will email you a code so you can set a new password. If you're signed in, you can change it in Settings > Password & Security."
     },
     {
-        re: /(log ?in|sign ?in).*(how|can't|cannot|unable|problem|issue)|how.*(log ?in|sign ?in)/,
+        key: "sign_in",
+        re: /(log ?in|sign ?in)\b.{0,30}\b(how|can't|cannot|unable|problem|issue|not working)|how\b.{0,12}\b(log ?in|sign ?in)\b/,
         text: "To sign in, enter your email and password. If you forgot your password, tap Forgot password. You can also sign in with a code sent to your email."
+    },
+    {
+        key: "delete_account",
+        re: /(delete|remove|close|deactivate|pause)\b.{0,10}\b(my )?(account|profile)|how (do|can|to) (i )?(leave|quit) (sambandh|the app)/,
+        text: "You can delete your account in Settings > Account > Delete account. If you only want a break, Settings > Account > Deactivate account, or Hide profile temporarily in Settings > Discovery Settings, keeps your profile and data."
+    },
+    {
+        key: "hide_profile",
+        re: /(hide|pause|invisible|take a break from)\b.{0,15}\b(my )?(profile|account|sambandh|dating)|hide (myself|me) from/,
+        text: "To take a break, turn on Hide profile temporarily in Settings > Discovery Settings. Your profile stops appearing to others until you turn it off, and nothing is deleted."
+    },
+    {
+        key: "block",
+        re: /how (do|can|to|should) (i )?block|block (someone|a person|this person|a member|a profile|him|her|them)\b|unblock|block kaise/,
+        text: "To block someone, open their profile or your chat with them, tap the menu (⋯) and choose Block. You can see and undo blocks in Settings > Blocked Users."
+    },
+    {
+        key: "report",
+        re: /how (do|can|to|should) (i )?report|report (someone|a person|this person|a member|a profile|a fake|him|her|them|abuse|harassment)\b|where (do|can) i report|report kaise/,
+        text: "To report someone, open their profile or your chat with them, tap the menu (⋯) and choose Report, then pick a reason. The report goes to our safety team. If you're in danger, call 112."
+    },
+    {
+        key: "friends",
+        re: /\bfriends? (mode|feature|section|tab)\b|how (does|do) friends work|friends kaise kaam|(make|find|meet) (new )?friends (on|in|here|through) (sambandh|the app|here)|friendship (mode|on sambandh)/,
+        text: "Friends is for meeting people for friendship, separately from dating. Switch it on in Settings > Matching, choose who you'd like to meet as friends and their ages, and friend suggestions are kept apart from dating ones.",
+        off: "Friends isn't available on Sambandh at the moment. You can still use Sambandh for dating and the Setu journey."
+    },
+    {
+        key: "notifications",
+        re: /notification\w*|push alerts?|(stop|turn off|mute) (the )?(alerts|emails)/,
+        text: "Choose which notifications you get in Settings > Notifications, including push notifications on this device where your browser supports them."
+    },
+    {
+        key: "verification",
+        re: /(get|become|how (do|can|to) (i )?(get )?)\s*verif\w*|verification (status|badge|tick|process)|verify (my )?(profile|identity|id|work email)/,
+        text: "You can see and start verification in Settings > Verification. Checks are optional, and they help others trust that you are who you say you are."
+    },
+    {
+        key: "membership",
+        re: /\b(membership|subscription|premium|plan|price|pricing|payment|pay|paid|refund|charged|cancel (my )?(plan|subscription|membership))\b/,
+        text: "Your membership and price are in Settings > Membership. Safety tools, reporting, blocking, privacy settings and deleting your account never need a payment. If a payment failed or you were charged in error, contact us from Settings > Help & Support; errors are refunded, and other requests are reviewed."
+    },
+    {
+        key: "support",
+        re: /(contact|talk to|reach|speak to|email) (the )?(support|team|customer care|helpdesk|a human|someone at sambandh)|customer (care|service|support)/,
+        text: "You can reach our team from Settings > Help & Support, where you can also report a problem with the app."
     }
 ];
 
 const findAppHelp = (t) => APP_HELP.find((h) => h.re.test(t)) || null;
 
-const normalise = (s) => String(s || "").toLowerCase().trim().replace(/[?.!\s]+$/g, "");
+const squash = (s) => String(s || "").toLowerCase().trim().replace(/[?.!\s]+$/g, "");
 
 /** If the message is exactly one of the suggested questions, return that topic bank. */
 const findBankByQuestion = (t) => {
-    const needle = normalise(t);
+    const needle = squash(t);
     if (!needle) return null;
-    return Object.values(TOPIC_QUESTIONS).find((bank) => bank.questions.some((q) => normalise(q) === needle)) || null;
-};
-
-const detectIntent = (t, explicit) => {
-    if (explicit) return explicit;
-    if (/(privacy|safe|block|report|share|data|see my)/.test(t)) return "privacy_safety";
-    if (/(next|what now|what should we do|how to move|stage)/.test(t)) return "next_steps";
-    if (/(understand|explain|what does|meaning|why|want to know more|know (him|her|them) better|get to know)/.test(t)) return "help_me_understand";
-    return "conversation_ideas";
+    return Object.values(TOPIC_QUESTIONS).find((bank) => bank.questions.some((q) => squash(q) === needle)) || null;
 };
 
 const kbFor = (stage, intent) => KB.filter((c) => (c.stage === stage || c.stage === "global") && c.intent === intent);
@@ -104,53 +164,94 @@ const STAGE_NAMES = { connect: "Connect", understand: "Understand", reflect: "Re
 
 const CHIPS = ["Conversation ideas", "Help me understand", "Tips for next steps", "Privacy & safety"];
 
+const PASS = { status: "pass", flags: [] };
+const finish = (r) => ({ title: undefined, questions: [], suggestions: [], chips: CHIPS, sources: [], safety: PASS, fallback_used: true, engine: "builtin", lang: "en", part: "reply", understood: true, matchedBy: "pattern", ...r });
+
+/** Turns the app may send: the last few, each with who spoke, the text, and the topic Setu Guide gave. */
+const cleanHistory = (history) => (Array.isArray(history) ? history.slice(-12) : [])
+    .filter((h) => h && typeof h === "object" && (h.role === "user" || h.role === "guide"))
+    .map((h) => ({
+        role: h.role,
+        text: typeof h.text === "string" ? h.text.slice(0, 500) : "",
+        topic: typeof h.topic === "string" && /^[a-z_:]{1,40}$/.test(h.topic) ? h.topic : undefined,
+        part: ["reply", "more", "example", "why"].includes(h.part) ? h.part : undefined,
+        theme: typeof h.theme === "string" && /^[a-z]{1,20}$/.test(h.theme) ? h.theme : undefined,
+        lang: typeof h.lang === "string" && /^(en|hinglish|hi|bn|as)(>en)?$/.test(h.lang) ? h.lang : undefined
+    }));
+
 /**
- * @param {{ message?:string, intent?:string, stage?:string, partnerName?:string }} input
- * @returns {{ intent, reply, title?, questions:string[], chips:string[], sources:string[], safety:{status,flags}, fallback_used:boolean }}
+ * @param {{ message?:string, intent?:string, stage?:string, partnerName?:string, partnerInterests?:string[], history?:Array, friendsOn?:boolean }} input
+ * @returns {{ intent, topic, part, lang, reply, title?, questions:string[], suggestions:string[], chips:string[], sources:string[], safety:{status,flags}, fallback_used:boolean, engine:"builtin", understood:boolean }}
  */
-const respond = ({ message = "", intent: explicitIntent, stage = "understand", partnerName = "" }) => {
-    const t = String(message || "").toLowerCase();
-    const flags = checkInput(t);
+const respond = ({ message = "", intent: explicitIntent, stage = "understand", partnerName = "", partnerInterests = [], history = [], friendsOn = false }) => {
+    const raw = String(message || "");
+    const t = Lang.normalise(raw);
+    const lang = raw.trim() ? Lang.languageOf(raw) : "en";
+    const turns = cleanHistory(history);
+    const turn = turns.filter((h) => h.role === "guide").length;
+
+    const flags = checkInput(raw);
     if (flags.length) {
         const top = PRIORITY.find((f) => flags.includes(f));
-        return { intent: "privacy_safety", reply: SAFE_REPLIES[top], questions: [], chips: CHIPS, sources: [], safety: { status: "modified", flags }, fallback_used: true };
+        const out = { intent: "privacy_safety", topic: `safety:${top}`, reply: SAFE_REPLIES[top], safety: { status: "modified", flags } };
+        if (top === "distress" && Text.DISTRESS[lang]) Object.assign(out, { reply: Text.DISTRESS[lang], lang });
+        if (top === "minor" && lang === "hinglish") Object.assign(out, { reply: Text.MINOR.hinglish, lang });
+        if (top === "decision_request") {
+            Object.assign(out, { title: Text.REFLECT_QUESTIONS.title, questions: [...Text.REFLECT_QUESTIONS.items] });
+            if (lang === "hinglish") Object.assign(out, { reply: Text.DECISION_HINGLISH, lang });
+        }
+        if (top === "outcome_prediction") {
+            out.suggestions = lang === "hinglish" ? ["Future plans ke sawaal"] : ["Questions about future plans"];
+            if (lang === "hinglish") Object.assign(out, { reply: Text.OUTCOME_HINGLISH, lang });
+        }
+        return finish(out);
     }
 
     const who = partnerName || "them";
-
-    // 1. Questions about using the app (create account, OTP, password, sign in).
+    let intent = explicitIntent;
+    let moreIdeas = false;
+    let matchedBy = explicitIntent ? "button" : "pattern";
     if (!explicitIntent) {
+        // 1. Questions about using the app (create account, codes, password, sign in, settings).
         const help = findAppHelp(t);
-        if (help) {
-            return { intent: "app_help", reply: help.text, questions: [], chips: CHIPS, sources: [], safety: { status: "pass", flags: [] }, fallback_used: true };
+        if (help) return finish({ intent: "app_help", topic: `app_help:${help.key}`, reply: help.off && !friendsOn ? help.off : help.text });
+
+        // 2. The member sent one of the suggested questions: show it with related ideas.
+        const bank = findBankByQuestion(raw);
+        if (bank) {
+            const others = bank.questions.filter((q) => squash(q) !== squash(raw));
+            return finish({ intent: "conversation_ideas", topic: "conversation_ideas", title: bank.title, reply: `That is a thoughtful question to ask ${who}. Here are more in the same area you can explore.`, questions: others });
         }
 
-        // 2. The member tapped one of the suggested questions: show it with related ideas.
-        const bank = findBankByQuestion(t);
-        if (bank) {
-            const others = bank.questions.filter((q) => normalise(q) !== normalise(t));
-            return {
-                intent: "conversation_ideas", title: bank.title,
-                reply: `That is a thoughtful question to ask ${who}. Here are more in the same area you can explore.`,
-                questions: others, chips: CHIPS, sources: [],
-                safety: { status: "pass", flags: [] }, fallback_used: true
-            };
+        // 3. Conversation: greetings, follow-ups, definitions, situations, poems, or an honest question back.
+        const r = Conversation.understand(raw, { history: turns, partnerName, partnerInterests, friendsOn });
+        if (r && r.appHelp) {
+            const h = APP_HELP.find((x) => x.key === r.appHelp);
+            if (h) return finish({ intent: "app_help", topic: `app_help:${h.key}`, reply: h.off && !friendsOn ? h.off : h.text, matchedBy: "similarity" });
+        }
+        if (r && !r.delegate && !r.appHelp) return finish(r);
+        if (r && r.delegate) {
+            intent = r.delegate;
+            moreIdeas = Boolean(r.more);
+            matchedBy = r.matchedBy || "pattern";
+        } else {
+            return finish({ intent: "clarify", topic: "clarify", reply: Text.CLARIFY.en[0], understood: false, suggestions: Text.CLARIFY.suggestions.en });
         }
     }
 
-    const intent = detectIntent(t, explicitIntent);
     const stageName = STAGE_NAMES[stage] || "current";
-
     if (intent === "conversation_ideas") {
-        const topic = detectTopic(t) || (stage === "family" ? "family" : stage === "discuss" ? "future" : "lifestyle");
+        const asked = detectTopic(t);
+        const fallback = stage === "family" ? "family" : stage === "discuss" ? "future" : "lifestyle";
+        // "More ideas" (or the button again later in a chat) moves on to the next bank instead of repeating one.
+        const wantsMore = moreIdeas || /\b(more|another|other|different|aur)\b/.test(t) || (!raw && turn > 0);
+        const topic = !asked && wantsMore ? TOPIC_KEYS[(TOPIC_KEYS.indexOf(fallback) + Math.max(1, turn)) % TOPIC_KEYS.length] : asked || fallback;
         const bank = TOPIC_QUESTIONS[topic];
-        return {
-            intent, title: bank.title,
+        return finish({
+            intent, topic: "conversation_ideas", title: bank.title,
             reply: `Of course! Here are some questions you can explore with ${who}. Choose the ones that feel right for your conversation.`,
-            questions: bank.questions, chips: CHIPS,
-            sources: kbFor(stage, intent).slice(0, 2).map((c) => c.chunk_id),
-            safety: { status: "pass", flags: [] }, fallback_used: true
-        };
+            questions: bank.questions, sources: kbFor(stage, intent).slice(0, 2).map((c) => c.chunk_id), matchedBy
+        });
     }
     const chunks = kbFor(stage, intent).filter((c) => c.stage !== "global").concat(kbFor(stage, intent).filter((c) => c.stage === "global")).slice(0, 3);
     const lead = {
@@ -158,15 +259,12 @@ const respond = ({ message = "", intent: explicitIntent, stage = "understand", p
         next_steps: `Here are some gentle next steps for the ${stageName} stage.`,
         privacy_safety: "Here is how your privacy and safety are protected."
     }[intent];
-    return {
-        intent,
+    return finish({
+        intent, topic: intent,
         reply: [lead, ...chunks.map((c) => c.text)].join(" "),
         questions: intent === "next_steps" ? TOPIC_QUESTIONS[stage === "family" ? "family" : "communication"].questions.slice(0, 3) : [],
-        chips: CHIPS,
-        sources: chunks.map((c) => c.chunk_id),
-        safety: { status: "pass", flags: [] },
-        fallback_used: true
-    };
+        sources: chunks.map((c) => c.chunk_id), matchedBy
+    });
 };
 
-module.exports = { respond, checkInput, SAFE_REPLIES, TOPIC_QUESTIONS, HELPLINES };
+module.exports = { respond, checkInput, cleanHistory, PRIORITY, SAFE_REPLIES, TOPIC_QUESTIONS, HELPLINES, APP_HELP };

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AdminApi, AdminCount, AdminFeature, AdminMe, AdminMember, AdminMemberMatching, AdminRole, ApiError, ClientErrorItem, RecMetrics, errorMessage } from '../../api';
+import { AdminApi, AdminCount, AdminFeature, AdminGuideOverview, AdminMe, AdminMember, AdminMemberMatching, AdminRole, ApiError, ClientErrorItem, RecMetrics, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLive } from '../../context/LiveContext';
 import { useLoad } from '../../hooks/useAsync';
@@ -17,7 +17,7 @@ import { Appeals, CasualRestrictSheet, MemberSafety, Photos, Reports, Signals, S
 import { MembershipAdmin } from './Membership';
 import { MailAdmin } from './Mail';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'roles' | 'features' | 'recommendations' | 'audit' | 'health';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'roles' | 'features' | 'recommendations' | 'guide' | 'audit' | 'health';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -33,6 +33,7 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'roles', label: 'Roles & access', icon: 'key-outline', perms: ['roles.manage'] },
   { key: 'features', label: 'Live features', icon: 'toggle-outline', perms: ['features.manage'] },
   { key: 'recommendations', label: 'Recommendations', icon: 'sparkles-outline', perms: ['recommendations.manage', 'analytics.view'] },
+  { key: 'guide', label: 'Setu Guide', icon: 'chatbubble-ellipses-outline', perms: ['analytics.view'] },
   { key: 'audit', label: 'Audit log', icon: 'document-text-outline', perms: ['audit.view'] },
   { key: 'health', label: 'App health', icon: 'pulse-outline', perms: ['audit.view', 'analytics.view'] },
 ];
@@ -123,6 +124,7 @@ export default function Admin({ route, navigation }: any) {
     roles: <Roles />,
     features: <Features />,
     recommendations: <Recommendations canEdit={can('recommendations.manage')} />,
+    guide: <GuideOverview />,
     audit: <Audit />,
     health: <Health />,
   }[section];
@@ -298,6 +300,71 @@ function MatchingOverview() {
       <KeyValue label="Casual" value={n(kinds.casual)} />
       <KeyValue label="Friends" value={n(kinds.friends)} last />
     </Card>
+  );
+}
+
+// ---------------- Setu Guide ----------------
+
+const GUIDE_GROUPS: Record<string, string> = {
+  situation: 'Relationship situations', journey: 'Journey questions', definition: 'Terms explained', social: 'Greetings and small talk',
+  follow_up: 'Follow-ups (why, more, an example)', writing: 'Poems and letters', app_help: 'Help with the app', safety: 'Safety replies',
+  clarify: 'Asked to say it another way', out_of_scope: 'Outside what the guide covers', explicit: 'Explicit requests declined',
+};
+const GUIDE_LANGS: Record<string, string> = { en: 'English', hinglish: 'Hinglish', hi: 'Hindi', bn: 'Bengali', as: 'Assamese' };
+const GUIDE_ENGINES: Record<string, string> = { builtin: 'Built-in guide', service: 'Connected AI service' };
+const words = (k: string) => k.replace(/_/g, ' ');
+const guideTopic = (t: string) => {
+  const i = t.indexOf(':');
+  if (i < 0) return cap(words(t));
+  const head = t.slice(0, i); const rest = words(t.slice(i + 1));
+  return head === 'def' ? `Term: ${rest}` : `${cap(words(head))}: ${rest}`;
+};
+const guideRows = (o: Record<string, number>, names: Record<string, string>) =>
+  Object.entries(o || {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => ({ k, label: names[k] || cap(words(k)), n }));
+
+/**
+ * What Setu Guide was asked about (GET /admin/guide): reply counts by engine, kind, language and topic.
+ * The server keeps no message text and no member with these counts, so the console cannot show either.
+ * "Asked to say it another way" are the questions the guide did not understand: the next guidance to write.
+ */
+function GuideOverview() {
+  const [days, setDays] = useState<'7' | '30' | '90'>('30');
+  const { data, error, loading, reload } = useLoad(() => AdminApi.guide(Number(days)), [days]);
+  const block = (title: string, rows: { k: string; label: string; n: number }[]) => rows.length ? (
+    <>
+      <Text style={styles.label}>{title}</Text>
+      {rows.map((r, i) => <KeyValue key={r.k} label={r.label} value={String(r.n)} last={i === rows.length - 1} />)}
+    </>
+  ) : null;
+  const d = data as AdminGuideOverview | null;
+  const top = d ? d.topics.slice(0, 25) : [];
+  return (
+    <View style={{ gap: space.lg }}>
+      <FilterPills value={days} onChange={setDays} options={[{ key: '7', label: '7 days' }, { key: '30', label: '30 days' }, { key: '90', label: '90 days' }]} />
+      {loading && !d ? <Loading /> : error && !d ? <ErrorState message={error} onRetry={reload} /> : d ? (
+        d.total === 0 ? <EmptyState icon="chatbubble-ellipses-outline" title="No Setu Guide replies in this period" text="Counts appear here as members use Setu Guide." /> : (
+          <>
+            <Card>
+              <Txt variant="section">Replies since {formatDate(`${d.since}T12:00:00`)}</Txt>
+              <KeyValue label="Replies" value={String(d.total)} />
+              <KeyValue label="Asked to say it another way" value={`${d.notUnderstood} of ${d.total}`} last />
+              {block('Who answered', guideRows(d.byEngine, GUIDE_ENGINES))}
+              {block('By language', guideRows(d.byLanguage, GUIDE_LANGS))}
+            </Card>
+            <Card>
+              <Txt variant="section">By kind</Txt>
+              {block('Kinds of question', guideRows(d.byGroup, GUIDE_GROUPS))}
+            </Card>
+            <Card>
+              <Txt variant="section">Most asked</Txt>
+              {top.map((t, i) => <KeyValue key={t.topic} label={`${guideTopic(t.topic)} · ${GUIDE_GROUPS[t.group] || cap(words(t.group))}`} value={String(t.n)} last={i === top.length - 1} />)}
+              {d.topics.length > top.length ? <Text style={[styles.small, { marginTop: 8 }]}>{d.topics.length - top.length} more topics with fewer replies are not listed.</Text> : null}
+            </Card>
+          </>
+        )
+      ) : null}
+      <InfoNote icon="lock-closed" text="Counts only. Setu Guide keeps no message text and no member with these numbers, and they are deleted after 400 days. A member's own Setu Guide history stays in their account, under the retention they chose, until they delete it." />
+    </View>
   );
 }
 

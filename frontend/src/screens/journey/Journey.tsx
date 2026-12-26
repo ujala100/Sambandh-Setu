@@ -144,7 +144,7 @@ export function Journey({ route, navigation }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Ionicons name="star" size={15} color={colors.primary} /><Text style={styles.h}>Need guidance?</Text></View>
-            <Text style={[styles.body, { marginVertical: 8 }]}>Chat with Setu Guide AI for personalised guidance, conversation ideas and insights.</Text>
+            <Text style={[styles.body, { marginVertical: 8 }]}>Ask Setu Guide for conversation ideas, everyday questions and next steps.</Text>
             <Button title="Chat with Setu Guide" variant="outline" size="sm" arrow full={false} onPress={() => navigation.navigate('GuideChat', { connectionId: id })} />
           </View>
           <Image source={require('../../../assets/illustrations/guide-robot.png')} style={{ width: 80, height: 74 }} resizeMode="contain" />

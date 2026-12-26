@@ -15,7 +15,7 @@ function useSetting() {
 }
 
 /** Shown wherever Setu Guide's replies appear: what kind of answers they are. */
-export const GUIDE_AI_NOTE = 'Setu Guide is an automated (AI) assistant. Its replies are suggestions, not facts about you or anyone else. It never decides for you and never sends anything to anyone for you.';
+export const GUIDE_AI_NOTE = 'Setu Guide is an automated guide. Its replies are suggestions, not facts about you or anyone else. It never decides for you and never sends anything to anyone for you.';
 
 const RETENTION_LABEL: Record<string, string> = { strict: 'Until deleted', '30d': '30 days', '90d': '90 days' };
 
@@ -46,10 +46,10 @@ export function GuideSettings({ navigation }: any) {
   const g = settings.guide;
   const allowed = ACCESS.filter(([k]) => (g as any)[k]).map(([, t]) => t);
   return (
-    <SettingsPage active="guide" title="Setu Guide" subtitle="Manage your AI guide and what it may use.">
+    <SettingsPage active="guide" title="Setu Guide" subtitle="Manage Setu Guide and what it may use.">
       <Image source={require('../../../assets/illustrations/guide-robot.png')} style={{ width: 110, height: 100, alignSelf: 'flex-end', marginTop: -70, marginBottom: 8 }} resizeMode="contain" accessibilityIgnoresInvertColors />
       <Card padded={false} style={{ paddingHorizontal: 16 }}>
-        <ToggleRow icon="sparkles-outline" tint="purple" title="Setu Guide" description="An AI assistant that suggests questions and next steps for your journey." value={g.enabled} onChange={(v) => set({ guide: { enabled: v } })} last />
+        <ToggleRow icon="sparkles-outline" tint="purple" title="Setu Guide" description="An automated guide for conversation ideas, everyday questions and next steps." value={g.enabled} onChange={(v) => set({ guide: { enabled: v } })} last />
       </Card>
       <Group style={{ marginTop: space.lg }}>
         <ListRow icon="lock-open-outline" tint="blue" title="What Setu Guide can access" subtitle={allowed.length ? `Allowed: ${allowed.join(', ')}` : 'Only what you type. Nothing from your profile.'} onPress={() => navigation.navigate('GuideAccess')} />
@@ -57,10 +57,10 @@ export function GuideSettings({ navigation }: any) {
           <ToggleRow icon="save-outline" tint="teal" title="Save conversation history" description="Keep your Setu Guide chats so you can read them again. When off, nothing you ask is stored." value={g.saveHistory} onChange={(v) => set({ guide: { saveHistory: v } })} last />
         </View>
         <ListRow icon="time-outline" tint="slate" title="History retention" value={RETENTION_LABEL[settings.ai.retention] || 'Until deleted'} onPress={() => navigation.navigate('SettingOption', { key: 'aiRetention' })} />
-        <ListRow icon="list-outline" tint="blue" title="AI conversation history" subtitle="View or delete your Setu Guide chats" onPress={() => navigation.navigate('GuideHistory')} />
+        <ListRow icon="list-outline" tint="blue" title="Setu Guide history" subtitle="View or delete your Setu Guide chats" onPress={() => navigation.navigate('GuideHistory')} />
         <ListRow icon="warning-outline" tint="purple" title="Sensitive topics" subtitle="How Setu Guide handles religion, health, money and similar topics" onPress={() => navigation.navigate('SensitiveTopics')} last />
       </Group>
-      <InfoNote icon="sparkles" title="AI suggestions, not facts" text={GUIDE_AI_NOTE} />
+      <InfoNote icon="sparkles" title="Suggestions, not facts" text={GUIDE_AI_NOTE} />
     </SettingsPage>
   );
 }
@@ -92,7 +92,7 @@ export function GuideHistory({ navigation }: any) {
   const remove = async () => { if (!del) return; await Guide.deleteConversation(del); setData((d) => d && { items: d.items.filter((x) => x.id !== del) }); setDel(null); toast.show('Conversation deleted', 'info'); };
   const clearAll = async () => { await Guide.clearAll(); setData({ items: [] }); setClear(false); toast.show('History cleared', 'info'); };
   return (
-    <SettingsPage active="guide" title="AI Conversation History" subtitle="View or delete your Setu Guide chats." headerRight={data?.items.length ? <Button title="Clear all" variant="dangerOutline" size="sm" full={false} onPress={() => setClear(true)} /> : undefined}>
+    <SettingsPage active="guide" title="Setu Guide history" subtitle="View or delete your Setu Guide chats." headerRight={data?.items.length ? <Button title="Clear all" variant="dangerOutline" size="sm" full={false} onPress={() => setClear(true)} /> : undefined}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? (
         <Card><EmptyState icon="chatbubbles-outline" tint="purple" title="No conversations yet" text="Your Setu Guide chats will appear here while 'Save conversation history' is on." action="Chat with Setu Guide" onAction={() => navigation.navigate('GuideChat')} /></Card>
       ) : (
@@ -121,7 +121,7 @@ export function GuideConversation({ route, navigation }: any) {
         <View style={{ gap: 12 }}>
           {data.messages.map((m) => (
             <View key={m.id} style={[styles.bubble, m.role === 'user' ? styles.user : styles.guide]}>
-              {m.role === 'guide' ? <Text style={styles.label}>{m.label || 'AI suggestion'}</Text> : null}
+              {m.role === 'guide' ? <Text style={styles.label}>{m.label || 'Automated suggestion'}</Text> : null}
               <Text style={[styles.text, m.role === 'user' && { color: '#fff' }]}>{m.text}</Text>
               {m.questions?.length ? <View style={{ marginTop: 8, gap: 4 }}>{m.questions.map((q) => <Text key={q} style={styles.text}>• {q}</Text>)}</View> : null}
               <Text style={[styles.time, m.role === 'user' && { color: '#DCE7FB' }]}>{formatTime(m.at)}</Text>
@@ -165,9 +165,9 @@ export function AIPrivacy({ navigation }: any) {
       <Card padded={false}>
         <ListRow icon="lock-open-outline" tint="blue" title="What Setu Guide can access" subtitle="Choose which profile details it may use" onPress={() => navigation.navigate('GuideAccess')} last />
       </Card>
-      <InfoNote icon="sparkles" title="AI suggestions, not facts" text={GUIDE_AI_NOTE} style={{ marginTop: space.lg }} />
+      <InfoNote icon="sparkles" title="Suggestions, not facts" text={GUIDE_AI_NOTE} style={{ marginTop: space.lg }} />
       <Group label="Learn more" style={{ marginTop: space.lg }}>
-        <ListRow icon="shield-checkmark-outline" tint="blue" title="Data Usage & Privacy" subtitle="Overview of how AI uses information" onPress={() => navigation.navigate('Info', { slug: 'ai-data-usage' })} />
+        <ListRow icon="shield-checkmark-outline" tint="blue" title="Data Usage & Privacy" subtitle="How Setu Guide uses information" onPress={() => navigation.navigate('Info', { slug: 'ai-data-usage' })} />
         <ListRow icon="git-network-outline" tint="purple" title="How Your Data Is Used" onPress={() => navigation.navigate('Info', { slug: 'ai-how-used' })} />
         <ListRow icon="eye-off-outline" tint="red" title="What Data Is Not Used" onPress={() => navigation.navigate('Info', { slug: 'ai-not-used' })} />
         <ListRow icon="lock-closed-outline" tint="green" title="Data Storage & Security" onPress={() => navigation.navigate('Info', { slug: 'ai-storage' })} />

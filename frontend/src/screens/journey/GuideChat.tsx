@@ -2,13 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { Connections, Guide, GuideReply, errorMessage } from '../../api';
+import { Connections, Guide, GuideReply, GuideTurn, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, radius, shadow, space } from '../../theme';
 import { Card, InfoNote, ListRow, Screen, useToast } from '../../ui';
 import { formatTime } from '../../utils/format';
 import { GUIDE_AI_NOTE } from '../settings/GuideSettings';
+
+/** How many earlier turns go with each message, so follow-ups such as "why?" can be answered. */
+const HISTORY_TURNS = 12;
 
 type Msg = { id: string; role: 'user' | 'guide'; text: string; at: string; reply?: GuideReply; welcome?: boolean };
 const CHIPS = [
@@ -45,22 +48,27 @@ export default function GuideChat({ route, navigation }: any) {
         }
       } catch { /* general guidance */ }
       setPartner(name);
-      setMessages([{ id: 'welcome', role: 'guide', welcome: true, at: new Date().toISOString(), text: `Hi! I'm Setu Guide, an AI assistant. I can suggest conversation ideas, explain your journey stages and offer next steps${name ? ` as you get to know ${name} better` : ''}. My replies are suggestions, not facts, and every decision is yours.` }]);
+      setMessages([{ id: 'welcome', role: 'guide', welcome: true, at: new Date().toISOString(), text: `Hi! I'm Setu Guide, the guide built into Sambandh. Ask me how to start a conversation, what to do when someone goes quiet, what a term means, or about your journey stages${name ? ` with ${name}` : ''}. My replies are suggestions, not facts, and every decision is yours.` }]);
       if (route.params?.intent && !started.current) { started.current = true; send(undefined, route.params.intent); }
     })();
   }, []);
 
   useEffect(() => { setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 50); }, [messages.length]);
 
+  /** The turns before this one, as the server reads them: text, and the topic of each Guide reply. */
+  const historyOf = (list: Msg[]): GuideTurn[] => list.filter((m) => !m.welcome && !m.id.startsWith('e')).slice(-HISTORY_TURNS)
+    .map((m): GuideTurn => (m.role === 'user' ? { role: 'user', text: m.text.slice(0, 500) } : { role: 'guide', text: m.text.slice(0, 500), topic: m.reply?.topic, part: m.reply?.part, theme: m.reply?.theme, lang: m.reply?.lang }));
+
   const send = async (message?: string, intent?: string) => {
     const body = (message ?? text).trim();
     if (!body && !intent) return;
     const label = body || CHIPS.find((c) => c.intent === intent)?.label || '';
+    const history = historyOf(messages);
     setText('');
     setMessages((m) => [...m, { id: `u${Date.now()}`, role: 'user', text: label, at: new Date().toISOString() }]);
     setBusy(true);
     try {
-      const r = await Guide.chat({ message: body || undefined, intent: body ? undefined : intent, connectionId, conversationId });
+      const r = await Guide.chat({ message: body || undefined, intent: body ? undefined : intent, connectionId, conversationId, history });
       if (r.conversationId) setConversationId(r.conversationId);
       setMessages((m) => [...m, { id: `g${Date.now()}`, role: 'guide', text: r.reply, at: new Date().toISOString(), reply: r }]);
     } catch (e) {
@@ -69,6 +77,8 @@ export default function GuideChat({ route, navigation }: any) {
   };
 
   const copy = async (q: string) => { await Clipboard.setStringAsync(q); toast.show('Question copied', 'info'); };
+  // Suggested next messages show under the latest reply only.
+  const lastGuideId = [...messages].reverse().find((m) => m.role === 'guide')?.id;
 
   const disabled = settings && !settings.guide.enabled;
   const aside = (
@@ -79,7 +89,7 @@ export default function GuideChat({ route, navigation }: any) {
         <ListRow icon="document-text-outline" title="Reflect on your journey" subtitle="Understand your preferences and track your progress." onPress={() => (connectionId ? navigation.navigate('Journey', { connectionId }) : navigation.navigate('Main', { screen: 'Guide' }))} />
         <ListRow icon="shield-checkmark-outline" title="Manage privacy & safety" subtitle="Learn about safety tips and control your experience." onPress={() => navigation.navigate('GuideSettings')} last />
       </Card>
-      <InfoNote icon="sparkles" title="AI suggestions, not facts" text={GUIDE_AI_NOTE} />
+      <InfoNote icon="sparkles" title="Suggestions, not facts" text={GUIDE_AI_NOTE} />
     </>
   );
 
@@ -118,7 +128,7 @@ export default function GuideChat({ route, navigation }: any) {
               <View style={styles.bot}><Ionicons name="happy-outline" size={16} color={colors.primary} /></View>
               <View style={{ flex: 1, gap: 10 }}>
                 <View style={styles.guideBubble}>
-                  {m.reply ? <Text style={styles.aiLabel} accessibilityLabel={`${m.reply.label || 'AI suggestion'} from Setu Guide`}>{m.reply.label || 'AI suggestion'}</Text> : null}
+                  {m.reply ? <Text style={styles.aiLabel} accessibilityLabel={`${m.reply.label || 'Automated suggestion'} from Setu Guide`}>{m.reply.label || 'Automated suggestion'}</Text> : null}
                   <Text style={styles.guideText}>{m.text}</Text><Text style={styles.time}>{formatTime(m.at)}</Text>
                 </View>
                 {m.welcome ? (
@@ -140,7 +150,19 @@ export default function GuideChat({ route, navigation }: any) {
                         <Pressable onPress={() => copy(q)} accessibilityRole="button" accessibilityLabel="Copy question" hitSlop={8}><Ionicons name="copy-outline" size={16} color={colors.faint} /></Pressable>
                       </View>
                     ))}
-                    <Pressable onPress={() => send(undefined, 'conversation_ideas')} style={{ alignSelf: 'center', marginTop: 6 }} accessibilityRole="button"><Text style={styles.link}>Show more questions →</Text></Pressable>
+                    {m.reply.intent === 'conversation_ideas' ? (
+                      <Pressable onPress={() => send('More conversation ideas')} style={{ alignSelf: 'center', marginTop: 6 }} accessibilityRole="button" disabled={busy || !!disabled}><Text style={styles.link}>Show more questions</Text></Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+                {m.reply?.suggestions?.length && m.id === lastGuideId ? (
+                  <View style={styles.next} accessibilityLabel="You could ask next">
+                    <Text style={styles.nextLabel}>You could ask</Text>
+                    {m.reply.suggestions.slice(0, 3).map((s) => (
+                      <Pressable key={s} onPress={() => send(s)} disabled={busy || !!disabled} accessibilityRole="button" accessibilityLabel={`Ask: ${s}`} style={({ hovered }: any) => [styles.nextRow, hovered && { backgroundColor: colors.bgTint }]}>
+                        <Text style={styles.nextText}>{s}</Text>
+                      </Pressable>
+                    ))}
                   </View>
                 ) : null}
               </View>
@@ -148,7 +170,7 @@ export default function GuideChat({ route, navigation }: any) {
           ))}
           {busy ? <View style={{ flexDirection: 'row', gap: 8 }}><View style={styles.bot}><Ionicons name="happy-outline" size={16} color={colors.primary} /></View><View style={styles.guideBubble}><Text style={styles.time}>Setu Guide is thinking…</Text></View></View> : null}
         </ScrollView>
-        {!wide ? <Text style={styles.aiNote}>AI suggestions, not facts. Setu Guide never decides or sends anything for you.</Text> : null}
+        {!wide ? <Text style={styles.aiNote}>Automated suggestions, not facts. Setu Guide never decides or sends anything for you.</Text> : null}
         {composer}
       </View>
     </Screen>
@@ -188,6 +210,10 @@ const styles = StyleSheet.create({
   qRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 6 },
   bullet: { fontFamily: fonts.bold, fontSize: 14, color: colors.primary, lineHeight: 21 },
   link: { fontFamily: fonts.semibold, fontSize: 13, color: colors.primary },
+  next: { alignSelf: 'flex-start', maxWidth: '92%' as any, gap: 2 },
+  nextLabel: { fontFamily: fonts.medium, fontSize: 11.5, color: colors.muted, marginBottom: 2 },
+  nextRow: { paddingVertical: 6, paddingHorizontal: 2, borderRadius: radius.sm },
+  nextText: { fontFamily: fonts.medium, fontSize: 13.5, color: colors.primary, textDecorationLine: 'underline' },
   composer: {
   flexDirection: 'row',
   alignItems: 'center',

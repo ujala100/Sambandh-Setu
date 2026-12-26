@@ -228,7 +228,10 @@ export type HomeData = {
   stages: { key: string; title: string; short: string }[];
 };
 
-export type GuideReply = { intent: string; reply: string; title?: string; questions: string[]; chips: string[]; sources: string[]; safety: { status: string; flags: string[] }; fallback_used: boolean; conversationId: string | null; stage: string; label?: string; notice?: string; historySaved?: boolean };
+/** One Setu Guide reply. `topic`, `part` and `theme` go back in `history` so "why?" or "tell me more" can be answered. */
+export type GuideReply = { intent: string; reply: string; title?: string; questions: string[]; suggestions?: string[]; chips: string[]; sources: string[]; safety: { status: string; flags: string[] }; fallback_used: boolean; conversationId: string | null; stage: string; label?: string; notice?: string; historySaved?: boolean; topic?: string; part?: string; theme?: string; lang?: string; engine?: 'builtin' | 'service'; understood?: boolean; matchedBy?: string };
+/** An earlier turn of the open chat, sent with the next message (at most 12). */
+export type GuideTurn = { role: 'user' | 'guide'; text: string; topic?: string; part?: string; theme?: string; lang?: string };
 
 export type FamilyMember = { id: string; relationship: string; method: 'link' | 'phone' | 'email'; contact: string; status: 'pending' | 'active'; permissions: Record<string, boolean>; canSee?: string[]; acceptedAt: string | null; createdAt: string };
 /** What an active family member sees for each permission (GET /family). */
@@ -498,7 +501,7 @@ export const VerificationApi = {
 };
 
 export const Guide = {
-  chat: (b: { message?: string; intent?: string; connectionId?: string | null; conversationId?: string | null }) => api.post<GuideReply>('/guide/chat', b),
+  chat: (b: { message?: string; intent?: string; connectionId?: string | null; conversationId?: string | null; history?: GuideTurn[] }) => api.post<GuideReply>('/guide/chat', b),
   conversations: () => api.get<{ items: { id: string; title: string; topic: string; connectionId: string | null; messageCount: number; createdAt: string; updatedAt: string }[] }>('/guide/conversations'),
   conversation: (id: string) => api.get<{ id: string; title: string; topic: string; createdAt: string; notice?: string; messages: { id: string; role: 'user' | 'guide'; text: string; title?: string; questions?: string[]; at: string; label?: string }[] }>(`/guide/conversations/${id}`),
   deleteConversation: (id: string) => api.del(`/guide/conversations/${id}`),
@@ -548,6 +551,12 @@ export type AdminMatchingOverview = {
   freeThisWeekActive: AdminCount;
   connectionsByKind: Record<ConnectionKind, AdminCount>;
   journeyInvites: { pending: AdminCount };
+};
+/** GET /admin/guide: Setu Guide reply counts by engine, kind, language and topic. Never any message text or member. */
+export type AdminGuideOverview = {
+  days: number; since: string; total: number; notUnderstood: number;
+  byEngine: Record<string, number>; byGroup: Record<string, number>; byLanguage: Record<string, number>;
+  topics: { topic: string; group: string; n: number }[];
 };
 /** The "matching" part of GET /admin/members/:userId. */
 export type AdminMemberMatching = {
@@ -669,6 +678,8 @@ export const AdminApi = {
   updateRecommender: (b: { weights?: Record<string, number>; tuning?: Record<string, number>; reset?: boolean }) => api.patch('/admin/recommendations', b),
   /** Counts for Date, Friends, Looking for and connection kinds (active, onboarded members). */
   matching: () => api.get<AdminMatchingOverview>('/admin/matching'),
+  /** Setu Guide reply counts over the last `days` days (1 to 365). */
+  guide: (days = 30) => api.get<AdminGuideOverview>(`/admin/guide?days=${days}`),
   /** Remove a member from Casual under the Community Guidelines (consent), with a note; linked to a report when there is one. */
   restrictCasual: (userId: string, note: string, reportId?: string) => api.post<{ restricted: boolean }>(`/admin/members/${userId}/casual-restriction`, { note, ...(reportId ? { reportId } : {}) }),
   liftCasualRestriction: (userId: string) => api.del<{ restricted: boolean }>(`/admin/members/${userId}/casual-restriction`),

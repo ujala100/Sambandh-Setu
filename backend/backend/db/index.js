@@ -20,6 +20,7 @@ const signin = require("./signinSchema");
 const matching = require("./matchingSchema");
 const push = require("./pushSchema");
 const passkey = require("./passkeySchema");
+const guide = require("./guideSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -137,6 +138,7 @@ const TABLES = [
     ...signin.SIGNIN_TABLES,
     ...push.PUSH_TABLES,
     ...passkey.PASSKEY_TABLES,
+    ...guide.GUIDE_TABLES,
     "client_errors", "mail_log", "mail_access", "mail_mailboxes", "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
     "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
     "verifications", "family_members", "reports", "blocks", "skips", "bookmarks", "photos",
@@ -606,7 +608,8 @@ ${pen.PEN_DDL}
 ${signin.SIGNIN_DDL}
 ${matching.MATCHING_DDL}
 ${push.PUSH_DDL}
-${passkey.PASSKEY_DDL}`;
+${passkey.PASSKEY_DDL}
+${guide.GUIDE_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [
