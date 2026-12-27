@@ -80,6 +80,8 @@ router.get("/features", optionalAuth, a(async (req, res) => {
 }));
 router.post("/auth/signup", authIpLimiter, feature("signups"), a(auth.signup));
 router.post("/auth/login", authIpLimiter, a(auth.login));
+// Wakes the earlier service before a member who joined there logs in (services/legacyImport.js wake).
+router.get("/auth/prepare", a(auth.prepare));
 router.post("/auth/login/code", ...otp, a(auth.requestLoginCode));
 router.post("/auth/login/verify", ...otp, a(auth.loginWithCode));
 router.post("/auth/forgot-password", ...otp, a(auth.forgotPassword));

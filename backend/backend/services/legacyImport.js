@@ -20,6 +20,8 @@
  */
 const crypto = require("crypto");
 const { getDb, nowIso } = require("../db");
+const ApiError = require("../utils/ApiError");
+const { background } = require("../utils/background");
 const Users = require("../models/users");
 const Settings = require("../models/settings");
 const Photos = require("./photos");
@@ -29,7 +31,20 @@ const H = require("../utils/helpers");
 
 const ID = /^[0-9a-f]{24}$/;
 const PHOTO_PATH = /^\/api\/photos\/[0-9a-f]{24}\?exp=\d{1,12}&sig=[0-9a-f]{32}$/;
-const TIMEOUT_MS = 7000;
+// The earlier API runs on a service that sleeps when nobody uses it and takes a while to wake: 13.6
+// seconds on 27 Dec 2026, and Render says it can take longer. Waiting only 7 seconds turned every
+// first sign-in of a member who joined there into "Incorrect email, mobile number or password" while
+// it slept. The password check now waits up to 20 seconds (the API function may run for 30, see
+// vercel.json); the other calls are made once it is awake. Both are read on every call, so tests can
+// shorten them.
+const positive = (value, fallback) => {
+    const n = Number.parseInt(value, 10);
+    return Number.isInteger(n) && n > 0 ? n : fallback;
+};
+const loginTimeoutMs = () => positive(process.env.LEGACY_LOGIN_TIMEOUT_MS, 20000);
+const callTimeoutMs = () => positive(process.env.LEGACY_TIMEOUT_MS, 7000);
+// Everything for one sign-in, so the function ends inside its 30 seconds.
+const signInBudgetMs = () => loginTimeoutMs() + 6000;
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
 
 /** The old API's base URL (…/api), or null when moving accounts is off. HTTPS only in production. */
@@ -56,7 +71,7 @@ const takeSlot = () => {
     return true;
 };
 
-const call = async (path, { method = "GET", token, body } = {}) => {
+const call = async (path, { method = "GET", token, body, timeoutMs = callTimeoutMs() } = {}) => {
     const res = await fetch(`${base()}${path}`, {
         method,
         headers: {
@@ -66,7 +81,7 @@ const call = async (path, { method = "GET", token, body } = {}) => {
         },
         body: body ? JSON.stringify(body) : undefined,
         redirect: "error",
-        signal: AbortSignal.timeout(TIMEOUT_MS)
+        signal: AbortSignal.timeout(Math.max(1, timeoutMs))
     });
     const json = await res.json().catch(() => null);
     return { ok: res.ok, status: res.status, data: json?.data ?? null };
@@ -77,9 +92,9 @@ const quiet = async (fn, fallback) => {
 };
 
 /** The member's profile photo from the old API as a data URL, or null. Only signed photo paths are fetched. */
-const fetchPhoto = async (photoPath) => {
+const fetchPhoto = async (photoPath, timeoutMs = callTimeoutMs()) => {
     if (typeof photoPath !== "string" || !PHOTO_PATH.test(photoPath)) return null;
-    const res = await fetch(`${new URL(base()).origin}${photoPath}`, { redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await fetch(`${new URL(base()).origin}${photoPath}`, { redirect: "error", signal: AbortSignal.timeout(Math.max(1, timeoutMs)) });
     if (!res.ok) return null;
     const mime = String(res.headers.get("content-type") || "").split(";")[0].trim();
     if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return null;
@@ -163,19 +178,42 @@ const pendingPayload = (exported, chats) => ({
 
 const unique = (error) => error && (error.code === "23505" || /UNIQUE constraint failed/i.test(String(error.message)));
 
+/** Thrown by a log-in when the old API could not check the password: it was not refused. */
+const UNAVAILABLE = "SIGN_IN_DELAYED";
+const unavailableError = () => new ApiError(503, UNAVAILABLE,
+    "We could not finish logging you in just now. Please try again in a minute.");
+
 /**
  * Checks the email and password with the old API and, when they are accepted, copies the account.
- * Returns the local user row, or null (no account there, wrong password, old API unreachable, off).
+ * Returns the local user row, or null (no account there, wrong password, off).
+ *
+ * When the old API does not answer in time, is unreachable or answers with a server error, the password
+ * was never checked. With `strict` (the log-in) that throws 503 SIGN_IN_DELAYED, so the member is not
+ * told their password is wrong and no failed attempt is counted; without it (sign-up, where a new member
+ * must still be able to join) it returns null, as before.
  */
-const signIn = async (email, password) => {
+const signIn = async (email, password, { strict = false } = {}) => {
     if (!enabled() || typeof email !== "string" || typeof password !== "string") return null;
     const address = email.trim().toLowerCase();
     if (!takeSlot()) {
         console.warn("legacy sign-in check skipped: per-minute limit reached");
         return null;
     }
-    const login = await quiet(() => call("/auth/login", { method: "POST", body: { identifier: address, password } }), null);
-    const token = login?.ok ? login.data?.token : null;
+    const deadline = Date.now() + signInBudgetMs();
+    const left = () => Math.min(callTimeoutMs(), deadline - Date.now());
+    let login = null;
+    try {
+        login = await call("/auth/login", { method: "POST", body: { identifier: address, password }, timeoutMs: loginTimeoutMs() });
+    } catch (error) {
+        login = null;
+    }
+    // No answer, a server error, a rate limit or an answer that is not the API's: nothing was checked.
+    if (!login || login.status >= 500 || login.status === 429 || (login.ok && !login.data)) {
+        console.warn("legacy sign-in check: the earlier API did not answer (status %s)", login ? login.status : "none");
+        if (strict) throw unavailableError();
+        return null;
+    }
+    const token = login.ok ? login.data?.token : null;
     const remote = login?.data?.user;
     if (!token || !isPlain(remote) || !ID.test(String(remote.id)) || String(remote.email || "").toLowerCase() !== address) return null;
 
@@ -183,9 +221,9 @@ const signIn = async (email, password) => {
     if (here) return here.email === address ? here : null;
 
     // Network first, then one short transaction (SQLite holds its single connection during it).
-    const exported = await quiet(async () => (await call("/me/export", { token })).data, null);
-    const chats = await quiet(async () => (await call("/chats", { token })).data?.items, []);
-    const photo = await quiet(() => fetchPhoto(remote.photoUrl), null);
+    const exported = await quiet(async () => (await call("/me/export", { token, timeoutMs: left() })).data, null);
+    const chats = await quiet(async () => (await call("/chats", { token, timeoutMs: left() })).data?.items, []);
+    const photo = await quiet(() => fetchPhoto(remote.photoUrl, left()), null);
     const account = isPlain(exported?.account) ? exported.account : {};
     const profile = profileColumns(isPlain(exported?.profile) ? exported.profile : remote.profile);
     // The earlier service required 18+; an account that says otherwise is not moved.
@@ -356,4 +394,26 @@ const exportFor = async (userId) => {
     };
 };
 
-module.exports = { enabled, signIn, reconcile, exportFor, profileColumns, validSettings };
+// At most one wake-up call per minute from one server instance.
+const WAKE_EVERY_MS = 60_000;
+let lastWake = 0;
+
+/**
+ * Asks the old API for its health page, so a sleeping service is awake by the time a member who joined
+ * there sends their password. Called when a log-in or sign-up screen opens (GET /auth/prepare). Sends
+ * nothing about anyone. The request carries on after the answer (utils/background.js keeps the
+ * function alive for it on Vercel). Returns whether a call was started.
+ */
+const wake = () => {
+    if (!enabled()) return false;
+    const now = Date.now();
+    if (now - lastWake < WAKE_EVERY_MS) return false;
+    lastWake = now;
+    background(fetch(`${base()}/health`, { redirect: "error", signal: AbortSignal.timeout(loginTimeoutMs()) })
+        .then((res) => res.arrayBuffer().catch(() => null), () => null));
+    return true;
+};
+/** Tests only: the next wake() calls again. */
+const resetWake = () => { lastWake = 0; };
+
+module.exports = { enabled, signIn, wake, resetWake, UNAVAILABLE, reconcile, exportFor, profileColumns, validSettings };

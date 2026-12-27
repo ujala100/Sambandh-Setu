@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiError, Auth, MfaChallenge, SuspensionInfo, deviceTrust, errorMessage, needsSecondStep } from '../../api';
@@ -152,6 +152,8 @@ export function Login({ navigation, team = false }: any) {
   // Read when a passkey picked from the email field's suggestions finishes, which can be much later.
   const rememberRef = useRef(remember);
   rememberRef.current = remember;
+  // Wakes the earlier service, so a member who joined there is not kept waiting at the log-in.
+  useEffect(() => { Auth.prepare().catch(() => {}); }, []);
   const passkey = usePasskeyLogin({
     enabled: live.on('passkeys') && !mfa,
     onSession: (r) => startSession(r.token, r.user, { remember: rememberRef.current }),
@@ -313,6 +315,8 @@ export function SignUp({ navigation }: any) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (v: string) => { setF((s) => ({ ...s, [k]: v })); setErrors((e) => ({ ...e, [k]: '' })); };
+  // Wakes the earlier service: signing up again with an account from there returns that account.
+  useEffect(() => { Auth.prepare().catch(() => {}); }, []);
 
   const submit = async () => {
     const e: Record<string, string> = {};

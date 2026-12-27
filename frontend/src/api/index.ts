@@ -266,13 +266,21 @@ export type MfaChallenge = { mfaRequired: true; challenge: string; methods: ('to
 export type SignIn<T = {}> = (Session & T) | MfaChallenge;
 export const needsSecondStep = (r: any): r is MfaChallenge => Boolean(r && r.mfaRequired && r.challenge);
 
+/**
+ * A log-in or sign-up of a member who joined on the earlier service waits for that service, which can
+ * take 15 seconds or more to wake (the server waits up to 20; its function may run 30).
+ */
+const SIGN_IN_TIMEOUT_MS = 40000;
+
 export const Auth = {
   config: () => api.get<AuthConfig>('/auth/config'),
+  /** Asked when a log-in or sign-up screen opens: wakes the earlier service before the password is sent. */
+  prepare: () => api.get<{ ready: boolean }>('/auth/prepare'),
   signup: (b: { fullName: string; email: string; phone?: string; password: string; acceptTerms: boolean }) =>
-    api.post<Session & { verification: { required: boolean; sent: boolean } }>('/auth/signup', b),
+    request<Session & { verification: { required: boolean; sent: boolean } }>('POST', '/auth/signup', b, { timeoutMs: SIGN_IN_TIMEOUT_MS }),
   /** Sends this device's trusted-device tokens, so a trusted device skips the second step (24 hours). */
   login: async (identifier: string, password: string) =>
-    api.post<SignIn<{ reactivated: boolean; trustedDevice?: boolean }>>('/auth/login', { identifier, password, deviceTokens: await deviceTrust.tokens() }),
+    request<SignIn<{ reactivated: boolean; trustedDevice?: boolean }>>('POST', '/auth/login', { identifier, password, deviceTokens: await deviceTrust.tokens() }, { timeoutMs: SIGN_IN_TIMEOUT_MS }),
   /**
    * Second step: a 6-digit code from the authenticator app, or one recovery code. With `trustDevice`
    * the answer carries a token that lets this device skip the step for 24 hours (kept by deviceTrust).

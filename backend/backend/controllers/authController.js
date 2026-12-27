@@ -76,6 +76,17 @@ const emailDelivery = () => {
     return String(process.env.EMAIL_PROVIDER || "").toLowerCase() === "console" ? "console" : "email";
 };
 
+/**
+ * GET /auth/prepare: asked when a log-in or sign-up screen opens. Wakes the earlier service that
+ * members who joined there are checked against (services/legacyImport.js), so their first log-in is not
+ * kept waiting. Reads nothing and says nothing about anyone.
+ */
+const prepare = (req, res) => {
+    res.set("Cache-Control", "no-store");
+    LegacyImport.wake();
+    H.ok(res, { ready: true });
+};
+
 const config = (req, res) => H.ok(res, {
     emailCodes: isEmailConfigured(),
     emailDelivery: emailDelivery(),
@@ -189,7 +200,9 @@ const login = async (req, res) => {
     const matches = await bcrypt.compare(pass, await hashToCompare(user));
     if (!user && !found && byEmail && LegacyImport.enabled()) {
         // No account here: the member may have joined on the earlier service (services/legacyImport.js).
-        const moved = await LegacyImport.signIn(identifier, pass);
+        // When that service cannot answer, this throws 503 SIGN_IN_DELAYED before a failure is counted:
+        // the password was never checked, so the member is not told it is wrong.
+        const moved = await LegacyImport.signIn(identifier, pass, { strict: true });
         if (moved) {
             await LoginAttempts.clearFailures(identifier);
             return finishSignIn(req, res, moved, { reactivated: false, moved: true });
@@ -320,4 +333,4 @@ const logout = async (req, res) => {
 };
 
 module.exports = {
-    loginMfa, config, signup, verifyEmail, verifyEmailLink, resendEmailCode, login, requestLoginCode, loginWithCode, forgotPassword, resetPassword, changePassword, logout, session };
+    loginMfa, prepare, config, signup, verifyEmail, verifyEmailLink, resendEmailCode, login, requestLoginCode, loginWithCode, forgotPassword, resetPassword, changePassword, logout, session };
