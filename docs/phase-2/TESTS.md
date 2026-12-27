@@ -181,7 +181,14 @@ The records keep first failures beside the reruns (WebKit's NetworkError when a 
 
 Where the checks are kept. `scripts/release-check.js` is the only release check in the repository. It was used for the first release (33/33 on 24 Dec). It creates two temporary members, which production no longer allows, and its header says never to run it against the live domain. The later checks and the browser checks (Playwright) are kept in temporary session folders on the build machine, not in the repository, so they are not versioned with the code. Playwright is not a dependency here.
 
-## This release (27 Dec)
+## Team console sign-in (111232c, 27 Dec, 13:54 IST)
+
+- No backend change. Type check: no errors.
+- Browser check on a local copy of this build (in-memory SQLite, four seeded sets: a Super admin, a moderator without a dating profile, a member and an account without a profile), each step in a new browser context: Chromium at 1440 and 390 pixels and WebKit at 390 and 1440, 38/38, 34/34, 34/34 and 38/38. It covers /admin signed out, the sign-in there opening the console (also inside the wide-screen shell), /admin/members, the moderator without a profile and Back to onboarding, accounts without a team role, the member log-in still opening Home or onboarding, "Log in as a member" and the header's Login then signing in, logging out from a member page, Forgot password and Back to Log In, and a reset started at /admin. No page errors and no unhandled navigation reports. The first full run failed 8 checks in Chromium 1440 because the previous run's last step had changed that account's password; on a fresh copy every check passed.
+- Regression on the same copy: Get started 16/16 in Chromium and WebKit at 390; desktop-site mode 32/34 in both, the two misses being the careers pages, which the local copy cannot render (the server builds them from the deployed app); 33/33 on www in Chromium.
+- Release checks: DEPLOYMENTS.md. On production, the owner's own account was used once, read-only, at the owner's request: 13/13.
+
+## The 27 Dec fixes (af02492)
 
 - New: `guide-safety-fixes.test.js` (12), `free-access-fixes.test.js` (7), `privacy-fixes.test.js` (14), `chat-precision.test.js` (10) with `test/fixtures/chat-precision.js`, `guide-limit-safety.test.js` (5) and `privacy-round2.test.js` (16).
 - Changed: `guide-samples.test.js` (6, one added: questions kept under an earlier wording of the consent are deleted), `free-access.test.js` (the Guide limit counts only coaching replies; safety, checks, app help and support never count), `guide-tools.test.js` (a pasted message is marked as pasted), `safety.test.js` (every chat rule, including the new `legal_threat` and `remote_access`, is combined with every other), `synthetic-eval.test.js` (the risk of the two new rules), `payments-switch.test.js` (the audit note says "free access periods"), and `test/fixtures/guide-cases.js` (424 base cases, 405 before; 43 everyday messages that must get no safety answer).
@@ -212,7 +219,7 @@ All were run on 27 Dec 2026 on the code of this release, on Windows 11 with Node
 - Passkeys with a real device's screen lock (X-18). The checks use a software passkey and Chromium's virtual authenticator.
 - A real Razorpay payment and refund, and the webhook from Razorpay's dashboard (X-5, X-20). The tests use a local stand-in.
 - Load and capacity: nothing has been measured (`docs/master/CAPACITY_VALIDATION.md`).
-- Signed-in pages on production.
+- Signed-in pages on production, apart from one read-only look with the owner's own account on 27 Dec (the console's sections and Settings > Membership).
 - The frontend beyond the type check.
 - Setu Guide's rules on real conversations: every set above is synthetic.
 - The Python Guide service in `setu_ai/`. It has its own pytest tests, which none of the runs above include, and it is not connected in production.

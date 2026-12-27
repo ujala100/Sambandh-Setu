@@ -1,14 +1,14 @@
 {
   "about": "Machine-readable tracker for the owner's Phase 2 directive of 26 Dec 2026 (docs/master/DIRECTIVE_2026-12-26_PHASE_2.md): one entry per section, what exists, the files, schema modules (the schema is applied when the API starts; there are no separate migration files), routes, tests and commits behind it, and where it is deployed. Written from an audit of the code; docs/phase-2/STATUS.md is the readable version.",
-  "updated": "27 Dec 2026, 12:40 IST",
+  "updated": "27 Dec 2026, 14:20 IST",
   "production": {
-    "deployment": "setu-boohk181s",
-    "commit": "af02492",
-    "promoted": "27 Dec 2026, 12:26 IST"
+    "deployment": "setu-j2qd1urzq",
+    "commit": "111232c",
+    "promoted": "27 Dec 2026, 13:54 IST"
   },
   "previous": {
-    "deployment": "setu-5m8d2rpv3",
-    "commit": "5b33a1d"
+    "deployment": "setu-boohk181s",
+    "commit": "af02492"
   },
   "statusValues": [
     "live",
@@ -21,9 +21,9 @@
   ],
   "counts": {
     "partly": 122,
-    "live": 22,
+    "live": 23,
     "not started": 50,
-    "needs the owner or a third party": 5,
+    "needs the owner or a third party": 4,
     "in this release": 4,
     "live, switched off": 1
   },
@@ -354,7 +354,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/controllers/familyController.js PERMISSION_KEYS, SHARES, NEVER_SHARED",
         "backend/backend/routes/index.js /family, /family/invites, PATCH /family/:memberId, DELETE /family/:memberId, /family/invitations/:token/accept",
@@ -503,7 +503,7 @@
       "status": "partly",
       "exists": "The engines are deterministic. Profile ranking is reciprocal (harmonic mean of both sides) and combines content similarity, taste learned from the member's own events, a co-interest collaborative signal and quality. Diversity reranking (MMR 0.25), exploration every fifth slot, a fresh boost and popularity damping follow. Pen 'For you' ranks by followed, appreciated and saved topics. Friends has conversation ideas for each activity group.",
       "missing": "No semantic embeddings, nearest-neighbour retrieval, graph methods, learning-to-rank, time decay of preferences or bandits. Cultural, feature and relationship-stage guidance come only from Setu Guide's built-in rules; there are no recommendation engines for them.",
-      "blocker": "Production has 7 members (EXTERNAL_DEPENDENCIES X-19), so there is not enough lawful data to train or evaluate models.",
+      "blocker": "Production has 7 members, so there is not enough lawful data to train or evaluate models.",
       "files": [
         "backend/backend/services/matching.js",
         "backend/backend/services/pen/feed.js",
@@ -566,7 +566,7 @@
         "test/pen.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/matching.js dateCompatible, meetsDealbreakers, gendersFit",
         "backend/backend/services/recommender.js prefFit (soft score; no membership input)",
@@ -907,7 +907,7 @@
       "status": "partly",
       "exists": "A single membership with four durations priced in CHF, fixed in code. Razorpay checkout and webhook (payment succeeded, failed, refunded) are built and live, switched off since 17:03 IST; only a Super admin can turn them on. Free months and memberships are extended by the time payments were off. The server returns 402 only while payments are on, and safety features cost nothing. This release adds a free access clock with extensions: one member by any staff with membership.manage (the Admin role has it); groups, everyone, the policy and the limits by a Super admin only. It also adds limits (429; per day, 7 days, 30 days or in total) after free access ends while payments are off, a waitlist and extension requests.",
       "missing": "Prices are fixed in code, not configurable. No invoices, no verification-related discounts, no premium handle purchases and no creator contributions.",
-      "blocker": "X-19 (no Super admin on production yet); X-20 (owner's decision to turn payments on); X-5 (webhook plus one real payment and refund); X-6; X-7; X-16; LEGAL_REVIEW items 15-16",
+      "blocker": "X-20 (owner's decision to turn payments on); X-5 (webhook plus one real payment and refund); X-6; X-7; X-16; LEGAL_REVIEW items 15-16",
       "files": [
         "backend/backend/routes/index.js",
         "backend/backend/services/entitlements.js",
@@ -990,9 +990,9 @@
       "section": "23",
       "title": "Administrative intelligence",
       "status": "partly",
-      "exists": "The Team console has Overview, Analytics, Verifications, Reports, Requests for review, Profile photos, Chat safety signals, Support, Mail, Members, Membership, Pen handles, Roles & access, Live features, Recommendations, Setu Guide, Audit log and App health. There are 17 permissions, custom roles and no escalation. This release adds Free access and Intelligence.",
+      "exists": "The Team console has Overview, Analytics, Verifications, Reports, Requests for review, Profile photos, Chat safety signals, Support, Mail, Members, Membership, Pen handles, Roles & access, Live features, Recommendations, Setu Guide, Audit log and App health. There are 17 permissions, custom roles and no escalation. This release adds Free access and Intelligence. Since 27 Dec (111232c, setu-j2qd1urzq, 13:54 IST) www.sambandh.online/admin, opened while signed out, is the console's own sign-in, and the console opens there after logging in; a team account without a dating profile can use it. Production has a Super admin since 13:01 IST, the owner's own account (claim_super_admin in the audit log).",
       "missing": "No algorithm versions, event definitions, model evaluation, experiments, regional knowledge, astrology configuration, search visibility controls or privacy-request queue. No approval workflows, configuration history or rollback.",
-      "blocker": "X-19: production has no Super admin, so nobody can use the console there yet.",
+      "blocker": "None",
       "files": [
         "backend/backend/services/features.js",
         "backend/backend/services/rbac.js",
@@ -1004,6 +1004,7 @@
       "apis": [],
       "tests": [],
       "commits": [
+        "111232c",
         "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
@@ -1419,7 +1420,7 @@
         "test/guide-conversation.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor",
         "frontend/src/screens/journey/GuideChat.tsx aiLabel on each reply",
@@ -1502,7 +1503,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js header and chat",
         "Search of backend/backend controllers, services and routes: only guideController.js, retention.js and memberExport.js touch guide_messages and guide_conversations",
@@ -1692,7 +1693,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "docs/master/CHANGELOG.md 'Setu Guide (live, be79cb8…)' entry",
         "commit be79cb8 message",
@@ -1857,7 +1858,7 @@
       "status": "needs the owner or a third party",
       "exists": "On production, the release check only confirmed that the Guide routes need a session. Conversation checks, including HI, ran on a local copy (23 of 23).",
       "missing": "A signed-in production test of the Guide, including HI and a follow-up.",
-      "blocker": "Temporary production members are not allowed, and production has no team account (X-19), so the owner's own account is needed.",
+      "blocker": "Temporary production members are not allowed, so the owner's own account is needed; a Guide test would write to its history.",
       "files": [
         "docs/master/DEPLOYMENT_STATUS.md"
       ],
@@ -2224,7 +2225,7 @@
       "commits": [
         "8c67e7d"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/matching.js colleagueRule(), hidesColleagues(), workAmong() (commit 8c67e7d)",
         "frontend/src/screens/settings/Matching.tsx setWork",
@@ -2626,7 +2627,7 @@
       "status": "not started",
       "exists": "",
       "missing": "Nothing on the list exists: database, APIs, admin pages or app screens. That covers event creation, organisers, hosts and co-hosts, proposals and approval, venues, sessions, recurrence, time zones, tickets, currencies, capacity, deadlines, waitlists, eligibility, questionnaires, invitations, visibility, guests, tickets and QR check-in, attendance, notifications, calendar, cancellation, rescheduling, refunds, feedback, incidents, organiser dashboards, revenue and moderation.",
-      "blocker": "Paid tickets would need the Payments switch, which only a Super admin can turn on (X-19, X-20). Nothing else needs an outside party.",
+      "blocker": "Paid tickets would need the Payments switch, which only a Super admin can turn on (X-20). Nothing else needs an outside party.",
       "files": [
         "backend/backend/services/features.js"
       ],
@@ -2764,7 +2765,7 @@
       "status": "partly",
       "exists": "- Roles: 17 permissions, 7 built-in roles and custom roles. Nobody can grant more than they hold or change their own role, and the last Super admin is protected.\n- Staff actions go to the audit log.\n- Hiring offers need a second person's approval; the team decides Pen handle requests.\n- The membership policy has numbered versions.\n- The Payments switch is Super admin only and asks for confirmation.",
       "missing": "No version history or rollback for recommender weights (reset to defaults only) or feature switches (last value only). No general approval workflow for configuration changes.",
-      "blocker": "Production has no Super admin yet (EXTERNAL_DEPENDENCIES X-19).",
+      "blocker": "None",
       "files": [
         "backend/backend/controllers/adminController.js",
         "backend/backend/services/features.js",
@@ -3038,7 +3039,7 @@
       "status": "partly",
       "exists": "One membership, with the existing Normal rules kept: 24 hours, 7 days, 1 calendar month or 3 calendar months at CHF 1, 5, 14 or 30. Completed verification lowers the price, to as little as CHF 0.10, 0.25, 0.80 or 1.20. Each period is one payment through Razorpay Orders and Standard Checkout, and nothing renews by itself. Buying again starts the new period when the current one ends. The CHF 0.50 card minimum is enforced. A reminder goes out 3 days before a period ends. Refunds arrive through signed webhooks, and a full refund ends the period. A payment made in a tab that closed is settled when the member returns. Live prices were not changed. Payments are switched off: membership_checkout has been off since 26 Dec 17:03 IST, only a Super admin can turn it on, and production has none. In this release: free-access settings, extensions and reminder days chosen by the Super admin; limits (429) instead of a payment page while payments are off; a waitlist.",
       "missing": "The Normal, Professional and Exclusive (Sambandh Privé) categories and the proposed sub-tiers. INR prices and the INR 499999 per-transaction ceiling. Half-yearly, annual and custom periods. Prices that can be changed without a code change (DURATIONS is fixed in code). Razorpay Subscriptions, UPI AutoPay, recurring cards, eMandate, eNACH and international recurring payments. Mandate registration and pre-debit notices. Invoices or receipts. The estimated 30-day cost for the 24-hour and 7-day periods, and an annual figure (only the 3-month per-month equivalent is shown). A reconciliation report.",
-      "blocker": "Owner: categories, prices and currency. Sambandh's own Razorpay account, Razorpay's confirmation that a relationship or matrimony service is allowed, and its eligibility for Subscriptions, UPI AutoPay and eNACH (X-5). Legal entity for invoices (X-6). GST and consumer-law review (LEGAL_REVIEW 15). A Super admin to turn payments on (X-19, X-20).",
+      "blocker": "Owner: categories, prices and currency. Sambandh's own Razorpay account, Razorpay's confirmation that a relationship or matrimony service is allowed, and its eligibility for Subscriptions, UPI AutoPay and eNACH (X-5). Legal entity for invoices (X-6). GST and consumer-law review (LEGAL_REVIEW 15). The owner's decision to turn payments on (X-20).",
       "files": [
         "backend/backend/services/entitlements.js",
         "backend/backend/services/features.js",
@@ -3538,7 +3539,7 @@
       "status": "partly",
       "exists": "Membership payments only, and switched off. Razorpay Orders and Standard Checkout, with the amount set on the server and idempotency keys. The Checkout signature is checked and the payment read back before anything is applied. Signed webhooks are applied once, a full refund ends the period, and the card minimum is enforced. Each purchase starts with the member choosing a duration and paying. Setu Guide never buys anything. membership_checkout has been off since 26 Dec 17:03 IST and only a Super admin can turn it on.",
       "missing": "Product sales, gift purchases, event tickets, concierge and planning fees, custom quotations, deposits, milestone payments, partner settlements, commissions, delivery and insurance charges, cancellations, invoices and receipts. Approval workflows for extraordinary purchases. Banking arrangements for high-value acquisitions.",
-      "blocker": "X-5 (Sambandh's own Razorpay account and approvals), X-6 (legal entity for invoices and receipts), X-7 (legal and tax review for gifts), X-19 and X-20 (a Super admin, and the owner's decision to turn payments on).",
+      "blocker": "X-5 (Sambandh's own Razorpay account and approvals), X-6 (legal entity for invoices and receipts), X-7 (legal and tax review for gifts), X-20 (the owner's decision to turn payments on).",
       "files": [
         "backend/backend/services/features.js",
         "backend/backend/services/membership.js",
@@ -3795,7 +3796,7 @@
       "status": "not started",
       "exists": "Nothing exists for any of the 20 categories: no listing, supplier, request or quotation table, no route, no screen and no feature switch.",
       "missing": "Discovery and quotations, from ordinary amounts to multimillion values, for diamonds, gemstones, jewellery and commissions, watches, art, antiques, manuscripts, collector cars and hypercars, aircraft and helicopters, yachts, islands, estates and residences, concerts, destinations, celebrations, and philanthropic and legacy experiences.",
-      "blocker": "Real suppliers with verified listings: section 6 forbids invented inventory or availability. Qualified legal review for regulated categories such as antiquities, manuscripts, property, aircraft and high-value jewellery. Purchases stay off under Message 5 (directive lines 3751-3753, 4015-4031) until a Super admin turns payments on, and production has no Super admin (X-19, X-20).",
+      "blocker": "Real suppliers with verified listings: section 6 forbids invented inventory or availability. Qualified legal review for regulated categories such as antiquities, manuscripts, property, aircraft and high-value jewellery. Purchases stay off under Message 5 (directive lines 3751-3753, 4015-4031) until a Super admin turns payments on (X-20).",
       "files": [
         "backend/backend/routes/index.js",
         "backend/backend/services/features.js"
@@ -4036,7 +4037,7 @@
       "title": "All live monetary transaction features must remain disabled until explicitly authorised for future activation",
       "status": "live",
       "exists": "Payments (membership_checkout) are off in production: https://www.sambandh.online/api/features returned membership_checkout:false when checked during this audit. The docs say it was switched off at 17:03 IST. In live code the switch is off by default, and also when no setting is stored. Only a Super admin or the setup key can change it; other staff get 403 SUPER_ADMIN_ONLY. The console asks \"Turn payments on?\" first. While the switch is off, checkout is refused (CHECKOUT_UNAVAILABLE) and the free-month paywall does not apply. Membership is the only code path that takes money: Giving and gifts (W6, W8) are not built, and Pen handles are never sold. This release adds: the free-access countdown stops while payments are off; if a Super admin lets free access end, daily limits (429 LIMIT_REACHED) replace a payment page; a waitlist and extension requests; the resume logic moves into FreeAccess.sync. Checked again on setu-5m8d2rpv3 after its promotion (26 Dec 2026, 23:54 IST): membership_checkout false. On 27 Dec: the switch is read the same way everywhere, on for every member or for none (the free-access countdown and checkout could read it differently if a share of members or roles was stored), and the \"Turn payments on?\" dialog says what happens when free access is paused or set to end. Nothing in the 27 Dec changes takes money. Checked again after the promotion of setu-boohk181s (27 Dec 2026, 12:26 IST): membership_checkout false, and the free access countdown still stopped.",
-      "missing": "Nothing the override asks for is missing. Caveats: by design, confirm() and the Razorpay webhook still settle a payment for an order started before the switch-off. The Razorpay keys are still set in production. The setup key (ADMIN_API_KEY) can turn payments on (SECURITY_REVIEW S-19), and production has no Super admin yet (X-19).",
+      "missing": "Nothing the override asks for is missing. Caveats: by design, confirm() and the Razorpay webhook still settle a payment for an order started before the switch-off. The Razorpay keys are still set in production. The setup key (ADMIN_API_KEY) can turn payments on (SECURITY_REVIEW S-19), as can the owner's own Super admin account (since 27 Dec, 13:01 IST).",
       "blocker": "Turning payments on later is the owner's decision (EXTERNAL_DEPENDENCIES X-20).",
       "files": [
         "backend/backend/controllers/adminController.js",
@@ -4058,7 +4059,7 @@
         "63d771e",
         "5b33a1d"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS membership_checkout: superAdminOnly, default false (63d771e)",
         "backend/backend/controllers/adminController.js updateFeature: 403 SUPER_ADMIN_ONLY (63d771e)",
@@ -4151,7 +4152,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer: onPress={() => setMenu(true)}, accessibilityHint \"Opens a menu. Nothing is sent until you choose.\" (63d771e)",
         "GuideChat.tsx send(): bare-prefix guard; pick()",
@@ -4179,7 +4180,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx send() (75-101), stop() (104-109), Try again (223-225), busy indicator (239-245) (63d771e)",
         "frontend/src/api/client.ts request(): AbortController, timeoutMs 20000",
@@ -4364,7 +4365,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/guideEngine.js respond() (lines 209-298), findAppHelp(), APP_HELP (be79cb8, 63d771e)",
         "backend/backend/services/guideConversation.js scoreAll(), INTENTS",
@@ -4396,7 +4397,7 @@
         "2613d1f",
         "9eb287e"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/recommender.js DEFAULT_WEIGHTS, reciprocal harmonic() (af02e70 onward; career weight 8c67e7d)",
         "backend/backend/services/matching.js two-way hard rules (2613d1f, 9eb287e, 8c67e7d)",
@@ -4626,7 +4627,7 @@
         "be79cb8",
         "5b33a1d"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor()",
         "frontend/src/content/articles.ts ai-data-usage (\"not sent to an outside AI service\")",
@@ -4655,7 +4656,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "vercel.json (functions: api/index.js; web build only)",
         "setu_ai/app/core/llm_provider.py (GeminiLLMProvider, OpenAI import); setu_ai/.env.example (USE_MOCK=false, LLM_PROVIDER=gemini)",
@@ -4713,7 +4714,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/guideConversation.js understand(), followUp(), themeOf(), poemReply() (be79cb8)",
         "backend/backend/data/guide_conversation.js SCENARIOS no_reply, argument, breakup; GLOSSARY fwb",
@@ -4824,7 +4825,7 @@
       "status": "partly",
       "exists": "Live (a52289c, 63d771e): a 30-day free first month, once per account (unique index). No payment details are asked and nothing converts to a paid membership on its own. Timestamps are stored in UTC. While payments are off nothing counts down, and when they come back on the paused time is given back. In this release, for the Super admin, without a deploy (app_config): the length (pills for 1, 3, 7, 14, 30, 45, 60, 90, 180 or 365 days, or any 1 to 3,650); a start at sign-up or at first use; whether free access ends while payments are off (off by default); a global pause; and reminder days. Extensions can go to one member, chosen members (up to 500), members whose access is running or has ended, identity-verified members, members who joined between two dates (early adopters; India dates from 27 Dec, UTC days before), members by profile place (country or region as text), or everyone. Lifetime access is possible. Each extension is previewed with counts, confirmed, given a reason in the audit log and run once per idempotency key. It can be scheduled up to a year ahead and cancelled before it runs. Days go after the current end. Ended members get them from now or from the old end. Nothing is shortened. One feature can be opened for one member for 1 to 365 days. Members can ask for more time (a support ticket) and join a list of members who would like a membership (\"Join the list\" from 27 Dec; it said \"You will hear when memberships open\", and nothing sends that). The policy defaults match the proposed values (on, 30 days, no automatic extension, no payment method), but they are database settings, not environment variables.",
       "missing": "No extensions by community or for invited members: neither concept exists. No promotional campaign as its own object; the nearest is a dated extension with a reason. Countdowns can only be paused for everyone, not for one member. Against trial abuse there is only once-per-account, email confirmation and the general rate limits: no verified-account or duplicate-person check. The only route for a wrongly restricted account is a request for more time. Scheduled extensions have no timer of their own: they run on the next API request after their time and, from 27 Dec, in the daily job (04:00 UTC, 09:30 IST).",
-      "blocker": "Production has no Super admin to use these controls (X-19).",
+      "blocker": "None",
       "files": [
         "backend/backend/controllers/freeAccessController.js",
         "backend/backend/routes/index.js",
@@ -5354,7 +5355,7 @@
       "title": "Role-based permissions, audit logs and no unrestricted access to private chats",
       "status": "live",
       "exists": "Live: permission-based roles: 17 permissions (18 from 27 Dec) and the built-in roles Support, Verifier, Moderator, Analyst, Admin and Super admin. Every console route checks a permission, and non-staff get 404. Staff actions are audited, including changes to the payments switch. Payments are Super admin only. Staff can see a member's message only through a report. Chat safety signals carry rule names and counts, never text. The pages in this release follow the same model: membership.manage, Super admin only for bulk changes and settings, analytics.view, and an audited read of kept questions (from 27 Dec it needs guide.samples.read, which Admin does not have).",
-      "missing": "Production has no Super admin yet (X-19), and the setup key acts as one (S-19).",
+      "missing": "The setup key still acts as a Super admin (S-19) until it is replaced; production has had one Super admin account, the owner's, since 27 Dec, 13:01 IST.",
       "blocker": "",
       "files": [
         "backend/backend/controllers/adminController.js",
@@ -5369,7 +5370,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/rbac.js PERMISSIONS, BUILT_IN",
         "backend/backend/controllers/adminController.js perm, audit, updateFeature",
@@ -5437,7 +5438,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/data/guide_conversation.js SOCIAL.greeting",
         "backend/backend/test/guide-conversation.test.js \"“HI” gets a greeting, not lifestyle questions\"",
@@ -5463,7 +5464,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer (onPress setMenu(true)), Sheet",
         "commit 63d771e",
@@ -5489,7 +5490,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx pick, prefill, send (bare prefix refused)",
         "git show 63d771e",
@@ -5515,7 +5516,7 @@
         "test/guide-samples.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/models/settings.js header (guide.useChatContext is not read)",
         "backend/backend/services/guideSamples.js header",
@@ -5561,7 +5562,7 @@
       "status": "in this release",
       "exists": "A Super admin can extend everyone, a group or chosen members, now or on a set date, including while the countdown is stopped. The days are then placed at the moment it stopped. There is no such control in the live code.",
       "missing": "",
-      "blocker": "Production has no Super admin yet (X-19).",
+      "blocker": "None",
       "files": [
         "backend/backend/controllers/freeAccessController.js",
         "backend/backend/services/freeAccess.js",
@@ -5627,7 +5628,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/membership.js checkout",
         "frontend/src/screens/settings/Membership.tsx Buy",
@@ -5654,7 +5655,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS default false, load",
         "backend/backend/test/payments-switch.test.js \"off when no setting is stored\"",
@@ -5684,7 +5685,7 @@
       "commits": [
         "a52289c"
       ],
-      "deployment": "live: setu-boohk181s (af02492) or earlier",
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "backend/backend/services/payments.js (/v1/orders, /v1/payments)",
         "backend/backend/services/membership.js checkout",
@@ -5726,8 +5727,8 @@
       "title": "Everything built; payments accepted only after one switch in Super admin",
       "status": "live, switched off",
       "exists": "Live (63d771e): \"Payments (the one switch)\" in Team console > Live features. It has been off since 17:03 IST. It is off by default and when the setting is missing, so no restart or deployment turns it on. Only a Super admin or the setup key can change it, and the console asks \"Turn payments on?\" first. Turning it on extends running free months and memberships by the time payments were off. The Razorpay keys are still set in production, so this switch is the only thing between members and real payments.",
-      "missing": "\"All things built\": most Phase 2 sections are only partly built (see the rows above). Today only the setup key can use the switch, because production has no Super admin account.",
-      "blocker": "X-19 (the owner becomes Super admin), then X-20 (the owner's decision) after X-5.",
+      "missing": "\"All things built\": most Phase 2 sections are only partly built (see the rows above). Since 27 Dec, 13:01 IST the owner's own Super admin account can use the switch, as can the setup key.",
+      "blocker": "X-20 (the owner's decision) after X-5.",
       "files": [
         "backend/backend/controllers/adminController.js",
         "backend/backend/services/features.js",
@@ -5742,7 +5743,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "deployed in setu-boohk181s (af02492) or earlier, switched off",
+      "deployment": "deployed in setu-j2qd1urzq (111232c) or earlier, switched off",
       "evidence": [
         "backend/backend/services/features.js membership_checkout",
         "backend/backend/controllers/adminController.js updateFeature",
@@ -5756,10 +5757,10 @@
       "message": "Message 5",
       "section": "Owner, 17:02 IST",
       "title": "Share the link and the Super admin credentials",
-      "status": "needs the owner or a third party",
-      "exists": "The link is www.sambandh.online/admin. There are no Super admin credentials to share, because production has no Super admin. The console shows a claim screen: a signed-in member pastes the setup key (ADMIN_API_KEY) and becomes Super admin (POST /admin/claim, audited). The key is stored in Vercel → setu-app → Settings → Environment Variables as a Config variable the owner can read.",
-      "missing": "The owner's own Super admin account on production.",
-      "blocker": "Only the owner can finish this: sign in with his own account and paste the key from Vercel, or send his account's email so it is done through the team API. Passwords and the setup key are never sent in chat (standing rule: no shared admin passwords, never paste keys; EXTERNAL_DEPENDENCIES header and X-19).",
+      "status": "live",
+      "exists": "The link is www.sambandh.online/admin. Since 27 Dec it is the console's own sign-in when signed out (111232c, setu-j2qd1urzq, 13:54 IST), and the console opens there after logging in. The owner's own account is the Super admin since 27 Dec, 13:01 IST: the owner chose its password, which was set through the app's own password reset, and the account then claimed Super admin with the setup key (POST /admin/claim, audited as claim_super_admin). Checked on production with that account, read-only: the console opens as Super admin. No shared admin password exists, and the setup key is never sent.",
+      "missing": "Recommended: an authenticator app or a passkey on that account, and roles for team members in Team console > Roles & access.",
+      "blocker": "None",
       "files": [
         "backend/backend/controllers/adminController.js",
         "backend/backend/routes/index.js",
@@ -5773,8 +5774,10 @@
         "POST /admin/claim"
       ],
       "tests": [],
-      "commits": [],
-      "deployment": "waiting: see blocker",
+      "commits": [
+        "111232c"
+      ],
+      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
       "evidence": [
         "frontend/src/navigation/RootNavigator.tsx (Admin: 'admin/:section?')",
         "frontend/src/screens/admin/Admin.tsx Claim",

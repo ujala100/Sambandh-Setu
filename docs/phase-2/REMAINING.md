@@ -4,7 +4,7 @@ Updated 27 Dec 2026. What is left of the owner's Phase 2 directive (docs/master/
 
 ## The owner
 
-- **Super admin (X-19).** Production has no Super admin yet. Sign in on www.sambandh.online with your own account, open www.sambandh.online/admin and paste the setup key (Vercel → setu-app → Settings → Environment Variables → ADMIN_API_KEY). No password is shared, and none should be. Until then, only the setup key can change the payments switch or open the Team console.
+- **Super admin (X-19): done 27 Dec, 13:01 IST.** Your own account is the Super admin, and www.sambandh.online/admin is the console's own sign-in. Left for you: add an authenticator app or a passkey to that account (Settings > Password & Security), give team members their own roles in Team console > Roles & access, and decide whether the setup key (ADMIN_API_KEY) is replaced, since it also acts as a Super admin (SECURITY_REVIEW S-19).
 - **Payments (X-20).** Off since 26 Dec 17:03 IST and off by default. Only a Super admin can turn them on, with a confirmation (Team console > Live features > Payments). Before that: the Razorpay webhook and one small real payment and refund (X-5), whether the "Karate" Razorpay account stays, GST, refund and cancellation terms, receipts (X-6) and legal review.
 - **Free access in production.** The countdown is stopped, so nobody is limited. The length of free access, the limits and when the countdown starts are the owner's choice (Team console > Free access). Nothing has been changed in production.
 - **Reserved Pen handles (X-16).** Whether much-wanted handles are ever paid for, and at what price. No price is set (backend/backend/data/pen_handles.js); today they are given free on request.
@@ -57,8 +57,6 @@ Updated 27 Dec 2026. What is left of the owner's Phase 2 directive (docs/master/
 
 ## Production checks only the owner's account can do
 
-Temporary members are not allowed in production, so signed-in pages there are checked only through read-only calls. When you are signed in with your own account, check these once:
+Temporary members are not allowed in production, so signed-in pages there are checked only through read-only calls. On 27 Dec, at the owner's request, the owner's own account was used once, read-only (log in at /admin, look, log out): the console opened as Super admin; Free access, Intelligence, Chat safety signals and Live features opened; Settings > Membership said "Free while memberships are being introduced". Left, because it writes to the owner's Setu Guide history:
 - Setu Guide answers "HI", and the + menu works.
-- Settings > Membership says "Free while memberships are being introduced" (the countdown is stopped).
-- Team console > Free access, Intelligence and Chat safety signals all open.
 - The daily job's first run with the 27 Dec code is on 28 Dec at 09:30 IST. While the countdown is stopped it sends no reminder; no member should get one.
