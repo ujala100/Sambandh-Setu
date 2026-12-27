@@ -15,6 +15,9 @@
  *   is left. Staff see it when they handle a price review.
  * - Checkout is off until payments are approved (flag `membership_checkout`, default off). Providers are
  *   in services/payments.js: Razorpay (live keys only in production) and the sandbox (never in production).
+ *   Only accounts that can use dating, are not on a visibility hold and are not sample profiles can buy
+ *   (services/commerce.js eligibility), and every order reaches its provider only through the one money
+ *   guard, Commerce.startPayment.
  * - Free first month, then discovery, new interest and messages need a membership, only while checkout
  *   is open (see "Free first month" below; owner decision 25 Dec 2026).
  */
@@ -25,6 +28,7 @@ const { background } = require("../utils/background");
 const { isEmailConfigured } = require("./mailer");
 const Features = require("./features");
 const Payments = require("./payments");
+const Commerce = require("./commerce");
 const Mfa = require("./mfa");
 const { notify } = require("./notify");
 const { freeAccessDays } = require("./notificationText");
@@ -508,9 +512,22 @@ const remindersFor = async (userId) => (await getDb()
 const purgeReminderClaims = async () => Number((await getDb()
     .prepare("DELETE FROM membership_reminders WHERE created_at < ?").run(new Date(Date.now() - 365 * DAY_MS).toISOString())).changes || 0);
 
+/**
+ * Whether this member may buy, for Settings > Membership: { eligible, reason }, reason being the sentence
+ * shown instead of Buy. Kept apart from checkoutState, which must give every member the same answer
+ * (the free access clock reads it as paymentsOpen).
+ */
+const eligibility = async (userId) => {
+    const e = await Commerce.eligibility(userId);
+    return { eligible: e.eligible, reason: e.reason };
+};
+
 const checkout = async (user, { duration, idempotencyKey }) => {
     const state = await checkoutState(user);
     if (!state.available) throw new ApiError(403, "CHECKOUT_UNAVAILABLE", state.reason);
+    // Who may buy (services/commerce.js), before anything is written: an account that cannot use dating,
+    // is on a visibility hold or is a sample profile gets no free access row and no order.
+    await Commerce.assertEligible(user.id);
     if (!DURATION_KEYS.includes(duration)) throw ApiError.badRequest(`duration must be one of: ${DURATION_KEYS.join(", ")}`, [{ field: "duration" }]);
     if (!/^[A-Za-z0-9_-]{8,80}$/.test(String(idempotencyKey || ""))) throw ApiError.badRequest("idempotencyKey is required (8–80 letters, digits, - or _)", [{ field: "idempotencyKey" }]);
     // Free access (as the Super admin set it) exists before anything is bought, so a purchase always
@@ -542,14 +559,16 @@ const checkout = async (user, { duration, idempotencyKey }) => {
 };
 
 /**
- * Registers the order with its provider. If the provider refuses or does not answer, the order is marked
- * failed (nothing can have been charged: the browser never received a payment reference), and the
- * member starts again with a new attempt.
+ * Registers the order with its provider, through the one money guard (services/commerce.js), which
+ * checks the switch, the module and the member once more just before the provider is asked. If the
+ * guard or the provider refuses, or the provider does not answer, the order is marked failed (nothing
+ * can have been charged: the browser never received a payment reference), and the member starts again
+ * with a new attempt.
  */
 const register = async (order, provider) => {
     const db = getDb();
     try {
-        const out = await provider.createPayment(order);
+        const out = await Commerce.startPayment("membership", provider, order);
         await db.prepare("UPDATE membership_orders SET provider_ref = ?, updated_at = ? WHERE id = ?").run(out.providerRef, nowIso(), order.id);
         return out;
     } catch (error) {
@@ -744,6 +763,6 @@ const overview = async () => {
 };
 
 module.exports = {
-    CURRENCY, DURATIONS, STEPS, INTRO_DAYS, resumeAfterPause, quote, publicQuote, entitlement, hasAccess, checkoutState, accessState, assertAccess, ensureIntro, remindIfEnding, sweepReminders, remindersFor, purgeReminderClaims, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
+    CURRENCY, DURATIONS, STEPS, INTRO_DAYS, resumeAfterPause, quote, publicQuote, entitlement, hasAccess, checkoutState, eligibility, accessState, assertAccess, ensureIntro, remindIfEnding, sweepReminders, remindersFor, purgeReminderClaims, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
     orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor, idCheckAdvice
 };

@@ -17,20 +17,26 @@ const audit = (req, action, refId, note = "") => getDb()
 /**
  * GET /membership (first settles an unfinished payment the member may have made in a closed tab).
  * `access`: whether a membership is needed now and until when the member has one (free first month).
+ * `checkout`: whether payments are open, the same for every member. `eligibility`: whether this member
+ * may buy ({ eligible, reason }; services/commerce.js), shown instead of Buy while payments are open.
  */
 const get = async (req, res) => {
     await Membership.refreshPending(req.user.id);
     const access = await Membership.accessState(req.user);
-    const [quote, periods, checkout, idCheck] = await Promise.all([
-        Membership.quote(req.user.id), Membership.entitlement(req.user.id), Membership.checkoutState(req.user), Membership.idCheckAdvice(req.user.id)
+    const [quote, periods, checkout, eligibility, idCheck] = await Promise.all([
+        Membership.quote(req.user.id), Membership.entitlement(req.user.id), Membership.checkoutState(req.user), Membership.eligibility(req.user.id), Membership.idCheckAdvice(req.user.id)
     ]);
     res.set("Cache-Control", "no-store");
     const { lastPeriodId, ...shown } = access;
     const [freeAccess, limits] = await Promise.all([FreeAccess.memberView(req.user.id), Entitlements.memberView(req.user, access)]);
-    H.ok(res, { ...periods, access: shown, checkout, idCheck, quote: Membership.publicQuote(quote), freeAccess, limits });
+    H.ok(res, { ...periods, access: shown, checkout, eligibility, idCheck, quote: Membership.publicQuote(quote), freeAccess, limits });
 };
 
-/** POST /membership/checkout { duration, idempotencyKey }: the amount always comes from the server. */
+/**
+ * POST /membership/checkout { duration, idempotencyKey }: the amount always comes from the server.
+ * 403 CHECKOUT_UNAVAILABLE while payments are off, then 403 PURCHASE_NOT_ELIGIBLE for an account that
+ * may not buy, before anything is written.
+ */
 const checkout = async (req, res) => {
     const out = await Membership.checkout(req.user, { duration: req.body?.duration, idempotencyKey: req.body?.idempotencyKey });
     H.ok(res, out, out.repeated ? 200 : 201);

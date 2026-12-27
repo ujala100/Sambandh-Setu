@@ -413,6 +413,12 @@ export type MembershipState = {
   access?: MembershipAccess;
   /** `minimum`: the smallest amount the provider can charge, in minor units (Razorpay: CHF 0.50). */
   checkout: { available: false; reason: string } | { available: true; provider: string; sandbox: boolean; minimum?: number };
+  /**
+   * Whether this account may buy (backend services/commerce.js): not while onboarding or email
+   * confirmation is unfinished, under 18, on a visibility hold, or for a sample profile. `reason` is
+   * the sentence shown instead of Buy. Missing from an older server.
+   */
+  eligibility?: { eligible: boolean; reason: string | null };
   quote: { currency: string; policyVersion: number; durations: MembershipDuration[]; steps: MembershipStep[]; explanation: string };
   /** After paying, the identity check is highly recommended (never required). */
   idCheck?: { recommended: boolean; inReview: boolean };

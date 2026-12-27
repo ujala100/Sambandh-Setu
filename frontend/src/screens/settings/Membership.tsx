@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { LimitPeriod, MemberLimit, MembershipApi, MembershipDuration, MembershipNext, MembershipOrder, MembershipPeriod, MembershipState, MembershipStep, errorMessage } from '../../api';
+import { ApiError, LimitPeriod, MemberLimit, MembershipApi, MembershipDuration, MembershipNext, MembershipOrder, MembershipPeriod, MembershipState, MembershipStep, errorMessage } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
 import { colors, fonts, space } from '../../theme';
@@ -88,8 +88,12 @@ function StepRow({ step, currency, last, wide, onGo }: { step: MembershipStep; c
 
 const newKey = () => `m_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
-/** Buying, shown only while checkout is open (feature flag and an approved provider; sandbox outside production). */
-function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; onPaid: () => void }) {
+/**
+ * Buying, shown only while checkout is open (feature flag and an approved provider; sandbox outside
+ * production) and this account may buy. `onIneligible`: the server refused this account since the page
+ * loaded (for example a review began), so the page reloads and says why instead of this card.
+ */
+function Buy({ state, wide, onPaid, onIneligible }: { state: MembershipState; wide: boolean; onPaid: () => void; onIneligible: () => void }) {
   const toast = useToast();
   const [duration, setDuration] = useState<MembershipDuration['key']>('month');
   const [pending, setPending] = useState<MembershipNext | null>(null);
@@ -145,6 +149,7 @@ function Buy({ state, wide, onPaid }: { state: MembershipState; wide: boolean; o
       // A refused or unanswered order is closed on the server; the next try starts a new one.
       key.current = newKey();
       setError(errorMessage(e));
+      if (e instanceof ApiError && e.code === 'PURCHASE_NOT_ELIGIBLE') onIneligible();
     } finally { setBusy(false); }
   };
   const resume = async () => {
@@ -428,7 +433,12 @@ export function Membership({ navigation }: any) {
         <Text style={[styles.small, { marginBottom: space.lg }]}>Your identity document is with our team for review.</Text>
       ) : null}
 
-      <Buy state={data} wide={wide} onPaid={() => { reload(); history.reload(); }} />
+      {data.checkout.available && data.eligibility && !data.eligibility.eligible ? (
+        // Payments are open, but this account cannot buy (backend services/commerce.js): one sentence instead of Buy.
+        <Text style={[styles.body, { marginBottom: space.lg }]}>{data.eligibility.reason || "This account can't buy a membership right now."}</Text>
+      ) : (
+        <Buy state={data} wide={wide} onPaid={() => { reload(); history.reload(); }} onIneligible={reload} />
+      )}
 
       <Card style={{ marginBottom: space.lg }}>
         <Text style={styles.h} accessibilityRole="header">Your prices</Text>
