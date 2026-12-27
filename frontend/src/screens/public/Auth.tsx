@@ -120,7 +120,17 @@ function SecondStep({ challenge, remember, appTheme, onRestart }: { challenge: s
 
 // ---------------- Login ----------------
 
-export function Login({ navigation }: any) {
+/**
+ * The team console's own sign-in (www.sambandh.online/admin while signed out). It is the same log-in as
+ * the members' one; the screen is registered as "Admin" in the signed-out stack, so after the sign-in the
+ * route stays on Admin and the console opens (or, for an account without a team role, the setup-key
+ * activation). RootNavigator also opens the console for an account that has not made a dating profile.
+ */
+export function TeamLogin(props: any) {
+  return <Login {...props} team />;
+}
+
+export function Login({ navigation, team = false }: any) {
   const { wide } = useLayout();
   const appTheme = !wide;
   const { startSession, config, notice } = useAuth();
@@ -182,27 +192,33 @@ export function Login({ navigation }: any) {
 
   return (
     <AuthLayout
-      eyebrow="WELCOME BACK"
-      heading="Continue your"
-      highlight="meaningful journey."
-      intro="Log in to your Sambandh account and pick up where you left off. Your reflections, preferences and conversations are right here."
-      points={[
+      eyebrow={team ? 'TEAM CONSOLE' : 'WELCOME BACK'}
+      heading={team ? 'Sign in to the' : 'Continue your'}
+      highlight={team ? 'team console.' : 'meaningful journey.'}
+      intro={team
+        ? 'For the Sambandh team. Log in with your own Sambandh account; the console opens with the permissions of your role.'
+        : 'Log in to your Sambandh account and pick up where you left off. Your reflections, preferences and conversations are right here.'}
+      points={team ? [
+        { icon: 'shield-half-outline', title: 'Your role decides what you see', text: 'Each section of the console needs a permission of your role.' },
+        { icon: 'document-text-outline', title: 'Every change is recorded', text: 'Team actions are written to the audit log with who made them.' },
+        { icon: 'key-outline', title: 'Protect this account', text: 'Add an authenticator app or a passkey in Settings > Password & Security.' },
+      ] : [
         { icon: 'heart', title: 'Your Progress', text: 'Continue your journey anytime.' },
         { icon: 'shield-checkmark', title: 'Your Privacy', text: 'You choose what other members can see on your profile.' },
         { icon: 'people', title: 'A More Thoughtful Experience', text: 'Personalised guidance for meaningful connections.' },
       ]}
-      mobileTitle="Welcome back"
-      mobileSubtitle="Log in to continue your journey towards meaningful connections."
+      mobileTitle={team ? 'Team console' : 'Welcome back'}
+      mobileSubtitle={team ? 'Log in with your Sambandh account.' : 'Log in to continue your journey towards meaningful connections.'}
       mobilePalette={appTheme ? AUTH_APP_PALETTE : undefined}
       mobileLogo={appTheme}
       onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
     >
       <View style={appTheme && styles.authCardApp}>
-        {appTheme ? <AuthCornerHearts /> : null}
+        {appTheme && !team ? <AuthCornerHearts /> : null}
         {appTheme ? (
           <View style={styles.authCardBadge}>
-            <Ionicons name="heart" size={12} color={colors.primaryText} />
-            <Text style={styles.authCardBadgeText}>MEMBER SIGN IN</Text>
+            <Ionicons name={team ? 'shield-half' : 'heart'} size={12} color={colors.primaryText} />
+            <Text style={styles.authCardBadgeText}>{team ? 'TEAM SIGN IN' : 'MEMBER SIGN IN'}</Text>
           </View>
         ) : null}
         {notice ? <InfoNote tone="amber" icon="time-outline" text={notice} style={{ marginBottom: space.lg }} /> : null}
@@ -211,7 +227,9 @@ export function Login({ navigation }: any) {
             onRestart={(message) => { setMfa(null); setPassword(''); setCode(''); if (mode === 'code-sent') setMode('code'); fail(message || null); }} />
         ) : (
         <>
-        <CardTitle title="Log in to Sambandh" subtitle="Continue your journey towards meaningful connections." />
+        {team
+          ? <CardTitle title="Team console" subtitle="Log in with your Sambandh account." />
+          : <CardTitle title="Log in to Sambandh" subtitle="Continue your journey towards meaningful connections." />}
         <TextField label={mode === 'password' ? 'Email address or mobile number' : 'Email address'} required icon="mail-outline" value={identifier} onChangeText={setIdentifier}
           placeholder="you@example.com" autoCapitalize="none" keyboardType="email-address" textContentType="username" editable={mode !== 'code-sent'} palette={appTheme ? AUTH_APP_PALETTE : undefined}
           // "webauthn" lets the browser offer passkeys among the suggestions (usePasskeyLogin).
@@ -254,11 +272,21 @@ export function Login({ navigation }: any) {
           <Button title="Log in with a passkey" variant="outline" tone={appTheme ? 'green' : undefined} icon="key-outline" onPress={() => { fail(null); passkey.start(); }} loading={passkey.busy}
             accessibilityHint="Uses the fingerprint, face, PIN or pattern that unlocks this device" style={{ marginBottom: space.lg }} />
         ) : null}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={[styles.muted, appTheme && styles.authBodyApp]}>Don't have an account? </Text>
-          <TextLink title="Create one" color={appTheme ? '#4B7857' : undefined} onPress={() => navigation.navigate('SignUp')} />
-        </View>
-        <InfoNote tone={appTheme ? 'pink' : undefined} icon="shield-checkmark" text="Other members see your profile only as your privacy settings allow." style={{ marginTop: space.lg }} />
+        {team ? (
+          // The member log-in takes this page's place, so signing in there opens Home, not the console.
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={[styles.muted, appTheme && styles.authBodyApp]}>Not on the team? </Text>
+            <TextLink title="Log in as a member" color={appTheme ? '#4B7857' : undefined} onPress={() => navigation.replace('Login')} />
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
+            <Text style={[styles.muted, appTheme && styles.authBodyApp]}>Don't have an account? </Text>
+            <TextLink title="Create one" color={appTheme ? '#4B7857' : undefined} onPress={() => navigation.navigate('SignUp')} />
+          </View>
+        )}
+        <InfoNote tone={appTheme ? 'pink' : undefined} icon="shield-checkmark"
+          text={team ? 'Only accounts with a team role can use the console. Every team action is written to the audit log.' : 'Other members see your profile only as your privacy settings allow.'}
+          style={{ marginTop: space.lg }} />
         </>
         )}
       </View>
@@ -428,6 +456,9 @@ export function ForgotPassword({ navigation, route }: any) {
   };
 
   const back = () => (step === 'reset' ? setStep('request') : navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Login'));
+  // Back to the sign-in this page was opened from: the team console's (www.sambandh.online/admin) or the members'.
+  const fromTeam = !!navigation.getState?.()?.routes?.some((r: { name: string }) => r.name === 'Admin');
+  const toSignIn = () => (fromTeam ? navigation.popTo('Admin') : navigation.navigate('Login'));
 
   return (
     <AuthLayout
@@ -456,7 +487,7 @@ export function ForgotPassword({ navigation, route }: any) {
         {mfa ? (
           <>
             <InfoNote tone="green" icon="checkmark-circle" text="Your new password is saved. Your account also asks for your authenticator app, so finish logging in below." style={{ marginBottom: space.lg }} />
-            <SecondStep challenge={mfa.challenge} remember appTheme={appTheme} onRestart={() => navigation.navigate('Login')} />
+            <SecondStep challenge={mfa.challenge} remember appTheme={appTheme} onRestart={toSignIn} />
           </>
         ) : step === 'request' ? (
           <>
@@ -481,7 +512,7 @@ export function ForgotPassword({ navigation, route }: any) {
         )}
         <Divider style={{ marginVertical: space.lg }} />
         <Text style={[styles.muted, appTheme && styles.authBodyApp, { textAlign: 'center' }]}>Remember your password?</Text>
-        <TextLink title="Back to Log In" color={appTheme ? '#4B7857' : undefined} style={{ alignSelf: 'center' }} onPress={() => navigation.navigate('Login')} />
+        <TextLink title="Back to Log In" color={appTheme ? '#4B7857' : undefined} style={{ alignSelf: 'center' }} onPress={toSignIn} />
       </View>
     </AuthLayout>
   );

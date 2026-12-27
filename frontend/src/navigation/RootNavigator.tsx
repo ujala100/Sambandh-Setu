@@ -11,7 +11,7 @@ import { useLayout } from '../hooks/useLayout';
 import { WebShell } from '../layout/WebShell';
 import { LogoMark } from '../ui';
 import BottomTabBar from './BottomTabBar';
-import { navigationRef, syncCurrentRoute } from './navRef';
+import { lastSyncedRoute, navigationRef, syncCurrentRoute } from './navRef';
 import { gated, LiveBanner } from '../components/Live';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { markBooted } from '../diagnostics/bundle';
@@ -21,7 +21,7 @@ import { PushBridge } from '../push/PushBridge';
 import Admin from '../screens/admin/Admin';
 
 import Landing from '../screens/public/Landing';
-import { ForgotPassword, Login, SignUp } from '../screens/public/Auth';
+import { ForgotPassword, Login, SignUp, TeamLogin } from '../screens/public/Auth';
 import AccountAppeal from '../screens/public/AccountAppeal';
 import FamilyInvite from '../screens/public/FamilyInvite';
 import EmailLink from '../screens/public/EmailLink';
@@ -427,6 +427,30 @@ function openAction(target: string | undefined, params: object | undefined, name
   return homeAction(names, false);
 }
 
+/**
+ * The team console's sign-in is the Admin route while signed out (www.sambandh.online/admin), so the
+ * console opens in its place when the sign-in finishes. It stays in the history only under the steps
+ * of that sign-in (Forgot password, Request a review); opening any other public page drops it, so a
+ * later sign-in from the member pages opens Home as before. Logging out anywhere but in the console
+ * opens the visitor home, not the team sign-in.
+ */
+const TEAM_SIGN_IN_STEPS = new Set(['Admin', 'ForgotPassword', 'AccountAppeal']);
+let wasSignedOut: boolean | null = null;
+function keepTeamSignInInPlace(state: LooseState, before: string) {
+  if (!state?.routeNames) return;
+  const signedOut = state.routeNames.includes('Login');
+  const justSignedOut = wasSignedOut === false && signedOut;
+  wasSignedOut = signedOut;
+  if (!signedOut || !state.routes.some((r) => r.name === 'Admin')) return;
+  const focused = focusedRoute(state)?.name || '';
+  if (justSignedOut && focused === 'Admin' && before !== 'Admin') {
+    navigationRef.dispatch(CommonActions.reset({ index: 0, routes: [{ name: state.routeNames[0] }] }));
+  } else if (!TEAM_SIGN_IN_STEPS.has(focused)) {
+    const routes = state.routes.filter((r) => r.name !== 'Admin');
+    navigationRef.dispatch(CommonActions.reset({ ...(state as any), index: routes.length - 1, routes }));
+  }
+}
+
 let fallbackThisTick = false;
 
 function onUnhandledAction(action: NavigationAction) {
@@ -454,6 +478,7 @@ function onUnhandledAction(action: NavigationAction) {
 
 /** Navigation is running: note it for the start-up shell (index.html), then keep the route in sync. */
 function onNavigationReady() {
+  keepTeamSignInInPlace(navigationRef.getRootState() as LooseState, '');
   syncCurrentRoute();
   markBooted();
 }
@@ -490,6 +515,9 @@ export default function RootNavigator() {
           <Stack.Screen name="SignUp" component={SignUp} options={{ title: 'Create your account · Sambandh' }} />
           <Stack.Screen name="ForgotPassword" component={ForgotPassword} options={{ title: 'Forgot password · Sambandh' }} />
           <Stack.Screen name="AccountAppeal" component={AccountAppeal} options={{ title: 'Request a review · Sambandh' }} />
+          {/* www.sambandh.online/admin while signed out: the team console's sign-in. The route keeps its name
+              when the sign-in finishes, so the console (Admin below) opens instead of Home. */}
+          <Stack.Screen name="Admin" component={TeamLogin} options={{ title: 'Team console · Sambandh' }} />
         </>
       ) : needsEmail ? (
         <Stack.Screen name="VerifyEmail" component={VerifyEmail} options={{ title: 'Verify your email · Sambandh' }} />
@@ -497,6 +525,8 @@ export default function RootNavigator() {
         <>
           <Stack.Screen name="Onboarding" component={Onboarding} options={{ title: 'Create your profile · Sambandh' }} />
           <Stack.Screen name="OnboardingDone" component={OnboardingDone} options={{ title: 'Profile completed · Sambandh' }} />
+          {/* A team account does not need a dating profile to use the console (the API checks the role). */}
+          <Stack.Screen name="Admin" component={Admin} options={{ title: 'Team console · Sambandh' }} />
         </>
       ) : (
         <>
@@ -587,7 +617,8 @@ export default function RootNavigator() {
       linking={linking}
       onReady={onNavigationReady}
       onUnhandledAction={onUnhandledAction}
-      onStateChange={() => {
+      onStateChange={(state) => {
+        keepTeamSignInInPlace(state as LooseState, lastSyncedRoute());
         syncCurrentRoute();
         if (Platform.OS === 'web') (globalThis as any).document?.activeElement?.blur?.();
       }}

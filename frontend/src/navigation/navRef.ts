@@ -15,6 +15,9 @@ export function syncCurrentRoute() {
   }
 }
 
+/** Name of the focused screen as last synced (before syncCurrentRoute runs for a new state). */
+export const lastSyncedRoute = () => current;
+
 /** Name of the focused screen, for the desktop navigation highlight. */
 export function useCurrentRoute() {
   return useSyncExternalStore(

@@ -73,6 +73,8 @@ export default function Admin({ route, navigation }: any) {
   const section: Section = requested || allowed[0]?.key || 'overview';
   const go = (s: Section) => navigation.setParams({ section: s });
   const can = (p: string) => !!me?.permissions.includes(p);
+  // Back leads to the app; for a team account that has not made a dating profile, to making one.
+  const home = (navigation.getState?.()?.routeNames as string[] | undefined)?.includes('Main') ? 'Main' : 'Onboarding';
 
   // Open queues next to their sections, refreshed when you move between sections.
   const [queues, setQueues] = useState<{ verifications: number; reports: number; reportsUrgent?: number; appeals?: number; photos?: number; signals?: number; tickets: number } | null>(null);
@@ -87,9 +89,9 @@ export default function Admin({ route, navigation }: any) {
     return n ? `${n} open` : undefined;
   };
 
-  if (state === 'loading') return <Screen title="Team console" back="Main"><Loading /></Screen>;
-  if (state === 'error') return <Screen title="Team console" back="Main"><ErrorState message={error} onRetry={load} /></Screen>;
-  if (state === 'claim') return <Claim onDone={async () => { await refreshUser(); load(); }} />;
+  if (state === 'loading') return <Screen title="Team console" back={home}><Loading /></Screen>;
+  if (state === 'error') return <Screen title="Team console" back={home}><ErrorState message={error} onRetry={load} /></Screen>;
+  if (state === 'claim') return <Claim home={home} onDone={async () => { await refreshUser(); load(); }} />;
 
   const sectionList = (
     <Group>
@@ -101,7 +103,7 @@ export default function Admin({ route, navigation }: any) {
   // Phones: the console opens on its section list, like Settings.
   if (!wide && !requested) {
     return (
-      <Screen title="Team console" subtitle={`${me!.roleName} · ${me!.permissions.length} permissions`} back="Main">
+      <Screen title="Team console" subtitle={`${me!.roleName} · ${me!.permissions.length} permissions`} back={home}>
         {sectionList}
       </Screen>
     );
@@ -141,7 +143,7 @@ export default function Admin({ route, navigation }: any) {
 
   return (
     <Screen title={SECTIONS.find((s) => s.key === section)?.label || 'Team console'} subtitle={wide ? undefined : 'Team console'}
-      back={wide ? 'Main' : undefined} onBack={wide ? undefined : () => navigation.setParams({ section: undefined })} sidebar={nav} maxWidth={980}>
+      back={wide ? home : undefined} onBack={wide ? undefined : () => navigation.setParams({ section: undefined })} sidebar={nav} maxWidth={980}>
       {body}
     </Screen>
   );
@@ -149,7 +151,7 @@ export default function Admin({ route, navigation }: any) {
 
 // ---------------- Claim ----------------
 
-function Claim({ onDone }: { onDone: () => void }) {
+function Claim({ home, onDone }: { home: string; onDone: () => void }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -158,7 +160,7 @@ function Claim({ onDone }: { onDone: () => void }) {
     try { await AdminApi.claim(key.trim()); onDone(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   return (
-    <Screen title="Team console" subtitle="For the Sambandh team." back="Main" maxWidth={560}>
+    <Screen title="Team console" subtitle="For the Sambandh team." back={home} maxWidth={560}>
       <Card>
         <Txt variant="section">Activate super admin access</Txt>
         <Txt variant="body" style={{ marginVertical: 8 }}>Enter the setup key (the ADMIN_API_KEY value in the Vercel project settings). The account you are signed in with becomes the super admin. You can then give team members their own roles, so the key does not need to be shared.</Txt>
