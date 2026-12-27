@@ -1,14 +1,14 @@
 {
   "about": "Machine-readable tracker for the owner's Phase 2 directive of 26 Dec 2026 (docs/master/DIRECTIVE_2026-12-26_PHASE_2.md): one entry per section, what exists, the files, schema modules (the schema is applied when the API starts; there are no separate migration files), routes, tests and commits behind it, and where it is deployed. Written from an audit of the code; docs/phase-2/STATUS.md is the readable version.",
-  "updated": "27 Dec 2026, 14:20 IST",
+  "updated": "27 Dec 2026, 17:45 IST",
   "production": {
-    "deployment": "setu-j2qd1urzq",
-    "commit": "111232c",
-    "promoted": "27 Dec 2026, 13:54 IST"
+    "deployment": "setu-ordln7h39",
+    "commit": "c0224e6",
+    "promoted": "27 Dec 2026, 17:25 IST"
   },
   "previous": {
-    "deployment": "setu-boohk181s",
-    "commit": "af02492"
+    "deployment": "setu-j2qd1urzq",
+    "commit": "111232c"
   },
   "statusValues": [
     "live",
@@ -354,7 +354,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/controllers/familyController.js PERMISSION_KEYS, SHARES, NEVER_SHARED",
         "backend/backend/routes/index.js /family, /family/invites, PATCH /family/:memberId, DELETE /family/:memberId, /family/invitations/:token/accept",
@@ -566,7 +566,7 @@
         "test/pen.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/matching.js dateCompatible, meetsDealbreakers, gendersFit",
         "backend/backend/services/recommender.js prefFit (soft score; no membership input)",
@@ -1021,7 +1021,7 @@
       "section": "24",
       "title": "Performance and large-scale engineering",
       "status": "partly",
-      "exists": "Vercel functions run in Mumbai (bom1) with 3 database connections each. Request limits apply per address and per account. The candidate pool is capped at 400, and Pen feeds use cursor pagination. Pen pages are cached 60 seconds, sitemaps and RSS 300 seconds. This release adds an idempotency key for free access runs.",
+      "exists": "Vercel functions run in Mumbai (bom1) with 3 database connections each. Request limits apply per address and per account. The candidate pool is capped at 400, and Pen feeds use cursor pagination. Pen pages are cached 60 seconds, sitemaps and RSS 300 seconds. This release adds an idempotency key for free access runs. Since 27 Dec (setu-ordln7h39, 17:25 IST) a server compiles the chat rules' and Setu Guide's patterns after its first answer, in short steps (services/warmup.js), so the first messages after a start no longer wait for them; and the log-in no longer refuses members from the earlier service while that service wakes (it took 13.6 s on 27 Dec): the check waits up to 20 s, and the log-in and sign-up screens wake it (GET /auth/prepare).",
       "missing": "Nothing has been measured: no load test at any of the listed scales and no plan for each stage. No background queues, recommendation precomputation, vector retrieval or media pipeline (media sits in database rows, SECURITY_REVIEW S-4).",
       "blocker": "X-12 (budget for load-test machines and scale-up); X-2 (storage)",
       "files": [
@@ -1029,13 +1029,16 @@
         "backend/backend/middleware/rateLimit.js",
         "backend/backend/services/pen/feed.js",
         "backend/backend/services/pen/pages.js",
+        "backend/backend/services/warmup.js",
         "docs/master/CAPACITY_VALIDATION.md",
         "vercel.json"
       ],
       "schema": [
         "db/index.js"
       ],
-      "apis": [],
+      "apis": [
+        "GET /auth/prepare"
+      ],
       "tests": [],
       "commits": [],
       "deployment": "partly deployed: see exists and missing",
@@ -1086,7 +1089,7 @@
       "section": "26",
       "title": "Engineering and release standards",
       "status": "partly",
-      "exists": "At 63d771e, 51 backend test files run on SQLite and on Postgres; 404/404 passed as recorded. A release check runs against each deployment, migrations are additive and recorded, and rollback means promoting the previous deployment. This release adds 3 test files (free-access, guide-samples and synthetic-eval): 54 files, 435 of 435 passed on SQLite and on Postgres (local, 26 Dec evening). On 27 Dec: 60 files, 500 of 500 passed on SQLite and on Postgres (local, 27 Dec, about 11:57 IST).",
+      "exists": "At 63d771e, 51 backend test files run on SQLite and on Postgres; 404/404 passed as recorded. A release check runs against each deployment, migrations are additive and recorded, and rollback means promoting the previous deployment. This release adds 3 test files (free-access, guide-samples and synthetic-eval): 54 files, 435 of 435 passed on SQLite and on Postgres (local, 26 Dec evening). On 27 Dec: 60 files, 500 of 500 passed on SQLite and on Postgres (local, 27 Dec, about 11:57 IST). The evening of 27 Dec: 62 files, 509 of 509 on both (local, about 17:05 IST).",
       "missing": "No end-to-end tests in the repository (no Playwright or similar in any package.json). No frontend unit tests and no checks that the website and apps match. Error reporting (Sentry) works only if it is configured.",
       "blocker": "X-11 (native app builds)",
       "files": [
@@ -1420,7 +1423,7 @@
         "test/guide-conversation.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor",
         "frontend/src/screens/journey/GuideChat.tsx aiLabel on each reply",
@@ -1503,7 +1506,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js header and chat",
         "Search of backend/backend controllers, services and routes: only guideController.js, retention.js and memberExport.js touch guide_messages and guide_conversations",
@@ -1693,7 +1696,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "docs/master/CHANGELOG.md 'Setu Guide (live, be79cb8…)' entry",
         "commit be79cb8 message",
@@ -2225,7 +2228,7 @@
       "commits": [
         "8c67e7d"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/matching.js colleagueRule(), hidesColleagues(), workAmong() (commit 8c67e7d)",
         "frontend/src/screens/settings/Matching.tsx setWork",
@@ -4059,7 +4062,7 @@
         "63d771e",
         "5b33a1d"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS membership_checkout: superAdminOnly, default false (63d771e)",
         "backend/backend/controllers/adminController.js updateFeature: 403 SUPER_ADMIN_ONLY (63d771e)",
@@ -4152,7 +4155,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer: onPress={() => setMenu(true)}, accessibilityHint \"Opens a menu. Nothing is sent until you choose.\" (63d771e)",
         "GuideChat.tsx send(): bare-prefix guard; pick()",
@@ -4165,7 +4168,7 @@
       "section": "1",
       "title": "Implement request deduplication, response deduplication, loading indicators, cancellation and reliable error recovery",
       "status": "live",
-      "exists": "In the app: one request at a time, and the same message twice within 2 s is sent once (inFlight, lastSent). \"Setu Guide is thinking…\" shows with a Stop link, which drops a late reply. A failed message gets Try again, and requests time out after 20 s. On the server, a model service that fails, refuses or takes longer than 12 s falls back to the built-in rules. Replies do not repeat: banks shown lately are skipped, a situation's parts are not repeated, poems are not repeated and greetings rotate.",
+      "exists": "In the app: one request at a time, and the same message twice within 2 s is sent once (inFlight, lastSent). \"Setu Guide is thinking…\" shows with a Stop link, which drops a late reply. A failed message gets Try again, and requests time out after 20 s. On the server, a model service that fails, refuses or takes longer than 12 s falls back to the built-in rules. Replies do not repeat: banks shown lately are skipped, a situation's parts are not repeated, poems are not repeated and greetings rotate. Since 27 Dec (setu-ordln7h39), when the earlier service that checks a moved member's first log-in cannot answer, the log-in says to try again in a minute (503 SIGN_IN_DELAYED) instead of calling the password wrong, and counts no failed attempt; the app waits up to 40 s for a log-in or sign-up.",
       "missing": "Deduplication exists only in the app: the API has no idempotency key, so a repeated POST is answered and saved twice. Stop does not abort the HTTP request; the server still answers and saves the exchange to history. Members who keep no history get their stage's first idea bank again in each new chat.",
       "blocker": "",
       "files": [
@@ -4180,7 +4183,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx send() (75-101), stop() (104-109), Try again (223-225), busy indicator (239-245) (63d771e)",
         "frontend/src/api/client.ts request(): AbortController, timeoutMs 20000",
@@ -4365,7 +4368,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/guideEngine.js respond() (lines 209-298), findAppHelp(), APP_HELP (be79cb8, 63d771e)",
         "backend/backend/services/guideConversation.js scoreAll(), INTENTS",
@@ -4397,7 +4400,7 @@
         "2613d1f",
         "9eb287e"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/recommender.js DEFAULT_WEIGHTS, reciprocal harmonic() (af02e70 onward; career weight 8c67e7d)",
         "backend/backend/services/matching.js two-way hard rules (2613d1f, 9eb287e, 8c67e7d)",
@@ -4627,7 +4630,7 @@
         "be79cb8",
         "5b33a1d"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor()",
         "frontend/src/content/articles.ts ai-data-usage (\"not sent to an outside AI service\")",
@@ -4656,7 +4659,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "vercel.json (functions: api/index.js; web build only)",
         "setu_ai/app/core/llm_provider.py (GeminiLLMProvider, OpenAI import); setu_ai/.env.example (USE_MOCK=false, LLM_PROVIDER=gemini)",
@@ -4714,7 +4717,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/guideConversation.js understand(), followUp(), themeOf(), poemReply() (be79cb8)",
         "backend/backend/data/guide_conversation.js SCENARIOS no_reply, argument, breakup; GLOSSARY fwb",
@@ -4864,7 +4867,7 @@
       "title": "Free membership restrictions",
       "status": "partly",
       "exists": "In this release: limits a day, in any 7 days, in any 30 days and in total, which the Super admin edits without a code change, for 7 features: Discover pages, profiles opened, interest sent, new conversations started, profiles saved, Setu Guide messages and Pen publications. Kinds of member: during free access, after free access ended with payments off, with a membership the member bought, and identity-verified (used when more generous). While the countdown is stopped nothing is limited, which is how production runs. Defaults after free access ends: Discover 5 pages, 10 profiles, 1 interest and 1 new conversation a day, 50 saved profiles in total, 20 Guide messages a day. A limit counts the different things used in its period (the same page or profile again on the same day is not counted again); a use is counted when it is allowed, so requests at the same moment cannot both take the last one, and it is given back when the request fails or a page shows nothing. Replies, and chats that already have messages, are never limited; nor are Setu Guide's safety answers, the scam check and app help. A blank limit means no limit, and staff can open one feature for one member. Limits only add a check after the existing gates. Reporting, blocking, privacy, security, consent, export, deletion, support and appeals carry no limit (services/entitlements.js; test/free-access.test.js). On 27 Dec the Guide limit counts and refuses only relationship coaching, writing help (a poem, a letter, a reply) and conversation ideas; safety, crisis and fraud answers, someone's no or unwanted contact, meeting safely, support when hurting, definitions, greetings and questions it did not understand are always answered and never counted. Second round on 27 Dec: a message that reads as danger to the member or someone else is never counted or refused, even when it does not match a safety pattern. On the blind set's held-out danger messages, 10 of 60 would still be refused over the limit (live 54). In production the limit does not apply today: free access does not end while payments are off.",
-      "missing": "No limits for profile likes, advanced filters, voice and video, Kundali, compatibility assessments, advanced creative tools, professional or exclusive community access, events, concierge, gifts or travel; most of these features do not exist. No separate policies for Professional, Exclusive, Invited, Early adopter or Promotional members. Adding a feature to the list is a code change. Two saves at the same moment can pass the total of saved profiles by one.",
+      "missing": "No limits for profile likes, advanced filters, voice and video, Kundali, compatibility assessments, advanced creative tools, professional or exclusive community access, events, concierge, gifts or travel; most of these features do not exist. No separate policies for Professional, Exclusive, Invited, Early adopter or Promotional members. Adding a feature to the list is a code change. Since 27 Dec (6c54bba, live in setu-ordln7h39 at 17:25 IST) two saves at the same moment no longer pass the total: the count and the save are one step, under a lock per account on Postgres (limits-race.test.js).",
       "blocker": "",
       "files": [
         "backend/backend/controllers/chatController.js",
@@ -5370,7 +5373,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/rbac.js PERMISSIONS, BUILT_IN",
         "backend/backend/controllers/adminController.js perm, audit, updateFeature",
@@ -5385,7 +5388,7 @@
       "section": "16",
       "title": "Testing and production verification: synthetic suite and test list",
       "status": "partly",
-      "exists": "In this release, eval/syntheticScenarios.js generates 12,858 messages from fixed templates: 7,898 scam-like, 4,816 everyday, 96 greetings (94 forms) and 48 check or reply requests. Run 26 Dec, 21:40 IST: the scam check warned 7,898 of 7,898 and 0 of 4,816 everyday; the chat rules noticed every scam-like message, and 72 everyday ones only in a chat's first 10 messages; greetings 96 of 96 (94 forms); routing 48 of 48. Tests in this release: free-access.test.js (14), guide-samples.test.js (5), synthetic-eval.test.js (6), 72 phrasings written blind plus 20 everyday messages that must get no safety answer, the messages misread on 26 Dec and story continuations (guide-conversation.test.js), and members' own questions about a scam (guide-tools.test.js). Full suite: 435 of 435 on SQLite and on Postgres (local). Browser checks on a local copy (Chrome at 1440 and 390 pixels, Safari at 390): free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. 27 Dec: 14,226 messages (8,332 scam-like, 5,752 everyday, 94 greetings, 48 requests); run 27 Dec, 11:52 IST: the scam check warned 8,332 of 8,332 and 0 of 5,752 everyday, the chat rules noticed every scam-like message and 72 everyday ones only in a chat's first 10 messages, greetings 94 of 94, routing 48 of 48. Tests added on 27 Dec: guide-safety-fixes.test.js (12), free-access-fixes.test.js (7), privacy-fixes.test.js (14), chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16), and new cases in guide-samples, safety, synthetic-eval, free-access, guide-tools, payments-switch and the Guide's fixture. Full suite: 500 of 500 on SQLite and on Postgres (local, 27 Dec, about 11:57 IST). Browser checks on a local copy of the 27 Dec build (Chromium at 1440 and 390 pixels, WebKit at 390), run again after the second round: free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. Second round on 27 Dec: chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16); the Guide's fixture has 424 base cases (2,797 variants, all as expected). The blind set of 27 Dec is measured outside the suite (ALGORITHMS.md section 21).",
+      "exists": "In this release, eval/syntheticScenarios.js generates 12,858 messages from fixed templates: 7,898 scam-like, 4,816 everyday, 96 greetings (94 forms) and 48 check or reply requests. Run 26 Dec, 21:40 IST: the scam check warned 7,898 of 7,898 and 0 of 4,816 everyday; the chat rules noticed every scam-like message, and 72 everyday ones only in a chat's first 10 messages; greetings 96 of 96 (94 forms); routing 48 of 48. Tests in this release: free-access.test.js (14), guide-samples.test.js (5), synthetic-eval.test.js (6), 72 phrasings written blind plus 20 everyday messages that must get no safety answer, the messages misread on 26 Dec and story continuations (guide-conversation.test.js), and members' own questions about a scam (guide-tools.test.js). Full suite: 435 of 435 on SQLite and on Postgres (local). Browser checks on a local copy (Chrome at 1440 and 390 pixels, Safari at 390): free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. 27 Dec: 14,226 messages (8,332 scam-like, 5,752 everyday, 94 greetings, 48 requests); run 27 Dec, 11:52 IST: the scam check warned 8,332 of 8,332 and 0 of 5,752 everyday, the chat rules noticed every scam-like message and 72 everyday ones only in a chat's first 10 messages, greetings 94 of 94, routing 48 of 48. Tests added on 27 Dec: guide-safety-fixes.test.js (12), free-access-fixes.test.js (7), privacy-fixes.test.js (14), chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16), and new cases in guide-samples, safety, synthetic-eval, free-access, guide-tools, payments-switch and the Guide's fixture. Full suite: 500 of 500 on SQLite and on Postgres (local, 27 Dec, about 11:57 IST); 509 of 509 on both since the evening of 27 Dec. Browser checks on a local copy of the 27 Dec build (Chromium at 1440 and 390 pixels, WebKit at 390), run again after the second round: free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. Second round on 27 Dec: chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16); the Guide's fixture has 424 base cases (2,797 variants, all as expected). The blind set of 27 Dec is measured outside the suite (ALGORITHMS.md section 21).",
       "missing": "The scenarios are not diverse: 7,350 of the 14,226 (27 Dec) come from one template family (money stories), and the new kinds were written with the rules they test. No scenarios or tests for spam, harassment other than threats, false reports or a failing model service (the fallback exists but is untested); time zones are tested only for the \"joined between\" dates (27 Dec). The + button is checked only in local browser runs. Signed-in pages cannot be checked in production (temporary production members are not allowed).",
       "blocker": "",
       "files": [
@@ -5438,7 +5441,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/data/guide_conversation.js SOCIAL.greeting",
         "backend/backend/test/guide-conversation.test.js \"“HI” gets a greeting, not lifestyle questions\"",
@@ -5464,7 +5467,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer (onPress setMenu(true)), Sheet",
         "commit 63d771e",
@@ -5490,7 +5493,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx pick, prefill, send (bare prefix refused)",
         "git show 63d771e",
@@ -5516,7 +5519,7 @@
         "test/guide-samples.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/models/settings.js header (guide.useChatContext is not read)",
         "backend/backend/services/guideSamples.js header",
@@ -5628,7 +5631,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/membership.js checkout",
         "frontend/src/screens/settings/Membership.tsx Buy",
@@ -5655,7 +5658,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS default false, load",
         "backend/backend/test/payments-switch.test.js \"off when no setting is stored\"",
@@ -5685,7 +5688,7 @@
       "commits": [
         "a52289c"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "backend/backend/services/payments.js (/v1/orders, /v1/payments)",
         "backend/backend/services/membership.js checkout",
@@ -5743,7 +5746,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "deployed in setu-j2qd1urzq (111232c) or earlier, switched off",
+      "deployment": "deployed in setu-ordln7h39 (c0224e6) or earlier, switched off",
       "evidence": [
         "backend/backend/services/features.js membership_checkout",
         "backend/backend/controllers/adminController.js updateFeature",
@@ -5777,7 +5780,7 @@
       "commits": [
         "111232c"
       ],
-      "deployment": "live: setu-j2qd1urzq (111232c) or earlier",
+      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
       "evidence": [
         "frontend/src/navigation/RootNavigator.tsx (Admin: 'admin/:section?')",
         "frontend/src/screens/admin/Admin.tsx Claim",

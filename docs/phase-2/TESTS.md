@@ -18,9 +18,9 @@ How a test runs (`test/helpers.js`):
 
 ### The files, by area
 
-The counts are the `test()` calls in each file, read on 26 Dec and again on 27 Dec. None is nested, skipped or made in a loop. That gives 500 tests in 60 files. 435 in 54 files are at 5b33a1d (live) and 404 at 63d771e, which matches the 404/404 in `docs/master/DEPLOYMENT_STATUS.md`. 5b33a1d added 25 in three new files and 6 in existing ones (`guide-conversation`, `guide-tools`, `safety`). The 27 Dec fixes add 33 in three new files (`free-access-fixes`, `guide-safety-fixes`, `privacy-fixes`) and 1 in `guide-samples`, and change `free-access`, `guide-tools`, `payments-switch`, `safety` and `synthetic-eval`. Their second round adds 31 in three more (`chat-precision`, `guide-limit-safety`, `privacy-round2`), a fixture of its own (`test/fixtures/chat-precision.js`) and cases in `test/fixtures/guide-cases.js`, and changes the set-up of one test in `privacy-fixes`.
+The counts are the `test()` calls in each file, read on 26 Dec and again on 27 Dec. None is nested, skipped or made in a loop. That gives 509 tests in 62 files (500 in 60 files before the evening of 27 Dec). 435 in 54 files are at 5b33a1d (live) and 404 at 63d771e, which matches the 404/404 in `docs/master/DEPLOYMENT_STATUS.md`. 5b33a1d added 25 in three new files and 6 in existing ones (`guide-conversation`, `guide-tools`, `safety`). The 27 Dec fixes add 33 in three new files (`free-access-fixes`, `guide-safety-fixes`, `privacy-fixes`) and 1 in `guide-samples`, and change `free-access`, `guide-tools`, `payments-switch`, `safety` and `synthetic-eval`. Their second round adds 31 in three more (`chat-precision`, `guide-limit-safety`, `privacy-round2`), a fixture of its own (`test/fixtures/chat-precision.js`) and cases in `test/fixtures/guide-cases.js`, and changes the set-up of one test in `privacy-fixes`. The evening of 27 Dec (c0224e6) adds `limits-race` (2) and `warmup` (2), and 5 cases in `legacy-import`.
 
-#### Accounts, sign-in and verification (93)
+#### Accounts, sign-in and verification (98)
 
 - `account.test.js` (13): who may use the dating features (adults who finished onboarding), the per-account limit on failed sign-ins, sessions, email verification, password reset.
 - `api.test.js` (17): sign-up and log-in; a password change ending other sessions; the numbered findings of an earlier audit (#1, #6, #9 to #12: no account takeover through the code routes, under-18 refused, private fields hidden, chat order, stages that need both people, real deletion); settings; Reflect; who may read a chat or journey; family invitations; verification review; the data export; Setu Guide's safety answers; reports.
@@ -32,7 +32,7 @@ The counts are the `test()` calls in each file, read on 26 Dec and again on 27 D
 - `passkeys.test.js` (13): passkeys through the API (`services/passkeys.js`): adding one needs the password and emails the member; signing in skips the second step; each challenge works once; removal, a password reset and account deletion end them.
 - `webauthn.test.js` (10): `services/webauthn.js` against the W3C vectors, and every way a response must be refused.
 - `verification-w05b.test.js` (4): Aadhaar only as a masked copy, other bona fide documents, work email confirmed by code, the identity check recommended after payment.
-- `legacy-import.test.js` (7): accounts from the earlier API moving at their first sign-in (`services/legacyImport.js`), including one under 18.
+- `legacy-import.test.js` (12): accounts from the earlier API moving at their first sign-in (`services/legacyImport.js`), including one under 18. Since 27 Dec evening: a sleeping earlier service is waited for; no answer in time gives 503 SIGN_IN_DELAYED with no failed attempt counted and nothing copied, and the next log-in moves the account; a server error there is 503 while a refused password is still 401 and counted; sign-up still creates a new account when the earlier service cannot answer; GET /auth/prepare calls the earlier service at most once a minute.
 - `rateLimit.test.js` (3): the limiter's 429, the email key, and the general limit counted by account for members and by address for others (`middleware/rateLimit.js`).
 
 #### Dating, safety and privacy (78)
@@ -56,13 +56,14 @@ The counts are the `test()` calls in each file, read on 26 Dec and again on 27 D
 - `matching-review.test.js` (6): cases found in review before release: modes for Saved and Not interested, the Casual rule in Friends, counts that match the list, requests refused by the recipient's own choices, simultaneous requests and the daily limit.
 - `matching-catalogue.test.js` (3): the app's lists (`frontend/src/content/forms.ts`, `matching.ts`) equal the API's, and the Casual agreement versions match.
 
-#### Membership, payments and free access (46)
+#### Membership, payments and free access (48)
 
 - `membership.test.js` (9): prices (the identity-verification discount; nothing priced on gender, place, occupation or profile; staff policy versions), checkout closed until its flag, server-set amounts, idempotent repeats, signed webhooks applied once, refunds, calendar months, price review requests.
 - `membership-access.test.js` (4): the free first month, then a membership for discovery, new interest and messages (`services/membership.js`); nothing required while checkout is off.
 - `payments-switch.test.js` (3): `membership_checkout` off by default and with no stored setting; only a Super admin or the setup key changes it; turning it on extends running free months and memberships by the time it was off. Changed in this release.
 - `razorpay.test.js` (9): Razorpay against a local stand-in: the order, Checkout's signature, reading the payment back, capture, webhooks, refunds, and the refusals (wrong signature, wrong order, below the minimum, provider down, test keys in production).
 - `free-access.test.js` (14), in this release: the Super admin's free-access policy (30 days by default, not ending while payments are off); limits instead of a payment page when it ends while payments are off; asking for more time and the waitlist; extensions for one member, groups or everyone, previewed, once per idempotency key, now or scheduled; lifetime access and pausing; limits edited only by a Super admin; nothing ever shortened; how limits count (the same page or profile again is not counted again, a use given back when the request fails, a removed saved profile cannot pass the total); Setu Guide's safety answers, the scam check and app help always answered over the limit. 27 Dec: only coaching counts (14 kinds of message, support when hurting included, are never counted), and over the limit coaching is refused and nothing is asked of a model service.
+- `limits-race.test.js` (2), 27 Dec evening: 8 saves at the same moment against a total of 3 (1 saved before) let exactly 2 through and leave 3 saved; without a limit all pass.
 - `free-access-fixes.test.js` (7), 27 Dec: the payments switch read the same way everywhere, whatever rollout or roles are stored; "joined between" read in India time; notification and Home texts for any length of free access; Report and Block on the membership page; the daily job sending ending reminders once per reminder day.
 
 #### Setu Guide (57)
@@ -93,7 +94,7 @@ The counts are the `test()` calls in each file, read on 26 Dec and again on 27 D
 - `careers-alerts.test.js` (4): job alerts, the daily email and its stop link, the talent community.
 - `careers-pages.test.js` (3): server-rendered careers pages and feeds: content, canonical link, JobPosting only while a role is open, 404s, the sitemap.
 
-#### Team console and platform (54)
+#### Team console and platform (56)
 
 - `admin.test.js` (9): the team console: invisible to members, the setup key, roles without escalation, verification review, suspension, support replies, live features and maintenance, the realtime stream, recommendations, the admin key for scripts.
 - `clientErrors.test.js` (11): error reports from the apps: sanitised, grouped, never linked to a member, limited per address and per day, console access, retention.
@@ -102,6 +103,7 @@ The counts are the `test()` calls in each file, read on 26 Dec and again on 27 D
 - `seo.test.js` (3): robots.txt, the sitemaps, and the Search Console and Bing files only when configured.
 - `cors.test.js` (4): allowed and refused origins, and requests without an Origin header.
 - `log-privacy.test.js` (4): synthetic PAN, Aadhaar, code, phone and email values never reach the logs or error responses; no source file logs raw errors or request objects.
+- `warmup.test.js` (2), 27 Dec evening: the warm-up does not start in tests unless asked and arms once after the first answer; it reaches every exported pattern of the chat rules and Setu Guide modules, leaves every pattern's lastIndex at 0, and the answers to the samples are the same before and after.
 - `sentry-optional.test.js` (3): Sentry does nothing without `SENTRY_DSN`, ignores 4xx errors, never prints the DSN and strips request data.
 
 ### Running them
@@ -125,7 +127,7 @@ TEST_DATABASE_URL=postgres://… NODE_OPTIONS=--no-experimental-require-module n
 - Each test process creates its own database, `t_<pid>_<random>` (UTF8, C collation, from template0), and drops it when its server stops (`freshDatabase` in `helpers.js`). A process that crashes leaves its database behind.
 - The user in the URL must be allowed to create databases. TLS is verified by default. Set `PGSSL_REJECT_UNAUTHORIZED=false` for a local server with a self-signed certificate, or put `sslmode=disable` in the URL for one without TLS (`helpers.js`; `pgConnectionOptions` in `db/index.js`).
 - Use only a throwaway local server, never a shared database (`docs/master/IMPLEMENTATION_STATUS.md`). The repository does not provide one: embedded-postgres, which that document names, is not a dependency here, and earlier runs started it from a temporary session folder.
-- No test branches on the engine, so the same 500 tests run on both. The release records give both results: 404/404 for 63d771e (DEPLOYMENT_STATUS.md), 435/435 for 5b33a1d and 500/500 for this release (`docs/master/DATABASE_MIGRATIONS.md`).
+- No test branches on the engine, so the same tests run on both (509 since the evening of 27 Dec). The release records give both results: 404/404 for 63d771e (DEPLOYMENT_STATUS.md), 435/435 for 5b33a1d and 500/500 for this release (`docs/master/DATABASE_MIGRATIONS.md`).
 
 Where isolation stops. `app.js` loads a local `.env` (dotenv) in every test process, and `helpers.js` overrides only the database and the Guide service. Files that do not set `EMAIL_PROVIDER` use whatever the environment says. `cors.test.js` loads `server.js` without `helpers.js`, so nothing sets `NODE_ENV` to `test` in that process, and its requests to `/health/live` call `ensureReady()` (`app.js`). The database adapter then opens whatever `DATABASE_URL`, `POSTGRES_URL` or `NEON_DATABASE_URL` names, or else the git-ignored file `backend/backend/data/sambandh_setu.db` (`resolveTarget` in `db/index.js`), and sets up the schema there. On Postgres it does that whenever the stored schema version differs, and this release changes the version, because the version is a hash of the DDL. This worktree has no `.env`. Run the suite only where no `.env` or environment variable names a real database or mail account.
 
@@ -180,6 +182,13 @@ The release records follow this pattern. The record for 63d771e has every part:
 The records keep first failures beside the reruns (WebKit's NetworkError when a check leaves a page mid-request; an app script cut short). They also say when a check was itself wrong and was corrected.
 
 Where the checks are kept. `scripts/release-check.js` is the only release check in the repository. It was used for the first release (33/33 on 24 Dec). It creates two temporary members, which production no longer allows, and its header says never to run it against the live domain. The later checks and the browser checks (Playwright) are kept in temporary session folders on the build machine, not in the repository, so they are not versioned with the code. Playwright is not a dependency here.
+
+## Log-in for members from the earlier service (c0224e6, 27 Dec, 17:25 IST)
+
+- Changed: `legacy-import.test.js` (7 to 12), with a stand-in earlier service that can answer late or with a server error and counts its health calls. New in 6c54bba: `limits-race.test.js` (2) and `warmup.test.js` (2).
+- Recorded: 509/509 on SQLite (71 s) and on Postgres (158 s), local, 27 Dec, about 17:05 IST, after the last code change. Type check: no errors.
+- Browser check of the team sign-in on a local copy of this build (four fresh seeded sets): 38/38, 34/34, 34/34 and 38/38 in Chromium 1440 and 390 and WebKit 390 and 1440. A second run on the same seeds fails the owner steps, because the first run changes those accounts' passwords: start the local server again before each run.
+- On production, read-only: GET /api/auth/prepare answered 200 when /login, /signup and /admin opened, in Chromium and WebKit at 390 and 1440 pixels, with no page error; the owner's own account, at the owner's request, 13/13 before and after the release. The release checks are in DEPLOYMENTS.md.
 
 ## Team console sign-in (111232c, 27 Dec, 13:54 IST)
 

@@ -733,7 +733,7 @@ The 72 everyday messages flagged in this release are all the early "moving off t
 5. The For you variety rule starts counting again after every 20 results. The comment says "in any run of twenty".
 6. With "starts at onboarding", the free period starts the first time access is read while the clock runs, not when onboarding ends.
 7. Because of the card minimum, members with the most verification cannot buy the 24-hour option (section 10).
-8. A use is counted when its check passes, so two requests at the same moment cannot both take the last use; both may be refused.
+8. A use is counted when its check passes, so two requests at the same moment cannot both take the last use; both may be refused. Saved profiles count against a total, not uses. Since 27 Dec (6c54bba, entitlements.saveWithinTotal) the count and the save are one transaction, under a lock per account on Postgres (pg_advisory_xact_lock). So saves at the same moment cannot pass the total either; before that, two could pass it by one.
 9. The chat signal list shows at most 200 signals; in this release they are the highest-risk ones, then the most recent.
 10. An earlier handle that uses 1 for i does not block the plain name later (handles.js header).
 11. The Guide's similarity fallback can pick the wrong topic. Its reply says what it assumed and offers "That's not what I meant".
