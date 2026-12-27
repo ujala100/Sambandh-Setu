@@ -84,6 +84,9 @@
       scripts.forEach(function (s) {
         var el = document.createElement('script');
         el.src = s.getAttribute('src');
+        // The app comes in several files (the module runtime, shared code, the app) that must run in
+        // this order; an added script runs as soon as it arrives unless async is false.
+        el.async = false;
         el.defer = true;
         document.body.appendChild(el);
       });

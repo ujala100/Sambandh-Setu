@@ -18,12 +18,16 @@
  * 3. Reports a file that failed to load, or a start that took too long, to /api/client-errors:
  *    fixed text, the build id, the file's path and whether a session exists. Nothing the member
  *    wrote and nothing that identifies them.
- * 4. A damaged copy of the app script. The script is served as immutable for a year, so a copy the
- *    browser stored cut short (seen in WebKit, 25 Dec) would fail with a SyntaxError on every visit,
- *    and Reload alone would not help. When the app script fails to parse before the app started,
- *    the script is fetched again past the cache (fetch with cache: 'reload' replaces the stored
- *    copy) and the page reloads, once per tab session. The Reload link on the start page does the
- *    same refresh first.
+ * 4. A damaged copy of an app script. The app's scripts (index.html loads the module runtime, the
+ *    shared code and the app, each /_expo/static/js/web/<name>-<hash>.js) are served as immutable
+ *    for a year, so a copy the browser stored cut short (seen in WebKit, 25 Dec) would fail with a
+ *    SyntaxError on every visit, and Reload alone would not help. When one of them fails to parse
+ *    before the app started, that file is fetched again past the cache (fetch with cache: 'reload'
+ *    replaces the stored copy) and the page reloads, at most twice per tab session. The report
+ *    carries the browser's error message (fixed text from the browser, cut to 120 characters); when
+ *    it is not a script cut short ("Unexpected end of script", "Unexpected EOF"), the message itself
+ *    is the report's title, so a script this browser cannot read shows as its own line in App
+ *    health. The Reload link on the start page refreshes every app script first.
  *
  * Plain ES5, and every part is wrapped in try/catch: this file must never break the page.
  * The only service worker the app registers is the push worker kept in part 1. If another is ever
@@ -40,8 +44,9 @@
   var RELOAD_SW_KEY = 'setu.reload.sw';
   var RELOAD_ASSET_KEY = 'setu.reload.asset';
   var RELOAD_SCRIPT_KEY = 'setu.reload.script';
+  var SCRIPT_RELOADS = 2;
   var REFRESH_WAIT_MS = 8000;
-  var APP_SCRIPT = /^\/_expo\/static\/js\/web\/index-[0-9A-Za-z]+\.js$/;
+  var APP_SCRIPT = /^\/_expo\/static\/js\/web\/[0-9A-Za-z_-]+\.js$/;
   var shell = null; // the start page, kept so it can be put back into an empty #root
   var fileFailed = false;
   var sent = {};
@@ -131,22 +136,23 @@
     return false;
   }
 
-  /** The address of the app script (the deferred index-<hash>.js), or ''. */
-  function appScriptSrc() {
+  /** The addresses of the app's scripts (the deferred ones under /_expo/static/js/web/). */
+  function appScriptSrcs() {
+    var out = [];
     var list = d.getElementsByTagName('script');
     for (var i = 0; i < list.length; i++) {
       var src = list[i].getAttribute('src') || '';
-      if (list[i].defer && /\/_expo\/static\/js\/web\/index-[0-9A-Za-z]+\.js/.test(src)) return list[i].src || src;
+      if (list[i].defer && /\/_expo\/static\/js\/web\/[0-9A-Za-z_-]+\.js/.test(src)) out.push(list[i].src || src);
     }
-    return '';
+    return out;
   }
 
   /**
-   * Fetches the app script again without the browser's cache, which replaces the stored copy, then
-   * calls `then` (also when it fails or takes longer than REFRESH_WAIT_MS). The body is read to the
-   * end so that the new copy is stored whole.
+   * Fetches app scripts again without the browser's cache, which replaces the stored copies, then
+   * calls `then` (also when a fetch fails or they take longer than REFRESH_WAIT_MS). Each body is
+   * read to the end so that the new copy is stored whole. `only` names one script; otherwise all.
    */
-  function refreshAppScript(then) {
+  function refreshAppScript(then, only) {
     var done = false;
     var finish = function () {
       if (done) return;
@@ -154,16 +160,45 @@
       then();
     };
     try {
-      var src = appScriptSrc();
-      if (src && w.fetch) {
+      var srcs = only ? [only] : appScriptSrcs();
+      if (srcs.length && w.fetch && w.Promise) {
         w.setTimeout(finish, REFRESH_WAIT_MS);
-        w.fetch(src, { cache: 'reload', credentials: 'same-origin' })
-          .then(function (r) { return r && r.text ? r.text() : null; })
-          .then(finish, finish);
+        var jobs = [];
+        for (var i = 0; i < srcs.length; i++) {
+          jobs.push(w.fetch(srcs[i], { cache: 'reload', credentials: 'same-origin' })
+            .then(function (r) { return r && r.text ? r.text() : null; })
+            .then(null, ignore));
+        }
+        w.Promise.all(jobs).then(finish, finish);
         return;
       }
     } catch (e) { /* reload without it */ }
     finish();
+  }
+
+  /** Reloads for a damaged script at most SCRIPT_RELOADS times per tab session. Returns true when it reloads. */
+  function reloadForScript() {
+    var s = tabStorage();
+    if (!s) return false;
+    try {
+      var n = parseInt(s.getItem(RELOAD_SCRIPT_KEY) || '0', 10) || 0;
+      if (n >= SCRIPT_RELOADS) return false;
+      s.setItem(RELOAD_SCRIPT_KEY, String(n + 1));
+    } catch (e) {
+      return false;
+    }
+    w.location.reload();
+    return true;
+  }
+
+  function scriptReloadsLeft() {
+    var s = tabStorage();
+    if (!s) return false;
+    try {
+      return (parseInt(s.getItem(RELOAD_SCRIPT_KEY) || '0', 10) || 0) < SCRIPT_RELOADS;
+    } catch (e) {
+      return false;
+    }
   }
 
   /** First 12 characters of the hash in the app script's name (index-<hash>.js). */
@@ -325,6 +360,8 @@
       if (tag !== 'script' && tag !== 'link') return;
       var path = pathOf(tag === 'script' ? el.src : el.href);
       if (path.indexOf('/_expo/') !== 0) return;
+      // Screen files the app loads later retry and report on their own (navigation/lazyScreen.tsx).
+      if (tag === 'script' && !isStartScript(path)) return;
       report(tag === 'script' ? 'Script failed to load' : 'Stylesheet failed to load', path);
       // Only while the start page is all there is: a running app is never touched.
       if (booted() || !startPage()) return;
@@ -335,26 +372,39 @@
     } catch (e) { /* never break the page */ }
   }
 
+  /** True for a script index.html loads (deferred); screen files the app loads later are not, and the app handles those. */
+  function isStartScript(path) {
+    var srcs = appScriptSrcs();
+    for (var i = 0; i < srcs.length; i++) {
+      if (pathOf(srcs[i]) === path) return true;
+    }
+    return false;
+  }
+
   // 4. A damaged copy of the app script: it fails to parse, so the app never starts.
   function onScriptError(event) {
     try {
       if (booted() || !event || event.target !== w) return;
-      if (!APP_SCRIPT.test(pathOf(event.filename || ''))) return;
+      if (!APP_SCRIPT.test(pathOf(event.filename || '')) || !isStartScript(pathOf(event.filename || ''))) return;
       var error = event.error;
       var message = String(event.message || '');
       var syntax = (error && error.name === 'SyntaxError') || /SyntaxError|end of (script|input)|Unexpected token/i.test(message);
       // JSON.parse throws SyntaxError too, from inside a whole script: that is not a damaged copy.
       if (!syntax || /JSON/i.test(message)) return;
-      report('App script could not run: the stored copy is damaged', pathOf(event.filename));
+      var path = pathOf(event.filename);
+      // The browser's own message (fixed text such as "Unexpected end of script") tells a copy cut
+      // short from a script this browser cannot read; each gets its own line in App health.
+      var said = message.replace(/\s+/g, ' ').replace(/^Uncaught /, '').slice(0, 120);
+      var cut = !said || /end of (script|input)|unexpected eof/i.test(said);
+      report(cut ? 'App script could not run: the stored copy is damaged' : 'App script could not run: ' + said, path + (said ? ' | ' + said : ''));
       fileFailed = true;
-      var s = tabStorage();
-      if (!s || s.getItem(RELOAD_SCRIPT_KEY)) {
+      if (!scriptReloadsLeft()) {
         showNote();
         return;
       }
       refreshAppScript(function () {
-        if (!reloadOnce(RELOAD_SCRIPT_KEY)) showNote();
-      });
+        if (!reloadForScript()) showNote();
+      }, path);
     } catch (e) { /* never break the page */ }
   }
 

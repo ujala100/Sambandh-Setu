@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { Ionicons } from '@expo/vector-icons';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
 import { PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
 import { AuthProvider } from './src/context/AuthContext';
 import { LiveProvider } from './src/context/LiveContext';
@@ -11,6 +12,7 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { GlobalErrors } from './src/diagnostics/GlobalErrors';
 import { reportClientError } from './src/diagnostics/report';
+import { useFontsWithRetry } from './src/diagnostics/fonts';
 import { ToastProvider } from './src/ui';
 import { colors } from './src/theme';
 
@@ -19,9 +21,11 @@ import { colors } from './src/theme';
  * them fails, or after this long, with the system's fonts until the brand fonts arrive.
  */
 const FONT_WAIT_MS = 2500;
+/** The brand faces and the icon font, loaded up front and tried again when a download fails (src/diagnostics/fonts.ts). */
+const FONTS = { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, PlayfairDisplay_700Bold, ...Ionicons.font };
 
 export default function App() {
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, PlayfairDisplay_700Bold });
+  const [fontsLoaded, fontError] = useFontsWithRetry(FONTS);
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), FONT_WAIT_MS);

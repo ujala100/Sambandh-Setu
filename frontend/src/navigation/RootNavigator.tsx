@@ -18,7 +18,6 @@ import { markBooted } from '../diagnostics/bundle';
 import { reportClientError } from '../diagnostics/report';
 import { UpdateBanner } from '../diagnostics/UpdateBanner';
 import { PushBridge } from '../push/PushBridge';
-import Admin from '../screens/admin/Admin';
 
 import Landing from '../screens/public/Landing';
 import { ForgotPassword, Login, SignUp, TeamLogin } from '../screens/public/Auth';
@@ -53,38 +52,23 @@ import { AuthenticatorApp } from '../screens/settings/Security';
 import { Passkeys } from '../screens/settings/Passkeys';
 import { Membership } from '../screens/settings/Membership';
 import { About, ContactSupport, FAQDetail, FAQs, Help, ReportProblem, SafetyResources } from '../screens/settings/Help';
-import { CareersHome } from '../screens/careers/Home';
-import { CareersJobs } from '../screens/careers/Jobs';
-import { CareersRole } from '../screens/careers/Role';
-import { CareersDepartment } from '../screens/careers/Department';
-import { CareersApply } from '../screens/careers/Apply';
-import { CareersPrivacy } from '../screens/careers/Privacy';
-import { CareersForgot, CareersJoin, CareersSignIn, CareersVerify } from '../screens/careers/Auth';
-import { CareersDashboard } from '../screens/careers/Dashboard';
-import { CareersApplication } from '../screens/careers/Application';
-import { CareersInvite } from '../screens/careers/Invite';
-import { CareersAlertStop } from '../screens/careers/AlertStop';
-import { ConsoleTalent } from '../screens/hiring/Talent';
-import { ConsoleHome } from '../screens/hiring/Home';
-import { ConsoleRoles } from '../screens/hiring/Roles';
-import { ConsoleRole } from '../screens/hiring/RoleEditor';
-import { ConsoleBoard } from '../screens/hiring/Board';
-import { ConsoleApplications } from '../screens/hiring/Applications';
-import { ConsoleApplication } from '../screens/hiring/Application';
-import { ConsoleInterviews } from '../screens/hiring/Interviews';
-import { ConsoleImports } from '../screens/hiring/Imports';
-import { ConsoleTeam } from '../screens/hiring/Team';
-import { ConsolePartners } from '../screens/hiring/Partners';
-import { ConsoleReports } from '../screens/hiring/Reports';
-import { ConsolePrivacy } from '../screens/hiring/Privacy';
-import { ConsoleAudit } from '../screens/hiring/Audit';
-import { ConsoleSettings } from '../screens/hiring/Settings';
-import { PenHome } from '../screens/pen/PenHome';
 import { CATEGORY_KEYS } from '../pen/theme';
-import { PenPublication } from '../screens/pen/PenPublication';
-import { PenAuthor, PenTopic } from '../screens/pen/PenAuthor';
-import { PenCompose } from '../screens/pen/PenCompose';
-import { PenCollection, PenInvitations, PenMine, PenPeople, PenSaved, PenSettings } from '../screens/pen/PenYours';
+import { lazyGroup } from './lazyScreen';
+
+// Loaded when first opened, so the app script every visit downloads stays smaller (lazyScreen.tsx).
+const careers = lazyGroup('careers', () => import('./groups/careers'));
+const hiring = lazyGroup('hiring', () => import('./groups/hiring'));
+const penScreens = lazyGroup('pen', () => import('./groups/pen'));
+const adminScreens = lazyGroup('admin', () => import('./groups/admin'));
+const Admin = adminScreens('Admin');
+// A page opened at one of these addresses needs its screens' file: start it with the app, not after.
+if (Platform.OS === 'web' && typeof window !== 'undefined') {
+  const opened = window.location?.pathname || '';
+  if (/^\/careers\/console(\/|$)/.test(opened)) hiring.preload();
+  else if (/^\/careers(\/|$)/.test(opened)) careers.preload();
+  else if (/^\/pen(\/|$)/.test(opened)) penScreens.preload();
+  else if (/^\/admin(\/|$)/.test(opened)) adminScreens.preload();
+}
 
 const Stack = createNativeStackNavigator();
 
@@ -107,35 +91,35 @@ const Tab = createBottomTabNavigator();
  * same way signed in or out; they use their own careers account (src/careers/api.ts).
  */
 const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path: string; title: string }[] = [
-  { name: 'CareersHome', component: CareersHome, path: 'careers', title: 'Careers · Sambandh' },
-  { name: 'CareersJobs', component: CareersJobs, path: 'careers/jobs', title: 'Open roles · Careers · Sambandh' },
-  { name: 'CareersApply', component: CareersApply, path: 'careers/roles/:slug/apply', title: 'Apply · Careers · Sambandh' },
-  { name: 'CareersRole', component: CareersRole, path: 'careers/roles/:slug', title: 'Role · Careers · Sambandh' },
-  { name: 'CareersDepartment', component: CareersDepartment, path: 'careers/departments/:key', title: 'Department · Careers · Sambandh' },
-  { name: 'CareersPrivacy', component: CareersPrivacy, path: 'careers/privacy', title: 'Candidate privacy notice · Careers · Sambandh' },
-  { name: 'CareersSignIn', component: CareersSignIn, path: 'careers/signin', title: 'Sign in · Careers · Sambandh' },
-  { name: 'CareersJoin', component: CareersJoin, path: 'careers/join', title: 'Create your careers account · Sambandh' },
-  { name: 'CareersForgot', component: CareersForgot, path: 'careers/forgot', title: 'Reset your password · Careers · Sambandh' },
-  { name: 'CareersVerify', component: CareersVerify, path: 'careers/verify', title: 'Confirm your email · Careers · Sambandh' },
-  { name: 'CareersApplication', component: CareersApplication, path: 'careers/me/applications/:id', title: 'Your application · Careers · Sambandh' },
-  { name: 'CareersDashboard', component: CareersDashboard, path: 'careers/me/:tab?', title: 'Your applications · Careers · Sambandh' },
-  { name: 'CareersInvite', component: CareersInvite, path: 'careers/invite/:token', title: 'Hiring team invitation · Sambandh' },
-  { name: 'CareersAlertStop', component: CareersAlertStop, path: 'careers/alerts/:id/stop', title: 'Stop job alert emails · Careers · Sambandh' },
-  { name: 'ConsoleHome', component: ConsoleHome, path: 'careers/console', title: 'Hiring console · Sambandh' },
-  { name: 'ConsoleRoles', component: ConsoleRoles, path: 'careers/console/roles', title: 'Roles · Hiring console' },
-  { name: 'ConsoleRole', component: ConsoleRole, path: 'careers/console/roles/:id/:section?', title: 'Role · Hiring console' },
-  { name: 'ConsoleBoard', component: ConsoleBoard, path: 'careers/console/pipeline/:roleId', title: 'Pipeline · Hiring console' },
-  { name: 'ConsoleApplications', component: ConsoleApplications, path: 'careers/console/applications', title: 'Applications · Hiring console' },
-  { name: 'ConsoleApplication', component: ConsoleApplication, path: 'careers/console/applications/:id', title: 'Application · Hiring console' },
-  { name: 'ConsoleInterviews', component: ConsoleInterviews, path: 'careers/console/interviews', title: 'Interviews · Hiring console' },
-  { name: 'ConsoleImports', component: ConsoleImports, path: 'careers/console/imports/:id?', title: 'Imports · Hiring console' },
-  { name: 'ConsoleTeam', component: ConsoleTeam, path: 'careers/console/team', title: 'Team · Hiring console' },
-  { name: 'ConsolePartners', component: ConsolePartners, path: 'careers/console/partners', title: 'Partners · Hiring console' },
-  { name: 'ConsoleReports', component: ConsoleReports, path: 'careers/console/reports', title: 'Listing reports · Hiring console' },
-  { name: 'ConsolePrivacy', component: ConsolePrivacy, path: 'careers/console/privacy', title: 'Privacy · Hiring console' },
-  { name: 'ConsoleTalent', component: ConsoleTalent, path: 'careers/console/talent', title: 'Talent community · Hiring console' },
-  { name: 'ConsoleAudit', component: ConsoleAudit, path: 'careers/console/audit', title: 'Audit log · Hiring console' },
-  { name: 'ConsoleSettings', component: ConsoleSettings, path: 'careers/console/settings', title: 'Settings · Hiring console' },
+  { name: 'CareersHome', component: careers('CareersHome'), path: 'careers', title: 'Careers · Sambandh' },
+  { name: 'CareersJobs', component: careers('CareersJobs'), path: 'careers/jobs', title: 'Open roles · Careers · Sambandh' },
+  { name: 'CareersApply', component: careers('CareersApply'), path: 'careers/roles/:slug/apply', title: 'Apply · Careers · Sambandh' },
+  { name: 'CareersRole', component: careers('CareersRole'), path: 'careers/roles/:slug', title: 'Role · Careers · Sambandh' },
+  { name: 'CareersDepartment', component: careers('CareersDepartment'), path: 'careers/departments/:key', title: 'Department · Careers · Sambandh' },
+  { name: 'CareersPrivacy', component: careers('CareersPrivacy'), path: 'careers/privacy', title: 'Candidate privacy notice · Careers · Sambandh' },
+  { name: 'CareersSignIn', component: careers('CareersSignIn'), path: 'careers/signin', title: 'Sign in · Careers · Sambandh' },
+  { name: 'CareersJoin', component: careers('CareersJoin'), path: 'careers/join', title: 'Create your careers account · Sambandh' },
+  { name: 'CareersForgot', component: careers('CareersForgot'), path: 'careers/forgot', title: 'Reset your password · Careers · Sambandh' },
+  { name: 'CareersVerify', component: careers('CareersVerify'), path: 'careers/verify', title: 'Confirm your email · Careers · Sambandh' },
+  { name: 'CareersApplication', component: careers('CareersApplication'), path: 'careers/me/applications/:id', title: 'Your application · Careers · Sambandh' },
+  { name: 'CareersDashboard', component: careers('CareersDashboard'), path: 'careers/me/:tab?', title: 'Your applications · Careers · Sambandh' },
+  { name: 'CareersInvite', component: careers('CareersInvite'), path: 'careers/invite/:token', title: 'Hiring team invitation · Sambandh' },
+  { name: 'CareersAlertStop', component: careers('CareersAlertStop'), path: 'careers/alerts/:id/stop', title: 'Stop job alert emails · Careers · Sambandh' },
+  { name: 'ConsoleHome', component: hiring('ConsoleHome'), path: 'careers/console', title: 'Hiring console · Sambandh' },
+  { name: 'ConsoleRoles', component: hiring('ConsoleRoles'), path: 'careers/console/roles', title: 'Roles · Hiring console' },
+  { name: 'ConsoleRole', component: hiring('ConsoleRole'), path: 'careers/console/roles/:id/:section?', title: 'Role · Hiring console' },
+  { name: 'ConsoleBoard', component: hiring('ConsoleBoard'), path: 'careers/console/pipeline/:roleId', title: 'Pipeline · Hiring console' },
+  { name: 'ConsoleApplications', component: hiring('ConsoleApplications'), path: 'careers/console/applications', title: 'Applications · Hiring console' },
+  { name: 'ConsoleApplication', component: hiring('ConsoleApplication'), path: 'careers/console/applications/:id', title: 'Application · Hiring console' },
+  { name: 'ConsoleInterviews', component: hiring('ConsoleInterviews'), path: 'careers/console/interviews', title: 'Interviews · Hiring console' },
+  { name: 'ConsoleImports', component: hiring('ConsoleImports'), path: 'careers/console/imports/:id?', title: 'Imports · Hiring console' },
+  { name: 'ConsoleTeam', component: hiring('ConsoleTeam'), path: 'careers/console/team', title: 'Team · Hiring console' },
+  { name: 'ConsolePartners', component: hiring('ConsolePartners'), path: 'careers/console/partners', title: 'Partners · Hiring console' },
+  { name: 'ConsoleReports', component: hiring('ConsoleReports'), path: 'careers/console/reports', title: 'Listing reports · Hiring console' },
+  { name: 'ConsolePrivacy', component: hiring('ConsolePrivacy'), path: 'careers/console/privacy', title: 'Privacy · Hiring console' },
+  { name: 'ConsoleTalent', component: hiring('ConsoleTalent'), path: 'careers/console/talent', title: 'Talent community · Hiring console' },
+  { name: 'ConsoleAudit', component: hiring('ConsoleAudit'), path: 'careers/console/audit', title: 'Audit log · Hiring console' },
+  { name: 'ConsoleSettings', component: hiring('ConsoleSettings'), path: 'careers/console/settings', title: 'Settings · Hiring console' },
 ];
 
 /**
@@ -144,19 +128,19 @@ const CAREERS_SCREENS: { name: string; component: React.ComponentType<any>; path
  * lists need a finished member account. PenFrame shows the pause notice when Pen is switched off.
  */
 const PEN_PUBLIC_SCREENS: { name: string; component: React.ComponentType<any>; title: string }[] = [
-  { name: 'PenHome', component: PenHome, title: 'Pen · Sambandh' },
-  { name: 'PenPublication', component: PenPublication, title: 'Pen · Sambandh' },
-  { name: 'PenTopic', component: PenTopic, title: 'Topic · Pen · Sambandh' },
-  { name: 'PenAuthor', component: PenAuthor, title: 'Pen · Sambandh' },
+  { name: 'PenHome', component: penScreens('PenHome'), title: 'Pen · Sambandh' },
+  { name: 'PenPublication', component: penScreens('PenPublication'), title: 'Pen · Sambandh' },
+  { name: 'PenTopic', component: penScreens('PenTopic'), title: 'Topic · Pen · Sambandh' },
+  { name: 'PenAuthor', component: penScreens('PenAuthor'), title: 'Pen · Sambandh' },
 ];
 const PEN_MEMBER_SCREENS: { name: string; component: React.ComponentType<any>; title: string }[] = [
-  { name: 'PenCompose', component: PenCompose, title: 'Write · Pen' },
-  { name: 'PenMine', component: PenMine, title: 'Your publications · Pen' },
-  { name: 'PenSaved', component: PenSaved, title: 'Saved · Pen' },
-  { name: 'PenCollection', component: PenCollection, title: 'Collection · Pen' },
-  { name: 'PenPeople', component: PenPeople, title: 'People · Pen' },
-  { name: 'PenInvitations', component: PenInvitations, title: 'Invitations · Pen' },
-  { name: 'PenSettings', component: PenSettings, title: 'Pen settings' },
+  { name: 'PenCompose', component: penScreens('PenCompose'), title: 'Write · Pen' },
+  { name: 'PenMine', component: penScreens('PenMine'), title: 'Your publications · Pen' },
+  { name: 'PenSaved', component: penScreens('PenSaved'), title: 'Saved · Pen' },
+  { name: 'PenCollection', component: penScreens('PenCollection'), title: 'Collection · Pen' },
+  { name: 'PenPeople', component: penScreens('PenPeople'), title: 'People · Pen' },
+  { name: 'PenInvitations', component: penScreens('PenInvitations'), title: 'Invitations · Pen' },
+  { name: 'PenSettings', component: penScreens('PenSettings'), title: 'Pen settings' },
 ];
 /** Addresses: /pen (and /pen/<category>), /pen/p/<id>-<slug>, /pen/@handle, /pen/topics/<topic>, and the member pages. */
 const PEN_PATHS = {

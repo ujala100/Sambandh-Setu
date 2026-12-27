@@ -8,13 +8,14 @@ import { Linking, Platform, ScrollView, StyleSheet, Text, TextStyle, View } from
 import MarkdownIt, { type Token } from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import { colors, fonts, radius } from '../theme';
+import { serif } from './serif';
 
 const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false }).use(footnote as any); // the plugin's typings target an older markdown-it
 md.disable('image');
 md.validateLink = (url: string) => /^(https?:|mailto:)/i.test(String(url).trim());
 
-/** Reading face: a serif for long-form text. */
-export const serif = Platform.select({ web: 'Georgia, "Noto Serif", "Times New Roman", serif', ios: 'Georgia', default: 'serif' }) as string;
+/** Reading face: a serif for long-form text (kept in ./serif). */
+export { serif };
 const mono = Platform.select({ web: 'ui-monospace, Consolas, "Courier New", monospace', ios: 'Menlo', default: 'monospace' }) as string;
 
 type Node = { type: string; tag: string; attrs: Record<string, string>; content: string; markup: string; info: string; hidden: boolean; meta: any; children: Node[] };

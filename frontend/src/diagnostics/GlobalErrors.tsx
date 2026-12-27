@@ -78,6 +78,9 @@ function install() {
   // Without capture this hears script errors only; failed images and scripts have no error object.
   window.addEventListener('error', (event: ErrorEvent) => {
     if (!event || !event.error) return;
+    // One of the app's own files that arrived cut short: the start-up helper (public/setu-boot.js)
+    // or the screen loader (navigation/lazyScreen.tsx) fetches it again and reports it if that fails.
+    if (event.error?.name === 'SyntaxError' && /\/_expo\/static\/js\/web\//.test(String(event.filename || ''))) return;
     handle(event.error, 'error');
   });
   window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {

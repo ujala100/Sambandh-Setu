@@ -34,6 +34,18 @@ function scrub(text: string): string {
 /** For the message only (stack positions are long numbers too): phone-like runs of 7 or more digits. */
 const scrubNumbers = (text: string) => text.replace(/\+?\d(?:[\s-]?\d){6,}/g, '[number]');
 
+/**
+ * Set while the page is being left (a link, a reload, closing the tab). Browsers end the downloads
+ * still running at that moment and report them as failed; those are not faults anyone saw, so
+ * download ('resource') reports are not sent then.
+ */
+let leaving = false;
+if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pagehide', () => { leaving = true; });
+  // A page kept in the back-forward cache comes back running.
+  window.addEventListener('pageshow', () => { leaving = false; });
+}
+
 function currentScreen(): string | undefined {
   try {
     return navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
@@ -47,6 +59,7 @@ export function reportClientError(input: ClientErrorInput): void {
   try {
     if (__DEV__ && !(globalThis as any).__SETU_REPORT_IN_DEV__) return;
     if (typeof fetch !== 'function') return;
+    if (leaving && input.kind === 'resource') return;
     const message = scrubNumbers(scrub(String(input.message ?? ''))).trim().slice(0, 500) || 'Unknown error';
     const key = `${input.kind}\n${message}`;
     const same = counts.get(key) ?? 0;

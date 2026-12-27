@@ -9,7 +9,7 @@ import { useLayout } from '../../hooks/useLayout';
 import { useLoad } from '../../hooks/useAsync';
 import { PenApi } from '../../pen/api';
 import { FeatherIcon } from '../../pen/FeatherIcon';
-import { serif } from '../../pen/Markdown';
+import { serif } from '../../pen/serif';
 import { colors, fonts, radius, space } from '../../theme';
 import { Avatar, Button, Card, IconButton, InfoNote, KeyValue, ListRow, ProgressBar, Screen, StatePill, Tag, TextLink, UnderlineTabs, useToast } from '../../ui';
 import { LIFESTYLE, LIFESTYLE_ORDER, PREFERENCES, PREFERENCE_ORDER, intentLabel } from '../../content/forms';

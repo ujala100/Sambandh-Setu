@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { PersonPen, PersonProfile, assetUrl } from '../api';
 import { useLive } from '../context/LiveContext';
 import { FeatherIcon } from '../pen/FeatherIcon';
-import { serif } from '../pen/Markdown';
+import { serif } from '../pen/serif';
 import { colors, fonts, radius, space } from '../theme';
 import { useLayout } from '../hooks/useLayout';
 import { Button, Card, EmptyState, InfoNote, KeyValue, Tag, UnderlineTabs } from '../ui';
