@@ -1,14 +1,14 @@
 {
   "about": "Machine-readable tracker for the owner's Phase 2 directive of 26 Dec 2026 (docs/master/DIRECTIVE_2026-12-26_PHASE_2.md): one entry per section, what exists, the files, schema modules (the schema is applied when the API starts; there are no separate migration files), routes, tests and commits behind it, and where it is deployed. Written from an audit of the code; docs/phase-2/STATUS.md is the readable version.",
-  "updated": "27 Dec 2026, 12:15 IST",
+  "updated": "27 Dec 2026, 12:40 IST",
   "production": {
-    "deployment": "setu-5m8d2rpv3",
-    "commit": "5b33a1d",
-    "promoted": "26 Dec 2026, 23:54 IST"
+    "deployment": "setu-boohk181s",
+    "commit": "af02492",
+    "promoted": "27 Dec 2026, 12:26 IST"
   },
   "previous": {
-    "deployment": "setu-h4ugagvhh",
-    "commit": "63d771e"
+    "deployment": "setu-5m8d2rpv3",
+    "commit": "5b33a1d"
   },
   "statusValues": [
     "live",
@@ -354,7 +354,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/controllers/familyController.js PERMISSION_KEYS, SHARES, NEVER_SHARED",
         "backend/backend/routes/index.js /family, /family/invites, PATCH /family/:memberId, DELETE /family/:memberId, /family/invitations/:token/accept",
@@ -566,7 +566,7 @@
         "test/pen.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/matching.js dateCompatible, meetsDealbreakers, gendersFit",
         "backend/backend/services/recommender.js prefFit (soft score; no membership input)",
@@ -1175,7 +1175,7 @@
       "section": "28",
       "title": "Final execution instruction",
       "status": "partly",
-      "exists": "Five releases on 26 Dec, at 15:03, 15:49, 17:05, 17:44 and 23:54 IST, each checked through the deployment's address before promotion (DEPLOYMENTS.md).",
+      "exists": "Five releases on 26 Dec, at 15:03, 15:49, 17:05, 17:44 and 23:54 IST, each checked through the deployment's address before promotion (DEPLOYMENTS.md). On 27 Dec the fixes went out as setu-boohk181s (commit af02492, promoted 27 Dec 2026, 12:26 IST), checked the same way.",
       "missing": "Most achievable requirements in sections 7-25 are not implemented yet.",
       "blocker": "",
       "files": [
@@ -1186,6 +1186,7 @@
       "apis": [],
       "tests": [],
       "commits": [
+        "af02492",
         "77d3f95",
         "c326d63",
         "8c67e7d",
@@ -1418,7 +1419,7 @@
         "test/guide-conversation.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor",
         "frontend/src/screens/journey/GuideChat.tsx aiLabel on each reply",
@@ -1501,7 +1502,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js header and chat",
         "Search of backend/backend controllers, services and routes: only guideController.js, retention.js and memberExport.js touch guide_messages and guide_conversations",
@@ -1691,7 +1692,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "docs/master/CHANGELOG.md 'Setu Guide (live, be79cb8…)' entry",
         "commit be79cb8 message",
@@ -2223,7 +2224,7 @@
       "commits": [
         "8c67e7d"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/matching.js colleagueRule(), hidesColleagues(), workAmong() (commit 8c67e7d)",
         "frontend/src/screens/settings/Matching.tsx setWork",
@@ -4034,7 +4035,7 @@
       "section": "Critical override",
       "title": "All live monetary transaction features must remain disabled until explicitly authorised for future activation",
       "status": "live",
-      "exists": "Payments (membership_checkout) are off in production: https://www.sambandh.online/api/features returned membership_checkout:false when checked during this audit. The docs say it was switched off at 17:03 IST. In live code the switch is off by default, and also when no setting is stored. Only a Super admin or the setup key can change it; other staff get 403 SUPER_ADMIN_ONLY. The console asks \"Turn payments on?\" first. While the switch is off, checkout is refused (CHECKOUT_UNAVAILABLE) and the free-month paywall does not apply. Membership is the only code path that takes money: Giving and gifts (W6, W8) are not built, and Pen handles are never sold. This release adds: the free-access countdown stops while payments are off; if a Super admin lets free access end, daily limits (429 LIMIT_REACHED) replace a payment page; a waitlist and extension requests; the resume logic moves into FreeAccess.sync. Checked again on setu-5m8d2rpv3 after its promotion (26 Dec 2026, 23:54 IST): membership_checkout false. On 27 Dec: the switch is read the same way everywhere, on for every member or for none (the free-access countdown and checkout could read it differently if a share of members or roles was stored), and the \"Turn payments on?\" dialog says what happens when free access is paused or set to end. Nothing in the 27 Dec changes takes money.",
+      "exists": "Payments (membership_checkout) are off in production: https://www.sambandh.online/api/features returned membership_checkout:false when checked during this audit. The docs say it was switched off at 17:03 IST. In live code the switch is off by default, and also when no setting is stored. Only a Super admin or the setup key can change it; other staff get 403 SUPER_ADMIN_ONLY. The console asks \"Turn payments on?\" first. While the switch is off, checkout is refused (CHECKOUT_UNAVAILABLE) and the free-month paywall does not apply. Membership is the only code path that takes money: Giving and gifts (W6, W8) are not built, and Pen handles are never sold. This release adds: the free-access countdown stops while payments are off; if a Super admin lets free access end, daily limits (429 LIMIT_REACHED) replace a payment page; a waitlist and extension requests; the resume logic moves into FreeAccess.sync. Checked again on setu-5m8d2rpv3 after its promotion (26 Dec 2026, 23:54 IST): membership_checkout false. On 27 Dec: the switch is read the same way everywhere, on for every member or for none (the free-access countdown and checkout could read it differently if a share of members or roles was stored), and the \"Turn payments on?\" dialog says what happens when free access is paused or set to end. Nothing in the 27 Dec changes takes money. Checked again after the promotion of setu-boohk181s (27 Dec 2026, 12:26 IST): membership_checkout false, and the free access countdown still stopped.",
       "missing": "Nothing the override asks for is missing. Caveats: by design, confirm() and the Razorpay webhook still settle a payment for an order started before the switch-off. The Razorpay keys are still set in production. The setup key (ADMIN_API_KEY) can turn payments on (SECURITY_REVIEW S-19), and production has no Super admin yet (X-19).",
       "blocker": "Turning payments on later is the owner's decision (EXTERNAL_DEPENDENCIES X-20).",
       "files": [
@@ -4057,7 +4058,7 @@
         "63d771e",
         "5b33a1d"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS membership_checkout: superAdminOnly, default false (63d771e)",
         "backend/backend/controllers/adminController.js updateFeature: 403 SUPER_ADMIN_ONLY (63d771e)",
@@ -4150,7 +4151,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer: onPress={() => setMenu(true)}, accessibilityHint \"Opens a menu. Nothing is sent until you choose.\" (63d771e)",
         "GuideChat.tsx send(): bare-prefix guard; pick()",
@@ -4178,7 +4179,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx send() (75-101), stop() (104-109), Try again (223-225), busy indicator (239-245) (63d771e)",
         "frontend/src/api/client.ts request(): AbortController, timeoutMs 20000",
@@ -4363,7 +4364,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/guideEngine.js respond() (lines 209-298), findAppHelp(), APP_HELP (be79cb8, 63d771e)",
         "backend/backend/services/guideConversation.js scoreAll(), INTENTS",
@@ -4395,7 +4396,7 @@
         "2613d1f",
         "9eb287e"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/recommender.js DEFAULT_WEIGHTS, reciprocal harmonic() (af02e70 onward; career weight 8c67e7d)",
         "backend/backend/services/matching.js two-way hard rules (2613d1f, 9eb287e, 8c67e7d)",
@@ -4625,7 +4626,7 @@
         "be79cb8",
         "5b33a1d"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor()",
         "frontend/src/content/articles.ts ai-data-usage (\"not sent to an outside AI service\")",
@@ -4654,7 +4655,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "vercel.json (functions: api/index.js; web build only)",
         "setu_ai/app/core/llm_provider.py (GeminiLLMProvider, OpenAI import); setu_ai/.env.example (USE_MOCK=false, LLM_PROVIDER=gemini)",
@@ -4712,7 +4713,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/guideConversation.js understand(), followUp(), themeOf(), poemReply() (be79cb8)",
         "backend/backend/data/guide_conversation.js SCENARIOS no_reply, argument, breakup; GLOSSARY fwb",
@@ -5368,7 +5369,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/rbac.js PERMISSIONS, BUILT_IN",
         "backend/backend/controllers/adminController.js perm, audit, updateFeature",
@@ -5436,7 +5437,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/data/guide_conversation.js SOCIAL.greeting",
         "backend/backend/test/guide-conversation.test.js \"“HI” gets a greeting, not lifestyle questions\"",
@@ -5462,7 +5463,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer (onPress setMenu(true)), Sheet",
         "commit 63d771e",
@@ -5488,7 +5489,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx pick, prefill, send (bare prefix refused)",
         "git show 63d771e",
@@ -5514,7 +5515,7 @@
         "test/guide-samples.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/models/settings.js header (guide.useChatContext is not read)",
         "backend/backend/services/guideSamples.js header",
@@ -5626,7 +5627,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/membership.js checkout",
         "frontend/src/screens/settings/Membership.tsx Buy",
@@ -5653,7 +5654,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS default false, load",
         "backend/backend/test/payments-switch.test.js \"off when no setting is stored\"",
@@ -5683,7 +5684,7 @@
       "commits": [
         "a52289c"
       ],
-      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
+      "deployment": "live: setu-boohk181s (af02492) or earlier",
       "evidence": [
         "backend/backend/services/payments.js (/v1/orders, /v1/payments)",
         "backend/backend/services/membership.js checkout",
@@ -5741,7 +5742,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "deployed in setu-5m8d2rpv3 (5b33a1d) or earlier, switched off",
+      "deployment": "deployed in setu-boohk181s (af02492) or earlier, switched off",
       "evidence": [
         "backend/backend/services/features.js membership_checkout",
         "backend/backend/controllers/adminController.js updateFeature",

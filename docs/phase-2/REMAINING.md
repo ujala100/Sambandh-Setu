@@ -36,7 +36,7 @@ Updated 27 Dec 2026. What is left of the owner's Phase 2 directive (docs/master/
     - "write a message for her birthday" (gets ideas, not a message).
 - **Limits.** Two saves at the same moment can pass the total of saved profiles by one.
 - **Chat rules.** On the blind set's held-out half the chat rules gave the expected rule to 23 of 80 new scam messages (live 12) and flagged 3 of 100 everyday ones (live 11); one complaint by a member got an urgent rule (fixed afterwards). Scams the rules have not seen are mostly missed. After a server starts, the first chat message takes about 0.3 to 0.4 s to read while the patterns compile and the second about 0.08 s (live: 0.06 s and 0.01 s; measured on this computer on 27 Dec); later messages take a few milliseconds.
-- **Browser checks.** In the checks of setu-5m8d2rpv3, WebKit's desktop-site mode passed 27 of 32, 31 of 33 and 29 of 33 in three runs, and no run passed in full. Each miss was a page whose app script WebKit received cut short ("Unexpected end of script"), so it stayed on the server-rendered page. The cause (WebKit's test network stack or the CDN) is not known, and Safari on a real iPhone or Mac was not tried.
+- **Browser checks.** In the checks of setu-5m8d2rpv3, WebKit's desktop-site mode passed 27 of 32, 31 of 33 and 29 of 33 in three runs, and no run passed in full. Each miss was a page whose app script WebKit received cut short ("Unexpected end of script"), so it stayed on the server-rendered page. The cause (WebKit's test network stack or the CDN) is not known, and Safari on a real iPhone or Mac was not tried. In the checks of setu-boohk181s (27 Dec) it passed 33 of 33 in its one run, which does not show the cause is gone.
 - **Safety evaluation.** The 14,226 synthetic messages come mostly from one money-story template (7,350), and the 27 Dec additions were written while the rules were changed. There are no scenarios for:
   - spam;
   - harassment other than threats;
@@ -61,3 +61,4 @@ Temporary members are not allowed in production, so signed-in pages there are ch
 - Setu Guide answers "HI", and the + menu works.
 - Settings > Membership says "Free while memberships are being introduced" (the countdown is stopped).
 - Team console > Free access, Intelligence and Chat safety signals all open.
+- The daily job's first run with the 27 Dec code is on 28 Dec at 09:30 IST. While the countdown is stopped it sends no reminder; no member should get one.
