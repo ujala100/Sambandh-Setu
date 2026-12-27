@@ -30,6 +30,9 @@
  * they were kept. Claims of reminders that access ends soon (services/membership.js): deleted a year
  * after they were made.
  *
+ * The note that a Setu Guide message was about danger (services/guideDangerNotes.js), kept only for the
+ * member's next message: deleted when that message uses it, and in each sweep once it is 24 hours old.
+ *
  * Sweeps: server.js runs sweep() every RETENTION_SWEEP_MS (default 6 hours). Serverless deployments
  * have no timers, so sweepWhenDue (mounted for signed-in API calls) starts a sweep in the
  * background at most once per interval per instance. Every step is idempotent.
@@ -161,6 +164,9 @@ const sweep = () => {
         // Questions kept to improve Setu Guide: older than 90 days, or no longer covered by their owner's consent.
         out.guideSamples = 0;
         try { out.guideSamples = await require("./guideSamples").purge(); } catch (error) { console.error("Retention sweep failed: part=guide_samples code=%s", error.code || "none"); }
+        // Notes of a Setu Guide message about danger (services/guideDangerNotes.js), 24 hours old.
+        out.guideDangerNotes = 0;
+        try { out.guideDangerNotes = await require("./guideDangerNotes").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=guide_danger_notes code=%s", error.code || "none"); }
         // Claims of reminders that access ends soon (services/membership.js), older than a year.
         out.reminderClaims = 0;
         try { out.reminderClaims = await require("./membership").purgeReminderClaims(); } catch (error) { console.error("Retention sweep failed: part=reminder_claims code=%s", error.code || "none"); }

@@ -9,8 +9,13 @@
  *   improve Setu Guide" (off by default), with email addresses, links, numbers and @handles removed. The
  *   team reads them without who asked; they are deleted after 90 days, when the member turns the
  *   choice off, and with the account. Chats between members are never used.
+ * - guide_danger_notes: the server's own note that a member's Setu Guide message was about danger, so
+ *   that only their real next message is exempt from the Setu Guide limit (services/guideDangerNotes.js).
+ *   One row per member: the account and the time of their latest such message. No text, no category and
+ *   no conversation. Written only while a Setu Guide limit applies to the member; deleted when their next
+ *   message uses it, by the retention sweep once it is 24 hours old, and with the account.
  */
-const GUIDE_TABLES = ["guide_samples", "guide_metrics"];
+const GUIDE_TABLES = ["guide_danger_notes", "guide_samples", "guide_metrics"];
 
 const GUIDE_DDL = `
 CREATE TABLE IF NOT EXISTS guide_metrics (
@@ -34,6 +39,12 @@ CREATE TABLE IF NOT EXISTS guide_samples (
 );
 CREATE INDEX IF NOT EXISTS idx_guide_samples_created ON guide_samples(created_at);
 CREATE INDEX IF NOT EXISTS idx_guide_samples_user ON guide_samples(user_id);
+
+CREATE TABLE IF NOT EXISTS guide_danger_notes (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    noted_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_guide_danger_notes_time ON guide_danger_notes(noted_at);
 `;
 
 module.exports = { GUIDE_TABLES, GUIDE_DDL };

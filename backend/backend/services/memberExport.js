@@ -7,6 +7,10 @@
  * either way or from a closed chat are left out (the member's own messages are kept), a partner's
  * Reflect answers are never included, and reports about the member, notes by the team and anyone
  * else's private data never are. Image data is not included; photos are listed with their details.
+ * Short-lived records that only make a rule work are not included either: one-time codes, email links,
+ * daily email counts and passkey challenges (each valid for a day at most), and the Setu Guide's note that
+ * a message was about danger (services/guideDangerNotes.js), which holds only a time, is used by the next
+ * message and is deleted after 24 hours.
  */
 const { getDb, nowIso } = require("../db");
 const Users = require("../models/users");

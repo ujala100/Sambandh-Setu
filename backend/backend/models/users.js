@@ -120,8 +120,9 @@ const completeness = (user, profile, extra = {}) => {
  * documents, report evidence), settings, consents, interest requests, connections with their chats,
  * messages, journey stages and Reflect answers (for both people), notifications to or from the
  * member, saved, skipped and blocked lists, reports the member made, family invitations,
- * verifications, support tickets, data requests, Setu Guide history, Discover activity, moderation
- * decisions, appeals, chat safety signals and devices trusted to skip the second sign-in step.
+ * verifications, support tickets, data requests, Setu Guide history, the Setu Guide's note of a message
+ * about danger, Discover activity, moderation decisions, appeals, chat safety signals and devices trusted
+ * to skip the second sign-in step.
  * One-time codes, email confirmation links and daily email counts have no foreign key and are
  * deleted here. Kept: reports other members made about this member (the reported member is cleared), and
  * the team's audit log, which holds ids only.

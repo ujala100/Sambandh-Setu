@@ -20,7 +20,8 @@
  * The app sends the last few turns of the open chat (`history`) so "why?" or "tell me more" can be
  * answered; they are read for this reply only and are not stored by this step. Each reply is also
  * counted by day, engine, topic and language (services/guideMetrics.js), without the member or
- * the text.
+ * the text. While a Setu Guide limit applies to the member, a message about danger leaves the time of
+ * it, and nothing else, for their next message to use once (services/guideDangerNotes.js).
  *
  * History is saved only while "save history" is on, can be deleted per conversation or all at
  * once, and follows the member's history retention setting (services/retention.js), which is
@@ -35,6 +36,7 @@ const { callService } = require("../services/guideService");
 const Matching = require("../services/matching");
 const Metrics = require("../services/guideMetrics");
 const Entitlements = require("../services/entitlements");
+const DangerNotes = require("../services/guideDangerNotes");
 const Check = require("../services/guideCheck");
 const { myConnection, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
@@ -83,7 +85,8 @@ const recentIdeasOf = async (userId, settings) => {
  * app, someone's no or unwanted contact, boundaries, meeting safely, support when you are hurting
  * (feeling low, lonely, a breakup, a rejection, cheating, moving on), definitions, greetings and a
  * question it did not understand. A message about danger is never refused or counted whatever its
- * label (see chat). New topics are never counted until they are added here.
+ * label, nor is the member's next message after one, once (see chat). New topics are never counted
+ * until they are added here.
  */
 const COACHING = new Set([
     "conversation_ideas", "help_me_understand", "next_steps", "poem", "letter",
@@ -171,22 +174,36 @@ const chat = async (req, res) => {
     // Safety runs here first, whatever the AI service does: the danger flags of the message, and the wide
     // danger net on it and on the member's previous message in `history` (services/guideEngine.js).
     const reading = Engine.dangerReading({ message, history, intent });
+    // This message is about danger: a danger flag or the net, in it or in a message pasted into it.
+    const aboutDanger = Boolean(reading.flags.length || reading.current);
     // The limit on Setu Guide messages (COACHING above). Never counted and never refused: a message about
-    // danger (a danger flag or the net, in this message or the previous one), the privacy and safety topic
-    // and a message to check for scam signs. Any other message, also one with another safety flag (asking
-    // for a prediction, a decision or private data), takes a use first, so two at once cannot both pass the
-    // last one, and gives it back unless the reply is coaching.
+    // danger, the member's next message after one (below), the privacy and safety topic and a message to
+    // check for scam signs. Any other message, also one with another safety flag (asking for a prediction,
+    // a decision or private data), takes a use first, so two at once cannot both pass the last one, and
+    // gives it back unless the reply is coaching.
+    // The next message after danger: `history` says the previous message was about danger, and the server
+    // noted such a message from this member less than 24 hours ago (services/guideDangerNotes.js). The note
+    // is taken once, so a hand-made history alone takes a use like any other message, and of two requests
+    // at once, or one sent again, only one is exempt. The history still puts the safety line before the answer.
     let use = null;
     let limited = null;
     const checkRequest = !intent && Check.parseRequest(message)?.kind === "check";
-    if (!reading.flags.length && !reading.net && intent !== "privacy_safety" && !checkRequest) {
-        try {
-            use = await Entitlements.check(req.user, "guide_requests");
-            // Given back if anything below fails.
-            Entitlements.releaseOnFailure(req, res, use);
-        } catch (error) {
-            if (error.code !== "LIMIT_REACHED") throw error;
-            limited = error;
+    if (aboutDanger) {
+        await DangerNotes.note(req.user);
+    } else if (intent !== "privacy_safety" && !checkRequest) {
+        const afterDanger = reading.previous ? await DangerNotes.take(req.user.id) : null;
+        if (afterDanger) {
+            // Given back if anything below fails, so the retry is exempt too.
+            DangerNotes.releaseOnFailure(req, res, afterDanger);
+        } else {
+            try {
+                use = await Entitlements.check(req.user, "guide_requests");
+                // Given back if anything below fails.
+                Entitlements.releaseOnFailure(req, res, use);
+            } catch (error) {
+                if (error.code !== "LIMIT_REACHED") throw error;
+                limited = error;
+            }
         }
     }
     // The built-in reading always: its label decides what is refused and what is counted, also when the AI
@@ -195,10 +212,11 @@ const chat = async (req, res) => {
     const builtin = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings) });
     // Over the limit only coaching is refused; everything else gets the built-in answer.
     if (limited && isCoaching(builtin.topic || builtin.intent)) throw limited;
-    // The AI service only for a message that took a use and has no safety flag at all: never over the limit,
-    // never for a message about danger, a scam check or the privacy and safety topic.
+    // The AI service only for a message that took a use, has no safety flag at all and does not follow a
+    // message about danger in `history` (the built-in answer then starts with the safety line): never over
+    // the limit, never about danger or just after it, a scam check or the privacy and safety topic.
     let result = null;
-    if (use && !Engine.checkInput(message).length) {
+    if (use && !reading.previous && !Engine.checkInput(message).length) {
         result = await callService({
             user_id: req.user.id, match_id: connectionId || "none", stage, intent, message: message || undefined,
             context: { viewer, match }

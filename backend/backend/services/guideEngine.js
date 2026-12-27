@@ -440,7 +440,8 @@ const previousCategory = (history) => {
 /**
  * For the Guide limit (controllers/guideController.js): the danger flags of this message, the category the
  * flags or the wide net give it (current), and the category of the member's previous message (previous).
- * `net` is true when either has one: such a message is never refused or counted.
+ * `net` is true when either has one. A message with a current category is never refused or counted; one
+ * with only a previous category, once, when the server noted that message too (services/guideDangerNotes.js).
  */
 const dangerReading = ({ message = "", history = [], intent } = {}) => {
     const now = readingOf(String(message || ""), intent);
