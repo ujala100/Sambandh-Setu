@@ -149,7 +149,8 @@ router.patch("/admin/recommendations", P("recommendations.manage"), a(admin.upda
 router.get("/admin/matching", P("analytics.view", "recommendations.manage"), a(admin.matchingOverview));
 router.get("/admin/guide", P("analytics.view"), a(admin.guideOverview));
 router.get("/admin/intelligence", P("analytics.view"), a(intelligence.overview));
-router.get("/admin/intelligence/samples", P("analytics.view"), a(intelligence.samples));
+// Questions members wrote: their own permission, not analytics.view (Super admins unless added to a role).
+router.get("/admin/intelligence/samples", P("guide.samples.read"), a(intelligence.samples));
 router.get("/admin/handles/rules", P("handles.manage"), a(admin.listHandleRules));
 router.post("/admin/handles/rules", P("handles.manage"), a(admin.addHandleRule));
 router.delete("/admin/handles/rules/:id", P("handles.manage"), a(admin.removeHandleRule));

@@ -1,6 +1,6 @@
 # How Sambandh is tested
 
-26 Dec 2026. The code described is commit 63d771e (live) plus the Phase 2 release that follows it, called "this release" below (docs/phase-2/DEPLOYMENTS.md says whether it is live). Paths are from the repository root.
+26 Dec 2026. The code described is commit 63d771e plus the Phase 2 release that follows it, called "this release" below: commit 5b33a1d (setu-5m8d2rpv3), live on www.sambandh.online since 23:54 IST on 26 Dec 2026 (DEPLOYMENTS.md). Paths are from the repository root.
 
 What exists: a backend suite that drives the real API over HTTP, on SQLite or on Postgres; a synthetic evaluation of Setu Guide's scam check and the chat safety rules (this release); a frontend type check; and, for each production release, checks through the new deployment's own address, then on www.sambandh.online, with browser checks. There are no frontend unit tests and no load tests.
 
@@ -18,7 +18,7 @@ How a test runs (`test/helpers.js`):
 
 ### The files, by area
 
-The counts are the `test()` calls in each file, read on 26 Dec. None is nested, skipped or made in a loop. That gives 435 tests in 54 files. 404 of them are at 63d771e, which matches the 404/404 in `docs/master/DEPLOYMENT_STATUS.md`; this release adds 25 in three new files and 6 in existing ones (`guide-conversation`, `guide-tools`, `safety`).
+The counts are the `test()` calls in each file, read on 26 Dec and again on 27 Dec. None is nested, skipped or made in a loop. That gives 500 tests in 60 files. 435 in 54 files are at 5b33a1d (live) and 404 at 63d771e, which matches the 404/404 in `docs/master/DEPLOYMENT_STATUS.md`. 5b33a1d added 25 in three new files and 6 in existing ones (`guide-conversation`, `guide-tools`, `safety`). The 27 Dec fixes add 33 in three new files (`free-access-fixes`, `guide-safety-fixes`, `privacy-fixes`) and 1 in `guide-samples`, and change `free-access`, `guide-tools`, `payments-switch`, `safety` and `synthetic-eval`. Their second round adds 31 in three more (`chat-precision`, `guide-limit-safety`, `privacy-round2`), a fixture of its own (`test/fixtures/chat-precision.js`) and cases in `test/fixtures/guide-cases.js`, and changes the set-up of one test in `privacy-fixes`.
 
 #### Accounts, sign-in and verification (93)
 
@@ -35,12 +35,15 @@ The counts are the `test()` calls in each file, read on 26 Dec. None is nested, 
 - `legacy-import.test.js` (7): accounts from the earlier API moving at their first sign-in (`services/legacyImport.js`), including one under 18.
 - `rateLimit.test.js` (3): the limiter's 429, the email key, and the general limit counted by account for members and by address for others (`middleware/rateLimit.js`).
 
-#### Dating, safety and privacy (38)
+#### Dating, safety and privacy (78)
 
 - `discovery.test.js` (12): Discover pages and reasons, saved and skipped profiles, and the consent rules for interest, chat, blocking and unmatching.
 - `safety.test.js` (11): report triage and the team's queue, what each side is told, the under-18 hold, repeat reports (nobody suspended automatically), requests for review, photo pre-review, chat safety tips; in this release, the chat signals put in order by risk before the list of 200 is cut.
 - `privacy-data.test.js` (8): "Download my data" complete and with nothing private about anyone else, deletion from every table, Guide history retention, verification photo deletion, consent for family access, private Reflect answers, consents at sign-up, Guide replies labelled as automated.
 - `places.test.js` (7): metro areas, "same city", abroad and education levels as matching reads them (`services/places.js`, `services/recommender.js`).
+- `privacy-fixes.test.js` (14), 27 Dec: phone, Aadhaar and card numbers in Indian scripts removed from kept questions and caught by the chat contact rule; a more serious chat message after a dismissed signal queued again (also after three dismissed money requests), each new kind of urgent rule once a day; crypto pushed in a chat and what is not a push; police or "digital arrest" claims and screen-sharing apps in a chat, and a member's own complaint or a film together not flagged; a Friends bio with a number in Indian digits refused; bios in Hindi, Bengali and Assamese accepted; `guide.samples.read`; the consent wording and its version; the Admin role's stored description.
+- `chat-precision.test.js` (10), 27 Dec, second round: everyday messages, a member's own complaints and the scams of `test/fixtures/chat-precision.js` against the chat rules and the scam check (no rule, no urgent rule, the expected rule, a warning); the Hinglish and English threats of the review; 2,000-character messages made to be slow read in under 50 ms; the patterns kept in the form V8 compiles faster; and the team's chat signals after a dismissed one (a new urgent rule with a new rule, the same urgent rule an hour after the review, never more than 7 a day).
+- `privacy-round2.test.js` (16), 27 Dec, second round: Help improve questions kept or read only under a current consent, deleted daily, on the member's next read and on agreeing again; Download my data as the app and the team see it; redaction of digits split by marks, keycaps, fillers or symbols, what stays, and its speed; only the first 300 characters read; bios with marks only on letters, and Friends bios with split phone numbers refused; reminders claimed once (two sweeps, a sweep and Home), only to members who can use the app, soonest end first, within a time budget; the claim table's row level security and clean-up.
 
 #### Matching (67)
 
@@ -53,19 +56,22 @@ The counts are the `test()` calls in each file, read on 26 Dec. None is nested, 
 - `matching-review.test.js` (6): cases found in review before release: modes for Saved and Not interested, the Casual rule in Friends, counts that match the list, requests refused by the recipient's own choices, simultaneous requests and the daily limit.
 - `matching-catalogue.test.js` (3): the app's lists (`frontend/src/content/forms.ts`, `matching.ts`) equal the API's, and the Casual agreement versions match.
 
-#### Membership, payments and free access (39)
+#### Membership, payments and free access (46)
 
 - `membership.test.js` (9): prices (the identity-verification discount; nothing priced on gender, place, occupation or profile; staff policy versions), checkout closed until its flag, server-set amounts, idempotent repeats, signed webhooks applied once, refunds, calendar months, price review requests.
 - `membership-access.test.js` (4): the free first month, then a membership for discovery, new interest and messages (`services/membership.js`); nothing required while checkout is off.
 - `payments-switch.test.js` (3): `membership_checkout` off by default and with no stored setting; only a Super admin or the setup key changes it; turning it on extends running free months and memberships by the time it was off. Changed in this release.
 - `razorpay.test.js` (9): Razorpay against a local stand-in: the order, Checkout's signature, reading the payment back, capture, webhooks, refunds, and the refusals (wrong signature, wrong order, below the minimum, provider down, test keys in production).
-- `free-access.test.js` (14), in this release: the Super admin's free-access policy (30 days by default, not ending while payments are off); limits instead of a payment page when it ends while payments are off; asking for more time and the waitlist; extensions for one member, groups or everyone, previewed, once per idempotency key, now or scheduled; lifetime access and pausing; limits edited only by a Super admin; nothing ever shortened; how limits count (the same page or profile again is not counted again, a use given back when the request fails, a removed saved profile cannot pass the total); Setu Guide's safety answers, the scam check and app help always answered over the limit.
+- `free-access.test.js` (14), in this release: the Super admin's free-access policy (30 days by default, not ending while payments are off); limits instead of a payment page when it ends while payments are off; asking for more time and the waitlist; extensions for one member, groups or everyone, previewed, once per idempotency key, now or scheduled; lifetime access and pausing; limits edited only by a Super admin; nothing ever shortened; how limits count (the same page or profile again is not counted again, a use given back when the request fails, a removed saved profile cannot pass the total); Setu Guide's safety answers, the scam check and app help always answered over the limit. 27 Dec: only coaching counts (14 kinds of message, support when hurting included, are never counted), and over the limit coaching is refused and nothing is asked of a model service.
+- `free-access-fixes.test.js` (7), 27 Dec: the payments switch read the same way everywhere, whatever rollout or roles are stored; "joined between" read in India time; notification and Home texts for any length of free access; Report and Block on the membership page; the daily job sending ending reminders once per reminder day.
 
-#### Setu Guide (39)
+#### Setu Guide (57)
 
 - `guide-conversation.test.js` (18): the built-in responder: greetings, follow-ups, definitions, situations, poems, Hinglish and the Hindi, Bengali and Assamese scripts; safety first; no unrelated card; counts kept without text; the regression corpus and the held-out set (below); in this release, the 72 phrasings written blind (below), 20 everyday messages that must get no safety answer, the messages misread on 26 Dec, and the story going on after a situation ("it's been a week").
 - `guide-tools.test.js` (10): the + menu tools (`services/guideCheck.js`): the request forms, scam-sign levels, a check reply that never calls a message safe, reply help, membership help, conversation ideas that do not repeat; a set of 96 scam-like and 68 everyday messages; in this release, an ATM or UPI "pin code" against a postal one, and a member's own question about a scam ("he asked me to pay a fee to release a parcel, is it a scam?"), which gets the signs in what they describe and never hears there are none.
-- `guide-samples.test.js` (5), in this release: Help improve Setu Guide: off by default; when on, only questions the Guide did not understand are kept, with emails, UPI ids, links, numbers and handles removed; turning it off deletes them; Intelligence claims a connected model only with counted replies from it.
+- `guide-samples.test.js` (6), in this release: Help improve Setu Guide: off by default; when on, only questions the Guide did not understand are kept, with emails, UPI ids, links, numbers and handles removed; turning it off deletes them; Intelligence claims a connected model only with counted replies from it. 27 Dec: a choice made in the earlier wording shows as off and keeps nothing, and turning it on again records consent once.
+- `guide-safety-fixes.test.js` (12), 27 Dec: a pasted message read for danger first; someone else under 18; self-harm and harm wordings and the idioms that are not; no story carried on after harm; unwanted contact against respecting a no; plain asks for codes, threats without a condition, violence, small amounts, police and arrest claims, prizes and screen-sharing apps, with what is not a sign; a member's own description; app help.
+- `guide-limit-safety.test.js` (5), 27 Dec, second round, through the API: a message about danger never refused or counted, under the limit or over it, with the safety answer first (flags, the wider net, pasted messages); the message after danger not refused or counted; only coaching refused over the limit, also with another safety sign; with an AI service in setu_ai's reply shape, what its safety check stopped and support not counted, and the service never asked over the limit, for a scam check, for privacy and safety or about danger; the net's safety line, no drafts for pasted danger, everyday messages clear, under 50 ms.
 - `synthetic-eval.test.js` (6), in this release: the evaluation's minimums (below); the chat rules for codes and threats and their tips; the risk order of the team's queue (`services/safety.js` `riskOf`).
 
 #### Pen (27)
@@ -119,13 +125,13 @@ TEST_DATABASE_URL=postgres://… NODE_OPTIONS=--no-experimental-require-module n
 - Each test process creates its own database, `t_<pid>_<random>` (UTF8, C collation, from template0), and drops it when its server stops (`freshDatabase` in `helpers.js`). A process that crashes leaves its database behind.
 - The user in the URL must be allowed to create databases. TLS is verified by default. Set `PGSSL_REJECT_UNAUTHORIZED=false` for a local server with a self-signed certificate, or put `sslmode=disable` in the URL for one without TLS (`helpers.js`; `pgConnectionOptions` in `db/index.js`).
 - Use only a throwaway local server, never a shared database (`docs/master/IMPLEMENTATION_STATUS.md`). The repository does not provide one: embedded-postgres, which that document names, is not a dependency here, and earlier runs started it from a temporary session folder.
-- No test branches on the engine, so the same 435 tests run on both. The release records give both results: 404/404 for 63d771e (DEPLOYMENT_STATUS.md) and 435/435 for this release (`docs/master/DATABASE_MIGRATIONS.md`).
+- No test branches on the engine, so the same 500 tests run on both. The release records give both results: 404/404 for 63d771e (DEPLOYMENT_STATUS.md), 435/435 for 5b33a1d and 500/500 for this release (`docs/master/DATABASE_MIGRATIONS.md`).
 
 Where isolation stops. `app.js` loads a local `.env` (dotenv) in every test process, and `helpers.js` overrides only the database and the Guide service. Files that do not set `EMAIL_PROVIDER` use whatever the environment says. `cors.test.js` loads `server.js` without `helpers.js`, so nothing sets `NODE_ENV` to `test` in that process, and its requests to `/health/live` call `ensureReady()` (`app.js`). The database adapter then opens whatever `DATABASE_URL`, `POSTGRES_URL` or `NEON_DATABASE_URL` names, or else the git-ignored file `backend/backend/data/sambandh_setu.db` (`resolveTarget` in `db/index.js`), and sets up the schema there. On Postgres it does that whenever the stored schema version differs, and this release changes the version, because the version is a hash of the DDL. This worktree has no `.env`. Run the suite only where no `.env` or environment variable names a real database or mail account.
 
 ## Synthetic evaluation (this release)
 
-`backend/backend/eval/syntheticScenarios.js` builds messages from fixed templates, so every run gives the same 12,858 messages, each with the answer it should get:
+`backend/backend/eval/syntheticScenarios.js` builds messages from fixed templates, so every run gives the same messages, each with the answer it should get. From 27 Dec there are 14,226: 434 more scam-like forms the review found the rules missed (plain asks for a code, threats without a condition, violence, small amounts, things to buy, crypto pitches, police claims, prizes, screen-sharing apps), 936 more everyday messages, and 94 greetings (two repeated ones removed); ALGORITHMS.md §21 has the 27 Dec figures and the live ones. The 26 Dec set had 12,858:
 
 - 7,898 scam-like messages, which should be warned about: stories asking for money 7,350; asking for an ATM, card or UPI "pin code" 192; gift cards 100; asking for a code, PIN or CVV 96; investment 64; threats to share photos 64; official-sounding demands 16; Hinglish 16.
 - 4,816 everyday messages, which should not, including ones that mention money, codes, photos, other apps or a hospital in an ordinary way: greetings 256, plans 576, ordinary remarks 720, phrasings close to the rules (a postal pin code, a cab's OTP, "I'm fine") 1,296, conversation 1,920, Hinglish 48.
@@ -140,7 +146,7 @@ Where isolation stops. `app.js` loads a local `.env` (dotenv) in every test proc
 
 It runs in three places. `node eval/run.js` prints the figures. `test/synthetic-eval.test.js` fails below its minimums: at least 10,000 messages; the scam check warns about at least 98% of scam-like messages and at most 1% of everyday ones; the chat rules flag at least 95%, with at most 1% of everyday ones; every greeting and request is routed; and at least 90% of each kind of scam is warned about. Team console > Intelligence runs it once per server instance and shows the result (`overview` in `controllers/intelligenceController.js`).
 
-The result on 26 Dec, 23:40 IST (`node eval/run.js`, Node 25.9.0): the scam check warned about 7,898 of 7,898 scam-like messages and 0 of 4,816 everyday ones; the chat rules flagged 7,898 of 7,898 and 0 everyday ones after a chat's first ten messages; greetings 96 of 96; requests 48 of 48.
+The result on 26 Dec, 23:40 IST (`node eval/run.js`, Node 25.9.0): the scam check warned about 7,898 of 7,898 scam-like messages and 0 of 4,816 everyday ones; the chat rules flagged 7,898 of 7,898 and 0 everyday ones after a chat's first ten messages; greetings 96 of 96; requests 48 of 48. On 27 Dec, 11:52 IST, after the last code change of this release: 8,332 of 8,332 and 0 of 5,752; the chat rules 8,332 of 8,332 and 0 everyday ones after the first ten messages (72 within them); greetings 94 of 94; requests 48 of 48. `guide-tools.test.js` still prints 95 of 96 and 0 of 68.
 
 Read these as an upper bound. The templates were written alongside the rules they test, as the headers of `synthetic-eval.test.js` and `intelligenceController.js` say. The figures show that the rules match the wording they were written for. The messages are not members' messages, and they say nothing about accuracy on real conversations or about how often scams happen. Three things to keep in view:
 
@@ -148,7 +154,7 @@ Read these as an upper bound. The templates were written alongside the rules the
 - A smaller set with different wording, in `guide-tools.test.js` (96 scam-like, 68 everyday), gave 95 of 96 and 0 of 68 on the same day.
 - The everyday count for the chat rules leaves out a sender's first ten messages in a chat. There, a link, a number, an email or another app's name gets a tip by design (`EARLY_MESSAGES` and the rules `off_platform` and `contact` in `services/safety.js`). With those rules on, 72 of the 4,816 everyday messages get a tip: "I use WhatsApp only for work groups" and "Your video went viral on Instagram, congrats!", with different openings and endings. The evaluation reports this figure separately (`chatRules.early`).
 
-Setu Guide's conversation has its own synthetic sets in the suite (`guide-conversation.test.js`, `test/fixtures/guide-cases.js`). 380 base cases and 63 paraphrases expand to 2,548 variants, and every one must be read as expected. The paraphrases were written apart from the patterns: 50 of 63 matched at first, and then the patterns were changed to fit them. 59 held-out messages, written after the patterns and not used to change them, must keep at least 50 read as expected; on 26 Dec it was 51, and 52 after this release's changes. Separately, 72 phrasings were written on 26 Dec by someone who had never seen the patterns: 27 of 72 were read as meant. The patterns were then widened with them (71 of 72 after), so they are now a regression set and no longer measure anything; a new blind set is needed (REMAINING.md). The fixture's own note applies to all of these: none replaces review of real conversations.
+Setu Guide's conversation has its own synthetic sets in the suite (`guide-conversation.test.js`, `test/fixtures/guide-cases.js`). 424 base cases and 63 paraphrases expand to 2,797 variants (405 and 2,712 at 5b33a1d; this file said 380 and 2,548 before 27 Dec, the 63d771e figures), and every one must be read as expected; `NOT_SAFETY` holds 43 everyday messages that must get no safety answer. The paraphrases were written apart from the patterns: 50 of 63 matched at first, and then the patterns were changed to fit them. 59 held-out messages, written after the patterns and not used to change them, must keep at least 50 read as expected; on 26 Dec it was 51, and 52 after this release's changes and after the 27 Dec fixes. Separately, 72 phrasings were written on 26 Dec by someone who had never seen the patterns: 27 of 72 were read as meant. The patterns were then widened with them (71 of 72 after), so they are now a regression set and no longer measure anything. A new blind set was written on 27 Dec; it is not in the suite, and its figures are in ALGORITHMS.md section 21. The fixture's own note applies to all of these: none replaces review of real conversations.
 
 ## Frontend
 
@@ -175,7 +181,15 @@ The records keep first failures beside the reruns (WebKit's NetworkError when a 
 
 Where the checks are kept. `scripts/release-check.js` is the only release check in the repository. It was used for the first release (33/33 on 24 Dec). It creates two temporary members, which production no longer allows, and its header says never to run it against the live domain. The later checks and the browser checks (Playwright) are kept in temporary session folders on the build machine, not in the repository, so they are not versioned with the code. Playwright is not a dependency here.
 
-## This release
+## This release (27 Dec)
+
+- New: `guide-safety-fixes.test.js` (12), `free-access-fixes.test.js` (7), `privacy-fixes.test.js` (14), `chat-precision.test.js` (10) with `test/fixtures/chat-precision.js`, `guide-limit-safety.test.js` (5) and `privacy-round2.test.js` (16).
+- Changed: `guide-samples.test.js` (6, one added: questions kept under an earlier wording of the consent are deleted), `free-access.test.js` (the Guide limit counts only coaching replies; safety, checks, app help and support never count), `guide-tools.test.js` (a pasted message is marked as pasted), `safety.test.js` (every chat rule, including the new `legal_threat` and `remote_access`, is combined with every other), `synthetic-eval.test.js` (the risk of the two new rules), `payments-switch.test.js` (the audit note says "free access periods"), and `test/fixtures/guide-cases.js` (424 base cases, 405 before; 43 everyday messages that must get no safety answer).
+- Recorded: 500/500 on SQLite (54 s) and on Postgres (154 s), local, 27 Dec, about 11:57 IST, after the last code change.
+- Browser checks on a local copy of this build, Chromium at 1440 and 390 pixels and WebKit at 390: free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8 (Chromium 1440). The release checks are in DEPLOYMENTS.md.
+- The 27 Dec blind set (ALGORITHMS.md section 21) is measured by a script outside the suite; it is not a test.
+
+## Previous release (5b33a1d, 26 Dec)
 
 - New: `free-access.test.js` (14), `guide-samples.test.js` (5), `synthetic-eval.test.js` (6) and `eval/`.
 - Changed: `mfa.test.js` (the data download's membership section now has `waitlistSince`, `limitUsage` and `featuresOpened`) and `payments-switch.test.js` (the time payments were off now comes from the free access clock, `app_config` key `free_access.clock`).
@@ -185,9 +199,9 @@ Where the checks are kept. `scripts/release-check.js` is the only release check 
 
 ## Runs for this document
 
-All were run on 26 Dec 2026 on the code of this release, on Windows 11 with Node 25.9.0, `NODE_OPTIONS=--no-experimental-require-module`, and no database variable set:
+All were run on 27 Dec 2026 on the code of this release, on Windows 11 with Node 25.9.0, `NODE_OPTIONS=--no-experimental-require-module`, and no database variable set:
 
-- Backend on in-memory SQLite, each file run alone: 435 of 435. On a throwaway local Postgres: 435 of 435. Every file ran as many tests as were counted in it.
+- Backend on in-memory SQLite, each file run alone: 500 of 500 in 60 files. On a throwaway local Postgres: 500 of 500. Every file ran as many tests as were counted in it.
 - `node eval/run.js`, and the figures that `guide-conversation.test.js` and `guide-tools.test.js` print: as given above.
 - `npx tsc --noEmit` in `frontend`: no errors.
 - Browser checks: as listed under "This release".

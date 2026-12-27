@@ -16,6 +16,20 @@ const money = (minor: number, currency = 'CHF') => `${currency} ${(minor / 100).
 const DURATION_NAMES: Record<MembershipDuration['key'] | 'intro' | 'grant' | 'lifetime', string> = { day: '24 hours', week: '7 days', month: '1 month', quarter: '3 months', intro: 'Free first month', grant: 'More free access', lifetime: 'Free access with no end date' };
 /** A period with no end date (lifetime access given by the team). */
 const noEnd = (iso: string) => iso >= '9999-01-01';
+/**
+ * How many days the member's free access lasts, for its name (the Super admin sets 1 to 3650): its own
+ * period, or the length set when there is none; a free month that was on hold is still a month. As the
+ * backend's freeAccessDays (services/notificationText.js).
+ */
+const freeDays = (period: { startsAt: string; endsAt: string } | null | undefined, setDays?: number) => {
+  const set = setDays || 30;
+  const own = period ? Math.ceil((Date.parse(period.endsAt) - Date.parse(period.startsAt)) / 86400000) : NaN;
+  if (!Number.isFinite(own) || own < 1) return set;
+  return set === 30 && own >= 30 ? 30 : own;
+};
+/** "Free first month" only when it lasts 30 days. */
+const freeFirst = (days: number) => (days === 30 ? 'Free first month' : days === 1 ? 'Free first day' : `Free first ${days} days`);
+const freeName = (days: number) => (days === 30 ? 'free month' : 'free access');
 /** One period still to come, as a sentence; while the countdown is stopped its dates are on hold. */
 const upcomingLine = (p: MembershipPeriod, paused: boolean) => {
   const name = DURATION_NAMES[p.duration] || 'More time';
@@ -224,7 +238,7 @@ function Limits({ items }: { items: MemberLimit[] }) {
   );
 }
 
-/** Ask for more free time (a request the team answers in Help & Support) and hear when memberships open. */
+/** Ask for more free time (a request the team answers in Help & Support), and the list of members who would like a membership. */
 function MoreTime({ state, onChanged }: { state: MembershipState; onChanged: () => void }) {
   const toast = useToast();
   const fa = state.freeAccess!;
@@ -246,7 +260,7 @@ function MoreTime({ state, onChanged }: { state: MembershipState; onChanged: () 
     setError(null);
     setBusy('list');
     try {
-      if (fa.waitlisted) { await MembershipApi.leaveWaitlist(); toast.show('Removed from the list'); } else { await MembershipApi.joinWaitlist(); toast.show('You will hear when memberships open'); }
+      if (fa.waitlisted) { await MembershipApi.leaveWaitlist(); toast.show('Removed from the list'); } else { await MembershipApi.joinWaitlist(); toast.show("You're on the list"); }
       onChanged();
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
   };
@@ -273,8 +287,8 @@ function MoreTime({ state, onChanged }: { state: MembershipState; onChanged: () 
         </>
       )}
       <View style={[styles.rule, { marginVertical: space.md }]} />
-      <Text style={styles.body}>{fa.waitlisted ? 'You are on the list to hear when memberships open. Nothing is charged by joining.' : 'Join the list to hear when memberships open. Nothing is charged by joining.'}</Text>
-      <TextLink title={fa.waitlisted ? 'Leave the list' : 'Join the waitlist'} size={13} onPress={toggleList} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
+      <Text style={styles.body}>{fa.waitlisted ? 'You are on the list of members who would like a membership. Nothing is charged.' : 'Join the list to show you would like a membership. Nothing is charged.'}</Text>
+      <TextLink title={fa.waitlisted ? 'Leave the list' : 'Join the list'} size={13} onPress={toggleList} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
       {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: space.md }} /> : null}
     </Card>
   );
@@ -316,7 +330,7 @@ function FreeStatus({ state }: { state: MembershipState }) {
       <>
         <Text style={styles.status}>Complimentary access until {formatDate(fa.until)}</Text>
         <Text style={[styles.body, { marginTop: space.sm }]}>
-          {fa.daysLeft === 0 ? 'It ends today.' : `${fa.daysLeft} day${fa.daysLeft === 1 ? '' : 's'} left.`} Nothing is charged when it ends: some features get daily limits, and you can request an extension.
+          {fa.daysLeft === 0 ? 'It ends today.' : `${fa.daysLeft} day${fa.daysLeft === 1 ? '' : 's'} left.`} Nothing is charged when it ends: some features get limits, and you can request an extension.
         </Text>
       </>
     );
@@ -369,13 +383,14 @@ export function Membership({ navigation }: any) {
   const paymentsOpen = data.access?.paymentsOpen ?? data.checkout.available;
   const fa = data.freeAccess;
   const showMoreTime = !!fa && !paymentsOpen && !fa.lifetime && (!!(data.access?.required && !data.access.active) || (fa.running && fa.daysLeft !== null && fa.daysLeft <= 7) || fa.waitlisted || fa.extensionRequested);
+  const free = freeDays(data.access?.intro || (data.active?.source === 'introductory' ? data.active : null), fa?.days);
 
   return page(
     <>
       <Card style={{ marginBottom: space.lg }}>
         <Text style={styles.over}>Your membership</Text>
         {!paymentsOpen && data.freeAccess && !(data.active && !['introductory', 'complimentary'].includes(data.active.source)) ? <FreeStatus state={data} /> : data.active?.source === 'introductory' ? (
-          <Text style={styles.status}>Free first month, until {formatDate(data.active.endsAt)}</Text>
+          <Text style={styles.status}>{freeFirst(free)}, until {formatDate(data.active.endsAt)}</Text>
         ) : data.active ? (
           <Text style={styles.status}>{noEnd(data.active.endsAt) ? 'Active, with no end date' : `Active until ${formatDate(data.active.endsAt)}`}</Text>
         ) : (
@@ -387,8 +402,8 @@ export function Membership({ navigation }: any) {
         {data.access?.required && paymentsOpen ? (
           <Text style={[styles.body, { marginTop: space.sm }]}>
             {data.active?.source === 'introductory'
-              ? `When it ends, ${NEEDS.charAt(0).toLowerCase()}${NEEDS.slice(1)} ${MEMBERSHIP_STAYS_FREE} A membership you buy now starts when your free month ends.`
-              : data.active ? MEMBERSHIP_STAYS_FREE : `${data.access.endedIntro ? 'Your free month has ended. ' : ''}${NEEDS} ${MEMBERSHIP_STAYS_FREE}`}
+              ? `When it ends, ${NEEDS.charAt(0).toLowerCase()}${NEEDS.slice(1)} ${MEMBERSHIP_STAYS_FREE} A membership you buy now starts when your ${freeName(free)} ends.`
+              : data.active ? MEMBERSHIP_STAYS_FREE : `${data.access.endedIntro ? `Your ${freeName(free)} has ended. ` : ''}${NEEDS} ${MEMBERSHIP_STAYS_FREE}`}
           </Text>
         ) : null}
         {!data.checkout.available ? <Text style={[styles.body, { marginTop: space.sm }]}>{data.checkout.reason}</Text> : null}

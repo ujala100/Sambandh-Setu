@@ -27,6 +27,7 @@ const Features = require("./features");
 const Payments = require("./payments");
 const Mfa = require("./mfa");
 const { notify } = require("./notify");
+const { freeAccessDays } = require("./notificationText");
 
 const CURRENCY = "CHF";
 const POLICY_KEY = "membership.policy";
@@ -236,8 +237,12 @@ const orderView = (o) => ({
 
 const isUniqueViolation = (e) => Boolean(e) && (e.code === "23505" || /UNIQUE constraint failed/i.test(String(e.message || "")));
 
-const checkoutState = async (user) => {
-    const flag = await Features.isEnabled("membership_checkout", user);
+/**
+ * Whether members can pay now. Payments is one switch for everyone (services/features.js), read as the
+ * free access clock reads it (FreeAccess.paymentsOn), so the member asking never changes the answer.
+ */
+const checkoutState = async () => {
+    const flag = await Features.isEnabled("membership_checkout", null);
     const provider = Payments.activeProvider();
     if (!flag || !provider) return { available: false, reason: "Membership payments are not open yet. Prices are shown so you can see what you would pay." };
     return { available: true, provider: provider.key, sandbox: provider.key === "sandbox", minimum: Number(provider.minimumMinor[CURRENCY] || 1) };
@@ -395,27 +400,113 @@ const assertAccess = async (user) => {
     return state;
 };
 
+const DAY_MS = 86400000;
+
+/** The ref of a reminder: the period's id for the 3-day reminder (as it was first sent), "<id>:<days>" for the others. */
+const reminderRef = (periodId, days) => (days === 3 ? periodId : `${periodId}:${days}`);
+
+/** Claims one reminder for one member: true only for the caller whose insert made the row (membership_reminders' primary key). */
+const claimReminder = async (userId, ref) => Boolean((await getDb()
+    .prepare("INSERT INTO membership_reminders (user_id, ref, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, ref) DO NOTHING")
+    .run(String(userId), ref, nowIso())).changes);
+
 /**
- * Home: a notification once when access is about to end (three days or less), for the period that
- * ends then. Never throws.
+ * Home and the daily sweep: a notification once when access is about to end (on the reminder days the
+ * Super admin set), for the period that ends then. The reminder is claimed first (claimReminder) and sent
+ * only by the caller that claimed it, so two callers at the same moment, on any servers, send it once. A
+ * reminder sent before claims were kept (a membership_ending notification with the same ref) is claimed
+ * and not sent again. A reminder whose sending fails is not tried again. Returns whether it sent one.
+ * Never throws.
  */
 const remindIfEnding = async (userId, state) => {
     try {
-        if (!state || !state.required || !state.active || !state.until || !state.lastPeriodId) return;
-        if (state.until >= "9999-01-01") return;
+        if (!state || !state.required || !state.active || !state.until || !state.lastPeriodId) return false;
+        if (state.until >= "9999-01-01") return false;
         const left = Date.parse(state.until) - Date.now();
-        const { reminderDays } = await require("./freeAccess").loadPolicy();
+        const { reminderDays, defaultDays } = await require("./freeAccess").loadPolicy();
         // The nearest reminder day not yet passed; each is sent once per period.
-        const due = [...reminderDays].sort((a, b) => a - b).find((d) => left <= d * 86400000);
-        if (!due) return;
-        const refId = due === 3 ? state.lastPeriodId : `${state.lastPeriodId}:${due}`;
+        const due = [...reminderDays].sort((a, b) => a - b).find((d) => left <= d * DAY_MS);
+        if (!due) return false;
+        const refId = reminderRef(state.lastPeriodId, due);
+        if (!(await claimReminder(userId, refId))) return false;
         const sent = await getDb().prepare("SELECT 1 AS x FROM notifications WHERE recipient_id = ? AND type = 'membership_ending' AND ref_id = ?").get(userId, refId);
-        if (sent) return;
-        await notify(userId, { type: "membership_ending", refId, payload: { intro: state.introOnly, complimentary: state.source === "complimentary", paymentsOpen: state.paymentsOpen, days: due }, essential: true });
+        if (sent) return false;
+        // introDays: how long the free access lasts, so it is called a month only when it is one (services/notificationText.js).
+        const introDays = state.introOnly ? freeAccessDays(state.intro, defaultDays) : null;
+        await notify(userId, { type: "membership_ending", refId, payload: { intro: state.introOnly, introDays, complimentary: state.source === "complimentary", paymentsOpen: state.paymentsOpen, days: due }, essential: true });
+        return true;
     } catch (error) {
         console.error("Membership reminder failed: code=%s", error.code || error.name || "none");
+        return false;
     }
 };
+
+const REMINDER_BUDGET_MS = 15000;
+const REMINDER_PAGE = 500;
+
+/**
+ * The daily sweep (routes/cron.js, member-retention): the reminder above for members who can use the app
+ * (active, sign-up finished, not a demo profile, as MEMBER_BASE in services/freeAccess.js) and whose access
+ * ends within the longest reminder day. Left out in SQL: periods that another period continues without a
+ * gap (access does not end then), and members whose reminder due now is already claimed. The others are
+ * checked soonest end first, a page at a time, until budgetMs has passed since the sweep started or limit
+ * members were checked. The reminder is a notification in the app and a push to the member's devices
+ * where push is turned on, so members who do not open Home get it too. Nothing is sent while the
+ * countdown is stopped (stopped: true). Returns how many members it checked and sent a reminder to, and
+ * whether it stopped before checking every member it found (stoppedEarly). `page` is how many members
+ * are read at a time.
+ */
+const sweepReminders = async ({ budgetMs = REMINDER_BUDGET_MS, limit = 20000, page: pageSize = REMINDER_PAGE } = {}) => {
+    const started = Date.now();
+    const FreeAccess = require("./freeAccess");
+    const { running } = await FreeAccess.now();
+    if (!running) return { checked: 0, sent: 0, stopped: true, stoppedEarly: false };
+    const days = [...(await FreeAccess.loadPolicy()).reminderDays].filter(Number.isInteger).sort((a, b) => a - b);
+    if (!days.length) return { checked: 0, sent: 0, stopped: false, stoppedEarly: false };
+    const at = (d) => new Date(started + d * DAY_MS).toISOString();
+    // The ref of the reminder due now for period m: the nearest reminder day not yet passed (as in remindIfEnding).
+    const dueRef = `CASE ${days.map((d) => `WHEN m.ends_at <= ? THEN ${d === 3 ? "m.id" : `m.id || ':${d}'`}`).join(" ")} END`;
+    const select = `SELECT u.id, u.role, MIN(m.ends_at) AS ends_at FROM memberships m JOIN users u ON u.id = m.user_id
+        WHERE m.status = 'active' AND m.ends_at > ? AND m.ends_at <= ?
+          AND u.status = 'active' AND u.onboarding_completed = 1 AND u.is_seeded = 0
+          AND NOT EXISTS (SELECT 1 FROM memberships n WHERE n.user_id = m.user_id AND n.status = 'active' AND n.starts_at <= m.ends_at AND n.ends_at > m.ends_at)
+          AND NOT EXISTS (SELECT 1 FROM membership_reminders r WHERE r.user_id = m.user_id AND r.ref = ${dueRef})
+        GROUP BY u.id, u.role`;
+    const params = [new Date(started).toISOString(), at(days[days.length - 1]), ...days.map(at)];
+    const db = getDb();
+    let checked = 0;
+    let sent = 0;
+    let after = null;
+    let stoppedEarly = false;
+    while (!stoppedEarly) {
+        // The next page after the last member checked, in the same order.
+        const page = await db.prepare(`${select}${after ? " HAVING MIN(m.ends_at) > ? OR (MIN(m.ends_at) = ? AND u.id > ?)" : ""}
+            ORDER BY MIN(m.ends_at), u.id LIMIT ?`).all(...params, ...(after ? [after.endsAt, after.endsAt, after.id] : []), pageSize);
+        for (const m of page) {
+            if (Date.now() - started >= budgetMs || checked >= limit) { stoppedEarly = true; break; }
+            checked += 1;
+            if (await remindIfEnding(m.id, await accessState({ id: m.id, role: m.role }, { readOnly: true }))) sent += 1;
+            after = { endsAt: m.ends_at, id: m.id };
+        }
+        if (page.length < pageSize) break;
+    }
+    return { checked, sent, stopped: false, stoppedEarly };
+};
+
+/** Download my data: the reminders claimed for the member (sent, or found already sent), oldest first. */
+const remindersFor = async (userId) => (await getDb()
+    .prepare("SELECT ref, created_at FROM membership_reminders WHERE user_id = ? ORDER BY created_at, ref").all(String(userId)))
+    .map((r) => {
+        const [periodId, days] = r.ref.split(":");
+        return { periodId, daysBefore: days ? Number(days) : 3, at: r.created_at };
+    });
+
+/**
+ * The retention sweep (services/retention.js): deletes reminder claims older than a year. A claim is made
+ * at most 60 days before its period ends (the longest reminder day). Returns how many were deleted.
+ */
+const purgeReminderClaims = async () => Number((await getDb()
+    .prepare("DELETE FROM membership_reminders WHERE created_at < ?").run(new Date(Date.now() - 365 * DAY_MS).toISOString())).changes || 0);
 
 const checkout = async (user, { duration, idempotencyKey }) => {
     const state = await checkoutState(user);
@@ -653,6 +744,6 @@ const overview = async () => {
 };
 
 module.exports = {
-    CURRENCY, DURATIONS, STEPS, INTRO_DAYS, resumeAfterPause, quote, publicQuote, entitlement, hasAccess, checkoutState, accessState, assertAccess, ensureIntro, remindIfEnding, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
+    CURRENCY, DURATIONS, STEPS, INTRO_DAYS, resumeAfterPause, quote, publicQuote, entitlement, hasAccess, checkoutState, accessState, assertAccess, ensureIntro, remindIfEnding, sweepReminders, remindersFor, purgeReminderClaims, checkout, applyEvent, applyProviderEvents, confirmPayment, refreshPending, sandboxPay,
     orders, requestReview, loadPolicy, updatePolicy, grantEquivalent, revokeGrant, memberDetail, overview, periodEnd, priceFor, idCheckAdvice
 };

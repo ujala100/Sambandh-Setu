@@ -23,7 +23,7 @@ const PUSH_KINDS: { key: string; title: string; description: string; pen?: boole
   { key: 'journey', title: 'Journey updates', description: 'Stages, shared reflections and invitations to start the Setu journey' },
   { key: 'family', title: 'Family access', description: 'When a family member responds to your invitation' },
   { key: 'safety', title: 'Safety & verification', description: 'Verification results, report outcomes, support replies and decisions about your account' },
-  { key: 'membership', title: 'Membership', description: 'When your free month or your membership is about to end' },
+  { key: 'membership', title: 'Membership', description: 'When your free access or your membership is about to end' },
   { key: 'pen', title: 'Pen', description: 'Follows, responses, Pen connection requests and co-author invitations', pen: true },
 ];
 

@@ -12,6 +12,7 @@ const { isEmailConfigured } = require("../services/mailer");
 const { meView } = require("../services/views");
 const Eligibility = require("../services/eligibility");
 const Consents = require("../services/consents");
+const GuideSamples = require("../services/guideSamples");
 const Retention = require("../services/retention");
 const MemberExport = require("../services/memberExport");
 const Matching = require("../services/matching");
@@ -43,7 +44,7 @@ const buildMe = async (user) => {
 
 const getMe = async (req, res) => {
     const settings = await Settings.getSettings(req.user.id);
-    H.ok(res, { user: await buildMe(req.user), settings });
+    H.ok(res, { user: await buildMe(req.user), settings: await GuideSamples.shown(req.user.id, settings) });
 };
 
 const updateAccount = async (req, res) => {
@@ -169,7 +170,7 @@ const removePhoto = async (req, res) => {
     H.ok(res, { photoUrl: photoId ? Photos.signedUrl(photoId) : null, pendingPhotoUrl: null });
 };
 
-const getSettings = async (req, res) => H.ok(res, { settings: await Settings.getSettings(req.user.id) });
+const getSettings = async (req, res) => H.ok(res, { settings: await GuideSamples.shown(req.user.id, await Settings.getSettings(req.user.id)) });
 const GUIDE_DATA_KEYS = ["accessProfile", "accessPreferences"];
 
 const updateSettings = async (req, res) => {
@@ -184,14 +185,19 @@ const updateSettings = async (req, res) => {
         });
     }
     // Helping improve Setu Guide is a consent too. While it is off nothing is kept: the questions kept so
-    // far are deleted (again on every save, which is harmless), before the change is recorded.
-    if (!settings.ai.improveGuide) await require("../services/guideSamples").withdraw(req.user.id);
-    if (before.ai.improveGuide !== settings.ai.improveGuide) {
+    // far are deleted (again on every save, which is harmless), before the change is recorded. Turning
+    // it on when the latest consent was given in earlier wording (the switch then shows as off) records
+    // consent to the wording in force, although the stored setting was already on. A new grant starts
+    // with nothing kept: questions kept before it are deleted first, so none of them comes back.
+    if (!settings.ai.improveGuide) await GuideSamples.withdraw(req.user.id);
+    const reconsent = req.body?.ai?.improveGuide === true && settings.ai.improveGuide && !(await GuideSamples.consentCurrent(req.user.id));
+    if (before.ai.improveGuide !== settings.ai.improveGuide || reconsent) {
+        if (settings.ai.improveGuide) await GuideSamples.withdraw(req.user.id);
         await Consents.record(req.user.id, "ai_improve", { granted: Boolean(settings.ai.improveGuide) });
     }
     // A shorter Guide history period applies at once.
     if (before.ai.retention !== settings.ai.retention) await Retention.purgeGuideHistory(req.user.id, settings);
-    H.ok(res, { settings });
+    H.ok(res, { settings: await GuideSamples.shown(req.user.id, settings) });
 };
 
 const completeOnboarding = async (req, res) => {

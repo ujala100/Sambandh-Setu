@@ -337,7 +337,7 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
   return (
     <Screen variant="none" tab refreshing={refreshing} onRefresh={refresh} maxWidth={wide ? 560 : undefined} asideWidth={440}
       aside={wide && selected && !stale ? <PreviewPanel key={selected} userId={selected} name={data?.items.find((p) => p.id === selected)?.name} mode={mode} navigation={navigation} onChanged={reload} onSkipped={(p) => setSkipped({ id: p.id, name: p.name })} />
-        : wide && !stale && data?.previewCounted && data.items.length ? <Card><Txt variant="body">Choose someone to see their profile here. Each new profile you open counts towards your limit for today.</Txt></Card> : undefined}>
+        : wide && !stale && data?.previewCounted && data.items.length ? <Card><Txt variant="body">Choose someone to see their profile here. Each new profile you open counts towards your limit.</Txt></Card> : undefined}>
       {header}
       {modeSwitch}
       {searchBar}
@@ -357,7 +357,7 @@ function PreviewPanel({ userId, name, mode, navigation, onChanged, onSkipped }: 
     <View>
       <Card>
         {loading && !data ? <Loading label="Loading profile" /> : error && (!data || errorCode === LIMIT_REACHED) ? (
-          errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : errorCode === LIMIT_REACHED ? <LimitReached message={error} period={limitPeriod(errorDetails)} navigation={navigation} person={{ id: userId, name: name || 'this member' }} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
+          errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} person={{ id: userId, name: name || 'this member' }} /> : errorCode === LIMIT_REACHED ? <LimitReached message={error} period={limitPeriod(errorDetails)} navigation={navigation} person={{ id: userId, name: name || 'this member' }} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
         ) : data ? (
           <>
             {data.mode === 'friends' ? <FriendsProfileDetail p={data} compact headerRight={menu} /> : <ProfileDetail p={data} compact headerRight={menu} />}

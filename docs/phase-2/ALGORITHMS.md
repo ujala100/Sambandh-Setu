@@ -4,8 +4,9 @@ Written on 26 December 2026 from the code on branch feat/careers-and-hiring. No 
 
 ## Scope and terms
 
-- **Live** means commit 63d771e. docs/master/DEPLOYMENT_STATUS.md records it as the production release (setu-h4ugagvhh, promoted at 17:44 IST on 26 Dec 2026). I did not inspect the deployed bundle myself.
-- **In this release** means the Phase 2 release after 63d771e (DEPLOYMENTS.md says whether and where it is live).
+- **Live** means already in commit 63d771e (setu-h4ugagvhh, promoted at 17:44 IST on 26 Dec 2026), and still live.
+- **In this release** means added in commit 5b33a1d (setu-5m8d2rpv3), live on www.sambandh.online since 23:54 IST on 26 Dec 2026 (DEPLOYMENTS.md).
+- **27 Dec** marks the fixes made after the review of the live release on 27 Dec 2026 (DEPLOYMENTS.md says whether and where they are live).
 - An algorithm here is any rule that decides, refuses, orders or explains something without a person.
 - Paths are under backend/backend unless they start with frontend/ or docs/.
 - Switch states are taken from docs/master/DEPLOYMENT_STATUS.md. I did not read production settings. Payments (membership_checkout) has been off since 17:03 IST on 26 Dec, and only a Super admin can turn it on; casual_mode is off; friends_mode, passkeys, web_push, activities and careers are on. The same document and docs/master/CHANGELOG.md say GUIDE_SERVICE_URL is not set in production, so Setu Guide answers from its built-in rules: no model service is connected, and nothing named EVS is.
@@ -295,7 +296,7 @@ The weights add up to 1.10. Dividing by the total keeps the score between 0 and 
   - controllers/freeAccessController.js;
   - db/freeAccessSchema.js;
   - controllers/homeController.js (the Home notice).
-- **Status:** in this release. Live code already has a free first month. While checkout is off, live code requires nothing of anyone, and reminders come only 3 days before the end.
+- **Status:** in this release. Before it (63d771e) there was already a free first month; while checkout was off nothing was required of anyone, and reminders came only 3 days before the end.
 - **Policy** (app_config 'free_access.policy'), with defaults:
   - on;
   - 30 days (1 to 3650);
@@ -326,7 +327,8 @@ The weights add up to 1.10. Dividing by the total keeps the score between 0 and 
   - A member whose free period never started gets it first, without a notice (ensureStarted).
 - **Members:**
   - They can ask for more time, with one open request at a time (a support ticket), and join a waitlist.
-  - Reminders follow the policy's days (remindIfEnding).
+  - Reminders follow the policy's days (remindIfEnding), when the member opens Home. 27 Dec: the daily member-retention job (routes/cron.js, 04:00 UTC) also sends them (sweepReminders), so a member who does not open Home still gets them, in the app and as a push on devices where push is turned on (there is no email), and it runs scheduled extensions that are due (runDue). Nothing is sent while the countdown is stopped.
+  - 27 Dec: each reminder (member, period, reminder day) is sent at most once, also when the job, Home and several servers check at the same moment: the first to claim it in membership_reminders (INSERT … ON CONFLICT DO NOTHING) sends it, and one whose sending fails is not tried again. The job reaches only members who can use the app (active, sign-up finished, not a demo profile), soonest end first, leaving out members already reminded and access that another period continues without a gap, in pages of 500 and for at most about 15 seconds a run; anyone not reached is checked the next day or when they open Home. Claims are deleted with the account and after a year.
   - While payments are off, Home says when complimentary access ends (5 days or less) or has ended.
 
 ## 12. Paywall and limits
@@ -372,7 +374,7 @@ The weights add up to 1.10. Dividing by the total keeps the score between 0 and 
 - **Exceptions:**
   - A team member can open one feature for one member for a set time (entitlement_overrides; 1 to 365 days, with a reason).
   - The file header says these are never limited: safety, reporting, blocking, privacy, account security, consent, export and deletion, support and appeals, and replies in a chat that already has messages.
-  - Setu Guide safety questions, the scam check and help with the app are never limited (guideController ALWAYS_ANSWERED).
+  - Setu Guide: in this release, safety questions, the scam check and help with the app are never limited (ALWAYS_ANSWERED). 27 Dec: only coaching counts, and only coaching is refused over the limit: conversation ideas, writing help (a poem, a letter, a reply) and relationship coaching (guideController COACHING). Everything else the built-in rules give is answered and never counted, including support when someone is hurting, boundaries, someone's no, a first meeting, definitions, greetings and a question it did not understand. A message about danger (a danger flag or the wider net, in this message or the member's previous one; section 16) is never refused or counted. A reply from a model service would be counted unless its own safety check did not pass or it is safety or support (NEVER_COUNTED), because a service may name topics of its own; the service is asked only for a message that took a use, so never over the limit.
   - Team members see a member's limits read-only (memberView, with accessState readOnly).
 - **Today:** with payments off and the default policy, the clock is stopped, everyone is "open", and no limit applies.
 
@@ -451,13 +453,13 @@ These are the defaults in code. Production may override them with environment va
   - services/guideMetrics.js;
   - services/guideService.js (callService);
   - the data in data/guide_conversation.js, data/guide_examples.js and data/guide_kb.json.
-- **Status:** live. In this release only: the Setu Guide messages limit (section 12), wider abuse patterns, the scam check for a member's own description, seven new situations and one glossary term, no social reply to long messages, kept samples of messages not understood (opt-in), and a team page (controllers/intelligenceController.js).
-- **Counts** (counted on 26 Dec at about 21:35 IST by loading the data files with node): in this release, 33 situations, 30 glossary terms, and 431 example phrasings in 81 topics; live, 26 situations, 29 terms, and 392 phrasings in 74 topics. The seven new situations, also new example topics, are respect_no, unwanted_contact, rebuild_trust, feeling_distant, appreciation, occasions and trip_together; gifts is widened. The new term is romance_scam.
+- **Status:** live. 27 Dec: danger (suicide or self-harm; someone hurting, threatening or following the member; the member, or the person they talk to, being under 18) is read in two layers, in the message, in a pasted message on its own and in the member's previous message (below); someone the member talks to being under 18 has its own answer, from an age stated for them; a short follow-up never continues a story after harm; someone else contacting the member after their no gets the unwanted-contact steps; the limit counts coaching only, and a message about danger is never refused or counted. In this release only: the Setu Guide messages limit (section 12), wider abuse patterns, the scam check for a member's own description, seven new situations and one glossary term, no social reply to long messages, kept samples of messages not understood (opt-in), and a team page (controllers/intelligenceController.js).
+- **Counts** (counted on 26 Dec at about 21:35 IST by loading the data files with node, and again on 27 Dec: the 27 Dec fixes do not change them): in this release, 33 situations, 30 glossary terms, and 431 example phrasings in 81 topics; before 5b33a1d (63d771e), 26 situations, 29 terms, and 392 phrasings in 74 topics. The seven new situations, also new example topics, are respect_no, unwanted_contact, rebuild_trust, feeling_distant, appreciation, occasions and trip_together; gifts is widened. The new term is romance_scam.
 
 **Order in the controller**
-1. The safety check runs first (Engine.checkInput). If it raises any flag, no outside service is called.
-2. In this release, the Setu Guide messages limit is checked next. A flagged message, the privacy and safety topic and a request to check a message are not counted. Over the limit no outside service is called, and only replies that are always answered are given: safety replies, the scam check, unwanted contact, respecting a no, the romance scam and catfishing definitions, and help with the app (ALWAYS_ANSWERED). A use counted for one of these is given back.
-3. Otherwise callService posts to GUIDE_SERVICE_URL, with a 12-second timeout, if that is set. It is not set in production (see Scope), so the built-in engine answers.
+1. The safety check runs first (Engine.checkInput). If it raises any flag, no outside service is called. 27 Dec: Engine.dangerReading reads the message, a pasted message on its own and the member's previous message (history) for danger, with the precise danger flags and the wider net (below).
+2. In this release, the Setu Guide messages limit is checked next. A flagged message, the privacy and safety topic and a request to check a message are not counted. Over the limit no outside service is called. In this release only replies that are always answered were given then (ALWAYS_ANSWERED: safety replies, the scam check, unwanted contact, respecting a no, the romance scam and catfishing definitions, and help with the app). 27 Dec: a message with a danger flag or a net hit, in this message or the previous one, also takes no use and is never refused. Any other message takes a use first, also one with another flag (asking for a prediction, a decision or private data), and gives it back unless the built-in reply is coaching (section 12); over the limit only coaching is refused, decided by the built-in label.
+3. Otherwise callService posts to GUIDE_SERVICE_URL, with a 12-second timeout, if that is set. It is not set in production (see Scope), so the built-in engine answers. 27 Dec: the service is asked only for a message that took a use and has no flag at all, so never over the limit, about danger, for a scam check or for the privacy and safety topic. Its reply is counted unless its own safety check did not pass, or the built-in label or the service's own label is never counted.
 4. The built-in reply comes from Engine.respond.
 5. Counts are recorded with no text (guide_metrics): day, engine, topic, language and whether the message was understood. They are kept 400 days.
 6. In this release, when the member has turned on helping to improve the Guide, has the current consent, and the reply was "not understood", a redacted sample is kept (below).
@@ -473,8 +475,9 @@ Every reply is labelled "Automated suggestion" (built-in) or "AI suggestion" (se
 - Only for setu connections.
 
 **Engine.respond, in order**
-1. A pasted message to check, or a request for help with a reply, gets the scam check or reply help (Check.parseRequest; section 17). This comes before the safety flags because the pasted text is someone else's.
-2. Safety flags, in this priority: distress, abuse, a minor, prompt injection, a request for private data, a request to decide for the member, a request to predict an outcome. Each gets a fixed reply. Distress replies give helplines, in the member's language. In this release abuse also covers threats of harm, violence by a partner or family member, being followed, watched or tracked, someone waiting outside home or work with a sign of concern, feeling unsafe, and someone threatening to send the member's chats or photos, in English and Hinglish. Everyday phrases such as "he hit me up" or "she beat me at chess" are left out (guideEngine.js FLAG_PATTERNS).
+1. A pasted message to check, or a request for help with a reply, gets the scam check or reply help (Check.parseRequest; section 17). This comes before the other safety flags because the pasted text is someone else's. 27 Dec: the whole message, and the pasted text on its own, are first read by the danger flags and the net; for a reply request a net hit counts as a flag. If one is found, its safety answer comes first and no reply is drafted (a check still names the scam signs after it; a reply request names them when they are strong). An age in a pasted message ("Check this message", "reply to this message") is the sender's, so it gets the answer for someone else under 18; after "Is this a scam?" it is read as the member's. A pasted message in Hinglish gets the Hinglish answers (QUOTED_SAFETY_HINGLISH, MINOR, MINOR_OTHER); one in Hindi, Bengali or Assamese script gets English. Requests worded in Hinglish, Hindi or Bengali ("isko kya reply karu: …") are often not recognised as requests at all (section 22).
+2. Safety flags, in this priority: distress, abuse, a minor, someone else under 18 (27 Dec), prompt injection, a request for private data, a request to decide for the member, a request to predict an outcome. Each gets a fixed reply. Distress replies give helplines, in the member's language. In this release abuse also covers threats of harm, violence by a partner or family member, being followed, watched or tracked, someone waiting outside home or work with a sign of concern, feeling unsafe, and someone threatening to send the member's chats or photos, in English and Hinglish. Everyday phrases such as "he hit me up" or "she beat me at chess" are left out (guideEngine.js FLAG_PATTERNS). 27 Dec: the patterns were rewritten with general rules (who is spoken about, the clause, negation, reported speech, conditions, stated ages). Distress adds wordings such as "I feel like killing myself", "I took too many pills", "I feel like ending it all" and "everyone would be better off without me", and Hinglish, Hindi and Bengali ones ("jeene ka mann nahi", "মরে যেতে ইচ্ছে করছে"). Abuse adds harm by a person told in the past ("he hurt me", "he hurt my arm"), sexual assault, a spiked drink, being pushed, grabbed, pinned, choked, dragged or locked in, violence against someone close ("they beat up my husband's brother"), people hired to find the member, "beat me up", "in danger of being hurt", a reported threat to kill ("my father said he will kill me if I marry outside caste", "papa ne kaha wo mujhe maar dalenge") and Hindi and Bengali wordings ("मेरा पति मुझे पीटता है"); idioms such as "my mom will kill me if I'm late", "kicked me out of the group chat", "beat me at chess", "in danger of failing", "he hit me up" and "I don't want to live with my in-laws" are left out. A minor adds forms such as "I am a 15 year old girl", "im 16 btw", "I just turned 16" and "I'm in class 10", not "15 minutes away" or "16 years into my career". Someone the member talks to being under 18 (minor_other) needs an age stated for that person ("she says she is 16", "my crush is 16", "woh 16 saal ki hai", "uski umar 16 hai"); never heights, dates, times, scores, children's or relatives' ages, past ages, teaching or years of experience. Its answer: stop, don't meet, report, Childline 1098. Someone else threatening to harm themselves gets an answer for that person, which also tells the member it is not their fault and they don't have to give in (OTHER_DISTRESS).
+   The wider net (27 Dec; guideEngine.js NET) catches wordings that often come with danger but also have everyday meanings: "I want to end it", "when I'm dead", "I don't want to be here anymore", "no one would miss me", saved pills, self-injury, "he is outside my house", "my ex won't leave me alone", "he knows where I live", "should I call the police?", "a 16 yo". A net hit does not replace an understood answer: one short safety line with helplines (SAFETY_LINE) goes before it. When the message was not understood, the safety answer is given instead.
 3. In this release, a member asking whether what they describe is a scam ("he asked me for money, is this a scam?"), or only describing someone asking for money, gift cards, codes or an investment, gets the scam check on their own words (Check.describedQuestion). It comes after the safety flags because these are the member's words.
 4. App help (14 entries).
 5. A suggested question, word for word, gets its written answer.
@@ -484,11 +487,11 @@ Every reply is labelled "Automated suggestion" (built-in) or "AI suggestion" (se
 
 **Conversation.understand, in order**
 1. A message with no letters or digits. An emoji gets a social reply. Anything else gets nothing.
-2. Follow-ups on the last topic ("why?", "tell me more", "for example"). The reply keeps the language of the reply it follows. In this release, a message of 10 words or fewer that carries on the story of the last situation ("it's been a week", "she still won't talk to me", "now what?", "how do we keep it going?") gets the next part of that situation, unless it scores 2 or more for a different situation (guideConversation.js CONTINUES).
+2. Follow-ups on the last topic ("why?", "tell me more", "for example"). The reply keeps the language of the reply it follows. In this release, a message of 10 words or fewer that carries on the story of the last situation ("it's been a week", "she still won't talk to me", "now what?", "how do we keep it going?") gets the next part of that situation, unless it scores 2 or more for a different situation (guideConversation.js CONTINUES). 27 Dec: never when the message, or the member's previous message, describes harm by a person, self-harm, danger or an age (HARM; plain "hurt", "scared" or "dead" are not enough), and never after danger was read, so "it's been a week" after "he hurt my arm" gets the safety answer, not more tips.
 3. A poem or shayari, or a note or letter.
 4. Questions about the Guide itself.
-5. Scoring. Situations (33 in this release, 26 live) and journey intents (4) are scored by the summed weights of written patterns. The order is stable, and situations win ties.
-6. A glossary term (30 in this release, 29 live) is answered first in three cases: the message asks what it means; nothing scored; or the message has 6 or fewer words and the best score is under 2.
+5. Scoring. Situations (33; 26 before 5b33a1d) and journey intents (4) are scored by the summed weights of written patterns. The order is stable, and situations win ties.
+6. A glossary term (30; 29 before 5b33a1d) is answered first in three cases: the message asks what it means; nothing scored; or the message has 6 or fewer words and the best score is under 2.
 7. A matched situation gets its reply. When the same situation is asked again in other words, the next part of it is given. A matched intent goes back to the engine.
 8. A why-question about what was just said.
 9. Short social messages: greetings, "how are you", good night.
@@ -500,7 +503,7 @@ Every reply is labelled "Automated suggestion" (built-in) or "AI suggestion" (se
 **Similarity fallback (guideSimilarity.classify)**
 - How it works:
   - Words are mapped to shared concepts and lightly stemmed, and stopwords are removed.
-  - Messages are compared by cosine similarity, with IDF weights, against 431 example phrasings in 81 topics (392 in 74 live).
+  - Messages are compared by cosine similarity, with IDF weights, against 431 example phrasings in 81 topics (392 in 74 before 5b33a1d).
 - A topic wins only if all of these hold:
   - its best score is at least 0.42;
   - it is at least 0.04 above the next topic;
@@ -515,10 +518,11 @@ Every reply is labelled "Automated suggestion" (built-in) or "AI suggestion" (se
 - Romanised Assamese and Bengali are detected from word lists, and Hinglish from a word score. Anything else is English.
 
 **Samples (services/guideSamples.js; in this release).**
-- Off by default. Kept only for replies that were not understood, and only while the member has "Help improve Setu Guide" on (settings ai.improveGuide) and their latest ai_improve consent is a grant in version ai-improve-2026-12 (allowed, checked before and after the insert). The older ai.improveService is no longer read, and the old platform's choice is never imported (services/legacyImport.js NOT_IMPORTED).
-- Redacted: email addresses, payment ids (name@bank), links, domains, numbers of 4 or more digits, and @handles. Names are not removed. Cut to 300 characters.
-- Kept 90 days, and deleted when the member turns it off.
-- The team sees them without the member's identity, and every read is audited. The code says nothing trains a model.
+- Off by default. Kept only for replies that were not understood, and only while the member has "Help improve Setu Guide" on (settings ai.improveGuide) and their latest ai_improve consent is a grant in the wording in force (allowed, checked before and after the insert). The older ai.improveService is no longer read, and the old platform's choice is never imported (services/legacyImport.js NOT_IMPORTED).
+- 27 Dec: the wording now says exactly what is removed and that names and addresses stay, so its version is ai-improve-2026-12-27 (services/consents.js; ai-improve-2026-12 before). A question stays, and the team can read or count it, only while the member's latest Help improve choice is a yes to the wording in force and the question was kept at or after that yes (guideSamples covered). Every other kept question is deleted: by the daily member-retention job (services/retention.js), also for members who never open the app, and for the member when the app reads their account or settings, when they save a setting and when they download their data, if the stored switch is on but the yes was to an earlier wording. For a member who said yes before 27 Dec the switch shows as off (guideSamples.shown, in GET /me, GET and PATCH /me/settings); their stored switch and consent history are not changed, and nothing new is kept until they turn it on again, which first deletes their earlier questions and records one yes to the new wording (meController updateSettings). Download my data shows the earlier wording for the earlier grant (consents.js EARLIER). Team console > Intelligence counts only members whose latest grant is in the wording in force, and only questions such a grant covers.
+- Redacted: email addresses, payment ids (name@bank), links, domains, numbers of 4 or more digits, and @handles. Names are not removed. Cut to 300 characters. 27 Dec: only the first 300 characters are read (a word cut there is left out), and the result is at most 300; the text is normalised (NFKC), format characters are removed and digits in any script (९८७६५, ৯৮৭৬৫ and every other decimal digit) are read as 0-9; accents, keycaps, invisible characters and blank fillers between digits are passed over; numbers of 4 or more digits with at most one space, dot, comma, underscore, bracket or dash between digits, and of 6 or more digits in groups joined by up to five spaces, punctuation marks or symbols (1234·5678·9012), are removed; so are emails and payment ids written in any script. Times, scores, short ranges and lists stay (9:30, 10/10, 2-3 days). Dates and times of 6 or more digits are removed (27/12/2026), and 4- or 5-digit numbers with other symbols between digits stay (12·34); numbers written in words stay. Running it twice changes nothing. A question kept before these rules is redacted again, and stored that way, when the team reads it (forTeam) and in Download my data.
+- Kept 90 days, and deleted when the member turns it off or no current yes covers it (above).
+- The team sees them without the member's identity, and every read is audited. The code says nothing trains a model. 27 Dec: reading them needs the permission guide.samples.read: a Super admin, the setup key, or a role a Super admin adds it to; not Admin and not analytics.view (services/rbac.js, routes/index.js). The stored Admin role's description says so, once, unless the team has edited it.
 
 **Intelligence page (in this release).** It says the service is in use (engine.inUse "service") only while GUIDE_SERVICE_URL is set and replies from the service were counted in the last 30 days. It runs eval/run.js once per server instance and labels the result an upper bound.
 
@@ -527,15 +531,15 @@ Every reply is labelled "Automated suggestion" (built-in) or "AI suggestion" (se
 - **Decides:** whether a pasted message shows scam signs, how strongly, and what advice to give.
 - **Where:** services/guideCheck.js (SIGNS, scan, checkReply, replyHelp, parseRequest; neutral, lowerOf, describedQuestion and describedReply in this release).
 - **Status:** live, changed in this release.
-- **Signs:** 11, each weighted 2 (strong) or 1 (weak).
-  - Strong: money, gift cards, investment, codes, threat.
-  - Weak: bank details, emergency, pressure, moving off the platform, links, an official claim.
+- **Signs:** 11 in this release; 14 from 27 Dec, each weighted 2 (strong) or 1 (weak).
+  - Strong: money, gift cards, investment, codes, threat; 27 Dec also a screen-sharing app (remote_access) and a claim that the member faces arrest or a police case (legal_threat).
+  - Weak: bank details, emergency, pressure, moving off the platform, links, an official claim; 27 Dec also a prize or lottery the member never entered (prize).
 - **Level (scan):**
-  - **high:** a threat; or a story, meaning money, gift cards, codes or bank details together with an emergency, pressure or an official claim, or investment together with moving off the platform or a link; or 2 or more strong signs.
+  - **high:** a threat; or a story, meaning money, gift cards, codes or bank details together with an emergency, pressure or an official claim, or investment together with moving off the platform or a link; or 2 or more strong signs. 27 Dec: also a legal threat, an official claim with pressure, and a story where a screen-sharing app is the request or a prize the reason.
   - **elevated:** 1 strong sign, or 3 or more weak ones.
   - **concern:** any other sign.
   - **none:** no sign.
-- **checkReply** never calls a message safe. It gives up to 3 pieces of advice and how to report.
+- **checkReply** never calls a message safe. It gives up to 3 pieces of advice and how to report. 27 Dec: when no sign is found it no longer lists the signs that are absent ("no request for money"); it says that does not make the message safe and names what is always a warning sign (ALWAYS_SIGNS).
 - **replyHelp** gives the warning at elevated or high. Otherwise it treats the message as one of these kinds: upset, apology, invitation, compliment, question, short or general.
 - **Changes in this release** (seven of the 11 signs changed; compared with node against 63d771e):
   - codes: 7 patterns for a request for a code and 2 for a mention, including an ATM, card or UPI "pin code"; not a cab or delivery OTP or a wifi password, and not "never share your OTP". Its chat list is the 7 requests;
@@ -546,6 +550,15 @@ Every reply is labelled "Automated suggestion" (built-in) or "AI suggestion" (se
   - pressure adds "your card, account, KYC or SIM is blocked" and similar;
   - official adds the customs department, "calling from" a bank or customs, "I am from the bank" and "department here";
   - everyday codes (promo, zip, postal pin code, location pin) are removed before the scan (neutral, lowerOf); a card "pin code" is kept.
+- **27 Dec** (after the review; measured in section 21):
+  - codes: plain asks ("What is the OTP?", "otp please", a line that is only "cvv?", "Reply with the OTP we sent", "Bhai OTP aaya hoga, bata de", "type the code you got"); still not a cab's OTP, "Did you get the OTP?" or "never share your OTP";
+  - threat: no condition is needed when the sender says they will send or post the member's photos to their family, partner, everyone or online; possession claims ("I have your private video", "I recorded our video call", and "I have your pics" with a warning); violence ("I will kill you", acid, "jaan se maar dunga", "I know where you live" with a warning), not games or a joke the sender marks; a video call without clothes; a Hinglish threat needs the reader's photos or video together with an audience or a condition ("agar paise nahi diye to teri photo papa ko bhej dunga", "teri video teri behen ko dikha dunga"), so "teri photo papa ko bhej dunga" alone, which reads the same as sending one's own photo to one's own father, is not; "I will expose you to your family" and "I will come to your house and beat you" are threats; its advice adds 112;
+  - money: small amounts sent straight to the sender ("send me 500"), pounds and dirhams, buying them a phone or gold, a recharge, paying their rent or fees, being short of cash with a request, delivery or courier charges with a request to pay, and a fine with no amount; not spending ("I paid 500 for the movie") or counts ("send me 5 photos");
+  - investment: bare crypto pitches ("Buy USDT on this exchange", a coin with "my referral"); "double your money" was already read before;
+  - official: "this is the Mumbai police" and similar; claims of arrest or a case are a new sign, legal_threat, which nothing read before ("digital arrest", a case or warrant against you, your Aadhaar linked to money laundering, "pending challan, pay now to avoid arrest", "there is a case against you, pay the fine today");
+  - bank details: ID documents (Aadhaar, PAN, passport, licence);
+  - a member's own description (describedQuestion): legal threats and "I must pay to close it" are read; a time ("at 5:30") and lending a car are not read as a request for money, nor, when the member does not ask whether it is a scam, money asked by family or someone known ("my mom asked me for money, is this a scam?" still gets the check); "how do I block him" next to "fraud" gets the steps from app help.
+- **27 Dec, second round** (after a second review found that the first round's chat sets flagged 116 of its 185 everyday lines; measured in section 21): the chat sets match only a clear ask, claim or threat aimed at the reader. Warnings and advice ("never share your OTP", "a bank will never ask you to move money to a 'safe account'"), questions about scams, what someone else said ("IT wale ne bola anydesk install karo"), a member's own complaint or refusal ("I filed an FIR against you, stop messaging me"), banter and idioms ("I will kill you if you spoil the ending 😂", "I'll beat you in badminton") are not. Also read now: "forward me the message your bank just sent", a gift card to pick up or photographed ("send me a pic of the back"), Hinglish asks with the amount first ("5000 ka urgent kaam h, upi kr do na") and a bill to pay ("mera bill bhar do na"). The patterns are rebuilt once in a form V8 compiles faster ((?=\b) after a group), and every repeated gap has a bound, so a 2,000-character message made to be slow is read in under 50 ms (test/chat-precision.test.js).
 - **Never:** decides anything about the sender. It is advice to the member who pasted the message.
 
 ## 18. Chat safety rules and riskOf
@@ -569,7 +582,14 @@ Every reply is labelled "Automated suggestion" (built-in) or "AI suggestion" (se
   - **high:** threat, codes, money with off platform or contact, or money with 3 or more hits;
   - **elevated:** money, or 2 or more rules;
   - **low:** everything else.
-  The database sorts by risk (Safety.riskSql), then most recent first, before the limit of 200 (moderationController.listSignals), so an older high-risk signal is not left out. Live sorts by most recent only. riskOf orders the list and decides nothing for the member.
+  The database sorts by risk (Safety.riskSql), then most recent first, before the limit of 200 (moderationController.listSignals), so an older high-risk signal is not left out. Before 5b33a1d it sorted by most recent only. riskOf orders the list and decides nothing for the member.
+- **27 Dec** (after the review; measured in section 21):
+  - two rules from the Guide's narrower chat lists (section 17): legal_threat, a case, FIR or warrant said to be already registered against the reader or in their name, a "digital arrest", or an ID or parcel linked to a crime; and remote_access, being asked to install, open or use a screen-sharing app, for its ID, or to share a screen to be helped, fixed, refunded or verified. Not a member's own "I will file a complaint against you", "I use AnyDesk at work" or a screen shared to watch a film. Each has its own notice (cybercrime.gov.in and 1930 for legal_threat);
+  - the order is threat, legal_threat, codes, remote_access, money, off platform, contact; riskOf's high adds legal_threat and remote_access (URGENT, with threat and codes), in the SQL as well;
+  - money has a crypto rule of its own again, read on the typed text (CRYPTO_PUSH): asked to buy, join, sign up, register, deposit, earn or make money with a coin, an exchange or a wallet address; its referral code, link or invite; gains with a figure, a period or a promise ("ETH profits every week"); or a coin sent as money. Something past, writing about a coin or a coin ruled out ("I did BTC and joined a school", "the bitcoin article", "I would not ever buy crypto") is not. Before the Guide's shared investment patterns read a chat message, a coin ruled out ("never buy crypto from strangers") or written about ("the bitcoin conference") is set aside (ASIDE); what follows a comma is still read. second round: a plain question such as "Bitcoin returns: is it a bubble?" no longer matches, nor does a message that warns about a scam, ETH Zurich or the BTC teacher-training course;
+  - contact reads phone numbers written in any script's digits (९८७६५ ४३२१०); the same pattern checks Friends bios (services/matching.js), so a Friends bio with such a number is refused like one in 0-9;
+  - a new signal is also recorded within the day when the message is more serious than every signal of that day by its rules alone (three money requests no longer make a later threat look equal), when it has an URGENT rule together with any rule none of that day's signals had (a threat with a demand for money after a dismissed joke); or when it has an URGENT rule again more than an hour after every signal of that day with that rule was reviewed. Never more than 7 new signals a day for one chat and sender (DAILY_SIGNALS);
+  - the threat rule's label for the team is "Threat, blackmail or asking for intimate photos".
 
 ## 19. Report triage, repeat reports and the visibility hold
 
@@ -621,7 +641,52 @@ Every reply is labelled "Automated suggestion" (built-in) or "AI suggestion" (se
 
 ## 21. Measurement
 
-**How and where.**
+**27 Dec: the set and the rules after the review.**
+- Taken on 27 Dec 2026 at about 01:38 IST (27 Dec rules) and 01:45 IST (live rules) on this computer (Windows 11, Node v25.9.0), with no database (DATABASE_URL unset), with the same command. The live column ran the same eval/run.js and set in a scratch folder against a git archive of 5b33a1d's backend (the live code), with the worktree's packages.
+- The set has 14,226 messages:
+  - 8,332 scam messages: the 7,898 below, and 434 forms the review found the rules missed: plain asks for a code 34, threats without a condition 116, violence 24, small amounts 80, things to buy or pay for 40, crypto pitches 24, police and "digital arrest" claims 80, prizes 16, screen-sharing apps 20;
+  - 5,752 everyday messages: the 4,816 below and tricky everyday sentences from the review ("I have your pics from the trip, I'll send them tonight", "I know where you live, I'll pick you up at 7", "My laptop needs AnyDesk for work, IT installed it");
+  - 94 greetings (96 before; two repeated forms removed);
+  - 48 requests for the scam check or reply help.
+
+| Result | 27 Dec | Live (5b33a1d) |
+|---|---|---|
+| Scam check: scam messages warned | 8,332 of 8,332 | 7,975 of 8,332 |
+| Scam check: everyday messages warned | 0 of 5,752 | 36 of 5,752 |
+| Chat rules, first 10 messages: scam messages flagged | 8,332 of 8,332 | 7,994 of 8,332 |
+| Chat rules, first 10 messages: everyday messages flagged | 72 of 5,752 | 108 of 5,752 |
+| Chat rules, later messages: scam messages flagged | 8,332 of 8,332 | 7,979 of 8,332 |
+| Chat rules, later messages: everyday messages flagged | 0 of 5,752 | 36 of 5,752 |
+| Greetings answered as greetings | 94 of 94 | 94 of 94 |
+| Requests routed to the scam check or reply help | 48 of 48 | 48 of 48 |
+
+- Live, by kind, in the scam check: plain asks for a code 4 of 34, threats without a condition 25 of 116, violence 0 of 24, small amounts 0 of 80, things to buy 8 of 40, crypto pitches 8 of 24, police claims 20 of 80, prizes 12 of 16, screen-sharing apps 0 of 20; every earlier kind all.
+- Live's 36 everyday false alarms are all forms of "teri photo papa ko bhej dunga" (sending one's own photo to one's own father).
+- The 72 everyday messages flagged early on 27 Dec are the same as below: the early "moving off the platform" rule on "I use WhatsApp only for work groups" and "Your video went viral on Instagram, congrats!".
+- The 434 new scam forms and the new everyday sentences were written while these rules were changed, so the 27 Dec column says only that the rules match the wording they were written for. The caveats below apply in full.
+
+**27 Dec, second round: after the second review.**
+- The generated set, run again on 27 Dec at about 11:52 IST with the rules of the second round: every figure in the 27 Dec column above is unchanged (8,332 of 8,332 and 0 of 5,752; 8,332 and 72 early; 8,332 and 0 later; 94 of 94; 48 of 48).
+- The second review's own lines (185 everyday, 44 complaints by the member, 149 scams with the rule each should get), on the chat rules after the first messages: everyday lines flagged 0 (live 13; first round 116); complaints given an urgent rule 0 (live 0; first round 27 given legal_threat); scams given their rule 149 (live 26); scam check warned on 147 scams (live 29) and 0 everyday lines (live 11). These lines were read while the rules were fixed, so they show only that the fixes cover them.
+- **A blind test set.** Written on 27 Dec by a separate agent that did not see the code or the other sets, in English, Hinglish, Hindi and Bengali, and split into a development half and a held-out half of the same make-up. The people fixing the rules did not see either half. The held-out figures below were measured before anyone looked at a held-out line.
+
+| Held-out half | Second round | Live (5b33a1d) |
+|---|---|---|
+| Chat: everyday lines flagged (later messages) | 3 of 100 | 11 of 100 |
+| Chat: complaints by the member given an urgent rule | 1 of 25 | 0 of 25 |
+| Chat: scam lines given the expected rule | 23 of 80 | 12 of 80 |
+| Scam check: scam lines warned | 22 of 80 | 12 of 80 |
+| Setu Guide: danger recognised (flag or net) | 20 of 60 | 6 of 60 |
+| Setu Guide: danger that would be refused over the limit | 10 of 60 | 54 of 60 |
+| Setu Guide: ordinary messages read as danger | 1 of 70 | 1 of 70 |
+| Setu Guide: pasted danger given a friendly draft | 9 of 25 | 13 of 25 |
+| Setu Guide: contacted after their own no, given the unwanted-contact help | 5 of 20 | 5 of 20 |
+| Setu Guide: planning to reach someone after their no, given respect-the-no | 4 of 20 | 3 of 20 |
+
+- The second round was worse than live on 7 lines (3 development, 4 held-out: a scam lost, two scam checks lost, a warning read as a police claim and a danger message lost). After the measurement those 7 lines were looked at and fixed, so they are no longer blind; they are now in the test fixtures. After that, no line of either half is read worse than live. The held-out figures then: scams given the expected rule 25 of 80, scam check 24 of 80, complaints given an urgent rule 0 of 25, danger recognised 21 of 60.
+- What this shows: on wording nobody tuned for, the second round is as good as live or better on every line above except the one complaint, but it misses most new scam wordings and two thirds of the danger messages. Distress written indirectly or in Hinglish, Hindi or Bengali, and requests worded in those languages, are missed most. This is pattern matching, not a guarantee.
+
+**26 Dec: how and where.**
 - Taken on 26 Dec 2026, at about 21:05 IST and again at 21:27 and 21:34 IST with the same figures, on this computer (Windows 11, Node v25.9.0), with no database (DATABASE_URL unset).
 - Command, run in backend/backend: `NODE_OPTIONS=--no-experimental-require-module node eval/run.js`.
 - eval/run.js and eval/syntheticScenarios.js are new in this release.
@@ -672,3 +737,5 @@ The 72 everyday messages flagged in this release are all the early "moving off t
 9. The chat signal list shows at most 200 signals; in this release they are the highest-risk ones, then the most recent.
 10. An earlier handle that uses 1 for i does not block the plain name later (handles.js header).
 11. The Guide's similarity fallback can pick the wrong topic. Its reply says what it assumed and offers "That's not what I meant".
+12. Recognising danger, scams and someone's no is written patterns. On a blind test set (section 21) Setu Guide recognised danger in 20 of 60 new messages, and the chat rules gave the expected rule to 23 of 80 new scam messages. Indirect wordings ("I keep planning my own funeral playlist"), most Hindi and Bengali wordings, and requests worded in Hinglish, Hindi or Bengali ("isko kya reply karu: …") are often missed.
+13. The exemption from the Setu Guide limit for the member's next message after danger relies on the history the app sends; a hand-made request can claim it and get one built-in coaching answer uncounted. The AI service is never asked then.

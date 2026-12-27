@@ -44,6 +44,13 @@ const FOLLOW = {
     more: /^(tell me more|more|say more|go on|continue|elaborate|explain|explain more|explain it|please explain|and|and then|then|what else|anything else|aur batao|aur bataiye|aur|aage|aage batao|aur kuch|more please|please continue|keep going|details|more details|in detail|what do you mean|meaning|matlab|samjhao|samjhaiye|how|how so|how do i do that|how to do that|how can i do that|kaise|kaise karun|kivabe|kibhabe|কিভাবে|কীভাবে|কেনেকৈ|कैसे|ok and|ok then|tell me|haan batao|ha batao|yes tell me|yes please|go ahead|sure tell me|ok tell me more|how do i bring it up|how do i say it|how should i say it|how do i talk about it|how do i tell (her|him|them)|how do i start|(yeh|ye) baat kaise (karun|karu|karein|bolun|kahun)|kaise (bolun|kahun|karun)|another( one)?( please)?|please another( one)?|one more( please)?|(ek aur|aur ek)( (likho|likhiye|batao|bataiye|do|dijiye|sunao|sunaiye|please))?)$/u
 };
 
+/**
+ * Words of harm done by someone, self-harm, danger or an age under 18. With them in the message or in the
+ * member's previous message, a story is not carried on (step 1b) and the closest-example stage (step 7) is
+ * not used. Feelings alone ("it still hurts", "I'm scared she'll leave") are not harm.
+ */
+const HARM = /\b(rape\w*|raping|spiked|drugged|shoved|(?:hit|hits|hitting|slapped|slaps|punched|kicked|choked|strangled|grabbed|pinned|slammed|shook|bit|burned|burnt|beat|beats|pulled|dragged|threw|pushed|locked) (?:me|my|us)\b|beaten|kill(?:s|ed|ing)? (?:me|you|him|her|myself|himself|herself|themselves)|killed|murder\w*|assault\w*|molest\w*|forced (?:me|himself|herself)|blackmail\w*|threat\w*|police|hospital|bleeding|bruis\w*|injur\w*|unsafe|not safe|in danger|abus\w*|stalk\w*|follow(?:ed|ing|s)? me|suicid\w*|self[- ]harm|hurt(?:ing)? (?:myself|himself|herself|themselves)|feel like dying|want to die|wanna die|end it all|end my life|pills|overdose|knife|gun|weapon|acid|marta|maarta|peet\w*)\b|\b(1[0-7]) (years?|yrs?) old\b/;
+
 /** The story goes on after a situation: "she still won't talk to me", "it's been a week", "now what?", "how do we keep it going?". */
 const CONTINUES = /^(it'?s|its|it has) been\b|^been (a|one|two|three|four|five|six|\d+|a few|few|many|several) (day|days|week|weeks|month|months|hour|hours)\b|\b(still|yet)\b.{0,30}\b(no reply|not replying|won'?t|wont|doesn'?t|doesnt|isn'?t|isnt|not talking|not speaking|nothing|no answer|no response|silent|ignoring|ignores|angry|upset|mad)\b|^(now what|what now|what next|what do i do now|what should i do now|and now|still nothing|no change|nothing changed|it didn'?t work|didn'?t work|that didn'?t help|it did not work)\b|^how (do|can|should) (we|i) keep (it|this|things|the conversation|the spark) going\b/;
 
@@ -233,7 +240,8 @@ const fromTopic = (topic, t, history, lang, ctx, turn) => {
 /**
  * One message, read in context.
  * @param {string} raw what the member typed
- * @param {{ history?:Array<{role:string,text?:string,topic?:string,part?:string,theme?:string}>, partnerName?:string, partnerInterests?:string[], friendsOn?:boolean }} ctx
+ * @param {{ history?:Array<{role:string,text?:string,topic?:string,part?:string,theme?:string}>, partnerName?:string, partnerInterests?:string[], friendsOn?:boolean, danger?:string|null }} ctx
+ *   danger: "distress", "abuse" or "age" when the engine found danger in this message or the previous one.
  * @returns a finished reply, { delegate: intent } for the journey intents the older responder answers, or null.
  */
 const understand = (raw, ctx = {}) => {
@@ -253,9 +261,12 @@ const understand = (raw, ctx = {}) => {
         if (FOLLOW[kind].test(b) && (kind !== "example" || lastGuide(history)?.topic)) return followUp(kind, history, lang, ctx, turn);
     }
 
-    // 1b. The story goes on after a situation: the next part of that situation, unless another one is named.
+    // 1b. The story goes on after a situation: the next part of that situation, unless another one is named, or
+    // there is harm or danger in this message or the member's previous one (ctx.danger is the engine's reading).
     const lastTopic = lastGuide(history)?.topic;
-    if (lastTopic && scenarioByKey(lastTopic) && ws.length <= 10 && CONTINUES.test(b)) {
+    const before = [...history].reverse().find((h) => h.role === "user" && h.text);
+    const harm = Boolean(ctx.danger) || HARM.test(b) || HARM.test(t) || Boolean(before && HARM.test(L.normalise(before.text)));
+    if (lastTopic && scenarioByKey(lastTopic) && ws.length <= 10 && CONTINUES.test(b) && !harm) {
         const named = scoreAll(t)[0];
         if (!named || named.total < 2 || named.key === lastTopic) return followUp("more", history, lang, ctx, turn);
     }
@@ -279,8 +290,8 @@ const understand = (raw, ctx = {}) => {
     }
     if (best && best.kind === "scenario") {
         const last = lastGuide(history);
-        if (last && last.topic === best.key) {
-            // Asked again in other words: the next part, not the same reply twice.
+        if (last && last.topic === best.key && !harm) {
+            // Asked again in other words: the next part, not the same reply twice (never after harm, as in 1b).
             const given = new Set(history.filter((h) => h.role === "guide" && h.topic === best.key).map((h) => h.part || "reply"));
             const part = ["more", "example", "why"].find((p) => !given.has(p) && scenarioPart(best.scenario, p, lang));
             if (part) return scenarioReply(best.scenario, part, lang, ctx, lang === "hinglish" ? "Aur ek baat:" : "To add to what I said:");
@@ -340,9 +351,10 @@ const understand = (raw, ctx = {}) => {
         return base({ intent: "chat", topic: "out_of_scope", lang: used, reply: text, suggestions: suggestionsFor(C.SOCIAL.capabilities.suggestions, lang) });
     }
 
-    // 7. No written pattern matched: the closest example phrasing, when it is close enough.
+    // 7. No written pattern matched: the closest example phrasing, when it is close enough; never with harm or
+    // danger (above), which an example of an ordinary situation would answer wrongly.
     // Social replies ("bye", "thanks") only for short messages: "just gm gn texts" in a longer message is not a goodbye.
-    const near = Similar.classify(raw);
+    const near = harm ? null : Similar.classify(raw);
     if (near && !(ws.length > 6 && ["greeting", "how_are_you", "thanks", "bye", "identity", "capabilities"].includes(near.topic))) {
         const found = fromTopic(near.topic, t, history, lang, ctx, turn);
         if (found && !found.delegate && !found.appHelp && found.reply) {

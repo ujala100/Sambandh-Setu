@@ -17,9 +17,12 @@ const audit = (req, action, note = "") => getDb()
     .prepare("INSERT INTO admin_audit (id, actor_id, action, ref_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .run(generateId(), req.staff?.id || null, action, null, String(note).slice(0, 300), nowIso());
 
+// Members whose latest choice is on, given in the wording in force: one given in earlier wording keeps
+// nothing until the member turns it on again (services/guideSamples.js), so it is not counted.
 const helping = async () => Number((await getDb().prepare(`SELECT COUNT(DISTINCT c.user_id) AS n FROM consents c
-    WHERE c.kind = 'ai_improve' AND c.granted = 1 AND NOT EXISTS (
-        SELECT 1 FROM consents d WHERE d.user_id = c.user_id AND d.kind = 'ai_improve' AND d.created_at > c.created_at)`).get())?.n || 0);
+    WHERE c.kind = 'ai_improve' AND c.granted = 1 AND c.version = ? AND NOT EXISTS (
+        SELECT 1 FROM consents d WHERE d.user_id = c.user_id AND d.kind = 'ai_improve' AND d.created_at > c.created_at)`)
+    .get(require("../services/consents").versions().ai_improve))?.n || 0);
 
 /** GET /admin/intelligence */
 const overview = async (req, res) => {

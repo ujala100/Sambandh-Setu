@@ -126,7 +126,7 @@ export default function PersonProfile({ route, navigation }: any) {
   // Only this person's profile, and none once a limit stopped it (never the previous person's).
   const data = loaded && loaded.id === userId && !(error && errorCode === LIMIT_REACHED) ? loaded : null;
   const { wide } = useLayout();
-  // From Discover and Saved: the name, so reporting and blocking are offered even when a limit stops the profile.
+  // From Discover and Saved: the name, so reporting and blocking are offered even when a limit or a needed membership stops the profile.
   const name: string = route.params?.name || 'this member';
   const { bar, menu, dialog } = usePersonActions(data, reload, navigation, { stacked: wide });
   const aside = data ? (
@@ -140,7 +140,7 @@ export default function PersonProfile({ route, navigation }: any) {
     <Screen title={data ? nameAge(data) : 'Profile'} variant="center" back="Main" maxWidth={720} aside={aside}
       headerRight={menu} footer={!wide && data ? bar : undefined}>
       {loading && !data ? <Loading /> : error && !data ? (
-        errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} /> : errorCode === LIMIT_REACHED ? <LimitReached message={error} period={limitPeriod(errorDetails)} navigation={navigation} person={{ id: userId, name }} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
+        errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Viewing new profiles needs a membership" navigation={navigation} person={{ id: userId, name }} /> : errorCode === LIMIT_REACHED ? <LimitReached message={error} period={limitPeriod(errorDetails)} navigation={navigation} person={{ id: userId, name }} /> : <ErrorState title="This profile is not available" message={error} onRetry={reload} />
       ) : data ? (
         <View style={{ paddingBottom: space.lg }}>
           {data.mode === 'friends' ? <FriendsProfileDetail p={data} /> : <ProfileDetail p={data} tab={route.params?.tab} />}

@@ -78,7 +78,7 @@ test("turning payments back on extends every running free month and membership b
     assert.ok(close((await row("mem-next")).ends_at, now + 55 * day));
     assert.ok(close((await row("mem-old")).ends_at, now - 30 * day), "a period that had ended is left alone");
     const audit = await db.prepare("SELECT note FROM admin_audit WHERE action = 'membership_resume' ORDER BY created_at DESC LIMIT 1").get();
-    assert.match(audit.note, /2 free months or memberships extended by 5 days/);
+    assert.match(audit.note, /2 free access periods or memberships extended by 5 days/);
     // Turning it on again while it is on moves nothing.
     assert.equal((await api.call("PATCH", "/admin/features/membership_checkout", { token: boss.token, body: { enabled: true } })).status, 200);
     assert.ok(close((await row("mem-intro")).ends_at, now + 25 * day));

@@ -76,13 +76,49 @@ const recentIdeasOf = async (userId, settings) => {
 };
 
 /**
- * Never limited (services/entitlements.js, "guide_requests"): safety replies, a request to check a
- * message for scam signs, and help with the app. Over the limit these are still answered.
+ * The limit on Setu Guide messages (services/entitlements.js, "guide_requests") counts coaching only:
+ * conversation ideas, writing help (a poem, a letter, a reply) and relationship coaching, as the
+ * built-in responder labels the message. Over the limit only those are refused. Everything else it
+ * gives is answered and never counted: safety replies, a message checked for scam signs, help with the
+ * app, someone's no or unwanted contact, boundaries, meeting safely, support when you are hurting
+ * (feeling low, lonely, a breakup, a rejection, cheating, moving on), definitions, greetings and a
+ * question it did not understand. A message about danger is never refused or counted whatever its
+ * label (see chat). New topics are never counted until they are added here.
  */
-const ALWAYS_ANSWERED = new Set(["privacy_safety", "scam_check", "unwanted_contact", "respect_no", "def:romance_scam", "def:catfishing"]);
-const alwaysAnswered = (topic) => {
+const COACHING = new Set([
+    "conversation_ideas", "help_me_understand", "next_steps", "poem", "letter",
+    "start_conversation", "short_replies", "no_reply", "argument", "apology", "trust", "rebuild_trust",
+    "feeling_distant", "appreciation", "long_distance", "family_disagree", "intercultural", "gifts",
+    "occasions", "marriage_prep", "crush", "nervous", "profile_help", "no_matches", "meeting_family"
+]);
+const isCoaching = (topic) => {
     const t = String(topic || "");
-    return ALWAYS_ANSWERED.has(t) || t.startsWith("safety:") || t.startsWith("app_help");
+    return COACHING.has(t) || t === "reply_help" || t.startsWith("reply_help:");
+};
+/**
+ * A reply from the AI service (each call has a cost) is counted unless the built-in responder labels the
+ * same message with one of these, the service names one of these itself, or the service's own safety check
+ * did not pass. The service may name topics of its own or none (setu_ai sends an intent, often
+ * conversation_ideas, and no topic), so for it the rule is the other way round. The service is called only
+ * for a message that took a use, so never over the limit, and what is refused is always decided by the
+ * built-in topics above.
+ */
+const NEVER_COUNTED = new Set([
+    "privacy_safety", "scam_check", "respect_no", "unwanted_contact", "contact_again", "needs_space",
+    "boundaries", "first_date", "trip_together", "feeling_low", "loneliness", "breakup", "rejection",
+    "moving_on", "cheating"
+]);
+const neverCounted = (topic) => {
+    const t = String(topic || "");
+    return NEVER_COUNTED.has(t) || t.startsWith("safety:") || t.startsWith("app_help") || t.startsWith("def:");
+};
+/** Whether the use is kept: by the built-in label of the message, and for a service reply also its own label and safety check. */
+const counts = (builtin, result, engine) => {
+    const label = builtin.topic || builtin.intent;
+    if (engine !== "service") return isCoaching(label);
+    const safety = result.safety && typeof result.safety === "object" ? result.safety : null;
+    const passed = !safety || ((safety.status === undefined || safety.status === "pass") && !(Array.isArray(safety.flags) && safety.flags.length));
+    return passed && !neverCounted(label) && !neverCounted(result.topic || result.intent);
 };
 
 const chat = async (req, res) => {
@@ -132,15 +168,18 @@ const chat = async (req, res) => {
         if (summary) viewer.partner_type = summary;
     }
 
-    // Safety runs here first, whatever the AI service does.
-    const flags = Engine.checkInput(message);
-    // The limit on Setu Guide messages: a message with a safety sign, the privacy and safety topic and a
-    // message to check for scam signs are not counted; over the limit, only replies that are always
-    // answered are given (the built-in responder, never the AI service).
+    // Safety runs here first, whatever the AI service does: the danger flags of the message, and the wide
+    // danger net on it and on the member's previous message in `history` (services/guideEngine.js).
+    const reading = Engine.dangerReading({ message, history, intent });
+    // The limit on Setu Guide messages (COACHING above). Never counted and never refused: a message about
+    // danger (a danger flag or the net, in this message or the previous one), the privacy and safety topic
+    // and a message to check for scam signs. Any other message, also one with another safety flag (asking
+    // for a prediction, a decision or private data), takes a use first, so two at once cannot both pass the
+    // last one, and gives it back unless the reply is coaching.
     let use = null;
     let limited = null;
     const checkRequest = !intent && Check.parseRequest(message)?.kind === "check";
-    if (!flags.length && intent !== "privacy_safety" && !checkRequest) {
+    if (!reading.flags.length && !reading.net && intent !== "privacy_safety" && !checkRequest) {
         try {
             use = await Entitlements.check(req.user, "guide_requests");
             // Given back if anything below fails.
@@ -150,8 +189,16 @@ const chat = async (req, res) => {
             limited = error;
         }
     }
+    // The built-in reading always: its label decides what is refused and what is counted, also when the AI
+    // service answers.
+    const friendsOn = (await Matching.flagsFor(req.user)).friends;
+    const builtin = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings) });
+    // Over the limit only coaching is refused; everything else gets the built-in answer.
+    if (limited && isCoaching(builtin.topic || builtin.intent)) throw limited;
+    // The AI service only for a message that took a use and has no safety flag at all: never over the limit,
+    // never for a message about danger, a scam check or the privacy and safety topic.
     let result = null;
-    if (!flags.length && !limited) {
+    if (use && !Engine.checkInput(message).length) {
         result = await callService({
             user_id: req.user.id, match_id: connectionId || "none", stage, intent, message: message || undefined,
             context: { viewer, match }
@@ -163,12 +210,9 @@ const chat = async (req, res) => {
         result = { ...result, engine, topic: typeof result.topic === "string" ? result.topic : result.intent || "service", understood: result.understood !== false };
     } else {
         engine = "builtin";
-        const friendsOn = (await Matching.flagsFor(req.user)).friends;
-        result = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings) });
+        result = builtin;
     }
-    if (limited && !alwaysAnswered(result.topic || result.intent)) throw limited;
-    // A safety reply or help with the app is not counted.
-    if (use && use.counted && alwaysAnswered(result.topic || result.intent)) await use.release();
+    if (use && use.counted && !counts(builtin, result, engine)) await use.release();
     await Metrics.record({ engine, topic: result.topic || result.intent, lang: result.lang || "en", understood: result.understood });
     // Only with "Help improve Setu Guide" on (off by default): a question it did not understand, without names attached.
     if (settings.ai.improveGuide && result.understood === false && message) {

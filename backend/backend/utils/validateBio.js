@@ -9,7 +9,9 @@ function validateBio(raw) {
   if (words.length < 4) return 'Please write at least a few words.';
 
   const noSpaces = t.replace(/\s/g, '');
-  const letters = t.replace(/[^\p{L}]/gu, '').length;
+  // Letters, each with up to three marks after it: Hindi, Bengali and Assamese write many sounds with
+  // vowel signs (मुझे, আমাকে). Marks on digits or symbols, and marks stacked beyond three, are not letters.
+  const letters = (t.match(/\p{L}\p{M}{0,3}/gu) || []).join('').length;
   if (letters / noSpaces.length < 0.7) return 'Your bio should be mostly words, not numbers or symbols.';
 
   if (/(.)\1{4,}/.test(t)) return 'Please remove repeated characters.';

@@ -230,7 +230,8 @@ export type ChatItem = {
   kind?: ConnectionKind;
 };
 /** A safety tip shown with a message that matched a plain rule (asking for money, other apps, contact details). */
-export type SafetyNotice = { kind: 'money' | 'off_platform' | 'contact'; rules: string[]; title: string; text: string };
+/** The tip under a message that matched a chat safety rule (backend services/safety.js NOTICES). */
+export type SafetyNotice = { kind: 'threat' | 'legal_threat' | 'codes' | 'remote_access' | 'money' | 'off_platform' | 'contact'; rules: string[]; title: string; text: string };
 export type Message = { id: string; text: string; at: string; mine: boolean; read?: boolean; safetyNotice?: SafetyNotice };
 
 export type NotificationItem = { id: string; type: string; refId: string | null; actorId: string | null; title: string; body: string; target: string; payload: any; createdAt: string; read: boolean };

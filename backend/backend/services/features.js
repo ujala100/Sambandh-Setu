@@ -16,7 +16,7 @@ const DEFS = [
     { key: "discover", name: "Discover", group: "Core", description: "Browse and search recommended profiles.", default: true },
     { key: "chat", name: "Chat", group: "Core", description: "Messages between connected members.", default: true },
     { key: "reflect", name: "Reflect", group: "Core", description: "Private Reflect questions in the journey.", default: true },
-    { key: "setu_guide", name: "Setu Guide", group: "Core", description: "AI guidance chat and suggestions.", default: true },
+    { key: "setu_guide", name: "Setu Guide", group: "Core", description: "Setu Guide's chat and suggestions.", default: true },
     { key: "family_access", name: "Family Access", group: "Core", description: "Invite family to view selected profile details.", default: true },
     { key: "verification", name: "Verification uploads", group: "Trust", description: "Members can submit identity and professional documents.", default: true },
     { key: "photo_uploads", name: "Photo uploads", group: "Trust", description: "Members can add or change their profile photo.", default: true },
@@ -24,7 +24,7 @@ const DEFS = [
     { key: "friends_mode", name: "Friends", group: "Matching", description: "Members can turn on Friends to meet people for friendship, apart from dating. Off: Friends suggestions, friend requests and the Friends settings are paused; existing friends connections and chats keep working.", default: true },
     { key: "casual_mode", name: "Casual", group: "Matching", description: "Adults who agree to the Casual rules can choose Casual under Looking for; they are shown only to others in Casual. Off: nobody can choose it, members who chose it are hidden from Date and Friends until it is back, and existing connections keep working.", default: false },
     { key: "activities", name: "Activities and Free this week", group: "Matching", description: "Activities on profiles, the activity filters and Free this week. Off: they are hidden and kept.", default: true },
-    { key: "membership_checkout", name: "Payments (the one switch)", group: "Membership", superAdminOnly: true, description: "The one switch for taking money. Off (the default, also when the setting is missing, so a restart or a new deployment never turns it on): nobody can pay for anything and nobody is asked to; the free month and memberships pause, and when it is turned back on every running free month and membership is extended by the time it was off. Records, refunds and existing memberships are kept. Anything Sambandh charges for later must use this switch. On: members can pay through the configured provider. Only a Super admin can change it.", default: false },
+    { key: "membership_checkout", name: "Payments (the one switch)", group: "Membership", superAdminOnly: true, description: "The one switch for taking money. Off (the default, also when the setting is missing, so a restart or a new deployment never turns it on): nobody can pay for anything and nobody is asked to. What happens to free access and memberships meanwhile is set in Free access: by default their countdown stops, and when this is turned back on each running one is extended by the time it was off; nothing is extended while every countdown is paused, or when free access is set to end while payments are off. Records, refunds and existing memberships are kept. Anything Sambandh charges for later must use this switch. On: members can pay through the configured provider. Only a Super admin can change it.", default: false },
     { key: "pen", name: "Pen", group: "Pen", description: "Publishing on Pen: the Pen feed, publications, responses, follows and the public Pen pages, sitemap and RSS. Off: Pen is paused for everyone and nothing is deleted; dating is not affected.", default: true },
     { key: "careers", name: "Careers", group: "Careers", description: "Public job listings, saved roles and new applications on the Careers pages. Off: these are paused; candidates can still sign in, follow and withdraw their applications, reply to messages and manage their data, and the hiring console keeps working.", default: true },
     { key: "passkeys", name: "Passkeys", group: "Access", description: "Members can add passkeys and log in with the screen lock of their phone or computer (fingerprint, face or PIN) instead of a password, on the website. Off: passkeys cannot be added or used to log in, and the setting is hidden from members who have none; saved passkeys are kept (members can still rename or remove them) and work again when it is back on.", default: false },
@@ -66,6 +66,9 @@ const bucket = (userId, key) => parseInt(crypto.createHash("sha256").update(`${k
 
 const isOnFor = (flag, user) => {
     if (!flag.enabled) return false;
+    // A Super admin's switch (payments) is one switch for everyone: a share of members or roles stored
+    // for it never applies, so every reading of it, with or without a member, gives the same answer.
+    if (flag.superAdminOnly) return true;
     if (!user) return flag.rollout >= 100 && !flag.roles.length;
     if (flag.roles.length && !flag.roles.includes(user.role || "member")) return false;
     return flag.rollout >= 100 || bucket(user.id, flag.key) < flag.rollout;
@@ -125,6 +128,11 @@ const update = async (key, input, actorId) => {
     if (input.roles !== undefined) {
         if (!Array.isArray(input.roles) || input.roles.some((r) => typeof r !== "string" || r.length > 32)) throw ApiError.badRequest("roles must be a list of role keys");
         next.roles = [...new Set(input.roles)];
+    }
+    // One switch for everyone (isOnFor): stored as on or off for all, whatever share or roles are sent.
+    if (isSuperAdminOnly(key)) {
+        next.rollout = 100;
+        next.roles = [];
     }
     if (input.config !== undefined) {
         const def = DEFS.find((d) => d.key === key);

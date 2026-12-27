@@ -300,8 +300,11 @@ const EARLY_MESSAGES = 10;
 
 // Codes, threats and money reuse Setu Guide's scam-check patterns (services/guideCheck.js), so a message
 // the Guide warns about and a message in a chat are read the same way. Where a sign has a narrower
-// `chat` set, that is used: in a chat only a request for the member's own code counts (not "OTP for the
-// cab is 4821"), and only a threat from the sender (not a mention of "blackmail"). Looked up once.
+// `chat` set, that is used: in a chat a code counts only when it is asked for (not "OTP for the cab is
+// 4821" or "Never share your OTP"), a threat only from the sender (not a mention of "blackmail"), a police
+// case only when it is claimed against the reader (not a member's own "I will file a complaint"), and a
+// screen-sharing app only when the reader is asked to install it or share its ID (not "Don't install
+// AnyDesk"). Written patterns, so some asks are missed and some everyday lines still match. Looked up once.
 const shared = {};
 const guideSign = (...keys) => {
     const id = keys.join(",");
@@ -315,21 +318,83 @@ const guideSign = (...keys) => {
     return shared[id];
 };
 
+// Crypto pushed in a chat, written here rather than shared with the Guide: asked to buy, join, sign up,
+// register, deposit, earn or make money with a coin, an exchange or a wallet address ("Buy USDT now",
+// "Join binance with my link", "I make money with crypto every day"); its referral code, link or invite
+// ("Use my Binance referral code", "Coinbase link: ..."); gains with a figure, a period or a promise
+// ("ETH profits every week", "bitcoin returns are 20% a month"); or sent as money ("send me 0.1 btc").
+// Not a plain mention, a question, something past or a warning, also one about someone else's push ("I
+// read about bitcoin", "crypto is risky", "I would not ever buy crypto", "Did you ever buy bitcoin?", "If
+// someone asks you to buy bitcoin, block them", "Never let a match talk you into buying crypto", "the
+// bitcoin article", "a crypto conference"), nor ETH Zurich or the BTC teacher-training course. A message
+// that warns about a scam or a fraud is not read for a push at all; a sender's "this is not a scam" is.
+// Like every chat rule, it never blocks a message: the recipient sees a tip, the team a signal.
+const COIN = String.raw`(?:bitcoins?|btc(?![^.?!\n]{0,40}\b(?:teachers?|teaching|course|exams?|admissions?|diploma|degree|training|entrance|counsell?ing|merit|d\.?\s?el\.?\s?ed|b\.?\s?ed|next year|session|20\d\d|apply|application|forms?|seats?|results?)\b)|crypto(?:currency|currencies|s)?|usdt|tether(?! (?:your|ur|my|the|me|it|his|her)\b)|ethereum|eth(?! zurich\b)|binance|wazirx|coinbase|bybit|okx|wallet address|0x[0-9a-f]{40}|bc1[02-9ac-hj-np-z]{25,62}|t[1-9a-z]{33}|[13](?=[1-9a-z]{0,34}[a-z])[1-9a-z]{25,34})`;
+// Ruled out just before: "never buy", "I would not ever buy", "don't want to join"; someone else's push
+// reported ("asks you to buy", "scammers ask you to send", "talk you into buying", "he said join"); or a
+// question ("did you ever buy", "should I buy").
+const NOT = String.raw`(?<!\b(?:not|never|don't|dont|do not|didn't|didnt|won't|wont|wouldn't|wouldnt|shouldn't|shouldnt|can't|cant|cannot|avoid|stop|no one should|nobody should)(?: (?:ever|even|really|just|want to|wanna|plan to|going to|gonna|need to|have to))? )`
+    + String.raw`(?<!\b(?:asks?|asked|asking|tells?|told|telling|wants?|wanted|makes?|made|making|lets?|forces?|forced|pushes|pushed|pressures?|pressured|convinces?|convinced|tricks?|tricked|lures?|lured|urges?|urged|talks?|talked|talking|says?|said|saying)(?: (?:you|u|me|her|him|them|us|people|everyone|someone|anyone|victims?|women|men|girls|guys|the \w+|a \w+))?(?: to| into)? )`
+    + String.raw`(?<!\b(?:(?:did|do|does|have|has|had) (?:you|u|he|she|they|we|i)|(?:should|shall|can|could|may|might) (?:i|we))(?: (?:ever|already|also|still|even|really))? )`;
+const PUSH_BEFORE = String.raw`${NOT}(?:buy(?:s|ing)?|join(?:s|ing)?|sign(?:s|ing)?[ -]?up|regist(?:er|ers|ering|ration)|deposit(?:s|ing)?|earn(?:s|ing)?|(?:make|makes|making|made) (?:\S+ ){0,3}?money|invit(?:e|es|ing) you|(?:my|referral|invite|invitation|ref|sign[ -]?up) links?|referrals?|ref (?:link|code))`;
+const PUSH_AFTER = String.raw`(?:referrals?|ref (?:link|code)|links?|invites?|invitation|sign[ -]?up (?:bonus|link|code|offer)|bonus)`;
+const GAIN = String.raw`(?:profits?|profitable|returns|earnings|income)`;
+const GAIN_SAID = String.raw`(?:(?:\d[\d.,]{0,12}\s*(?:%|percent|x|times|k|lakhs?)?|daily|weekly|monthly|guaranteed|assured|fixed|huge|big) ${GAIN}\b|${GAIN}(?: (?:are|is|of|up to|upto|around|about|like))?(?: \S+){0,2}? (?:\d|every\b|each\b|daily\b|weekly\b|monthly\b|per (?:day|week|month)\b|guaranteed\b))`;
+// Writing about a coin, not pushing it: "the bitcoin article", "a crypto conference", "bitcoin taxes".
+const ABOUT = String.raw`(?! (?:article|news|newsletter|video|post|podcast|documentary|book|conference|price|prices|chart|crash|scams?|fraud|story|thread|meme|explainer|report|tax|taxes|bubble|regulations?|ban|laws?|rules)\b)`;
+// Within one sentence: a dot inside an address or an amount (binance.com, 0.5) does not end it.
+const NEAR = String.raw`(?:[^.?!\n]|\.(?=\S)){0,40}?`;
+// Crypto ruled out or written about, set aside before the Guide's shared money and investment patterns read
+// a chat message ("never buy crypto from strangers", "I would not ever join binance", "the bitcoin
+// conference"), so a warning to a match does not get a warning back. Only the warning is set aside: up to
+// the coin and a short "from strangers" or "on apps", so what follows is still read ("never buy crypto
+// from strangers, buy USDT from me" is a push, "dont buy crypto just send me 5000 on gpay" a request for money).
+const ASIDE_COIN = String.raw`(?:bitcoins?|btc|crypto(?:currency|currencies|s)?|usdt|tether|ethereum|eth|binance|wazirx|coinbase|bybit|okx|forex)`;
+const ASIDE_FROM = String.raw`(?: (?:from|on|through|via|with|in|to|for|of) (?:(?:any|an?|the|unknown|random|online|new|such|these|those|other|some|fake) )?(?:strangers?|apps?|anyone|anybody|people|websites?|sites?|links?|groups?|matches|someone|somebody|them|online|telegram|whatsapp|instagram|exchanges?|platforms?|brokers?|friends?|profiles?|men|women|guys|girls|tips?|advice)\b)?`;
+// A group followed by \b is compiled several times faster written as (?=\b), which matches the same (as in guideCheck.js).
+const quick = (source, flags) => new RegExp(source.replace(/\)((?:[?*+]|\{\d+(?:,\d*)?\})\??)?\\b/g, ")$1(?=\\b)"), flags);
+const ASIDE = quick(String.raw`\b(?:not|never|don't|dont|do not|didn't|didnt|won't|wont|wouldn't|wouldnt|shouldn't|shouldnt|can't|cant|cannot|avoid|stop|no one should|nobody should)(?: (?:ever|even|really|just|want to|wanna|plan to|going to|gonna|need to|have to))? (?:buy|join|sign up|register|deposit|invest|get into|trade|send|transfer)\w*\b[^.?!\n,;]{0,30}?\b${ASIDE_COIN}\b${ASIDE_FROM}|\b${ASIDE_COIN} (?:article|news|newsletter|video|post|podcast|documentary|book|conference|price|prices|chart|crash|scams?|fraud|story|thread|meme|explainer|report|tax|taxes|bubble|regulations?|ban|laws?|rules)\b`, "g");
+// A message that warns about a scam ("crypto groups are a scam", "scammers promise daily returns on bitcoin").
+const WARNS = String.raw`(?![^]*\b(?:scam|scams|scammer|scammers|scammed|fraud|frauds|fraudster|fraudsters|fake)\b(?<!\b(?:not|no|isn't|isnt|never|zero|nahi|koi) (?:a |an |any )?(?:scam|scams|scammer|scammers|scammed|fraud|frauds|fraudster|fraudsters|fake)))`;
+const CRYPTO_PUSH = quick(`^${WARNS}[^]*?(?:${[
+    String.raw`\b${PUSH_BEFORE}\b${NEAR}\b${COIN}\b${ABOUT}`,
+    String.raw`\b${COIN}\b${ABOUT}(?: \S+){0,2}? ${PUSH_AFTER}\b`,
+    String.raw`\b${COIN}\b${NEAR}\b${GAIN_SAID}`,
+    String.raw`\b${GAIN_SAID}${NEAR}\b${COIN}\b`,
+    String.raw`\b${NOT}(?:send|transfer)\b(?: \S+){0,3}? ${COIN}\b${ABOUT}`
+].join("|")})`);
+
 const CHAT_RULES = {
     threat: {
-        label: "Threat to share private photos or demand money",
+        label: "Threat, blackmail or asking for intimate photos",
         get patterns() { return guideSign("threat"); }
+    },
+    legal_threat: {
+        // "A case is registered against you", "you are under digital arrest"; not "I will file a complaint".
+        label: "Claims of a police case, a warrant or a \"digital arrest\"",
+        get patterns() { return guideSign("legal_threat"); }
     },
     codes: {
         label: "Asking for a code, PIN or password",
         get patterns() { return guideSign("codes"); }
     },
+    remote_access: {
+        // "Install AnyDesk", "send me your TeamViewer ID", sharing a screen to be "helped"; not a film together.
+        label: "Asking to install a screen-sharing app",
+        get patterns() { return guideSign("remote_access"); }
+    },
     money: {
         label: "Money, gift cards, crypto or bank details",
-        // Setu Guide's money, gift card, investment and bank patterns: "send money", amounts such as
-        // ₹20,000, "send 50k" or 2 lakh, Hinglish, a QR code "to receive the money". Not "I'm fine",
+        // Setu Guide's money, gift card, investment and bank patterns, with the narrower chat sets for gift
+        // cards, investment and bank details: money asked for ("send money", "send me 500 please", "lend me
+        // ₹5000", "can you recharge my phone?", Hinglish "Bhej do na 500"), a gift card or bank details asked
+        // for, an investment pitch, a QR code "to receive the money". Not the sender's own spending or a
+        // question about it ("I have to pay my rent", "Did you pay the challan?"), "Give me 10 more minutes",
         // "the charges for the gym" or "10k steps".
-        get patterns() { return guideSign("money", "gift_cards", "investment", "bank_details"); }
+        get patterns() { return guideSign("money", "gift_cards", "investment", "bank_details"); },
+        aside: ASIDE,
+        // Read as typed, before everyday phrases are set aside ("use my binance referral code").
+        typed: [CRYPTO_PUSH]
     },
     off_platform: {
         label: "Asking to move to another app early",
@@ -342,23 +407,28 @@ const CHAT_RULES = {
         patterns: [
             /\b(https?:\/\/|www\.)\S+/i,
             /\b[a-z0-9-]+\.(com|in|net|org|io|me|ly|xyz|app|link|info)\b/i,
-            /(?:\+?\d[\s-]?){10,13}/,
+            // Digits in any script count (९८७६५ ४३२१०, ৯৮৭৬৫-৪৩২১০), as if written 0-9.
+            /(?:\+?\p{Nd}[\s-]?){10,13}/u,
             /[^\s@]+@[^\s@]+\.[a-z]{2,}/i
         ]
     }
 };
-const RULE_ORDER = ["threat", "codes", "money", "off_platform", "contact"];
+const RULE_ORDER = ["threat", "legal_threat", "codes", "remote_access", "money", "off_platform", "contact"];
+// High by themselves. With one of these, a message reaches the team even after a dismissed signal when it
+// has a rule none of that day's signals had, or more than an hour after the review (recordChatSignal).
+const URGENT = ["threat", "legal_threat", "codes", "remote_access"];
 
 /**
  * How urgently the team should look at a chat signal, from its rules and how often they matched.
- * high: a threat, a request for a code, or money with a link, number or another app; elevated: money,
- * or two kinds of rule; low: a link, number or another app alone. A level orders the team's queue and
- * changes nothing for the member: no automatic suspension or ban ever follows from it.
+ * high: a threat, a police or arrest claim, a request for a code, a screen-sharing app, or money with a
+ * link, number or another app, or in 3 or more messages; elevated: money, or two kinds of rule; low: a
+ * link, number or another app alone. A level orders the team's queue and changes nothing for the
+ * member: no automatic suspension or ban ever follows from it.
  */
 const RISK_ORDER = { high: 0, elevated: 1, low: 2 };
 const riskOf = (rules, hits = 1) => {
     const has = (c) => rules.includes(c);
-    if (has("threat") || has("codes") || (has("money") && (has("off_platform") || has("contact"))) || (has("money") && hits >= 3)) return "high";
+    if (URGENT.some(has) || (has("money") && (has("off_platform") || has("contact"))) || (has("money") && hits >= 3)) return "high";
     if (has("money") || rules.length >= 2) return "elevated";
     return "low";
 };
@@ -369,7 +439,7 @@ const riskOf = (rules, hits = 1) => {
  */
 const riskSql = (t = "s") => {
     const has = (code) => `${t}.rules LIKE '%"${code}"%'`;
-    return `CASE WHEN ${has("threat")} OR ${has("codes")} OR (${has("money")} AND (${has("off_platform")} OR ${has("contact")} OR ${t}.hits >= 3)) THEN 0`
+    return `CASE WHEN ${URGENT.map(has).join(" OR ")} OR (${has("money")} AND (${has("off_platform")} OR ${has("contact")} OR ${t}.hits >= 3)) THEN 0`
         + ` WHEN ${has("money")} OR ${t}.rules LIKE '%,%' THEN 1 ELSE 2 END`;
 };
 
@@ -378,9 +448,17 @@ const NOTICES = {
         title: "If someone threatens you, it is not your fault",
         text: "Don't pay or send anything. Keep the messages, then block and report. In India you can also report at cybercrime.gov.in or call 1930."
     },
+    legal_threat: {
+        title: "Police don't arrest anyone over a chat or a call",
+        text: "There is no \"digital arrest\". Police, courts and agencies never question or arrest anyone over a video call or a chat, and never ask for money, codes or secrecy to close a case. Don't pay or share anything; block and report. In India you can also report at cybercrime.gov.in or call 1930."
+    },
     codes: {
         title: "Never share a code, PIN or password",
         text: "Nobody genuine needs a code sent to your phone, your PIN or your password. Sharing one can let someone take over your accounts or your money. Sambandh never asks for them in a chat."
+    },
+    remote_access: {
+        title: "Don't install an app because someone asks",
+        text: "Screen-sharing apps such as AnyDesk or TeamViewer let someone see your screen, your codes and your bank apps. Nobody genuine needs one to help you. Don't install it or share its ID; you can report them."
     },
     money: {
         title: "Never send money to someone you haven't met",
@@ -399,12 +477,14 @@ const NOTICES = {
 /** Rule codes a message matches. Only the codes are stored, never extra message content. */
 const scanText = (text, { early }) => {
     // Lower case with straight apostrophes, and everyday phrases such as a postal "pin code" set aside
-    // (the shared patterns expect that).
+    // (the shared patterns expect that). A rule's `typed` patterns read it before that last step.
     const lower = require("./guideCheck").lowerOf(text);
+    const typed = String(text || "").toLowerCase().replace(/[’‘`´]/g, "'");
     return RULE_ORDER.filter((code) => {
         const rule = CHAT_RULES[code];
         if (rule.early && !early) return false;
-        return rule.patterns.some((re) => re.test(lower));
+        const read = rule.aside ? lower.replace(rule.aside, " ") : lower;
+        return rule.patterns.some((re) => re.test(read)) || (rule.typed || []).some((re) => re.test(typed));
     });
 };
 
@@ -421,9 +501,16 @@ const noticeFor = (flags) => {
     return { kind, rules: codes, ...NOTICES[kind] };
 };
 
+/** At most this many new signals per chat and sender in a day, whatever their rules. */
+const DAILY_SIGNALS = 7;
 /**
- * A low-priority review signal for the team: one open signal per chat and sender (later matches
- * only add to its count), and at most one new signal per chat and sender a day.
+ * A review signal for the team: one open signal per chat and sender (later matches only add to its
+ * count). Once it is reviewed, a new signal is opened that day only when the new message is more serious
+ * than every signal of that day by its rules (riskOf without counts: a threat after a dismissed link is
+ * queued again, and so after three dismissed money requests); or has a threat, a police or arrest claim,
+ * a request for a code or a screen-sharing app together with any rule none of that day's signals had (a
+ * threat with a demand for money after a dismissed joke); or has such a rule again more than an hour after
+ * every signal of that day with it was reviewed. Never more than DAILY_SIGNALS a day for one chat and sender.
  */
 const recordChatSignal = async ({ chatId, senderId, rules }) => {
     if (!rules.length) return;
@@ -435,8 +522,17 @@ const recordChatSignal = async ({ chatId, senderId, rules }) => {
         await db.prepare("UPDATE safety_signals SET hits = hits + 1, rules = ?, updated_at = ? WHERE id = ?").run(merge(open), now, open.id);
         return;
     }
-    const recent = await db.prepare("SELECT 1 AS x FROM safety_signals WHERE kind = 'chat' AND chat_id = ? AND subject_id = ? AND created_at >= ?").get(chatId, String(senderId), since(1));
-    if (recent) return;
+    const recent = (await db.prepare("SELECT rules, reviewed_at FROM safety_signals WHERE kind = 'chat' AND chat_id = ? AND subject_id = ? AND created_at >= ?").all(chatId, String(senderId), since(1)))
+        .map((r) => ({ rules: JSON.parse(r.rules || "[]"), reviewedAt: r.reviewed_at || "" }));
+    if (recent.length >= DAILY_SIGNALS) return;
+    if (recent.length) {
+        const outranks = RISK_ORDER[riskOf(rules)] < Math.min(...recent.map((r) => RISK_ORDER[riskOf(r.rules)]));
+        const urgent = rules.filter((c) => URGENT.includes(c));
+        const fresh = urgent.length > 0 && rules.some((c) => !recent.some((r) => r.rules.includes(c)));
+        const hourAgo = since(1 / 24);
+        const again = urgent.some((c) => recent.every((r) => !r.rules.includes(c) || (r.reviewedAt && r.reviewedAt < hourAgo)));
+        if (!outranks && !fresh && !again) return;
+    }
     await db.prepare("INSERT INTO safety_signals (id, kind, chat_id, subject_id, rules, hits, status, created_at, updated_at) VALUES (?, 'chat', ?, ?, ?, 1, 'open', ?, ?)")
         .run(generateId(), chatId, String(senderId), JSON.stringify(rules), now, now);
 };
@@ -448,5 +544,5 @@ module.exports = {
     placeHold, releaseHold, isOnHold, openHoldReports,
     OUTCOMES, GUIDELINES, guidelineView, guidelinePayload, PHOTO_REASONS, recordAction, currentSuspension,
     APPEAL_COOLDOWN_DAYS, suspensionAppealState, suspendedError, hasPendingAppeal, createAppeal, slowCompare,
-    EARLY_MESSAGES, CHAT_RULES, NOTICES, RISK_ORDER, riskOf, riskSql, scanText, scanChatMessage, noticeFor, recordChatSignal
+    EARLY_MESSAGES, CHAT_RULES, RULE_ORDER, URGENT, NOTICES, RISK_ORDER, riskOf, riskSql, scanText, scanChatMessage, noticeFor, recordChatSignal
 };

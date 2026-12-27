@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AdminApi, AdminCount, AdminFeature, AdminGuideOverview, AdminMe, AdminMember, AdminMemberMatching, AdminRole, ApiError, ClientErrorItem, RecMetrics, errorMessage } from '../../api';
+import { AdminApi, AdminCount, AdminFeature, AdminFreeAccess, AdminGuideOverview, AdminMe, AdminMember, AdminMemberMatching, AdminRole, ApiError, ClientErrorItem, RecMetrics, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLive } from '../../context/LiveContext';
 import { useLoad } from '../../hooks/useAsync';
@@ -790,6 +790,21 @@ function audienceText(f: { enabled: boolean; rollout: number; roles: string[] },
   return who ? `On for ${f.rollout}% of ${who}` : `On for ${f.rollout}% of members`;
 }
 
+/**
+ * What turning payments on does to free access, from the Free access settings (services/freeAccess.js):
+ * paused, nothing starts; set to end while payments are off, it already counts down; otherwise it starts
+ * again and every running period gets back the time it was stopped. `null`: the settings could not be read.
+ */
+function paymentsOnText(fa: AdminFreeAccess | null | undefined) {
+  const always = 'Members will be able to pay real money through the payment provider.';
+  const end = 'You can turn payments off again at any time.';
+  if (fa === undefined) return `${always} Checking the free access settings.`;
+  if (!fa) return `${always} The free access settings could not be loaded, so check Free access to see what happens to the countdown. ${end}`;
+  if (fa.policy.paused) return `${always} Every countdown is paused in Free access, so nothing starts counting down and nothing is extended until the pause is turned off. ${end}`;
+  if (fa.policy.endsWhilePaymentsOff) return `${always} Free access and memberships already count down ("Let free access end while payments are off" is on), so nothing is extended. ${end}`;
+  return `${always} Free access and memberships start counting down again, and each running one is extended by the time the countdown was stopped${fa.clock.frozenAt ? ` (since ${formatDate(fa.clock.frozenAt)})` : ''}. ${end}`;
+}
+
 function Features() {
   const toast = useToast();
   const { refreshFeatures } = useLive();
@@ -797,6 +812,13 @@ function Features() {
   const [drafts, setDrafts] = useState<Record<string, Partial<AdminFeature>>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [confirmPayments, setConfirmPayments] = useState(false);
+  // The Free access settings, read when the payments dialog opens (undefined while reading, null if they could not be read).
+  const [payFreeAccess, setPayFreeAccess] = useState<AdminFreeAccess | null | undefined>(undefined);
+  const askPayments = async () => {
+    setPayFreeAccess(undefined);
+    setConfirmPayments(true);
+    try { setPayFreeAccess(await AdminApi.freeAccess()); } catch { setPayFreeAccess(null); }
+  };
   // The feature being saved: its switch waits for the answer, so a second tap cannot race the first.
   const [saving, setSaving] = useState<string | null>(null);
   if (loading && !data) return <Loading />;
@@ -818,7 +840,7 @@ function Features() {
     <View style={{ gap: space.lg }}>
       <InfoNote icon="flash-outline" text="Changes are live: the API enforces them at once and open apps update within seconds. Turning a feature off never deletes anyone's data." />
       <ConfirmDialog visible={confirmPayments} title="Turn payments on?" icon="card-outline"
-        message="Members will be able to pay real money through the payment provider, and the free month and memberships start counting again (each running one is extended by the time payments were off). You can turn payments off again at any time."
+        message={paymentsOnText(payFreeAccess)} busy={payFreeAccess === undefined}
         confirmLabel="Turn payments on" onCancel={() => setConfirmPayments(false)}
         onConfirm={() => { setConfirmPayments(false); save('membership_checkout', { enabled: true }, true); }} />
       {groups.map((g) => (
@@ -842,7 +864,7 @@ function Features() {
                       {f.setup ? <Text style={[styles.small, { color: f.setup.ready ? colors.success : colors.danger, marginTop: 4 }]}>{f.setup.note}</Text> : null}
                       {f.superAdminOnly ? <Text style={[styles.small, { marginTop: 4 }]}>Super admin only.</Text> : null}
                     </View>
-                    <Toggle value={f.enabled} disabled={saving === f.key || (f.key === 'membership_checkout' && confirmPayments)} onChange={(v) => (f.key === 'membership_checkout' && v ? setConfirmPayments(true) : save(f.key, { enabled: v }, true))} label={f.name} />
+                    <Toggle value={f.enabled} disabled={saving === f.key || (f.key === 'membership_checkout' && confirmPayments)} onChange={(v) => (f.key === 'membership_checkout' && v ? askPayments() : save(f.key, { enabled: v }, true))} label={f.name} />
                   </View>
                   <View style={styles.featureMeta}>
                     <Text style={[styles.metaText, { color: f.enabled ? colors.text : colors.muted }]}>{targetable ? audienceText(f, names) : f.enabled ? 'On' : 'Off'}</Text>

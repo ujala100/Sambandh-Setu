@@ -1,6 +1,6 @@
 # Privacy: the Phase 2 features
 
-26 December 2026. Written from the code on branch feat/careers-and-hiring. "Live" means production, commit 63d771e. "In this release" means the Phase 2 release after 63d771e (DEPLOYMENTS.md says whether and where it is live). Paths are under backend/backend/ unless they start with frontend/ or docs/.
+26 December 2026. Written from the code on branch feat/careers-and-hiring. "Live" means already in commit 63d771e, and still live. "In this release" means added in commit 5b33a1d (setu-5m8d2rpv3), live on www.sambandh.online since 23:54 IST on 26 Dec 2026 (DEPLOYMENTS.md). Paths are under backend/backend/ unless they start with frontend/ or docs/.
 
 Nothing was tested or measured for this note, apart from one count, marked where it appears. Production switches and settings come from docs/master/DEPLOYMENT_STATUS.md, not from the code: passkeys, web_push, friends_mode, activities and careers are on; casual_mode and membership_checkout (payments, off since 26 Dec 17:03 IST) are off; GUIDE_SERVICE_URL is not set, so Setu Guide answers from built-in rules only, and no model service (nothing named EVS) is connected.
 
@@ -104,16 +104,16 @@ Nothing was tested or measured for this note, apart from one count, marked where
 - History, only while Save history is on (on by default, models/settings.js): guide_conversations {title: the first 80 characters of the first message, topic, connection_id} and guide_messages {the member's text, up to 500 characters; the reply and its details} (controllers/guideController.js chat). Messages pasted into "Check a message for scam signs" and "Help me reply" use the same route (services/guideEngine.js respond, guideCheck.js) and are saved the same way, although they are another person's words. Replies can contain the other person's name as the member sees it.
 - Read for one reply and not stored: the earlier turns the app sends (at most 24 items).
 - guide_metrics: counts per UTC day, engine, topic and language; no member and no text; deleted after 400 days (services/guideMetrics.js).
-- In this release, with Help improve Setu Guide on (ai.improveGuide, off by default) and the member's latest ai_improve consent a grant in version ai-improve-2026-12 (services/guideSamples.js allowed): guide_samples {user_id, text, topic, lang, created_at}, only for questions the Guide did not understand. The older ai.improveService is not read, and the old platform's choice is never imported (services/legacyImport.js). guideSamples.redact replaces email addresses, payment ids (name@bank), links and domains, numbers of 4 or more digits and @handles, then cuts the text to 300 characters. Names and other details typed in a question stay.
+- In this release, with Help improve Setu Guide on (ai.improveGuide, off by default) and the member's latest ai_improve consent a grant in the wording in force (services/guideSamples.js allowed; ai-improve-2026-12-27 from 27 Dec, when the wording changed to say exactly what is removed and that names and addresses stay; a grant in the earlier wording keeps nothing, and the switch shows as off until the member turns it on again; 27 Dec: a question stays only while the member's latest yes, in the wording in force, was given at or before it was kept, and every other kept question is deleted, by the daily job and at the member's next read of their settings or data): guide_samples {user_id, text, topic, lang, created_at}, only for questions the Guide did not understand. The older ai.improveService is not read, and the old platform's choice is never imported (services/legacyImport.js). guideSamples.redact replaces email addresses, payment ids (name@bank), links and domains, numbers of 4 or more digits and @handles, then cuts the text to 300 characters. Names and other details typed in a question stay. 27 Dec: only the first 300 characters are read; digits in any script count (९८७६५ ४३२१०), and separators, accents, keycaps or invisible characters between digits do not hide a number; times, scores and short ranges stay, dates of 6 or more digits are removed; rows kept before are redacted again when the team reads them and in Download my data.
 - In this release, while a limit applies: one entitlement_uses row per counted Setu Guide message (feature guide_requests), with a one-way code and no text. Safety questions, the scam check and help with the app are not counted.
 
 **What it may use**: the message or the topic picked; when asked about a connection (Setu journey only), its stage, the other person's name as the member sees it, and up to 8 interests from their profile. "Profile information" (interests, values, languages) and "Partner preferences" (age range, location, education, profession, marital status), both off by default, are added only to a request for an outside service (services/guideService.js callService), which returns nothing while GUIDE_SERVICE_URL is unset. In production they therefore change no reply. A connected service would also receive the account id and the connection id (user_id, match_id). Never used: chats, Reflect answers, photos, contact details, family details, religion, caste, health, income, Looking for, career stage.
 
-**Who sees it**: history, only the member. In this release, the kept questions: team with analytics.view (Analyst, Admin, Super admin) in Team console > Intelligence, as text, topic, language and time. The API never returns who asked; the table keeps user_id so that export, opt-out and deletion work. Each read writes guide_samples_read to the audit log, with a count only (controllers/intelligenceController.js samples).
+**Who sees it**: history, only the member. In this release, the kept questions: team with analytics.view (Analyst, Admin, Super admin) in Team console > Intelligence, as text, topic, language and time. 27 Dec: only with guide.samples.read (Super admin, the setup key, or a role a Super admin adds it to); Analyst and Admin see the counts only. The API never returns who asked; the table keeps user_id so that export, opt-out and deletion work. Each read writes guide_samples_read to the audit log, with a count only (controllers/intelligenceController.js samples).
 
 **Kept**
 - History: until deleted, or 30 or 90 days if the member chose that (retention.purgeGuideHistory, run at each read, at export and in the sweep); older conversations then lose their title. Turning Save history off stops saving and keeps what is saved.
-- Kept questions (in this release): 90 days (rows older are deleted by the sweep, by each team read, and by about one write in 20); all of the member's as soon as they turn the choice off (meController.updateSettings, guideSamples.withdraw); and with the account.
+- Kept questions (in this release): 90 days (rows older are deleted by the sweep, by each team read, and by about one write in 20); all of the member's as soon as they turn the choice off (meController.updateSettings, guideSamples.withdraw); 27 Dec: any question no current yes covers, daily (retention.js) and at the member's next read of their account, settings or data, so a member whose yes was to the earlier wording, and who therefore sees the switch off, keeps none; and with the account.
 
 **Member control**: Settings > Setu Guide: the Guide on or off; the two switches (consent ai_guide_data); Save history; History retention; view and delete one or all conversations; in this release, Help improve Setu Guide (consent ai_improve).
 
@@ -131,9 +131,10 @@ Nothing was tested or measured for this note, apart from one count, marked where
 - membership_waitlist: the member and the time.
 - An extension request is a support_tickets row (kind membership, category extension_request) with the member's optional message, up to 1,000 characters, and a line saying when their free access ends and whether it was extended before (freeAccess.requestExtension).
 - Notifications membership_intro and membership_ending.
+- 27 Dec: membership_reminders, one row per reminder sent (member, period and days before its end, time), so that none is sent twice; deleted after a year and with the account.
 - app_config (free_access.policy, free_access.clock, entitlements.limits) holds no member data, only the id of the team member who saved it.
 
-**Why**: to give and extend free access; to apply limits instead of a payment page when free access ends while payments are off; to let members ask for more time or ask to hear when memberships open.
+**Why**: to give and extend free access; to apply limits instead of a payment page when free access ends while payments are off; to let members ask for more time or say that they would like a membership (27 Dec wording; nothing is sent to members on the list).
 
 **With the code defaults** (no policy saved, payments off): the clock is stopped, so no free access starts or ends (membership.accessState); every member counts as "open", so nothing is limited or counted, whatever the limits say (entitlements.tierOf, limitsOf). While payments are off, Settings > Membership shows the waitlist and the extension request only when free access has ended, has 7 days or fewer left, or one was already made (frontend/src/screens/settings/Membership.tsx); the API accepts both at any time.
 
@@ -147,9 +148,9 @@ Nothing was tested or measured for this note, apart from one count, marked where
 
 **Member control**: join or leave the waitlist (POST and DELETE /membership/waitlist); one open extension request at a time (POST /membership/extension-request). Usage counts and requests cannot be deleted except with the account.
 
-**Download your data**: membership.periods (without the note), waitlistSince, limitUsage, featuresOpened (with the team's reason); supportTickets, which hold the extension requests; notifications. Not included: free_access_runs.
+**Download your data**: membership.periods (without the note), waitlistSince, limitUsage, featuresOpened (with the team's reason); 27 Dec: membershipReminders; supportTickets, which hold the extension requests; notifications. Not included: free_access_runs.
 
-**Account deletion**: memberships, entitlement_uses, entitlement_overrides, membership_waitlist and support_tickets cascade. Not removed: free_access_runs (member ids and the team's reason) and the audit entries.
+**Account deletion**: memberships, entitlement_uses, entitlement_overrides, membership_waitlist, membership_reminders (27 Dec) and support_tickets cascade. Not removed: free_access_runs (member ids and the team's reason) and the audit entries.
 
 ## 6. Push notifications (live; web_push on)
 
@@ -195,7 +196,7 @@ The consents table is append-only: each grant or withdrawal is a new row with th
 | verification_review | verification-2026-12 | verificationController.submit | none |
 | work_email_check | work-email-2026-12 | verificationController.startWorkEmail (details: domain) | none, also not when the work email is removed |
 | ai_guide_data | ai-guide-2026-12 | meController.updateSettings, when either Guide switch changes | yes, granted false when both are off |
-| ai_improve (in this release) | ai-improve-2026-12 | meController.updateSettings, when Help improve changes | yes; turning it off also deletes the kept questions |
+| ai_improve (in this release) | ai-improve-2026-12-27 from 27 Dec (ai-improve-2026-12 before; Download my data keeps the earlier wording for an earlier grant) | meController.updateSettings, when Help improve changes, and when it is turned on while the latest grant is in earlier wording | yes; turning it off also deletes the kept questions |
 | casual_dating | casual-2026-12 | matchingController.startCasual | yes (matching.applyType, endCasual) |
 | friends_mode | friends-2026-12 | matchingController.updateMatching, when Friends is turned on or off | yes |
 
@@ -206,7 +207,7 @@ The consents table is append-only: each grant or withdrawal is a new row with th
 
 The file marks no item as closed. Items 31 to 35 were added to it in this release's change.
 
-- **Every feature here**: 1 (operator identity, grievance officer), 3 (retention after deletion, backups, the audit log), 6 (no process for telling members about changes; the privacy label moves to 2026-12-26.6 in this release), 8 (the wording of rights), 14 (consents of moved accounts), 16 (no fresh acceptance of the 26 December Terms and Policy).
+- **Every feature here**: 1 (operator identity, grievance officer), 3 (retention after deletion, backups, the audit log), 6 (no process for telling members about changes; the privacy label moves to 2026-12-26.6 in this release, and to 2026-12-27.1 with the 27 Dec fixes), 8 (the wording of rights), 14 (consents of moved accounts), 16 (no fresh acceptance of the 26 December Terms and Policy).
 - **Professional mode**: 31; 2 (the email provider that carries the code is not named).
 - **Matching**: 17, 18, 19, 20, 21, 22, 23, 24, 25.
 - **Pen handles**: 28.
@@ -225,9 +226,9 @@ The file marks no item as closed. Items 31 to 35 were added to it in this releas
 6. **Audit text after deletion**: a handle decision keeps the member's id, the handle and the team's note on how identity was confirmed; feature_access keeps the member's id and the reason; free_access_extend keeps the target and the reason. models/users.js says the log "holds ids only". Item 3 names support replies only.
 7. **free_access_runs** is tied to no account: member ids chosen one by one, a typed place and the team's reason stay after deletion, and the table is not exported.
 8. **entitlement_uses** has no retention period. It is counted over all days for "in total" limits (entitlements.usage), so it grows until the account is deleted.
-9. **Waitlist**: the app says "You will hear when memberships open" (Membership.tsx), but nothing in the code reads membership_waitlist to tell anyone. Only the member's own state, the team's count and the export read it.
+9. **Waitlist**: the app said "You will hear when memberships open" (Membership.tsx), but nothing in the code reads membership_waitlist to tell anyone. Fixed on 27 Dec: the app and the Privacy Policy now call it the list of members who would like a membership and say nothing is charged or sent.
 10. **Small numbers**: Intelligence returns the exact number of members helping improve Setu Guide (intelligenceController.helping). With one to four, a kept question points to a handful of people. Matching hides counts under 5; this page does not.
 11. **Help text**: the ai-data-usage article says Setu Guide uses the journey only if it is turned on, and Reflect answers only if allowed (frontend/src/content/articles.ts). The code uses the stage whenever the member asks about a connection, reads neither switch (models/settings.js lists guide.accessJourney and guide.usePrivateReflections as unread) and never reads Reflect answers. GuideSettings.tsx states it correctly.
-12. **Export timing**: Download your data reads guide_samples without deleting rows older than 90 days first, so it can show such a question until the next sweep (memberExport.buildExport).
+12. **Export timing**: Download your data reads guide_samples without deleting rows older than 90 days first, so it can show such a question until the next sweep (memberExport.buildExport). Fixed on 27 Dec: the export first deletes questions older than 90 days or not covered by a current yes, redacts the rest again and shows the settings as the app shows them (guideSamples.forMember, shown).
 13. **Freed handles**: a handle freed by Leave Pen or account deletion can be chosen by another member at once; handles.js keeps no record of released handles.
 14. **Export descriptions**: memberExport.SECTIONS describes neither pushDevices nor passkeys, and its membership description does not mention the waitlist, limit usage or opened features added in this release.

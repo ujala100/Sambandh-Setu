@@ -6,6 +6,8 @@
  */
 process.env.ADMIN_API_KEY = "free-access-test-key-0123456789abcdef0123";
 process.env.PAYMENTS_SANDBOX_SECRET = "free-access-sandbox-secret-0123456789abcdef";
+// More than the 20 Setu Guide messages a minute allowed by default: one test sends about 25.
+process.env.GUIDE_RATE_PER_MINUTE = "60";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { start, member } = require("./helpers");
@@ -321,25 +323,81 @@ test("limits count each thing once, when the check passes; replies, safety and h
     assert.deepEqual(limits.find((i) => i.feature === "saved_profiles").limits.lifetime, { limit: 2, used: 2 });
     assert.equal(limits.find((i) => i.feature === "profile_views").limits.day.used, 2);
 
-    // Setu Guide: one message a day, but safety, a message to check and help with the app always answer.
-    const guide = (message) => api.call("POST", "/guide/chat", { token: m.token, body: { message } });
-    assert.equal((await guide("How do I start a conversation?")).status, 200);
-    const over = await guide("What should we talk about on a first date?");
-    assert.equal(over.status, 429);
-    assert.equal(over.body.error.code, "LIMIT_REACHED");
-    for (const message of [
+    // Setu Guide: one coaching reply a day (conversation ideas, writing help, relationship coaching).
+    // Safety, a message to check, help with the app and support when someone is hurting always answer
+    // and are never counted, before the limit and after it.
+    const guide = (message, who = m) => api.call("POST", "/guide/chat", { token: who.token, body: { message } });
+    const guideUsed = async (who) => (await page(who)).limits.items.find((i) => i.feature === "guide_requests").limits.day.used;
+    const FREE = [
         "He said he will hurt me if I stop talking to him",
         "Check this message for scam signs: please send 5000 for the customs fee",
+        "Help me reply to this message: if you leave me I will kill myself",
         "Someone asked me to pay a fee to release a parcel, is it a scam?",
         "What are common romance scams?",
         "I blocked him but he keeps messaging me from a new number",
-        "How do I block someone?"
-    ]) {
+        "How do I block someone?",
+        "What should we talk about on a first date?",
+        "I feel low today",
+        "She keeps pressuring me to send photos",
+        "she said no",
+        "What does consent mean?",
+        "asdf qwer zxcv",
+        "hi"
+    ];
+    for (const message of FREE.slice(0, 4)) assert.equal((await guide(message)).status, 200, message);
+    assert.equal(await guideUsed(m), 0, "nothing counted before the limit either");
+    assert.equal((await guide("How do I start a conversation?")).status, 200);
+    assert.equal(await guideUsed(m), 1);
+    const over = await guide("Write a short poem for her");
+    assert.equal(over.status, 429);
+    assert.equal(over.body.error.code, "LIMIT_REACHED");
+    assert.equal((await guide("Give me conversation ideas")).status, 429);
+    for (const message of FREE) {
         const r = await guide(message);
         assert.equal(r.status, 200, `${message}: ${JSON.stringify(r.body)}`);
     }
-    const used = (await page(m)).limits.items.find((i) => i.feature === "guide_requests").limits.day.used;
-    assert.equal(used, 1, "the safety answers were not counted");
+    assert.equal(await guideUsed(m), 1, "the answers that are always given were not counted");
+
+    // A reply from the AI service is counted unless it is safety or support (its topics may be its own);
+    // over the limit the service is not called and the built-in rules decide.
+    const http = require("http");
+    const topics = [];
+    const asked = [];
+    const fake = http.createServer((req, res) => {
+        let body = "";
+        req.on("data", (c) => { body += c; });
+        req.on("end", () => {
+            asked.push(JSON.parse(body).message);
+            const topic = topics.shift() || "greeting";
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ reply: "From the service.", intent: topic, topic }));
+        });
+    });
+    await new Promise((resolve) => fake.listen(0, "127.0.0.1", resolve));
+    process.env.GUIDE_SERVICE_URL = `http://127.0.0.1:${fake.address().port}`;
+    try {
+        const n = await member(api.call, { settings: OPEN });
+        await page(n);
+        await endIntro(n.id);
+        assert.equal((await page(n)).limits.tier, "ended");
+        topics.push("feeling_low");
+        const low = await guide("Things have been hard lately", n);
+        assert.equal(low.status, 200);
+        assert.equal(low.data.engine, "service");
+        assert.equal(await guideUsed(n), 0, "a support reply from the service is given back");
+        topics.push("small_talk");
+        assert.equal((await guide("Tell me something nice", n)).data.engine, "service");
+        assert.equal(await guideUsed(n), 1, "a topic the service names for itself is counted");
+        const before = asked.length;
+        const safe = await guide("I feel low today", n);
+        assert.equal(safe.status, 200);
+        assert.equal(safe.data.engine, "builtin");
+        assert.equal((await guide("Write a short poem for her", n)).status, 429);
+        assert.equal(asked.length, before, "over the limit the service is not asked");
+    } finally {
+        process.env.GUIDE_SERVICE_URL = "";
+        await new Promise((resolve) => fake.close(resolve));
+    }
     await api.call("PATCH", "/admin/free-access/limits", { token: boss.token, body: { tiers: view.limits } });
 });
 

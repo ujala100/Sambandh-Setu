@@ -43,14 +43,23 @@ router.get("/roles-expire", job("roles-expire"));
 router.get("/hiring-retention", job("hiring-retention"));
 // Job alert emails: sends nothing unless alert emails are switched on in hiring settings (services/hiring/alerts.js).
 router.get("/job-alerts", job("job-alerts"));
-// Member retention rules: Setu Guide history, verification photos and the apps' error reports older
-// than 30 days (services/retention.js; result.clientErrors is the number of reports removed).
+// Member retention rules: Setu Guide history, verification photos, the apps' error reports older than
+// 30 days, questions kept to improve Setu Guide that their owner's consent no longer covers or that are
+// older than 90 days, and reminder claims older than a year (services/retention.js; result.clientErrors
+// is the number of reports removed, result.guideSamples the number of questions).
 router.get("/member-retention", a(async (req, res) => {
     const startedAt = new Date().toISOString();
     const result = await require("../services/retention").sweep();
     // Mail counts older than 30 days are not needed for any sending limit (services/mail).
     const mailLog = await require("../services/mail").purgeLog();
-    ok(res, { job: "member-retention", startedAt, finishedAt: new Date().toISOString(), result: { ...result, mailLogRemoved: mailLog?.changes ?? null } });
+    // Scheduled free access extensions that are due, also when nobody opens the app. Then the reminders
+    // that access ends soon, in the app and as a push where push is on, also for members who do not open
+    // Home; that sweep stops about 15 seconds after it starts (services/freeAccess.js, membership.js).
+    const FreeAccess = require("../services/freeAccess");
+    FreeAccess.resetDueTimer();
+    const extensionsRun = await FreeAccess.runDue();
+    const reminders = await require("../services/membership").sweepReminders().catch((error) => ({ failed: error.code || error.name || "error" }));
+    ok(res, { job: "member-retention", startedAt, finishedAt: new Date().toISOString(), result: { ...result, mailLogRemoved: mailLog?.changes ?? null, extensionsRun, reminders } });
 }));
 
 module.exports = router;

@@ -17,6 +17,7 @@ const ApiError = require("../utils/ApiError");
 const PERMISSIONS = [
     { key: "overview.view", label: "View the console overview" },
     { key: "analytics.view", label: "View analytics and recommendation metrics" },
+    { key: "guide.samples.read", label: "Read the questions members chose to share to improve Setu Guide" },
     { key: "verifications.review", label: "Review verification documents" },
     { key: "reports.review", label: "Review reports, profile photos, chat safety signals and requests for review" },
     { key: "tickets.handle", label: "Answer and close support requests" },
@@ -42,7 +43,8 @@ const BUILT_IN = [
     { key: "verifier", name: "Verifier", description: "Reviews verification documents.", permissions: ["overview.view", "verifications.review", "members.view"] },
     { key: "moderator", name: "Moderator", description: "Keeps the community safe: reports, verification, suspensions.", permissions: ["overview.view", "reports.review", "verifications.review", "tickets.handle", "members.view", "members.suspend"] },
     { key: "analyst", name: "Analyst", description: "Reads analytics and recommendation metrics.", permissions: ["overview.view", "analytics.view"] },
-    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles and the Careers hiring console.", permissions: PERMISSION_KEYS.filter((p) => p !== "roles.manage" && p !== "hiring.admin") },
+    // Members' own words (guide.samples.read) are read by Super admins, or by a role they add it to.
+    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles, the Careers hiring console and reading questions members shared to improve Setu Guide.", permissions: PERMISSION_KEYS.filter((p) => !["roles.manage", "hiring.admin", "guide.samples.read"].includes(p)) },
     { key: "super_admin", name: "Super admin", description: "Owner. Every permission, including roles.", permissions: [ALL] }
 ];
 const LOCKED = new Set(["member", "super_admin"]);
@@ -56,7 +58,15 @@ const ensureRoles = async () => {
             ON CONFLICT (key) DO NOTHING`).run(r.key, r.name, r.description, JSON.stringify(r.permissions), now, now);
     }
     await applyLateGrants(db, now);
+    // A built-in role's description that changed after a database was set up, while the team has not edited it.
+    for (const d of LATE_DESCRIPTIONS) {
+        await db.prepare("UPDATE roles SET description = ?, updated_at = ? WHERE key = ? AND description = ?")
+            .run(BUILT_IN.find((r) => r.key === d.role).description, now, d.role, d.from);
+    }
 };
+const LATE_DESCRIPTIONS = [
+    { role: "admin", from: "Runs the platform. Everything except editing roles and the Careers hiring console." }
+];
 
 /**
  * Permissions added after a database was set up reach the built-in roles once (a role the team has

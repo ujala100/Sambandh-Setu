@@ -9,8 +9,10 @@ import { formatDate, timeAgo } from '../../utils/format';
 /**
  * Team console > Intelligence (permission analytics.view): what answers Setu Guide, how its checks do
  * on the synthetic scenarios (an upper bound), and the questions members chose to share. A connected
- * model is claimed only when replies from it were counted.
+ * model is claimed only when replies from it were counted. Reading the questions themselves needs
+ * guide.samples.read (Super admins, or a role it is added to); the server checks it too.
  */
+const READ_SAMPLES = 'guide.samples.read';
 
 function Line({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
@@ -56,6 +58,7 @@ const count = (n: number) => n.toLocaleString('en-IN');
 
 export function IntelligenceAdmin() {
   const { data, error, loading, reload } = useLoad(() => AdminApi.intelligence());
+  const staff = useLoad(() => AdminApi.me());
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
   const d = data!;
@@ -112,8 +115,12 @@ export function IntelligenceAdmin() {
         <Line label="Kept for" value={`${d.improvement.keepDays} days`} />
         <Line label="Used to train an AI model" value="No" />
         <Line label="Chats between members used" value="Never" last />
-        <Text style={[styles.small, { marginTop: space.md }]}>Only questions Setu Guide did not understand are kept, without who asked, with emails, links, numbers and handles removed. They are deleted when the member turns the choice off and with their account.</Text>
-        {d.improvement.questionsKept ? <Samples /> : null}
+        <Text style={[styles.small, { marginTop: space.md }]}>Only questions Setu Guide did not understand are kept, without who asked. Emails, payment IDs, links, numbers of 4 or more digits and handles are removed; names or other details a member typed can remain. They are deleted when the member turns the choice off and with their account.</Text>
+        {d.improvement.questionsKept && staff.data ? (
+          staff.data.permissions.includes(READ_SAMPLES) ? <Samples /> : (
+            <Text style={[styles.small, { marginTop: space.md }]}>Your role can't read these questions. Super admins can, and anyone who edits roles can add "Read the questions members chose to share to improve Setu Guide" to a role in Roles & access.</Text>
+          )
+        ) : null}
       </Card>
     </View>
   );

@@ -11,10 +11,15 @@
  *   never applies a payment twice.
  * - membership_grants records an equivalent verification accepted by staff, for members who cannot
  *   use the standard verification routes (accessible alternative route, section 05).
+ * - membership_reminders: one row per reminder that a period is about to end (services/membership.js
+ *   remindIfEnding). ref is the period's id, with ":<days>" for reminder days other than 3. The reminder
+ *   is sent only by the caller whose insert created the row (ON CONFLICT DO NOTHING), so Home and the
+ *   daily job, on any number of servers, send it once. Rows older than a year are deleted by the
+ *   retention sweep, and a member's rows with the account (ON DELETE CASCADE).
  * - mfa_factors / mfa_recovery_codes: authenticator apps (TOTP) and single-use recovery codes.
  */
 
-const MEMBERSHIP_TABLES = ["payment_events", "membership_grants", "memberships", "membership_orders", "mfa_recovery_codes", "mfa_factors"];
+const MEMBERSHIP_TABLES = ["membership_reminders", "payment_events", "membership_grants", "memberships", "membership_orders", "mfa_recovery_codes", "mfa_factors"];
 
 const MEMBERSHIP_DDL = `
 CREATE TABLE IF NOT EXISTS membership_orders (
@@ -77,6 +82,14 @@ CREATE TABLE IF NOT EXISTS membership_grants (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_membership_grants_user ON membership_grants(user_id);
+
+CREATE TABLE IF NOT EXISTS membership_reminders (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ref TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, ref)
+);
+CREATE INDEX IF NOT EXISTS idx_membership_reminders_created ON membership_reminders(created_at);
 
 CREATE TABLE IF NOT EXISTS mfa_factors (
     id TEXT PRIMARY KEY,

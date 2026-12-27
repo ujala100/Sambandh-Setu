@@ -17,21 +17,28 @@ const KINDS = Object.freeze({
     verification_review: "Sambandh team reviewing documents submitted for verification",
     work_email_check: "Sending a code to a work email address to confirm it; only its domain and a masked copy are kept",
     ai_guide_data: "Information Setu Guide may use and send to the AI service",
-    ai_improve: "Helping improve Setu Guide: the team may read questions Setu Guide did not understand, without your name, with emails, links and numbers removed, for 90 days",
+    ai_improve: "Helping improve Setu Guide: questions Setu Guide did not understand are kept for 90 days for the team to read, without who asked; emails, payment IDs, links, numbers of 4 or more digits and @handles are removed, and anything else typed, such as a name or an address, stays",
     casual_dating: "Choosing Casual, or being open to it, so that adults who chose the same can see you",
     friends_mode: "Showing your Friends profile (first name, age, city, photo, interests, values, languages, activities and About me for friends) to members who turned on Friends"
 });
 
 const versions = () => ({
     terms_of_service: process.env.TERMS_VERSION || "2026-12-26.2",
-    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-26.6",
+    privacy_policy: process.env.PRIVACY_POLICY_VERSION || "2026-12-27.1",
     family_access: "family-access-2026-12",
     verification_review: "verification-2026-12",
     work_email_check: "work-email-2026-12",
     ai_guide_data: "ai-guide-2026-12",
-    ai_improve: "ai-improve-2026-12",
+    // 2026-12-27: the wording now says exactly what is removed and that names can stay. An earlier grant
+    // no longer counts (guideSamples.allowed), so nothing is kept until the member agrees to this one.
+    ai_improve: "ai-improve-2026-12-27",
     casual_dating: "casual-2026-12",
     friends_mode: "friends-2026-12"
+});
+
+/** Earlier wording, by kind and version, so a record keeps describing what the member agreed to then. */
+const EARLIER = Object.freeze({
+    "ai_improve:ai-improve-2026-12": "Helping improve Setu Guide: the team may read questions Setu Guide did not understand, without your name, with emails, links and numbers removed, for 90 days"
 });
 
 /**
@@ -52,7 +59,7 @@ const list = async (userId) => {
     const rows = await getDb().prepare("SELECT * FROM consents WHERE user_id = ? ORDER BY created_at, id").all(String(userId));
     return rows.map((r) => ({
         kind: r.kind,
-        description: KINDS[r.kind] || r.kind,
+        description: EARLIER[`${r.kind}:${r.version}`] || KINDS[r.kind] || r.kind,
         version: r.version,
         granted: Boolean(r.granted),
         refId: r.ref_id || null,

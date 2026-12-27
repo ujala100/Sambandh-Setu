@@ -7,6 +7,8 @@ const Users = require("../models/users");
 const Access = require("../services/access");
 const J = require("../services/journey");
 const Membership = require("../services/membership");
+const FreeAccess = require("../services/freeAccess");
+const { freeWords, freeAccessDays } = require("../services/notificationText");
 const Matching = require("../services/matching");
 const { cardFor, otherId, journeyView } = require("./connectionController");
 const H = require("../utils/helpers");
@@ -84,12 +86,14 @@ const getHome = async (req, res) => {
         await Membership.remindIfEnding(me.id, access);
         const daysLeft = access.until ? Math.max(0, Math.ceil((Date.parse(access.until) - Date.now()) / 86400000)) : 0;
         const what = "discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.";
+        // Called a month only when it lasts 30 days (the Super admin sets its length).
+        const free = freeWords(freeAccessDays(access.intro, (await FreeAccess.loadPolicy()).defaultDays));
         if (!access.active) {
-            attention.unshift({ key: "membership", icon: "membership", title: access.endedIntro ? "Your free month has ended" : "Your membership has ended", description: `Now ${what}`, target: "membership" });
+            attention.unshift({ key: "membership", icon: "membership", title: access.endedIntro ? `Your ${free.name} has ended` : "Your membership has ended", description: `Now ${what}`, target: "membership" });
         } else if (daysLeft <= 5) {
-            attention.unshift({ key: "membership", icon: "membership", title: `${access.introOnly ? "Your free month" : "Your membership"} ends ${daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}`, description: `After that, ${what}`, target: "membership" });
+            attention.unshift({ key: "membership", icon: "membership", title: `${access.introOnly ? `Your ${free.name}` : "Your membership"} ends ${daysLeft <= 1 ? "within a day" : `in ${daysLeft} days`}`, description: `After that, ${what}`, target: "membership" });
         } else if (access.introOnly && access.intro && Date.now() - Date.parse(access.intro.startsAt) < 7 * 86400000) {
-            attention.push({ key: "membership", icon: "membership", title: "Your first month is free", description: `${daysLeft} days left. After that, ${what}`, target: "membership" });
+            attention.push({ key: "membership", icon: "membership", title: `Your ${free.first} ${free.is} free`, description: `${daysLeft} days left. After that, ${what}`, target: "membership" });
         }
     }
 

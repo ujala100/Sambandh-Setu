@@ -36,7 +36,7 @@ const FEATURES = [
     { key: "interest_requests", label: "Interest sent", note: "new requests to connect" },
     { key: "new_conversations", label: "New conversations started", note: "the first message in a chat; replies, and chats that already have messages, are never limited" },
     { key: "saved_profiles", label: "Profiles saved", note: "profiles you save in Discover; in total means saved at the same time" },
-    { key: "guide_requests", label: "Setu Guide messages", note: "messages to Setu Guide; safety questions, checking a message for scam signs and help with the app are never limited" },
+    { key: "guide_requests", label: "Setu Guide messages", note: "conversation ideas, writing help and relationship coaching from Setu Guide; messages about danger to you or someone else, scam checks, help with the app, boundaries, meeting safely and support when you are hurting are never limited or counted" },
     { key: "pen_publications", label: "Pen publications", note: "pieces published on Pen" }
 ];
 const FEATURE_KEYS = FEATURES.map((f) => f.key);

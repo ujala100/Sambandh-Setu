@@ -19,7 +19,7 @@ const audit = (req, action, refId, note = "") => getDb()
 const auditClock = async (req, change) => {
     if (!change || !change.changed) return;
     if (change.running) {
-        await audit(req, "membership_resume", null, `${change.moved.count} free months or memberships extended by ${change.moved.days} days (the clock was stopped since ${change.stoppedSince})`);
+        await audit(req, "membership_resume", null, `${change.moved.count} free access periods or memberships extended by ${change.moved.days} days (the clock was stopped since ${change.stoppedSince})`);
     } else {
         await audit(req, "free_access_clock", null, "Stopped: nobody's free access or membership ends while it is stopped");
     }
@@ -31,7 +31,7 @@ const superOnly = (req) => {
 
 // ---------------- Members ----------------
 
-/** POST /membership/waitlist and DELETE /membership/waitlist: hear when memberships open. */
+/** POST /membership/waitlist and DELETE /membership/waitlist: say you would like a membership (nothing is sent). */
 const joinWaitlist = async (req, res) => H.ok(res, await FreeAccess.joinWaitlist(req.user.id));
 const leaveWaitlist = async (req, res) => H.ok(res, await FreeAccess.leaveWaitlist(req.user.id));
 

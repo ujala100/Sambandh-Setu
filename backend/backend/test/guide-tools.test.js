@@ -13,16 +13,18 @@ const Check = require("../services/guideCheck");
 const ask = (message, extra = {}) => Engine.respond({ message, ...extra });
 
 test("the request forms are recognised, and only at the start of a message", () => {
-    for (const [m, kind, quoted] of [
-        ["Check this message for scam signs: send me 5000", "check", "send me 5000"],
-        ["check message for scam: hi", "check", "hi"],
-        ["Is this a scam? I need money for my visa", "check", "I need money for my visa"],
-        ["Kya ye scam hai: paise bhejo", "check", "paise bhejo"],
-        ["Help me reply to this message: \"Sorry I was late\"", "reply", "Sorry I was late"],
-        ["Suggest a reply to: want to meet?", "reply", "want to meet?"],
-        ["How should I reply to this: hmm", "reply", "hmm"]
+    // pasted: the words after the prefix are someone else's message ("Check this message", "reply to
+    // this message"); after "Is this a scam?" they are often the member's own description.
+    for (const [m, kind, quoted, pasted] of [
+        ["Check this message for scam signs: send me 5000", "check", "send me 5000", true],
+        ["check message for scam: hi", "check", "hi", true],
+        ["Is this a scam? I need money for my visa", "check", "I need money for my visa", false],
+        ["Kya ye scam hai: paise bhejo", "check", "paise bhejo", false],
+        ["Help me reply to this message: \"Sorry I was late\"", "reply", "Sorry I was late", true],
+        ["Suggest a reply to: want to meet?", "reply", "want to meet?", true],
+        ["How should I reply to this: hmm", "reply", "hmm", true]
     ]) {
-        assert.deepEqual(Check.parseRequest(m), { kind, quoted }, m);
+        assert.deepEqual(Check.parseRequest(m), { kind, quoted, pasted }, m);
     }
     for (const m of ["I think this is a scam", "She asked me to check something", "reply to me soon", "HI"]) assert.equal(Check.parseRequest(m), null, m);
 });
@@ -57,7 +59,10 @@ test("the check reply names the signs, never calls a message safe, and points to
     assert.ok(high.questions.length >= 3);
     const none = ask("Check this message for scam signs: Hey, how was your day?");
     assert.equal(none.level, "none");
-    assert.match(none.reply, /doesn't prove it's genuine/);
+    assert.match(none.reply, /doesn't make it safe/);
+    // With no sign found it still says what always matters, never "no request for money".
+    assert.match(none.reply, /These are always warning signs: being asked for money/);
+    assert.doesNotMatch(none.reply, /no request for/i);
     assert.doesNotMatch(none.reply, /\b(is safe|it's safe|definitely)\b/i);
     const threat = ask("Is this a scam? Send nude pics or I will share your video with everyone");
     assert.match(threat.questions.join(" "), /cybercrime\.gov\.in|1930/);

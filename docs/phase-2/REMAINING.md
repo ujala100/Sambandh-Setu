@@ -1,6 +1,6 @@
 # Phase 2: what is left
 
-Updated 26 Dec 2026. What is left of the owner's Phase 2 directive (docs/master/DIRECTIVE_2026-12-26_PHASE_2.md), and who each item waits for. STATUS.md has every section with what exists and what is missing; the X- numbers are in docs/master/EXTERNAL_DEPENDENCIES.md and the numbered review items in docs/LEGAL_REVIEW.md.
+Updated 27 Dec 2026. What is left of the owner's Phase 2 directive (docs/master/DIRECTIVE_2026-12-26_PHASE_2.md), and who each item waits for. STATUS.md has every section with what exists and what is missing; the X- numbers are in docs/master/EXTERNAL_DEPENDENCIES.md and the numbered review items in docs/LEGAL_REVIEW.md.
 
 ## The owner
 
@@ -16,14 +16,15 @@ Updated 26 Dec 2026. What is left of the owner's Phase 2 directive (docs/master/
 
 ## A qualified reviewer
 
-- **Legal review** of the pages and features listed in docs/LEGAL_REVIEW.md. Items 31 to 35 were added with this release: professional mode, the scam check and reply suggestions, free access and limits, Help improve Setu Guide, and Setu Guide as a service provider.
-- **Native speakers** for the Hindi, Bengali and Assamese text of Setu Guide (backend/backend/data/guide_conversation.js) and the Hinglish replies. Hindi has replies for 3 situations, Bengali 2, Assamese none.
+- **Legal review** of the pages and features listed in docs/LEGAL_REVIEW.md. Items 31 to 35 were added on 26 Dec: professional mode, the scam check and reply suggestions, free access and limits, Help improve Setu Guide, and Setu Guide as a service provider. Item 36 was added on 27 Dec: the chat tips and scam advice about police claims and screen-sharing apps, the answer about someone under 18, the new consent wording, and the Terms' "first month", which is left unchanged for the review; the second round of 27 Dec adds the safety line before an answer, the answer when someone else threatens to harm themselves, the Hinglish answers for danger in a pasted message, and the limit note.
+- **Native speakers** for the Hindi, Bengali and Assamese text of Setu Guide (backend/backend/data/guide_conversation.js) and the Hinglish replies. Hindi has replies for 4 situations (respect a no, no reply, contacting again, a breakup), Bengali 2, Assamese none; Hinglish 29 of 33. The 27 Dec answers for someone else under 18 and for danger in a pasted message are in English and Hinglish only (a message in Hindi, Bengali or Assamese script gets them in English), and the new Hinglish texts (the pasted-message answers, the answer when someone else threatens to harm themselves, the safety line about age) and the Hindi, Bengali and Hinglish danger patterns were written without a native speaker.
 - **Cultural and regional content.** Setu Guide has no reviewed cultural knowledge base.
 
 ## Engineering, waiting for no one
 
 - **Setu Guide.**
-  - Write a new set of phrasings blind, by someone who has not read the patterns. The 72 of 26 Dec scored 27 of 72 before tuning. They are now in the tests, so they no longer measure anything.
+  - A blind set was written on 27 Dec (ALGORITHMS.md section 21). On its held-out half Setu Guide recognised danger in 20 of 60 messages (live 6), and gave the right help to 5 of 20 members contacted after their own no and 4 of 20 planning to reach someone after a no. Most missed: distress written indirectly ("planning my own funeral playlist", "the world needs one less of me"), Hinglish, Hindi and Bengali danger, stalking after a no ("he waits at the bus stop near my place every morning"), and requests worded in Hinglish, Hindi or Bengali ("isko kya reply karu: …", "इस मैसेज का क्या जवाब दूँ: …"), which are not read as requests. The development half's misses can be used to improve the patterns; the held-out half should then be measured once, and a new blind set written for the next round.
+  - The exemption from the limit for the message after danger trusts the history the app sends (ALGORITHMS.md section 22).
   - Not understood on 26 Dec, about 21:35 IST:
     - "I am attracted to someone at work";
     - "how do I make friends here";
@@ -33,8 +34,10 @@ Updated 26 Dec 2026. What is left of the owner's Phase 2 directive (docs/master/
   - Misread on the same date:
     - "can we be just friends" (read as rejection);
     - "write a message for her birthday" (gets ideas, not a message).
-- **Limits.** Two saves at the same moment can pass the total of saved profiles by one. No test reports or blocks after free access has ended while payments are off.
-- **Safety evaluation.** The 12,858 synthetic messages come mostly from one money-story template (7,350). There are no scenarios for:
+- **Limits.** Two saves at the same moment can pass the total of saved profiles by one.
+- **Chat rules.** On the blind set's held-out half the chat rules gave the expected rule to 23 of 80 new scam messages (live 12) and flagged 3 of 100 everyday ones (live 11); one complaint by a member got an urgent rule (fixed afterwards). Scams the rules have not seen are mostly missed. After a server starts, the first chat message takes about 0.3 to 0.4 s to read while the patterns compile and the second about 0.08 s (live: 0.06 s and 0.01 s; measured on this computer on 27 Dec); later messages take a few milliseconds.
+- **Browser checks.** In the checks of setu-5m8d2rpv3, WebKit's desktop-site mode passed 27 of 32, 31 of 33 and 29 of 33 in three runs, and no run passed in full. Each miss was a page whose app script WebKit received cut short ("Unexpected end of script"), so it stayed on the server-rendered page. The cause (WebKit's test network stack or the CDN) is not known, and Safari on a real iPhone or Mac was not tried.
+- **Safety evaluation.** The 14,226 synthetic messages come mostly from one money-story template (7,350), and the 27 Dec additions were written while the rules were changed. There are no scenarios for:
   - spam;
   - harassment other than threats;
   - false reports;

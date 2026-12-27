@@ -33,10 +33,10 @@ const ARTICLE_LIST = {
   'ai-data-usage': {
     title: 'Data Usage & Privacy',
     subtitle: 'How Setu Guide and Sambandh use your information.',
-    icon: 'shield-checkmark-outline', tint: 'blue', updated: '2026-12-26',
+    icon: 'shield-checkmark-outline', tint: 'blue', updated: '2026-12-27',
     sections: [
       { body: 'Setu Guide is an automated guide. It helps with conversation ideas, everyday relationship questions, understanding each stage of the journey and next steps. Its replies come from guidance prepared by the Sambandh team; they are suggestions, not facts or advice, and it never makes decisions or sends messages for you.' },
-      { heading: 'In short', bullets: ['Setu Guide can use your profile, preferences and journey only if you turn each one on. They are off until you do.', 'It uses your private Reflect answers only if you allow it, and never shows them to anyone else.', 'Replies are written by the guide built into Sambandh. What you type is not sent to an outside AI service. See How Your Data Is Used.', 'You can delete Setu Guide history at any time.', 'Help improve Setu Guide is off until you turn it on. With it on, only questions it did not understand are kept, without your name and with emails, links and numbers removed, for 90 days. Nothing is used to train an AI model.', 'We don\'t show ads and we don\'t sell your data.'] },
+      { heading: 'In short', bullets: ['Setu Guide can use your profile, preferences and journey only if you turn each one on. They are off until you do.', 'It uses your private Reflect answers only if you allow it, and never shows them to anyone else.', 'Replies are written by the guide built into Sambandh. What you type is not sent to an outside AI service. See How Your Data Is Used.', 'You can delete Setu Guide history at any time.', 'Help improve Setu Guide is off until you turn it on. With it on, only questions it did not understand are kept, for 90 days, and our team may read them without seeing who asked. Emails, payment IDs, links, numbers of 4 or more digits and @handles are removed; anything else you typed, such as a name or an address, stays. Nothing is used to train an AI model.', 'We don\'t show ads and we don\'t sell your data.'] },
     ],
     related: ['ai-how-used', 'ai-not-used', 'privacy-policy'],
   },
@@ -276,7 +276,7 @@ const ARTICLE_LIST = {
   'privacy-policy': {
     title: 'Privacy Policy',
     subtitle: 'What we collect, why, who can see it and the choices you have.',
-    icon: 'document-text-outline', tint: 'slate', updated: '2026-12-26',
+    icon: 'document-text-outline', tint: 'slate', updated: '2026-12-27',
     sections: [
       { body: 'This policy explains how Sambandh handles your information on the website and in the Android and iOS apps.' },
       { heading: 'What we collect', bullets: [
@@ -288,8 +288,8 @@ const ARTICLE_LIST = {
         'Verification documents, if you choose to submit them, and the domain and a masked copy of a work email address you confirm.',
         'Membership payments: the duration, amount and status of each payment and the payment provider\'s reference for it. Card, UPI and bank details are entered with Razorpay, our payment provider, and never reach Sambandh.',
         'Setu Guide conversations, if you keep history on.',
-        'If you turn on Help improve Setu Guide (it is off until you do): the questions Setu Guide did not understand, with email addresses, links, numbers and @handles removed.',
-        'Free access: when yours started and ends, extensions our team gave you, whether you asked for more time or joined the list to hear when memberships open, and, only while limits apply to you, how often you used each limited feature each day.',
+        'If you turn on Help improve Setu Guide (it is off until you do): the questions Setu Guide did not understand, with email addresses, payment IDs, links, numbers of 4 or more digits and @handles removed. Anything else you typed in them, such as a name or an address, stays (each question is kept to its first 300 characters).',
+        'Free access: when yours started and ends, extensions our team gave you, whether you asked for more time or joined the list of members who would like a membership (nothing is sent to you for it), and, only while limits apply to you, how often you used each limited feature each day.',
         'Records of what you agreed to and when: these terms and this policy at sign-up, and later choices such as Family Access sharing, verification review, Friends, what Setu Guide may use and helping improve it.',
         'Technical information needed to run the service, such as when you were last active and the sign-ins on your account.',
         'We don\'t use your device\'s location.',
@@ -300,9 +300,9 @@ const ARTICLE_LIST = {
         'Date and Friends are kept apart: what you do in Friends does not change your Date suggestions, and what you do in Date does not change your Friends suggestions. Dealbreakers and your Friends choices only decide who you see and who sees you.',
         'If you confirm a work email, we use the organisation in its domain to keep you apart from colleagues who confirmed one too, unless you both turn that off, and, if you choose, to show you only members with a confirmed work email. We never work out where you work from your profession or anything else you typed, and other members never see the organisation.',
         'To run interest requests, connections, chats, the Setu journey, Family Access and Setu Guide.',
-        'To review verification requests and reports, and to keep the service safe. For example, simple automatic checks look for messages that threaten someone, ask for a one-time code, ask for money or push to move to another app early, so the person receiving them can be shown a safety tip.',
-        'To give free access and, if it ends while membership payments are not open, to apply daily limits to some features instead of asking for payment. Nothing is charged unless memberships open and you choose to buy one.',
-        'If you turn on Help improve Setu Guide: our team reads the questions it did not understand, without your name, to write better answers. They are not used to train an AI model, and your chats with other members are never used.',
+        'To review verification requests and reports, and to keep the service safe. For example, simple automatic checks look for messages that threaten to share private photos, videos or chats, or to hurt someone, ask for intimate photos, ask for a one-time code, ask for money or push to move to another app early, so the person receiving them can be shown a safety tip.',
+        'To give free access and, if it ends while membership payments are not open, to limit how often some features can be used instead of asking for payment: a number of times a day, in any 7 or 30 days, or in total. Nothing is charged unless memberships open and you choose to buy one.',
+        'If you turn on Help improve Setu Guide: our team may read the questions it did not understand, without seeing who asked, to write better answers. They are not used to train an AI model, and your chats with other members are never used.',
         'To send the emails you need: sign-in and verification codes, password reset and account deletion codes, and family invitations you ask us to send.',
         'To answer support requests. Replies appear in your notifications in the app.',
       ] },

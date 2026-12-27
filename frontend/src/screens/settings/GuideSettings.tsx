@@ -18,8 +18,12 @@ function useSetting() {
 /** Shown wherever Setu Guide's replies appear: what kind of answers they are. */
 export const GUIDE_AI_NOTE = 'Setu Guide is an automated guide. Its replies are suggestions, not facts about you or anyone else. It never decides for you and never sends anything to anyone for you.';
 
-/** "Help improve Setu Guide" (settings ai.improveGuide, off by default; backend services/guideSamples.js). */
-export const IMPROVE_NOTE = "Off unless you turn it on. When Setu Guide doesn't understand a question, the team may read that question to write better answers: without your name, with emails, links and numbers removed, for 90 days. Turning it off deletes them. Your chats with other members are never used, and nothing is used to train an AI model.";
+/**
+ * "Help improve Setu Guide" (settings ai.improveGuide, off by default; backend services/guideSamples.js).
+ * The backend records the consent ai_improve in this wording's version (services/consents.js); change
+ * the two together.
+ */
+export const IMPROVE_NOTE = "Off unless you turn it on. When Setu Guide doesn't understand a question, it is kept for 90 days so the team can read it and write better answers, without seeing who asked. Emails, payment IDs, links, numbers of 4 or more digits and @handles are removed first; anything else you typed, such as a name or an address, stays in it. Turning it off deletes them. Your chats with other members are never used, and nothing is used to train an AI model.";
 
 const RETENTION_LABEL: Record<string, string> = { strict: 'Until deleted', '30d': '30 days', '90d': '90 days' };
 
@@ -59,7 +63,7 @@ export function GuideSettings({ navigation }: any) {
       <Group style={{ marginTop: space.lg }}>
         <ListRow icon="lock-open-outline" tint="blue" title="What Setu Guide can access" subtitle={allowed.length ? `Allowed: ${allowed.join(', ')}` : 'Only what you type. Nothing from your profile.'} onPress={() => navigation.navigate('GuideAccess')} />
         <View style={{ paddingHorizontal: 16 }}>
-          <ToggleRow icon="save-outline" tint="teal" title="Save conversation history" description="Keep your Setu Guide chats so you can read them again. When off, nothing you ask is stored." value={g.saveHistory} onChange={(v) => set({ guide: { saveHistory: v } })} last />
+          <ToggleRow icon="save-outline" tint="teal" title="Save conversation history" description="Keep your Setu Guide chats so you can read them again. When off, your chats are not saved. Counts of replies and their topics are still kept, without what you wrote, and with Help improve Setu Guide on, questions it did not understand are kept as described below." value={g.saveHistory} onChange={(v) => set({ guide: { saveHistory: v } })} last />
         </View>
         <ListRow icon="time-outline" tint="slate" title="History retention" value={RETENTION_LABEL[settings.ai.retention] || 'Until deleted'} onPress={() => navigation.navigate('SettingOption', { key: 'aiRetention' })} />
         <ListRow icon="list-outline" tint="blue" title="Setu Guide history" subtitle="View or delete your Setu Guide chats" onPress={() => navigation.navigate('GuideHistory')} />

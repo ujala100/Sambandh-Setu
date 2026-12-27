@@ -19,13 +19,14 @@ const Mfa = require("./mfa");
 const TrustedDevices = require("./trustedDevices");
 const LegacyImport = require("./legacyImport");
 const Matching = require("./matching");
+const GuideSamples = require("./guideSamples");
 
 const SECTIONS = {
     account: "Your sign-in details and account status. Your password is never included.",
     profile: "Your profile as you entered it, including fields only you can see.",
     partnerPreferences: "The partner preferences you set.",
     photos: "Every image you uploaded that we still keep: profile photo, verification documents and report evidence. Details only, not the images.",
-    settings: "All your settings.",
+    settings: "All your settings, as the app shows them.",
     consents: "What you agreed to and when (terms, privacy policy, family access, verification review, Setu Guide data, Casual and Friends), including withdrawals.",
     interestRequests: "Interest requests you sent and received, with their notes. \"closed\" means the request ended without being accepted.",
     connections: "Your connections, their status and the Setu journey stages you completed.",
@@ -33,7 +34,7 @@ const SECTIONS = {
     reflections: "Your own Reflect answers and who you chose to share each one with. Other people's answers are never included.",
     familyAccess: "Family members you invited, what each can see, and the status of each invitation.",
     guideConversations: "Your Setu Guide conversations that are still kept under your history retention setting.",
-    guideQuestionsKept: "If you chose to help improve Setu Guide: the questions it did not understand that are still kept (90 days), as the team sees them, with emails, links and numbers removed.",
+    guideQuestionsKept: "If you chose to help improve Setu Guide: the questions it did not understand that are still kept (90 days), as the team sees them: emails, payment IDs, links, numbers of 4 or more digits and @handles removed; anything else you typed, such as a name or an address, stays.",
     reportsFiled: "Reports you made. Reports about you are not included.",
     blocks: "People you blocked.",
     savedProfiles: "Profiles you saved for later.",
@@ -45,6 +46,7 @@ const SECTIONS = {
     dataRequests: "Earlier downloads of your data.",
     activity: "Actions you took in Discover (viewed, saved, skipped, sent interest), used to order your suggestions.",
     membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh does not store card or bank details.",
+    membershipReminders: "Reminders that your access was about to end: which period, how many days before its end, and when. Each is kept for a year.",
     signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included.",
     movedAccount: "If your account moved here from the earlier Sambandh service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
     matching: "What you are looking for, whether Date and Friends are on, your Friends profile, dealbreakers, your work choices (hiding from colleagues, meeting only people with a confirmed work email), activities, and Free this week if it is on now. Earlier Free this week entries are not kept.",
@@ -58,7 +60,12 @@ const firstNameShown = (user, settings) => {
 
 const stageTitle = (key) => J.STAGES.find((s) => s.key === key)?.title || key;
 
-/** The full export for one member. Applies retention rules first so nothing past its period is included. */
+/**
+ * The full export for one member. Applies retention rules first so nothing past its period is included.
+ * Settings are shown as the app shows them (GuideSamples.shown), and the questions kept to improve Setu
+ * Guide as the team would see them (GuideSamples.forMember: redacted with today's rules, after deleting
+ * those that may no longer be kept).
+ */
 const buildExport = async (userId) => {
     const uid = String(userId);
     const db = getDb();
@@ -161,7 +168,7 @@ const buildExport = async (userId) => {
             id: p.id, kind: p.kind, type: p.mime, approxSizeKb: Math.max(1, Math.round((Number(p.size) || 0) * 0.75 / 1024)), uploadedAt: p.created_at,
             inUseAsProfilePhoto: p.id === profile.avatarPhotoId, waitingForReview: p.id === profile.pendingPhotoId, review: p.moderation_status || "approved"
         })),
-        settings,
+        settings: await GuideSamples.shown(uid, settings),
         consents: await Consents.list(uid),
         interestRequests: {
             // The app never tells a sender that their interest was declined, or that the other person
@@ -193,7 +200,7 @@ const buildExport = async (userId) => {
             canSee: keepPermissions(f.permissions), acceptedAt: f.accepted_at || null, createdAt: f.created_at, updatedAt: f.updated_at
         })),
         guideConversations,
-        guideQuestionsKept: (await all("SELECT text, topic, created_at FROM guide_samples WHERE user_id = ? ORDER BY created_at", uid)).map((s) => ({ text: s.text, topic: s.topic, at: s.created_at })),
+        guideQuestionsKept: await GuideSamples.forMember(uid),
         reportsFiled: (await all("SELECT id, content_type, reason, details, photo_ids, status, created_at FROM reports WHERE reporter_id = ? ORDER BY created_at", uid)).map((r) => ({
             id: r.id, about: r.content_type, reason: r.reason, details: r.details, evidencePhotos: parseJson(r.photo_ids, []).length, status: r.status, createdAt: r.created_at
         })),
@@ -230,6 +237,8 @@ const buildExport = async (userId) => {
             featuresOpened: (await all("SELECT feature, reason, expires_at, revoked_at, created_at FROM entitlement_overrides WHERE user_id = ? ORDER BY created_at", uid))
                 .map((o) => ({ feature: o.feature, reason: o.reason, openedAt: o.created_at, until: o.expires_at, endedAt: o.revoked_at || null }))
         },
+        // Reminders that access was about to end (membership_reminders): which period, how many days before its end, and when.
+        membershipReminders: await require("./membership").remindersFor(uid),
         // The device tokens themselves are never included (only their hashes are stored).
         signInSecurity: { ...(await Mfa.status(uid)), trustedDevices: await TrustedDevices.list(uid) },
         // Devices with push notifications on: label and dates (the push addresses and keys are left out).

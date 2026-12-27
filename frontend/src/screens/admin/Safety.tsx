@@ -390,12 +390,16 @@ export function Photos() {
 
 /**
  * When to look at a signal, said from the rules behind its risk (the server's Safety.riskOf): high is a
- * threat, a request for a code, or money with another app, a link or a number, or in 3 or more messages.
+ * threat, a police or arrest claim, a request for a code, a screen-sharing app, or money with another
+ * app, a link or a number, or in 3 or more messages.
  */
 function lookAt(s: AdminSignal): string {
   const has = (code: string) => s.rules.some((r) => r.code === code);
   if (s.risk === 'high') {
-    if (has('threat') || has('codes')) return 'First: a threat or a request for a code';
+    if (has('threat')) return 'First: a threat';
+    if (has('legal_threat')) return 'First: a claim of a police case or arrest';
+    if (has('codes')) return 'First: a request for a code';
+    if (has('remote_access')) return 'First: a screen-sharing app';
     return has('off_platform') || has('contact') ? 'First: money, with another app, a link or a number' : 'First: money, in 3 or more messages';
   }
   if (s.risk === 'elevated') return has('money') ? 'Soon: a request for money' : 'Soon: another app, with a link or a number';
@@ -412,7 +416,7 @@ export function Signals() {
   };
   return (
     <View style={{ gap: space.lg }}>
-      <InfoNote icon="information-circle" text="A chat appears here when someone's messages matched a plain rule (a threat or blackmail, asking for a code or OTP, asking for money, moving to another app early, links or numbers in the first messages). The recipient was shown a safety tip. Threats, requests for a code, and money together with another app, a link or repeated asks are listed first, then other money requests, then the rest; newest first within each. Only the rule and a count are kept here, never message text, and nothing happens to the member unless you act." />
+      <InfoNote icon="information-circle" text="A chat appears here when someone's messages matched a plain rule (a threat or blackmail, a claim of a police case, a warrant or a digital arrest, asking for a code or OTP, asking to install a screen-sharing app, asking for money, moving to another app early, links or numbers in the first messages). The recipient was shown a safety tip. Threats, police or arrest claims, requests for a code, screen-sharing apps, and money together with another app, a link or a number, or repeated asks are listed first, then other money requests and chats that matched two kinds of rule, then the rest; newest first within each. Only the rule and a count are kept here, never message text, and nothing happens to the member unless you act." />
       <FilterPills value={status} onChange={setStatus} options={[{ key: 'open', label: 'Open' }, { key: 'reviewed', label: 'Reviewed' }, { key: 'all', label: 'All' }]} />
       {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.items.length ? (
         <Card><EmptyState icon="chatbubbles-outline" tint="green" title="No signals" text="No chat has matched a safety rule in this list." /></Card>

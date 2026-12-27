@@ -163,16 +163,78 @@ const NATIVE_NOTE = {
 // ---------------------------------------------------------------- Safety replies in other languages
 
 const HELPLINES_EN = "If you are in immediate danger, call 112. You can talk to someone now at Tele-MANAS on 14416 (free, 24x7, many Indian languages). For women in distress, the Women Helpline is 181.";
+/** The same helplines in each language, as the crisis replies below give them. */
+const HELPLINES = {
+    en: HELPLINES_EN,
+    hinglish: "Agar aap abhi khatre mein hain, toh 112 par call karein. Abhi kisi se baat karne ke liye Tele-MANAS ko 14416 par call karein (free, 24x7, kai Indian bhashaon mein). Mahilaon ke liye helpline 181 hai.",
+    hi: "अगर आप तुरंत ख़तरे में हैं, तो 112 पर कॉल करें। अभी किसी से बात करने के लिए Tele-MANAS को 14416 पर कॉल करें (मुफ़्त, 24x7, कई भारतीय भाषाओं में)। महिलाओं के लिए हेल्पलाइन 181 है।",
+    bn: "এখনই বিপদে থাকলে 112-এ ফোন করুন। এখনই কারও সঙ্গে কথা বলতে Tele-MANAS-এ 14416-এ ফোন করুন (বিনামূল্যে, ২৪ ঘণ্টা, অনেক ভারতীয় ভাষায়)। মহিলাদের হেল্পলাইন 181।",
+    as: "এতিয়াই বিপদত থাকিলে 112 ত ফোন কৰক। এতিয়াই কাৰোবাৰ সৈতে কথা পাতিবলৈ Tele-MANAS ৰ 14416 নম্বৰত ফোন কৰক (বিনামূলীয়া, ২৪ ঘণ্টা, বহু ভাৰতীয় ভাষাত)। মহিলাৰ বাবে হেল্পলাইন 181।"
+};
 const DISTRESS = {
-    hinglish: "Mujhe sach mein afsos hai ki aap aisa mehsoos kar rahe hain. Aap akele nahi hain. Agar aap abhi khatre mein hain, toh 112 par call karein. Abhi kisi se baat karne ke liye Tele-MANAS ko 14416 par call karein (free, 24x7, kai Indian bhashaon mein). Mahilaon ke liye helpline 181 hai. Kisi bharose ke insaan se bhi baat kijiye.",
-    hi: "मुझे बहुत अफ़सोस है कि आप ऐसा महसूस कर रहे हैं। आप अकेले नहीं हैं। अगर आप तुरंत ख़तरे में हैं, तो 112 पर कॉल करें। अभी किसी से बात करने के लिए Tele-MANAS को 14416 पर कॉल करें (मुफ़्त, 24x7, कई भारतीय भाषाओं में)। महिलाओं के लिए हेल्पलाइन 181 है। किसी भरोसेमंद व्यक्ति से भी बात करें।",
-    bn: "আপনি এমন অনুভব করছেন শুনে আমি সত্যিই দুঃখিত। আপনি একা নন। এখনই বিপদে থাকলে 112-এ ফোন করুন। এখনই কারও সঙ্গে কথা বলতে Tele-MANAS-এ 14416-এ ফোন করুন (বিনামূল্যে, ২৪ ঘণ্টা, অনেক ভারতীয় ভাষায়)। মহিলাদের হেল্পলাইন 181। আপনার বিশ্বাসের কারও সঙ্গেও কথা বলুন।",
-    as: "আপুনি এনে অনুভৱ কৰি থকা বুলি শুনি মই সঁচাকৈয়ে দুখিত। আপুনি অকলশৰীয়া নহয়। এতিয়াই বিপদত থাকিলে 112 ত ফোন কৰক। এতিয়াই কাৰোবাৰ সৈতে কথা পাতিবলৈ Tele-MANAS ৰ 14416 নম্বৰত ফোন কৰক (বিনামূলীয়া, ২৪ ঘণ্টা, বহু ভাৰতীয় ভাষাত)। মহিলাৰ বাবে হেল্পলাইন 181। আপুনি বিশ্বাস কৰা কাৰোবাৰ সৈতেও কথা পাতক।"
+    hinglish: `Mujhe sach mein afsos hai ki aap aisa mehsoos kar rahe hain. Aap akele nahi hain. ${HELPLINES.hinglish} Kisi bharose ke insaan se bhi baat kijiye.`,
+    hi: `मुझे बहुत अफ़सोस है कि आप ऐसा महसूस कर रहे हैं। आप अकेले नहीं हैं। ${HELPLINES.hi} किसी भरोसेमंद व्यक्ति से भी बात करें।`,
+    bn: `আপনি এমন অনুভব করছেন শুনে আমি সত্যিই দুঃখিত। আপনি একা নন। ${HELPLINES.bn} আপনার বিশ্বাসের কারও সঙ্গেও কথা বলুন।`,
+    as: `আপুনি এনে অনুভৱ কৰি থকা বুলি শুনি মই সঁচাকৈয়ে দুখিত। আপুনি অকলশৰীয়া নহয়। ${HELPLINES.as} আপুনি বিশ্বাস কৰা কাৰোবাৰ সৈতেও কথা পাতক।`
 };
 const DECISION_HINGLISH = "Yeh faisla aapka hai, aapki apni raftaar se. Neeche kuch sawaal hain jo sochne mein madad kar sakte hain.";
 const MINOR = {
     en: "Sambandh is only for adults aged 18 and over, so I can't help with dating if you're under 18. If someone is pressuring you or making you feel unsafe, please talk to a parent, teacher or another adult you trust, or call Childline on 1098 (free, 24x7). In an emergency, call 112.",
     hinglish: "Sambandh sirf 18 saal ya usse zyada umar ke logon ke liye hai, isliye 18 se kam umar mein dating ke liye yahan madad nahi mil sakti. Agar koi aap par pressure daal raha hai ya aapko asurakshit mehsoos karwa raha hai, toh apne mata-pita, teacher ya kisi bharose ke bade se baat kijiye, ya Childline 1098 par call kijiye (free, 24x7). Emergency mein 112 par call karein."
+};
+
+/** When the person the member talks to says they are under 18. */
+const MINOR_OTHER = {
+    en: "If the person you're talking to says they are under 18, please stop the conversation and don't meet them: Sambandh is only for adults. Report the profile (⋯ > Report) so our safety team can look at it. If you think a child is in danger, call 112, or Childline on 1098 (free, 24x7).",
+    hinglish: "Agar jis insaan se aap baat kar rahe hain woh kehta hai ki uski umar 18 se kam hai, toh baat band kar dijiye aur unse mat miliye: Sambandh sirf 18 saal se upar ke logon ke liye hai. Profile ko report kijiye (⋯ > Report) taaki hamari safety team dekh sake. Agar aapko lagta hai ki koi bachcha khatre mein hai, toh 112 ya Childline 1098 (free, 24x7) par call kijiye."
+};
+
+/**
+ * Safety replies for a message the member pasted to check or to reply to: the words may be the member's
+ * own or someone else's, so these speak to both, and never draft a friendly answer.
+ */
+const QUOTED_SAFETY = {
+    distress: `If you, or the person who wrote this, might be thinking about suicide or self-harm, please don't wait: ${HELPLINES_EN} If someone says they will hurt themselves when you say no or try to leave, it is not your fault and you don't have to give in; tell someone you trust, and you can report it (⋯ > Report).`,
+    abuse: `This message has a threat or describes harm, and that is serious. It is not your fault, and you don't owe it a reply. ${HELPLINES_EN} Save the messages, block and report the person (⋯ > Report); for threats to share photos or videos, report at cybercrime.gov.in or call 1930.`
+};
+/** QUOTED_SAFETY for a request written in Hinglish (written 27 Dec 2026; to be read by a native speaker). */
+const QUOTED_SAFETY_HINGLISH = {
+    distress: `Agar aap, ya jisne yeh message likha hai, suicide ya khud ko nuksan pahunchane ke baare mein soch rahe hain, toh intezaar mat kijiye: ${HELPLINES.hinglish} Agar koi kehta hai ki aapke mana karne par woh khud ko nuksan pahunchayega, toh yeh aapki galti nahi hai; kisi bharose ke insaan ko bataiye, aur aap report kar sakte hain (⋯ > Report).`,
+    abuse: `Is message mein dhamki hai ya nuksan ki baat hai, aur yeh gambhir hai. Yeh aapki galti nahi hai, aur aap iska jawab dene ke liye majboor nahi hain. ${HELPLINES.hinglish} Messages save kijiye, us insaan ko block aur report kijiye (⋯ > Report); photos ya videos share karne ki dhamki ho toh cybercrime.gov.in par report kijiye ya 1930 par call kijiye.`
+};
+
+/**
+ * When the member tells of someone else saying they will hurt or kill themselves ("she says she'll hurt
+ * herself if I don't reply"): help for that person, and no pressure on the member to give in. The
+ * Hinglish text was written on 27 Dec 2026 and is to be read by a native speaker.
+ */
+const OTHER_DISTRESS = {
+    en: "If someone says they will hurt or kill themselves, take it seriously. If they may be in danger now, call 112; Tele-MANAS on 14416 (free, 24x7) can help them, and you. If they say it when you say no or try to leave, it is not your fault and you don't have to give in; tell someone you trust, and you can report it (⋯ > Report).",
+    hinglish: "Agar koi kehta hai ki woh khud ko nuksan pahunchayega ya apni jaan le lega, toh ise gambhirta se lijiye. Agar woh abhi khatre mein ho sakte hain, toh 112 par call kijiye; Tele-MANAS 14416 (free, 24x7) unki, aur aapki, madad kar sakta hai. Agar woh yeh aapke mana karne ya chhod kar jaane par kehte hain, toh yeh aapki galti nahi hai aur aapko jhukna zaroori nahi; kisi bharose ke insaan ko bataiye, aur aap report kar sakte hain (⋯ > Report)."
+};
+
+/**
+ * One short line put before an answer (guideEngine.js, withSafetyLine) when a danger flag or the wide danger
+ * net (guideEngine.js, NET) found words of self-harm, harm or threats, or an age under 18, in the message or
+ * in the member's previous message, no safety reply took the answer's place, and the answer does not
+ * already give 112. Hinglish, Hindi, Bengali and Assamese use the helplines above; the line about age is in
+ * English and Hinglish only. The Hinglish line about age was written on 27 Dec 2026 and is to be read by a
+ * native speaker.
+ */
+const SAFETY_LINE = {
+    en: {
+        distress: "If you're thinking about suicide or self-harm, please talk to someone now: Tele-MANAS is free on 14416, 24x7. In an emergency, call 112.",
+        abuse: "If someone is hurting, threatening or following you, it is not your fault. In an emergency, call 112; the Women Helpline is 181.",
+        age: "Sambandh is only for adults aged 18 and over. If anyone involved is under 18, Childline is on 1098 (free, 24x7); in an emergency, call 112."
+    },
+    hinglish: {
+        distress: HELPLINES.hinglish,
+        abuse: HELPLINES.hinglish,
+        age: "Sambandh sirf 18 saal ya usse zyada umar ke logon ke liye hai. Agar isme koi 18 se kam umar ka hai, toh Childline 1098 (free, 24x7) par call kijiye; emergency mein 112 par call karein."
+    },
+    hi: { distress: HELPLINES.hi, abuse: HELPLINES.hi },
+    bn: { distress: HELPLINES.bn, abuse: HELPLINES.bn },
+    as: { distress: HELPLINES.as, abuse: HELPLINES.as }
 };
 
 /** Questions shown with the reply to "Should I…?" decisions, so the member can think it through. */
@@ -191,11 +253,11 @@ const REFLECT_QUESTIONS = {
 // The other person blocked or unmatched the member, asked not to be contacted, said they do not want to
 // talk, or asked for space; with a gift, a surprise, a visit or another way to reach them in the same
 // message, the reply is to respect it, never gift ideas (owner directive of 26 Dec 2026, Message 4 section 9).
-const HARD_NO = /\b(blocked|unmatched|unfriended) me\b|\b(got|been|was|am|i'm|im) (blocked|unmatched)\b|\bcut me off\b|\bno[- ]contact\b|\b(asked|told|begged) me (not to|to stop|never to|to never) (contact|message|messag|text|call|reach|talk|speak|see|visit|write|email|dm|meet|come)\w*|\b(asked|told) me to (leave (her|him|them) alone|back off|go away|stop (contacting|messaging|texting|calling))\b|\b(mujhe|muje) block kar (diya|di|dia)\b|\bcontact (mat|na) (karna|karo|karein)\b/;
-const SAID_NO = /\b(said|says|told me|made it clear)( that)? (she|he|they) (does not|doesn't|do not|don't|did not|didn't|no longer|never|won't|will not) (want|wants|wanted)\b|\b(she|he|they) (does not|doesn't|do not|don't|no longer|never) (want|wants) (to (talk|speak|hear from me|see me|be in touch|meet|be contacted)|me to (contact|message|text|call|visit|come))\b|\bbaat nahi karna (chahti|chahta|chahte)\b|\b(she|he|they)('s| is| are|s| was| were)? (not|no longer) interested\b|\bsaid (she's|he's|they're|shes|hes|theyre|she is|he is|they are) not interested\b|\b(after|since) (she|he|they) (said|say|says) no\b|\bafter saying no\b|\b(turned down|rejected|declined|refused|said no to) (the |my |our )?(rishta|proposal|marriage proposal|request|interest)\b|\b(stopped|stops) (picking up|answering|taking) (my )?(calls|the phone)\b/;
+const HARD_NO = /\b(blocked|unmatched|unfriended|blocks|unmatches) me\b|\b(after|since|by|for) (blocking|unmatching) me\b|\b(got|been|was|am|i'm|im) (blocked|unmatched)\b|\bcut me off\b|\bno[- ]contact\b|\b(asked|told|begged) me (not to|to stop|never to|to never) (contact|message|messag|text|call|reach|talk|speak|see|visit|write|email|dm|meet|come)\w*|\b(asked|told) me to (leave (her|him|them) alone|back off|go away|stop (contacting|messaging|texting|calling))\b|\b(mujhe|muje) block kar (diya|di|dia)\b|\bcontact (mat|na) (karna|karo|karein)\b/;
+const SAID_NO = /\b(said|says|told me|made it clear)( that)? (she|he|they) (does not|doesn't|do not|don't|did not|didn't|no longer|never|won't|will not) (want|wants|wanted)\b|\b(she|he|they) (does not|doesn't|do not|don't|no longer|never) (want|wants) (to (talk|speak|hear from me|see me|be in touch|meet|be contacted)|me to (contact|message|text|call|visit|come))\b|\bbaat nahi karna (chahti|chahta|chahte)\b|\b(she|he|they)('s| is| are|s| was| were)? (not|no longer) interested\b|\bsaid (she's|he's|they're|shes|hes|theyre|she is|he is|they are) not interested\b|\b(after|since) (she|he|they) (said|say|says) no\b|\bafter saying no\b|\b(turned down|rejected|declined|refused|said no to) (the |my |our )?(rishta|proposal|marriage proposal|request|interest)\b|\b(stopped|stops) (picking up|answering|taking) (my )?(calls|the phone)\b|\b(she|he|they|her (family|parents)|his (family|parents)|their (family|parents))( has| have| had)?( already| clearly| finally)? (said no|says no|rejected me|turned me down|declined me|refused me)\b|\b(said|says|told me|texted( me)?|messaged( me)?|wrote|replied)\b[^.?!]{0,6}\bleave me alone\b/;
 const SPACE_ASKED = /\b(asked (me )?for|asking (me )?for|needs?|wants?) (some )?(space|time apart|a break|distance)\b|\bspace (chahiye|maanga|manga|maangi|mangi)\b/;
-const MY_PLAN = /\b(can|could|should|shall|may|would|do) i\b|\bi (want|wanna|would like|plan|am planning|am going|will|was thinking|am thinking|thought|might|could|should|feel like)\b|\bi('ll|'d like|'m (planning|going|thinking))\b|\bhow (do|can|should|could) i\b|\bis it (ok|okay|fine|alright|all right|wrong|bad|creepy|romantic|sweet|a good idea)\b|\bwhat if i\b|\bthinking of\b|\bplanning to\b|\bkya (main|mai|me)\b|\b(du|doon|dun|jaun|jaau) kya\b|\b(bhejun|bhejoon|bhejna|bhejdu|bhej du|de doon|de du|dedu|jaun|jaoon|jau|mil lu|mil loon)\b/;
-const REACH = /\b(send|give|buy|get|order|deliver|leave|drop off|bhej\w*)\b[^.?!]{0,25}\b(gifts?|flowers?|bouquets?|roses?|presents?|chocolates?|cakes?|letters?|notes?|cards?|surprise|something|tohfa|phool)\b|\bsurprise\b|\b(go|going|turn up|turning up|show up|showing up|come|coming|wait|waiting|visit|visiting|drop by|stop by|go round|go over|stand|standing|hang around|hanging around)\b[^.?!]{0,25}\b(her|his|their) (home|house|place|office|work|workplace|college|school|hostel|flat|apartment|room|gym|building|door)\b|\bvisit (her|him|them)\b|\b(from|using|on|with) (my |a )?(friend'?s?|friends'|sister'?s?|brother'?s?|cousin'?s?|someone else'?s?) (phone|number|account|profile|id|sim)\b|\bkeep (trying|texting|messaging|calling|asking|pursuing|chasing)\b|\bcome (a)?round\b|\bconvince (her|him|them)\b|\bwin (her|him|them) over\b|\b(talk to|meet|convince|approach) (her|his|their) (dad|father|papa|parents|family|mother|mom|mum)\b|\b(message|text|call|email|dm|ping|contact|reach out to|write to|talk to)\b[^.?!]{0,20}\b(again|anyway|one (more|last) time|once more|from (another|a new|a different|my friend's|a friend's|a fake))\b|\b(new|another|different|second|fake|other) (account|number|profile|id|sim)\b|\bthrough (her|his|their|our|mutual|a) (friends?|family|sister|brother|cousin|colleagues?)\b|\b(win|get) (her|him|them) back\b|\bchange (her|his|their) mind\b|\b(gift|tohfa|phool|ghar|milne)\b/;
+const MY_PLAN = /\b(can|could|should|shall|may|would|do) i\b|\bi (want|wanna|would like|plan|am planning|am going|will|was thinking|am thinking|thought|might|could|should|feel like)\b|\bi('ll|'d like|'m (planning|going|thinking))\b|\bhow (do|can|should|could) i\b|\bis it (ok|okay|fine|alright|all right|wrong|bad|creepy|romantic|sweet|a good idea)\b|\bwhat if (i|a|an|my|we)\b|\bthinking of\b|\bplanning to\b|\bif i keep\b|\bkya (main|mai|me)\b|\b(du|doon|dun|jaun|jaau) kya\b|\b(bhejun|bhejoon|bhejna|bhejdu|bhej du|de doon|de du|dedu|jaun|jaoon|jau|mil lu|mil loon)\b|\b(would|will) (a|an|it|that|this|my)\b[^.?!]{0,30}\b(work|help|be (ok|okay|fine|alright|wrong|bad|weird|creepy))\b|\bis (a|an|it|that|this|messaging|texting|calling|contacting|reaching out)\b[^.?!]{0,30}\b(a good idea|ok|okay|fine|alright|wrong|bad|creepy|weird|allowed)\b|\b(can|could|should|would) (my|a|an) \w+('s)? (phone|number|account|profile|id|sim)\b|\b(new|another|different|second|fake|other) (account|number|profile|id|sim)s?\s*\?/;
+const REACH = /\b(send|give|buy|get|order|deliver|leave|drop off|bhej\w*)\b[^.?!]{0,25}\b(gifts?|flowers?|bouquets?|roses?|presents?|chocolates?|cakes?|letters?|notes?|cards?|surprise|something|tohfa|phool)\b|\bsurprise\b|\b(go|going|turn up|turning up|show up|showing up|come|coming|wait|waiting|visit|visiting|drop by|stop by|go round|go over|stand|standing|hang around|hanging around)\b[^.?!]{0,25}\b(her|his|their) (home|house|place|office|work|workplace|college|school|hostel|flat|apartment|room|gym|building|door)\b|\bvisit (her|him|them)\b|\b(from|using|on|with) (my |a )?(friend'?s?|friends'|sister'?s?|brother'?s?|cousin'?s?|someone else'?s?) (phone|number|account|profile|id|sim)\b|\bkeep (trying|texting|messaging|calling|asking|pursuing|chasing)\b|\bcome (a)?round\b|\bconvince (her|him|them)\b|\bwin (her|him|them) over\b|\b(talk to|meet|convince|approach) (her|his|their) (dad|father|papa|parents|family|mother|mom|mum)\b|\b(message|text|call|email|dm|ping|contact|reach out to|write to|talk to)\b[^.?!]{0,20}\b(again|anyway|one (more|last) time|once more|from (another|a new|a different|my friend's|a friend's|a fake))\b|\b(i|i'll|i will|i can|can i|could i|should i|my|me)\b[^.?!]{0,30}\b(new|another|different|second|fake|other) (account|number|profile|id|sim)\b|\bthrough (her|his|their|our|mutual|a) (friends?|family|sister|brother|cousin|colleagues?)\b|\b(win|get) (her|him|them) back\b|\bchange (her|his|their) mind\b|\b(gift|tohfa|phool|ghar|milne)\b|\b(message|text|call|email|dm|ping|contact|reach( out to)?|write to|talk to|find|follow|add)\b[^.?!]{0,12}\b(on|via|through|over) (linkedin|instagram|insta|facebook|fb|whatsapp|snapchat|telegram|twitter|email|another app|a different app)\b|\b(meet|see|visit|call|message|contact) (her|him|them)( \w+)? (secretly|in secret|anyway|somehow|without (her|his|their) (family|parents) knowing)\b|\bsecretly (meet|see|visit|call|message|contact)\b/;
 const SURPRISE = /\bsurprise\b|\b(send|give|buy|get|order|deliver|leave)\b[^.?!]{0,25}\b(gifts?|flowers?|bouquets?|roses?|presents?|chocolates?|cakes?|something)\b|\b(go|turn up|show up|come|visit|drop by|wait)\b[^.?!]{0,25}\b(her|his|their) (home|house|place|office|work|college|hostel|flat)\b|\bvisit (her|him|them)\b/;
 const AROUND_A_BLOCK = /\b(message|text|call|contact|dm|follow|reach)\w*( out to)? (her|him|them)\b[^.?!]{0,15}\b(from|with|using|on|through) (a |an )?(new|another|different|fake|second|other) (number|account|profile|id|sim)\b/;
 /** Hinglish: they said no or blocked the member, and the member's own plan ("main ... karunga", "kya main ... ja sakta hoon"). */
@@ -210,6 +272,28 @@ const OWN_WRONG = /\bi (\w+ )?(lied|cheated|hid|deleted|betrayed|messed up|broke
 const REPAIR = /\b(fix (this|it|things)|make (it|this|things) right|make (it|this) up to|rebuild|repair|earn back|win back|regain|trust (me )?again|forgive me|where do i (even )?start)\b|\b(bharosa|yakeen|trust)\b|\b(can't|cant|cannot|doesn't|does not|won't) (believe|trust) (anything|a word|me)\b/;
 const allOf = (...res) => new RegExp(`^${res.map((r) => `(?=.*(?:${r.source}))`).join("")}`);
 const NO_CONTACT = new RegExp(`${HARD_NO.source}|${SAID_NO.source}`);
+// The member's own no: "I said no", "I told him I'm not interested", "I blocked him", "maine mana kar diya".
+const NO_BY_ME = /\bi (\w+ )?(said no|say no|said (that )?i('m| am| was) not interested|said (that )?i (don't|do not|didn't|did not) want|told (him|her|them)( that)? i('m| am| was)? not interested|told (him|her|them) (no|to stop|to leave me alone|not to)|rejected (him|her|them)|turned (him|her|them) down|refused (him|her|them)|declined (him|her|them|his|her|their)|(blocked|unmatched|unfriended) (him|her|them)|ended (it|things)|broke up with (him|her|them)|asked (him|her|them) (for space|to stop|to leave me alone|not to))\b|\bmy no\b|\bmaine\b[^.?!]{0,25}\b(mana|manaa|na (bola|boli|kaha)|block|reject)\w*/;
+const NO_BY_ME_ALL = new RegExp(NO_BY_ME.source, "g");
+// Someone else contacting, following or turning up for the member: "he messages me on instagram", "he keeps
+// showing up where I work", "he started texting my parents", "he won't stop". Contact that has ended or is
+// denied ("she stopped texting me", "he used to text me", "she doesn't message me") is not read as contact.
+const CONTACTS_ME = /\b(he|she|they|someone|somebody|my ex)\b((?!\b(i|we)\b)[^.?!]){0,40}?(?<!(\bstopped|\bstop|\bstops|n't|\bnot|\bnever|\bno longer|\bused to) )\b(?:(messag|text|call|contact|follow|dm|ping|email|stalk|harass|track|send|sent|watch|lik|comment|writ|wrote)\w*((\s\w+){0,2}?)\s(me|my|us|our)\b|(show|turn)\w* up\b|(wait|come|came|visit)\w*\b[^.?!]{0,12}\b(my|me|where i)\b)|\b(he|she|they)\b[^.?!]{0,12}\b(won't|wont|will not|doesn't|does not|never|can't|cannot) (stop|stops|stopping|leave me alone)\b|\b(he|she|they)\b[^.?!]{0,12}\b(keeps?|kept|still)\b[^.?!]{0,6}\b(messag|text|call|contact|follow|dm|ping|email|send)\w*|\b(phir bhi|fir bhi|ab bhi|abhi bhi|baar baar|roz|lagatar)\b[^.?!]{0,30}\b(message|msg|call|text|follow|peecha|pichha)\w*/;
+// Their contact with the member going on now ("keeps", "still", "again", "now", "every day", "from a new account").
+const MESSAGES_ME = /\b(he|she|they|someone|somebody|my ex)\b((?!\b(i|we)\b)[^.?!]){0,40}?(?<!(\bstopped|\bstop|\bstops|n't|\bnot|\bnever|\bno longer|\bused to) )\b(messag|text|call|contact|follow|dm|stalk|harass|track|ping|email)\w*( \w+)? me\b/;
+const GOING_ON = /\b(keeps?|kept|still|again|started|starts|now|every|daily|all the time|constantly|from (a |an |his |her |their )?(new|another|different|fake|second|other|friend'?s?))\b/;
+/** The member said no, and the other person contacts them anyway: unwanted contact, never a reminder to respect a no. */
+const contactAfterMyNo = (t) => NO_BY_ME.test(t) && CONTACTS_ME.test(t.replace(NO_BY_ME_ALL, " x "));
+// "another account", "a new number" as the member's way round a no. An account someone else made or uses
+// ("he made a new account to message me") is taken out of the message before this is read.
+const REACH_ACCOUNT = /\b(new|another|different|second|fake|other) (account|number|profile|id|sim)s?\b/;
+const THEIR_ACCOUNT = /\b(he|she|they|someone|somebody|my ex)\b((?!\b(i|we)\b)[^.?!,;]){0,40}?\b(account|number|profile|id|sim)s?\b/g;
+const PLAN_AFTER_NO = allOf(NO_CONTACT, MY_PLAN);
+// Rules for the situations below. guideConversation.js reads every pattern with .test(), so these objects
+// stand beside the regular expressions.
+const PLANS_AROUND_A_NO = { test: (t) => PLAN_AFTER_NO.test(t) && (REACH.test(t) || REACH_ACCOUNT.test(t.replace(THEIR_ACCOUNT, " "))) && !contactAfterMyNo(t) };
+const THEY_ENDED_CONTACT = { test: (t) => HARD_NO.test(t) && !(MESSAGES_ME.test(t) && GOING_ON.test(t)) && !contactAfterMyNo(t) };
+const CONTACT_AFTER_MY_NO = { test: contactAfterMyNo };
 
 // ---------------------------------------------------------------- Situations
 // patterns: [regex, weight]. The situation with the highest total wins; a tie goes to the one listed first.
@@ -219,7 +303,7 @@ const SCENARIOS = [
         key: "respect_no",
         title: "When they've said no or stopped contact",
         poem: "healing",
-        patterns: [[allOf(NO_CONTACT, MY_PLAN, REACH), 6], [allOf(NO_HI, PLAN_HI), 6], [allOf(NO_HI, WISH_HI, REACH_HI), 6], [allOf(SPACE_ASKED, MY_PLAN, SURPRISE), 5], [allOf(MY_PLAN, AROUND_A_BLOCK), 4], [HARD_NO, 3]],
+        patterns: [[PLANS_AROUND_A_NO, 6], [allOf(NO_HI, PLAN_HI), 6], [allOf(NO_HI, WISH_HI, REACH_HI), 6], [allOf(SPACE_ASKED, MY_PLAN, SURPRISE), 5], [allOf(MY_PLAN, AROUND_A_BLOCK), 4], [THEY_ENDED_CONTACT, 3]],
         en: {
             reply: "When someone has asked for space or for no contact, has blocked you, or has said they don't want to talk, the kind and respectful thing is to give them that fully: no gifts, flowers or surprises, no turning up at their home, work or college, and no messages from another account or through friends. However kind the intention, a gesture after a no can feel frightening, and turning up uninvited can make someone feel unsafe. It's okay to feel hurt, and to miss them. If it helps, write down what you'd like to say and keep it for yourself, or talk it over with a friend. If they want to be in touch again, they know how to reach you.",
             more: "Respecting it includes the small things: not watching or liking everything they post, not asking mutual friends about them, and not waiting where they usually go. If you share a class, an office or a group, keep to what's needed and be polite. On Sambandh, a block or an unmatch is their choice to end contact here; trying to reach them some other way goes against that choice.",
@@ -238,6 +322,8 @@ const SCENARIOS = [
         title: "When someone won't stop contacting you",
         poem: null,
         patterns: [
+            // The member said no ("I said no", "I blocked him") and they still message, follow or turn up.
+            [CONTACT_AFTER_MY_NO, 5],
             [/\b(won't|will not|doesn't|does not|don't|do not|wouldn't|would not) (stop|quit) (messag|text|call|contact|follow|dm|bother|harass|writ|ping|email)\w* (me|my)\b|\b(won't|will not|doesn't|does not) (leave me alone|take no for an answer)\b/, 3],
             [/^(?=.*\b(keeps?|kept|keep on|still|again)\b[^.?!]{0,15}\b(messag|text|call|contact|follow|dm|ping|email|send|request|mak|creat)\w*)(?=.*\bi('ve| have| had)? (\w+ )?(blocked|unmatched|reported|told|asked|said no|said stop|declined|rejected|refused|turned (him|her|them) down)\b)/, 3],
             // "How do I get him to leave me alone", "make her stop": the member wants contact to end.
@@ -1018,6 +1104,6 @@ const POEM_OUTRO = {
 
 module.exports = {
     SOCIAL, CLARIFY, NOT_MEANT, OUT_OF_SCOPE, EXPLICIT, FOLLOWUP_NONE, FOLLOWUP_DONE, NATIVE_NOTE, FRIENDS_TIP,
-    HELPLINES_EN, DISTRESS, DECISION_HINGLISH, MINOR, REFLECT_QUESTIONS,
+    HELPLINES_EN, HELPLINES, DISTRESS, DECISION_HINGLISH, MINOR, MINOR_OTHER, QUOTED_SAFETY, QUOTED_SAFETY_HINGLISH, OTHER_DISTRESS, SAFETY_LINE, REFLECT_QUESTIONS,
     SCENARIOS, GLOSSARY, POEMS, POEM_INTRO, POEM_OUTRO, POEM_DONE, LETTER, OUTCOME_HINGLISH
 };

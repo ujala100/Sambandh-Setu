@@ -589,6 +589,9 @@ const onlyKeys = (obj, prefix, allowed) => {
 
 const CONTACT_PATTERNS = Safety.CHAT_RULES.contact.patterns;
 const HANDLE_PATTERN = /(^|[\s(])@[a-z0-9_.]{2,}/i;
+// Combining marks, format characters and blank fillers after a digit, a space, "+" or "-" are dropped
+// before the contact patterns run, so a number written 9́8́7́6́5́4́3́2́1́0́ reads as 9876543210.
+const SPLIT_DIGITS = /(?<=[\p{Nd}\s+-])[\p{M}\p{Cf}\u115F\u1160\u2800\u3164\uFFA0]+/gu;
 const FRIENDS_BIO_HINT = "Keep it about friendship. No phone numbers, links or social media names.";
 const validateFriendsBio = (value) => {
     if (value === null) return "";
@@ -597,7 +600,8 @@ const validateFriendsBio = (value) => {
     if (v.length > 300) throw ApiError.badRequest("Please keep About me for friends under 300 characters.", [{ field: "friends.bio" }]);
     const problem = validateBio(v);
     if (problem) throw ApiError.badRequest(problem, [{ field: "friends.bio" }]);
-    if (CONTACT_PATTERNS.some((re) => re.test(v)) || HANDLE_PATTERN.test(v)) throw ApiError.badRequest(FRIENDS_BIO_HINT, [{ field: "friends.bio" }]);
+    const joined = v.replace(SPLIT_DIGITS, "");
+    if (CONTACT_PATTERNS.some((re) => re.test(joined)) || HANDLE_PATTERN.test(v)) throw ApiError.badRequest(FRIENDS_BIO_HINT, [{ field: "friends.bio" }]);
     return v;
 };
 

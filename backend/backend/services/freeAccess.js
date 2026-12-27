@@ -249,6 +249,24 @@ const validDate = (v, field) => {
     return new Date(t).toISOString();
 };
 
+// Days of joining are India dates, as the console works in India time (UTC+05:30, no daylight saving).
+const IST_OFFSET_MS = 330 * 60000;
+const PLAIN_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/**
+ * A day of joining as YYYY-MM-DD. An ISO date and time (a target stored before dates were India dates)
+ * gives its India date. Other forms, such as 10/03/2025, are refused: they read as month first.
+ */
+const indiaDay = (v, field) => {
+    const s = typeof v === "string" ? v.trim() : "";
+    const t = PLAIN_DATE.test(s) ? Date.parse(`${s}T00:00:00+05:30`) : /^\d{4}-\d{2}-\d{2}T/.test(s) ? Date.parse(s) : NaN;
+    const day = Number.isFinite(t) ? new Date(t + IST_OFFSET_MS).toISOString().slice(0, 10) : null;
+    // A day that does not exist (2025-02-30) is refused, not moved into the next month.
+    if (!day || (PLAIN_DATE.test(s) && day !== s)) throw ApiError.badRequest(`${field} must be a date (YYYY-MM-DD)`, [{ field }]);
+    return day;
+};
+/** When an India day starts: 00:00 India time, as an ISO time. */
+const indiaMidnight = (day) => new Date(Date.parse(`${day}T00:00:00+05:30`)).toISOString();
+
 const normaliseTarget = (t) => {
     if (!t || typeof t !== "object" || !TARGET_KINDS.includes(t.kind)) throw ApiError.badRequest(`target.kind is one of ${TARGET_KINDS.join(", ")}`, [{ field: "target.kind" }]);
     if (t.kind === "members") {
@@ -257,8 +275,8 @@ const normaliseTarget = (t) => {
         return { kind: "members", ids };
     }
     if (t.kind === "joined") {
-        const from = t.from ? validDate(t.from, "target.from") : null;
-        const to = t.to ? validDate(t.to, "target.to") : null;
+        const from = t.from ? indiaDay(t.from, "target.from") : null;
+        const to = t.to ? indiaDay(t.to, "target.to") : null;
         if (!from && !to) throw ApiError.badRequest("Give a first or last date of joining", [{ field: "target.from" }]);
         if (from && to && from > to) throw ApiError.badRequest("The first date comes before the last", [{ field: "target.from" }]);
         return { kind: "joined", from, to };
@@ -296,8 +314,9 @@ const targetIds = async (target, at) => {
         case "joined": {
             const parts = [`SELECT u.id ${MEMBER_BASE}`];
             const params = [];
-            if (target.from) { parts.push("AND u.created_at >= ?"); params.push(target.from); }
-            if (target.to) { parts.push("AND u.created_at <= ?"); params.push(addDays(target.to, 1)); }
+            // From 00:00 India time on the first day to before 00:00 India time on the day after the last.
+            if (target.from) { parts.push("AND u.created_at >= ?"); params.push(indiaMidnight(indiaDay(target.from, "target.from"))); }
+            if (target.to) { parts.push("AND u.created_at < ?"); params.push(addDays(indiaMidnight(indiaDay(target.to, "target.to")), 1)); }
             return ids(parts.join(" "), ...params);
         }
         case "location": return ids(`SELECT u.id ${MEMBER_BASE} AND EXISTS (SELECT 1 FROM profiles p WHERE p.user_id = u.id AND LOWER(p.location) LIKE ?)`, `%${target.place.toLowerCase().replace(/[%_]/g, "")}%`);

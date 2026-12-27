@@ -25,6 +25,11 @@
  * Push notification devices (services/push.js): deleted after 35 days without the app being used
  * signed in on them (a session ends after 30 days without use).
  *
+ * Questions kept to improve Setu Guide (services/guideSamples.js): deleted after 90 days, and in each
+ * sweep when their owner's latest consent is not a grant in the wording in force or was given after
+ * they were kept. Claims of reminders that access ends soon (services/membership.js): deleted a year
+ * after they were made.
+ *
  * Sweeps: server.js runs sweep() every RETENTION_SWEEP_MS (default 6 hours). Serverless deployments
  * have no timers, so sweepWhenDue (mounted for signed-in API calls) starts a sweep in the
  * background at most once per interval per instance. Every step is idempotent.
@@ -153,8 +158,12 @@ const sweep = () => {
         try { out.push = await require("./push").purgeStale(); } catch (error) { console.error("Retention sweep failed: part=push code=%s", error.code || "none"); }
         out.guideMetrics = 0;
         try { out.guideMetrics = await require("./guideMetrics").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=guide_metrics code=%s", error.code || "none"); }
+        // Questions kept to improve Setu Guide: older than 90 days, or no longer covered by their owner's consent.
         out.guideSamples = 0;
-        try { out.guideSamples = await require("./guideSamples").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=guide_samples code=%s", error.code || "none"); }
+        try { out.guideSamples = await require("./guideSamples").purge(); } catch (error) { console.error("Retention sweep failed: part=guide_samples code=%s", error.code || "none"); }
+        // Claims of reminders that access ends soon (services/membership.js), older than a year.
+        out.reminderClaims = 0;
+        try { out.reminderClaims = await require("./membership").purgeReminderClaims(); } catch (error) { console.error("Retention sweep failed: part=reminder_claims code=%s", error.code || "none"); }
         lastSweepAt = Date.now();
         return out;
     })().finally(() => { running = null; });

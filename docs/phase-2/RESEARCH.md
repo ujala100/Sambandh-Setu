@@ -2,7 +2,7 @@
 
 26 Dec 2026. Written from the code on branch feat/careers-and-hiring.
 
-A row without a mark is in commit 63d771e or earlier, which is live. "In this release" marks the Phase 2 release after 63d771e (DEPLOYMENTS.md says whether and where it is live). Live code is not the same as switched on: where a feature is off or waits for a setting, the row says so.
+A row without a mark is in commit 63d771e or earlier, and live. "In this release" marks what was added in commit 5b33a1d (setu-5m8d2rpv3), live on www.sambandh.online since 23:54 IST on 26 Dec 2026 (DEPLOYMENTS.md). Live code is not the same as switched on: where a feature is off or waits for a setting, the row says so.
 
 Paths are relative to the repository root. `services/`, `controllers/`, `middleware/`, `data/` and `test/` are under backend/backend.
 

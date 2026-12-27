@@ -46,6 +46,8 @@ test("chat rules: codes and threats get their own tip; risk orders the team's qu
     }
     assert.equal(Safety.riskOf(["threat"]), "high");
     assert.equal(Safety.riskOf(["codes"]), "high");
+    assert.equal(Safety.riskOf(["legal_threat"]), "high");
+    assert.equal(Safety.riskOf(["remote_access"]), "high");
     assert.equal(Safety.riskOf(["money", "off_platform"]), "high");
     assert.equal(Safety.riskOf(["money"]), "elevated");
     assert.equal(Safety.riskOf(["money"], 3), "high");

@@ -14,6 +14,29 @@ const Journey = () => require("./journey");
 /** " They suggested a walk." when a request suggested one of the recipient's activities. */
 const suggested = (p) => (p.activity && Matching().activityPhrase(p.activity) ? ` They suggested ${Matching().activityPhrase(p.activity)}.` : "");
 
+/**
+ * The words for free access, which the Super admin sets to 1 to 3650 days (services/freeAccess.js): a
+ * month only when it lasts 30 days, otherwise its days. Notifications from before the length was kept
+ * carry none: those were 30 days.
+ */
+const freeWords = (days) => {
+    const n = Number(days) || 30;
+    if (n === 30) return { first: "first month", is: "is", name: "free month" };
+    return { first: n === 1 ? "first day" : `first ${n} days`, is: n === 1 ? "is" : "are", name: "free access" };
+};
+
+/**
+ * How many days a member's free access lasts, for freeWords: its own period (`{ startsAt, endsAt }`),
+ * or the Super admin's length when there is none. A stopped countdown moves a period's end on, so a
+ * free month that was on hold is still called a month.
+ */
+const freeAccessDays = (period, setDays) => {
+    const set = Number(setDays) || 30;
+    const own = period ? Math.ceil((Date.parse(period.endsAt) - Date.parse(period.startsAt)) / 86400000) : NaN;
+    if (!Number.isFinite(own) || own < 1) return set;
+    return set === 30 && own >= 30 ? 30 : own;
+};
+
 const TEXT = {
     // A request's mode decides the words: interest in Date, a friend request in Friends.
     request_received: (n, p) => (p.mode === "friends"
@@ -34,9 +57,14 @@ const TEXT = {
     family_accepted: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} accepted your invitation`, body: "They can now view the information you selected.", target: "family" }),
     family_declined: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} declined the invitation`, body: "You can invite them again later.", target: "family" }),
     report_reviewed: (n, p) => reportReviewed(p),
-    // Free first month (services/membership.js).
-    membership_intro: (n, p) => (p.paymentsOpen === false ? { title: "Your complimentary access has started", body: `It lasts ${Number(p.days) || 30} days. Nothing is charged, and you can ask for more time in Membership.`, target: "membership" } : { title: "Your first month on Sambandh is free", body: `It lasts ${Number(p.days) || 30} days. After that, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.`, target: "membership" }),
-    membership_ending: (n, p) => (p.paymentsOpen === false ? { title: "Your complimentary access ends soon", body: "After it ends, some features have limits. Nothing is charged, and you can ask for more time in Membership. Your chats, safety tools and account stay as they are.", target: "membership" } : { title: p.intro ? "Your free month ends soon" : "Your membership ends soon", body: "After it ends, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.", target: "membership" }),
+    // Free access (services/membership.js), named by its length (freeWords): `days` when it starts,
+    // `introDays` when it is about to end.
+    membership_intro: (n, p) => (p.paymentsOpen === false ? { title: "Your complimentary access has started", body: `It lasts ${Number(p.days) || 30} days. Nothing is charged, and you can ask for more time in Membership.`, target: "membership" } : {
+        title: `Your ${freeWords(p.days).first} on Sambandh ${freeWords(p.days).is} free`,
+        body: `${freeWords(p.days).name === "free month" ? `It lasts ${Number(p.days) || 30} days. ` : ""}After that, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.`,
+        target: "membership"
+    }),
+    membership_ending: (n, p) => (p.paymentsOpen === false ? { title: "Your complimentary access ends soon", body: "After it ends, some features have limits. Nothing is charged, and you can ask for more time in Membership. Your chats, safety tools and account stay as they are.", target: "membership" } : { title: p.intro ? `Your ${freeWords(p.introDays).name} ends soon` : "Your membership ends soon", body: "After it ends, discovering people, sending interest and sending messages need a membership. Your chats, safety tools and account stay free.", target: "membership" }),
     support_reply: (n, p) => ({ title: `Support update on ${p.reference || "your request"}`, body: p.reply || "Your support request has been resolved.", target: "support" }),
     // Only identity verification shows a badge to other members.
     verification_update: (n, p) => ({ title: p.status === "verified" ? "Your verification is complete" : "Your verification needs attention", body: p.status !== "verified" ? "Open Verification to see what to do next." : p.type === "identity" || !p.type ? "A person from our team checked your document. A verified badge now shows on your profile." : "A person from our team checked the document you sent.", target: "verification" }),
@@ -143,8 +171,11 @@ const PUSH_OVERRIDE = {
     moderation_action: () => ({ title: "An update about your account", body: "Open Sambandh to read it." }),
     appeal_decided: () => ({ title: "We reviewed your request", body: "Open Sambandh to read the decision." }),
     support_reply: (p) => ({ title: `Support replied${p.reference ? ` about ${p.reference}` : ""}`, body: "Open Sambandh to read the reply." }),
-    membership_intro: (p) => (p.paymentsOpen === false ? { title: "Your complimentary access has started", body: `It lasts ${Number(p.days) || 30} days. Nothing is charged.` } : { title: "Your first month on Sambandh is free", body: `It lasts ${Number(p.days) || 30} days.` }),
-    membership_ending: (p) => (p.paymentsOpen === false ? { title: "Your complimentary access ends soon", body: "Nothing is charged. You can ask for more time in Membership." } : { title: p.intro ? "Your free month ends soon" : "Your membership ends soon", body: "Your chats, safety tools and account stay free." })
+    membership_intro: (p) => (p.paymentsOpen === false ? { title: "Your complimentary access has started", body: `It lasts ${Number(p.days) || 30} days. Nothing is charged.` } : {
+        title: `Your ${freeWords(p.days).first} on Sambandh ${freeWords(p.days).is} free`,
+        body: freeWords(p.days).name === "free month" ? `It lasts ${Number(p.days) || 30} days.` : "After that, discovering people, sending interest and sending messages need a membership."
+    }),
+    membership_ending: (p) => (p.paymentsOpen === false ? { title: "Your complimentary access ends soon", body: "Nothing is charged. You can ask for more time in Membership." } : { title: p.intro ? `Your ${freeWords(p.introDays).name} ends soon` : "Your membership ends soon", body: "Your chats, safety tools and account stay free." })
 };
 
 /** The page a notification opens, as an address in the app. Only fixed paths and ids. */
@@ -189,4 +220,4 @@ const pushMessage = ({ type, name = "Someone", payload = {}, refId = null, previ
     return { title: clip(short.title, 90), body: clip(short.body, 160), url, tag, kind };
 };
 
-module.exports = { TEXT, PUSH_KINDS, pushKind, pushMessage, pathFor };
+module.exports = { TEXT, PUSH_KINDS, pushKind, pushMessage, pathFor, freeWords, freeAccessDays };

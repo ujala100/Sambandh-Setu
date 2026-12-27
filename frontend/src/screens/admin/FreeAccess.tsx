@@ -65,7 +65,7 @@ function Status({ d }: { d: AdminFreeAccess }) {
       <Line label="Not started" value={String(d.counts.notStarted)} />
       <Line label="No end date (lifetime)" value={String(d.counts.lifetime)} />
       <Line label="Extended by the team" value={String(d.counts.extended)} />
-      <Line label="Waiting to hear when memberships open" value={String(d.waitlist)} />
+      <Line label="On the list of members who would like a membership" value={String(d.waitlist)} />
       <Line label="Open requests for more time (in Support)" value={String(d.openRequests)} last />
       <Text style={[styles.small, { marginTop: space.md }]}>
         {c.running
@@ -116,7 +116,7 @@ function Policy({ d, onSaved }: { d: AdminFreeAccess; onSaved: () => void }) {
   return (
     <Card>
       <Txt variant="section">Free access settings · version {p.version}</Txt>
-      {!can ? <InfoNote icon="lock-closed" text="Only a Super admin can change these. You can extend one member at a time from Membership." style={{ marginVertical: space.md }} /> : null}
+      {!can ? <InfoNote icon="lock-closed" text="Only a Super admin can change these. You can extend one member at a time in Extend free access, below." style={{ marginVertical: space.md }} /> : null}
       <View pointerEvents={can ? 'auto' : 'none'} style={!can && { opacity: 0.6 }}>
         <ToggleRow title="Give new members free access" description="Off: once the countdown runs, new members start without free access, under the limits for when free access has ended. Nothing is ever charged." value={enabled} onChange={setEnabled} />
         <Text style={styles.label}>Length of free access</Text>
@@ -141,7 +141,7 @@ function Policy({ d, onSaved }: { d: AdminFreeAccess; onSaved: () => void }) {
       {can ? <Button title="Save settings" onPress={tryingSave} loading={busy} disabled={!dirty} full={false} style={{ marginTop: space.md, alignSelf: 'flex-start' }} /> : null}
       <ConfirmDialog visible={confirm} title={willRun ? 'Start the free access countdown?' : 'Stop the free access countdown?'}
         message={willRun
-          ? 'Free access and memberships start counting down from now, and members whose free access ends get daily limits (never a payment page while payments are off). Recorded in the audit log.'
+          ? 'Free access and memberships start counting down from now, and members whose free access ends get the limits set below (never a payment page while payments are off). Recorded in the audit log.'
           : 'Nobody\u2019s free access or membership will end while it is stopped, and no limits apply. Recorded in the audit log.'}
         confirmLabel={willRun ? 'Start the countdown' : 'Stop the countdown'} onCancel={() => setConfirm(false)} onConfirm={save} />
     </Card>

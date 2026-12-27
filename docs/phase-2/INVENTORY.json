@@ -1,14 +1,14 @@
 {
   "about": "Machine-readable tracker for the owner's Phase 2 directive of 26 Dec 2026 (docs/master/DIRECTIVE_2026-12-26_PHASE_2.md): one entry per section, what exists, the files, schema modules (the schema is applied when the API starts; there are no separate migration files), routes, tests and commits behind it, and where it is deployed. Written from an audit of the code; docs/phase-2/STATUS.md is the readable version.",
-  "updated": "26 Dec 2026, 23:40 IST",
+  "updated": "27 Dec 2026, 12:15 IST",
   "production": {
-    "deployment": "setu-h4ugagvhh",
-    "commit": "63d771e",
-    "promoted": "26 Dec 2026, 17:44 IST"
+    "deployment": "setu-5m8d2rpv3",
+    "commit": "5b33a1d",
+    "promoted": "26 Dec 2026, 23:54 IST"
   },
   "previous": {
-    "deployment": "setu-eysfldhxm",
-    "commit": "8c67e7d"
+    "deployment": "setu-h4ugagvhh",
+    "commit": "63d771e"
   },
   "statusValues": [
     "live",
@@ -72,7 +72,7 @@
       "section": "1",
       "title": "Mission",
       "status": "partly",
-      "exists": "Four Phase 2 releases on 26 Dec before this one: 77d3f95 (15:03 IST); c326d63, passkeys in the app (15:49 IST); 8c67e7d, professional mode (17:05 IST); 63d771e, payments behind one Super admin switch plus the Setu Guide + menu and scam check (17:44 IST). This release adds free access governance, limits, a waitlist, chat safety rules, a synthetic evaluation and the Intelligence page.",
+      "exists": "Four Phase 2 releases on 26 Dec before this one: 77d3f95 (15:03 IST); c326d63, passkeys in the app (15:49 IST); 8c67e7d, professional mode (17:05 IST); 63d771e, payments behind one Super admin switch plus the Setu Guide + menu and scam check (17:44 IST). This release adds free access governance, limits, a waitlist, chat safety rules, a synthetic evaluation and the Intelligence page. On 27 Dec: fixes from a review of the live release (Setu Guide's safety answers, chat rules for threats, police claims and screen-sharing apps, the Guide limit, consent wording and reminders).",
       "missing": "Most of the directive's scope is not built: Traditional and Regional modes, kundali, cultural knowledge, trained recommendation, Pen audio and video and measured capacity.",
       "blocker": "",
       "files": [
@@ -92,7 +92,7 @@
         "77d3f95",
         "8c67e7d",
         "63d771e",
-        "docs/master/DEPLOYMENT_STATUS.md lines 5-11 (working copy)"
+        "docs/master/DEPLOYMENT_STATUS.md lines 5-11"
       ]
     },
     {
@@ -194,14 +194,16 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/models/settings.js (header comment)",
         "frontend/src/screens/settings/GuideSettings.tsx (comment above AIPrivacy)",
         "frontend/src/screens/journey/GuideChat.tsx (How can Setu Guide help?)",
         "backend/backend/controllers/peopleController.js line 201",
-        "backend/backend/controllers/intelligenceController.js (uncommitted)"
+        "backend/backend/controllers/intelligenceController.js (5b33a1d)"
       ]
     },
     {
@@ -210,7 +212,7 @@
       "section": "5",
       "title": "Complete technical audit and remediation",
       "status": "partly",
-      "exists": "Requirement codes and statuses for the 23-24 Dec directives; security review items S-1 to S-23 (S-19 to S-23 added in this release); legal review items 1 to 35 (31 to 35 added in this release).",
+      "exists": "Requirement codes and statuses for the 23-24 Dec directives; security review items S-1 to S-23 (S-19 to S-23 added in this release, S-22 extended on 27 Dec); legal review items 1 to 36 (31 to 35 added in this release, 36 on 27 Dec).",
       "missing": "This page is the Phase 2 audit, by section of the directive, and INVENTORY.json the same list for programs; their statuses are live, switched off, in this release, partly, needs the owner and not started. Features are not classified one by one as verified, implemented but untested, partial, UI-only, placeholder, disabled, missing or inaccessible. REQUIREMENTS_MATRIX.md does not cover this directive.",
       "blocker": "",
       "files": [
@@ -352,7 +354,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/controllers/familyController.js PERMISSION_KEYS, SHARES, NEVER_SHARED",
         "backend/backend/routes/index.js /family, /family/invites, PATCH /family/:memberId, DELETE /family/:memberId, /family/invitations/:token/accept",
@@ -482,13 +484,15 @@
       ],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/recommender.js EVENT_WEIGHTS, logEvent, logImpressions",
         "backend/backend/db/index.js rec_events",
         "backend/backend/services/memberExport.js (rec_events in activity)",
-        "backend/backend/services/consents.js ai_improve (uncommitted)"
+        "backend/backend/services/consents.js ai_improve (5b33a1d)"
       ]
     },
     {
@@ -562,7 +566,7 @@
         "test/pen.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/matching.js dateCompatible, meetsDealbreakers, gendersFit",
         "backend/backend/services/recommender.js prefFit (soft score; no membership input)",
@@ -780,8 +784,8 @@
       "section": "19",
       "title": "Setu Guide and language intelligence",
       "status": "partly",
-      "exists": "Setu Guide is a built-in rules engine. It uses only the context the member consented to and speaks five languages (Hindi, Bengali, Assamese, Hinglish, English). Members can turn history off and choose how long it is kept. 'Suggest a reply' and the scam check arrived in 63d771e, guidance follows the relationship journey, and usage metrics are recorded. An outside service behind GUIDE_SERVICE_URL falls back to the built-in engine; the variable is unset, so nothing is connected. This release adds a synthetic evaluation of 12,858 messages (an upper bound), opt-in redacted samples of unanswered questions kept 90 days, a guide_requests limit and the Intelligence page.",
-      "missing": "No language model or EVS service is connected. No source-grounded cultural knowledge, retrieval or citations. No prompt versioning, inference caching or provider choice. No member feedback or correction. setu_ai/ is not deployed.",
+      "exists": "Setu Guide is a built-in rules engine. It uses only the context the member consented to and speaks five languages (Hindi, Bengali, Assamese, Hinglish, English). Members can turn history off and choose how long it is kept. 'Suggest a reply' and the scam check arrived in 63d771e, guidance follows the relationship journey, and usage metrics are recorded. An outside service behind GUIDE_SERVICE_URL falls back to the built-in engine; the variable is unset, so nothing is connected. This release adds a synthetic evaluation of 12,858 messages (an upper bound), opt-in redacted samples of unanswered questions kept 90 days, a guide_requests limit and the Intelligence page. On 27 Dec the evaluation grows to 14,226 messages, and the Guide gives the safety answer to more disclosures: feeling unsafe or scared of someone, a threat to share photos or chats, self-harm in other words, an under-18 age written other ways, and harm described after another topic. Second round on 27 Dec: the Guide reads danger in two layers, the safety patterns and a wider net for danger to the member or someone else (suicide or self-harm said in other words, someone outside the member's home or not taking no, threats pasted or reported, an age under 18 written other ways), in the message, in a pasted message on its own and in the member's previous message, so \"it's been a week\" after \"he hurt my arm\" gets the safety answer. A message pasted into a tool that describes danger gets the safety answer before any draft. A blind set written on 27 Dec by someone who had not seen the rules, in English, Hinglish, Hindi and Bengali (held-out half, measured before anyone read it): danger recognised in 20 of 60 messages (live 6), and 1 of 70 ordinary messages read as danger (live 1).",
+      "missing": "No language model or EVS service is connected. No source-grounded cultural knowledge, retrieval or citations. No prompt versioning, inference caching or provider choice. No member feedback or correction. setu_ai/ is not deployed. On the blind set two thirds of the danger messages were still missed, most often distress written indirectly or in Hinglish, Hindi or Bengali. It is pattern matching; a native speaker's review of the Hinglish, Hindi and Bengali wording is owed.",
       "blocker": "Connecting a model needs the owner to approve a provider and its cost; nothing for this is recorded in EXTERNAL_DEPENDENCIES. LEGAL_REVIEW item 27 covers help-page wording about an outside provider.",
       "files": [
         "backend/backend/controllers/guideController.js",
@@ -798,7 +802,8 @@
       "apis": [],
       "tests": [],
       "commits": [
-        "63d771e"
+        "63d771e",
+        "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
@@ -809,8 +814,8 @@
         "backend/backend/services/guideService.js callService (null falls back)",
         "backend/backend/services/guideMetrics.js",
         "frontend/src/screens/settings/GuideSettings.tsx",
-        "backend/backend/eval/run.js, backend/backend/eval/syntheticScenarios.js (uncommitted)",
-        "backend/backend/services/guideSamples.js (uncommitted)"
+        "backend/backend/eval/run.js, backend/backend/eval/syntheticScenarios.js (5b33a1d)",
+        "backend/backend/services/guideSamples.js (5b33a1d)"
       ]
     },
     {
@@ -819,7 +824,7 @@
       "section": "20",
       "title": "Trust, safety and authenticity: controls",
       "status": "partly",
-      "exists": "Members must be 18 or over, and under-18 reports put an account on hold. The team checks identity, professional and additional documents, and work email can be confirmed. Sign-in has TOTP, passkeys (switched on 15:50 IST) and trusted devices. Members can report with screenshots and block; appeals, chat safety signals, rate limits, audited roles and an audit log are in place. This release adds chat rules for threats and requests for codes, and a risk order for the team's queue with no automatic suspension.",
+      "exists": "Members must be 18 or over, and under-18 reports put an account on hold. The team checks identity, professional and additional documents, and work email can be confirmed. Sign-in has TOTP, passkeys (switched on 15:50 IST) and trusted devices. Members can report with screenshots and block; appeals, chat safety signals, rate limits, audited roles and an audit log are in place. This release adds chat rules for threats to share photos or videos (not threats of violence) and requests for codes, and a risk order for the team's queue with no automatic suspension. On 27 Dec the chat rules also notice threats of violence, claims of a police case, a warrant or a \"digital arrest\", and requests to install a screen-sharing app (AnyDesk, TeamViewer and others), each with its own tip. Second round on 27 Dec: the chat rules match only a clear ask, claim or threat aimed at the reader; warnings, questions about scams, what someone else said, a member's own complaint, banter and idioms are not. On the second review's 185 everyday lines, 0 are flagged (live 13; the first round flagged 116). A blind set written on 27 Dec by someone who had not seen the rules, in English, Hinglish, Hindi and Bengali (held-out half, measured before anyone read it): everyday lines flagged 3 of 100 (live 11), scam lines given the expected rule 23 of 80 (live 12).",
       "missing": "No ORCID or other credential integrations (no code). No duplicate-account detection. No automated liveness or identity checks.",
       "blocker": "X-8 (OAuth app registrations); X-10 (liveness provider, optional); X-18 (owner's real passkey test)",
       "files": [
@@ -836,14 +841,15 @@
       "apis": [],
       "tests": [],
       "commits": [
-        "c326d63"
+        "c326d63",
+        "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/controllers/verificationController.js DOC_TYPES, startWorkEmail",
         "backend/backend/services/mfa.js, backend/backend/services/passkeys.js, backend/backend/services/trustedDevices.js",
         "c326d63",
-        "backend/backend/services/safety.js CHAT_RULES, RULE_ORDER, riskOf (uncommitted additions)",
+        "backend/backend/services/safety.js CHAT_RULES, RULE_ORDER, riskOf (5b33a1d)",
         "backend/backend/controllers/moderationController.js listSignals",
         "backend/backend/middleware/rateLimit.js",
         "backend/backend/services/rbac.js"
@@ -913,16 +919,17 @@
       "apis": [],
       "tests": [],
       "commits": [
-        "63d771e"
+        "63d771e",
+        "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "63d771e",
         "backend/backend/services/membership.js paymentsOpen, MEMBERSHIP_REQUIRED, EVENT_TYPES",
         "backend/backend/services/features.js membership_checkout (Super admin only)",
-        "backend/backend/services/entitlements.js FEATURES, LIMIT_REACHED (uncommitted)",
-        "backend/backend/services/freeAccess.js (uncommitted)",
-        "backend/backend/routes/index.js /membership/waitlist, /membership/extension-request, /admin/free-access/* (uncommitted)"
+        "backend/backend/services/entitlements.js FEATURES, LIMIT_REACHED (5b33a1d)",
+        "backend/backend/services/freeAccess.js (5b33a1d)",
+        "backend/backend/routes/index.js /membership/waitlist, /membership/extension-request, /admin/free-access/* (5b33a1d)"
       ]
     },
     {
@@ -996,13 +1003,15 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "frontend/src/screens/admin/Admin.tsx SECTIONS",
         "backend/backend/services/rbac.js",
         "backend/backend/services/features.js",
-        "frontend/src/screens/admin/FreeAccess.tsx, frontend/src/screens/admin/Intelligence.tsx (uncommitted)"
+        "frontend/src/screens/admin/FreeAccess.tsx, frontend/src/screens/admin/Intelligence.tsx (5b33a1d)"
       ]
     },
     {
@@ -1058,14 +1067,16 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/recommender.js metrics (viewRate, interestRate, skipRate)",
         "backend/backend/services/guideMetrics.js",
         "backend/backend/services/features.js (rollout percentage)",
         "frontend/src/screens/admin/Admin.tsx (analytics, health)",
-        "backend/backend/controllers/intelligenceController.js (uncommitted)"
+        "backend/backend/controllers/intelligenceController.js (5b33a1d)"
       ]
     },
     {
@@ -1074,7 +1085,7 @@
       "section": "26",
       "title": "Engineering and release standards",
       "status": "partly",
-      "exists": "At 63d771e, 51 backend test files run on SQLite and on Postgres; 404/404 passed as recorded. A release check runs against each deployment, migrations are additive and recorded, and rollback means promoting the previous deployment. This release adds 3 test files (free-access, guide-samples and synthetic-eval): 54 files, 435 of 435 passed on SQLite and on Postgres (local, 26 Dec evening).",
+      "exists": "At 63d771e, 51 backend test files run on SQLite and on Postgres; 404/404 passed as recorded. A release check runs against each deployment, migrations are additive and recorded, and rollback means promoting the previous deployment. This release adds 3 test files (free-access, guide-samples and synthetic-eval): 54 files, 435 of 435 passed on SQLite and on Postgres (local, 26 Dec evening). On 27 Dec: 60 files, 500 of 500 passed on SQLite and on Postgres (local, 27 Dec, about 11:57 IST).",
       "missing": "No end-to-end tests in the repository (no Playwright or similar in any package.json). No frontend unit tests and no checks that the website and apps match. Error reporting (Sentry) works only if it is configured.",
       "blocker": "X-11 (native app builds)",
       "files": [
@@ -1094,8 +1105,8 @@
       "evidence": [
         "backend/backend/test (51 files) and backend/test/prod-config-isolation.test.js",
         "scripts/release-check.js",
-        "docs/master/DEPLOYMENT_STATUS.md line 5 (404/404, working copy)",
-        "docs/master/DATABASE_MIGRATIONS.md line 41 (417/417, working copy)"
+        "docs/master/DEPLOYMENT_STATUS.md line 5 (404/404)",
+        "docs/master/DATABASE_MIGRATIONS.md line 41 (417/417)"
       ]
     },
     {
@@ -1125,7 +1136,7 @@
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "docs/phase-2/ is absent in every worktree; git log --all -- 'docs/phase-2/*' is empty",
-        "docs/master/DIRECTIVE_2026-12-26_PHASE_2.md line 3 and docs/master/IMPLEMENTATION_STATUS.md line 8 (working copy) point to docs/phase-2/STATUS.md",
+        "docs/master/DIRECTIVE_2026-12-26_PHASE_2.md line 3 and docs/master/IMPLEMENTATION_STATUS.md line 8 point to docs/phase-2/STATUS.md",
         "backend/backend/data/guide_conversation.js cites docs/phase-2/RESEARCH.md and REMAINING.md",
         "docs/master/REQUIREMENTS_MATRIX.md is Markdown and covers 23-24 Dec only"
       ]
@@ -1153,7 +1164,7 @@
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "docs/master/IMPLEMENTATION_STATUS.md",
-        "docs/master/EXTERNAL_DEPENDENCIES.md X-1 to X-20 (X-19 and X-20 only in the working copy)",
+        "docs/master/EXTERNAL_DEPENDENCIES.md X-1 to X-20",
         "backend/backend/services/guideService.js",
         "backend/backend/services/seo.js"
       ]
@@ -1164,11 +1175,12 @@
       "section": "28",
       "title": "Final execution instruction",
       "status": "partly",
-      "exists": "Four releases on 26 Dec, at 15:03, 15:49, 17:05 and 17:44 IST, each checked through the deployment's address before promotion. This release is built but not committed or deployed.",
+      "exists": "Five releases on 26 Dec, at 15:03, 15:49, 17:05, 17:44 and 23:54 IST, each checked through the deployment's address before promotion (DEPLOYMENTS.md).",
       "missing": "Most achievable requirements in sections 7-25 are not implemented yet.",
       "blocker": "",
       "files": [
-        "docs/master/DEPLOYMENT_STATUS.md"
+        "docs/master/DEPLOYMENT_STATUS.md",
+        "docs/phase-2/DEPLOYMENTS.md"
       ],
       "schema": [],
       "apis": [],
@@ -1325,7 +1337,7 @@
         "EVS project (outside this repository): evs/native/ (tokenizer.py, model.py, train.py, inference.py, server.py, stage3_evaluation.py, stage4_evaluation.py)",
         "EVS project (outside this repository): var/experiments/10m-transformer-byte-ljtccyin/model.pt",
         "EVS research snapshot (outside this repository): snapshot-20261207-081630-70f56d18/var/native-research/instruction-candidates/evs10m-stage3-sft-v2/tokenizer.json",
-        "Search of docs: 'EVS' appears only in the directive and in the working-copy CHANGELOG"
+        "Search of docs: 'EVS' appears only in the directive and in CHANGELOG"
       ]
     },
     {
@@ -1406,7 +1418,7 @@
         "test/guide-conversation.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor",
         "frontend/src/screens/journey/GuideChat.tsx aiLabel on each reply",
@@ -1445,7 +1457,7 @@
       "section": "6",
       "title": "Memory and personalisation",
       "status": "partly",
-      "exists": "Live. Memory within a conversation and multi-turn continuity: the app sends the last 12 turns, and replies follow the last topic without repeating a part. History is saved by default and can be switched off ('nothing you ask is stored'). Members can delete one conversation or all of them. Retention is until deleted, 30 days or 90 days. Access switches for profile and partner preferences are recorded as consents. The Guide is used only on Setu-journey connections, never on friends or casual ones. Idea banks shown recently are skipped, using saved history.",
+      "exists": "Live. Memory within a conversation and multi-turn continuity: the app sends the last 12 turns, and replies follow the last topic without repeating a part. History is saved by default and can be switched off. The switch said 'When off, nothing you ask is stored', which is not true while Help improve Setu Guide is on; on 27 Dec it says the chats are not saved, that counts of replies and their topics are still kept without what was written, and that with Help improve on, questions it did not understand are kept. Members can delete one conversation or all of them. Retention is until deleted, 30 days or 90 days. Access switches for profile and partner preferences are recorded as consents. The Guide is used only on Setu-journey connections, never on friends or casual ones. Idea banks shown recently are skipped, using saved history.",
       "missing": "Persistent memory of the member across conversations. Conversation summaries. Editable remembered preferences. A temporary mode per conversation (only the global history switch exists). Context kept separately per mode, beyond the journey-only rule. The access switches change nothing while the rules answer: the profile data goes only into the payload for a connected service, and Engine.respond never receives it.",
       "blocker": "",
       "files": [
@@ -1475,7 +1487,7 @@
       "section": "6",
       "title": "Memory and personalisation: no access to private chats, reflections or Pen drafts; no training on private conversations",
       "status": "live",
-      "exists": "chat() reads only the member's own interests, values and languages and a summary of partner preferences, each only if the member allowed it. It also reads the other person's displayed first name and profile interests. It never reads member chats, Reflect answers or Pen drafts. No other code reads the Guide tables except the member's own export and retention. Nothing trains a model. In this release, 'Help improve Setu Guide' is off by default. When on, it keeps only questions the Guide did not understand, redacted, for 90 days. It never uses member chats, and the questions train no model.",
+      "exists": "chat() reads only the member's own interests, values and languages and a summary of partner preferences, each only if the member allowed it. It also reads the other person's displayed first name and profile interests. It never reads member chats, Reflect answers or Pen drafts. No other code reads the Guide tables except the member's own export and retention. Nothing trains a model. In this release, 'Help improve Setu Guide' is off by default. When on, it keeps only questions the Guide did not understand, redacted, for 90 days. It never uses member chats, and the questions train no model. On 27 Dec: numbers written in Indian scripts are removed too; a choice made under the earlier wording keeps nothing until the member agrees to the new one; and reading the questions needs its own permission, guide.samples.read. Second round on 27 Dec: questions kept under an earlier wording of the consent are deleted, not only hidden, when the member's settings are read or changed and in the daily job; the team sees only questions kept under the current wording; at most 300 characters are kept, cut before and after the removal of details; and a member's data download lists their kept questions. In production 0 questions were kept on 27 Dec, 11:45 IST, so the deletion removes nothing there today.",
       "missing": "Nothing for these two rules.",
       "blocker": "",
       "files": [
@@ -1489,7 +1501,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js header and chat",
         "Search of backend/backend controllers, services and routes: only guideController.js, retention.js and memberExport.js touch guide_messages and guide_conversations",
@@ -1559,7 +1571,7 @@
       "section": "9",
       "title": "Internal intelligence dashboard",
       "status": "partly",
-      "exists": "Live (be79cb8): Team console > Setu Guide (analytics.view). It shows reply counts by engine, kind, language and topic, and 'not understood', over 1 to 365 days. Counts only, kept 400 days. In this release: Team console > Intelligence. It shows what answers now; whether a service address is set; 'connected' only when service replies were counted in the last 30 days; replies by engine; the synthetic evaluation; members helping; and the kept questions without who asked (each read audited). No console route reads members' Guide conversations or chats.",
+      "exists": "Live (be79cb8): Team console > Setu Guide (analytics.view). It shows reply counts by engine, kind, language and topic, and 'not understood', over 1 to 365 days. Counts only, kept 400 days. In this release: Team console > Intelligence. It shows what answers now; whether a service address is set; 'connected' only when service replies were counted in the last 30 days; replies by engine; the synthetic evaluation; members helping; and the kept questions without who asked (each read audited). No console route reads members' Guide conversations or chats. On 27 Dec the kept questions need guide.samples.read, which only Super admins have unless they give it to a role (analytics.view, which Admin and Analyst have, was enough before).",
       "missing": "Active model and version. Provider availability. Latency. Token consumption. Inference costs. Context use. Retrieval quality. Fallback frequency (service failures are counted as built-in replies). Intent accuracy on real traffic. Response relevance. Member feedback on replies (none exists). Evaluation history (the evaluation is cached in memory for each server instance). Failed-request diagnostics (console warnings only). Model configuration and rollback. Tokens, cost and retrieval have nothing to measure while no model is connected.",
       "blocker": "",
       "files": [
@@ -1595,8 +1607,8 @@
       "section": "10",
       "title": "Automated evaluation",
       "status": "partly",
-      "exists": "Live: a regression corpus of 380 base sentences and 63 paraphrases, expanded to 2,548 variants (casing, punctuation, shorthand, stretched letters, a filler word). All 2,548 were routed as expected when I ran them. A held-out set of 59 scores 51. Also: over 500 follow-up checks; every offered suggestion asked in context; 20 unrelated messages (at most 2 may get a topic, and then with a way back); safety-first checks; and HI sent through the API on a local server. In this release: 12,858 template messages (7,898 scam-like, 7,350 of them from one money-story template; 4,816 everyday; 96 greetings; 48 tool requests). Results, 26 Dec 21:40 IST: the scam check warned 7,898 of 7,898 and 0 of 4,816 everyday; the chat rules noticed 7,898 of 7,898, and 72 everyday messages only in a chat's first 10 messages; greetings 96 of 96; tools 48 of 48. Also 72 phrasings written blind by someone who never saw the patterns: 27 of 72 read as meant before the patterns were widened with them, 71 after (no longer a measure). All checks are fixed assertions; no model grades replies.",
-      "missing": "Real diversity: the variants are mechanical changes of about 440 sentences, and only 144 of the 12,858 test the Guide's replies. No measures of content accuracy, naturalness, multilingual quality or latency. No human-reviewed samples are recorded. No end-to-end HI check on production.",
+      "exists": "Live: a regression corpus of base sentences and 63 paraphrases, expanded to variants (casing, punctuation, shorthand, stretched letters, a filler word): 380 sentences and 2,548 variants at 63d771e, 424 sentences and 2,797 variants in this release, every one read as expected (also on 27 Dec). A held-out set of 59 scored 51 at 63d771e and scores 52 in this release (also on 27 Dec). Also: over 500 follow-up checks; every offered suggestion asked in context; 20 unrelated messages (at most 2 may get a topic, and then with a way back); safety-first checks; and HI sent through the API on a local server. In this release: 12,858 template messages (7,898 scam-like, 7,350 of them from one money-story template; 4,816 everyday; 96 greetings (94 different: one is generated three times); 48 tool requests). Results, 26 Dec 21:40 IST: the scam check warned 7,898 of 7,898 and 0 of 4,816 everyday; the chat rules noticed 7,898 of 7,898, and 72 everyday messages only in a chat's first 10 messages; greetings 96 of 96 (94 forms); tools 48 of 48. Also 72 phrasings written blind by someone who never saw the patterns: 27 of 72 read as meant before the patterns were widened with them, 71 after (no longer a measure). All checks are fixed assertions; no model grades replies. On 27 Dec the set has 14,226 messages (8,332 scam-like, 7,350 of them money stories; 5,752 everyday; 94 greetings, duplicates removed; 48 tool requests). The new kinds were written with the rules they test: plain requests for a code, threats with no condition, threats of violence, small sums and recharges, purchases, crypto pitches, police and court claims, prizes and screen-sharing apps, with everyday sentences that look like them. Run 27 Dec, 11:52 IST: the scam check warned 8,332 of 8,332 and 0 of 5,752 everyday; the chat rules noticed 8,332 of 8,332, and 72 everyday messages only in a chat's first 10 messages; greetings 94 of 94; tools 48 of 48. The live rules (5b33a1d) on the same set (01:45 IST): the scam check warned 7,975 and 36 everyday; after a chat's first 10 messages the chat rules noticed 7,979 and 36 everyday.",
+      "missing": "Real diversity: the variants are mechanical changes of about 490 sentences, and only 142 of the 14,226 synthetic messages (27 Dec) test the Guide's replies. No measures of content accuracy, naturalness, multilingual quality or latency. No human-reviewed samples are recorded. No end-to-end HI check on production.",
       "blocker": "A production check needs the owner's own account (temporary production members are not allowed). Native speakers are needed for the Hindi, Bengali and Assamese cases.",
       "files": [
         "backend/backend/eval/run.js",
@@ -1610,14 +1622,17 @@
         "test/guide-conversation.test.js",
         "test/synthetic-eval.test.js"
       ],
-      "commits": [],
+      "commits": [
+        "63d771e",
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/test/guide-conversation.test.js (regression corpus, held-out, follow-ups, unrelated messages, API test)",
         "backend/backend/test/fixtures/guide-cases.js BASE (380), PARAPHRASES (63), HELD_OUT (59), variantsOf",
-        "backend/backend/eval/syntheticScenarios.js generate; eval/run.js evaluate (run here: total 11,370) (this release)",
+        "backend/backend/eval/syntheticScenarios.js generate; eval/run.js evaluate (total 12,858 at 5b33a1d, 14,226 on 27 Dec) (this release)",
         "backend/backend/test/synthetic-eval.test.js (this release)",
-        "docs/master/DEPLOYMENT_STATUS.md working copy, setu-h4ugagvhh entry: local browser check 'Setu Guide 23/23 … HI gets a greeting'"
+        "docs/master/DEPLOYMENT_STATUS.md, setu-h4ugagvhh entry: local browser check 'Setu Guide 23/23 … HI gets a greeting'"
       ]
     },
     {
@@ -1626,7 +1641,7 @@
       "section": "11",
       "title": "Production completion",
       "status": "partly",
-      "exists": "Deployed through the release process on 26 Dec: be79cb8 (the conversation layer) in setu-7q4gdktw2 at 15:03 IST, and 63d771e (+ menu, scam check, reply help) in setu-h4ugagvhh at 17:44 IST. In this release: the Intelligence page, 'Help improve Setu Guide', the 12,858-message evaluation, the scam check pattern changes, wider safety answers and topics, and a limit of 20 Guide messages a day (safety answers, the scam check and app help not counted). That limit applies only if free access ends while payments are off; CHANGELOG says the countdown is stopped meanwhile.",
+      "exists": "Deployed through the release process on 26 Dec: be79cb8 (the conversation layer) in setu-7q4gdktw2 at 15:03 IST, 63d771e (+ menu, scam check, reply help) in setu-h4ugagvhh at 17:44 IST, and this release, 5b33a1d, in setu-5m8d2rpv3 at 23:54 IST. In this release: the Intelligence page, 'Help improve Setu Guide', the 12,858-message evaluation, the scam check pattern changes, wider safety answers and topics, and a limit of 20 Guide messages a day (safety answers, the scam check and app help not counted; from 27 Dec only coaching, writing help and conversation ideas are counted or refused). That limit applies only if free access ends while payments are off; CHANGELOG says the countdown is stopped meanwhile.",
       "missing": "Any EVS integration. A report answering the eight questions. A production test of conversations.",
       "blocker": "",
       "files": [
@@ -1646,6 +1661,7 @@
       "commits": [
         "be79cb8",
         "63d771e",
+        "5b33a1d",
         "77d3f95"
       ],
       "deployment": "partly deployed: see exists and missing",
@@ -1653,7 +1669,7 @@
         "docs/master/DEPLOYMENT_STATUS.md release table (setu-h4ugagvhh 63d771e; setu-7q4gdktw2 77d3f95 carrying be79cb8)",
         "git status: backend/backend/controllers/intelligenceController.js, backend/backend/services/guideSamples.js and backend/backend/eval/ are untracked",
         "backend/backend/services/entitlements.js guide_requests { day: 20 }; routes/index.js POST /guide/chat limit('guide_requests') (this release)",
-        "docs/master/IMPLEMENTATION_STATUS.md working copy points to docs/phase-2/STATUS.md, which does not exist"
+        "docs/master/IMPLEMENTATION_STATUS.md points to docs/phase-2/STATUS.md"
       ]
     },
     {
@@ -1675,7 +1691,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "docs/master/CHANGELOG.md 'Setu Guide (live, be79cb8…)' entry",
         "commit be79cb8 message",
@@ -1705,7 +1721,7 @@
       "evidence": [
         "git log --all -S EVS outside docs: no commits",
         "backend/docs/deploy-production.md GUIDE_SERVICE_URL step",
-        "docs/master/CHANGELOG.md working copy (63d771e entry)"
+        "docs/master/CHANGELOG.md (63d771e entry)"
       ]
     },
     {
@@ -1725,10 +1741,10 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "not deployed yet",
+      "deployment": "live from setu-5m8d2rpv3",
       "evidence": [
         "backend/backend/controllers/intelligenceController.js overview, engine.note",
-        "docs/master/CHANGELOG.md working copy"
+        "docs/master/CHANGELOG.md"
       ]
     },
     {
@@ -1784,7 +1800,7 @@
       "section": "11.6",
       "title": "Production completion: report 6, measured conversational quality",
       "status": "partly",
-      "exists": "Synthetic figures only. The committed corpus: 2,548 of 2,548 as expected; held-out 51 of 59. This release adds greetings 96 of 96 and tool routing 48 of 48. Its own caveat says the figures are an upper bound, not a measure of real conversations.",
+      "exists": "Synthetic figures only. The corpus: 2,548 of 2,548 as expected at 63d771e and 2,797 of 2,797 in this release; held-out 51 of 59 at 63d771e, 52 now. This release adds greetings 96 of 96 (94 forms) and tool routing 48 of 48; on 27 Dec greetings 94 of 94. Its own caveat says the figures are an upper bound, not a measure of real conversations.",
       "missing": "No measure on real conversations and no human review. The production reply counts (Team console > Setu Guide) have not been reported.",
       "blocker": "",
       "files": [
@@ -1797,6 +1813,7 @@
         "test/guide-conversation.test.js"
       ],
       "commits": [
+        "63d771e",
         "be79cb8"
       ],
       "deployment": "partly deployed: see exists and missing",
@@ -1812,7 +1829,7 @@
       "section": "11.7",
       "title": "Production completion: report 7, actual inference latency and operating cost",
       "status": "partly",
-      "exists": "Cost: there is no model inference, so no inference cost; the Intelligence page in this release says 'no paid inference is used'. Latency: not reported anywhere. Measured here in memory, the rules take about 0.06 ms per reply over 2,548 messages, excluding the network, the database and serverless start-up.",
+      "exists": "Cost: there is no model inference, so no inference cost; the Intelligence page in this release says 'no paid inference is used'. Latency: not reported anywhere. Measured here in memory, the rules take about 0.06 ms per reply over 2,548 messages (at 63d771e), excluding the network, the database and serverless start-up.",
       "missing": "End-to-end latency of POST /api/guide/chat on production, and the hosting cost of serving the Guide.",
       "blocker": "",
       "files": [
@@ -1822,7 +1839,9 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "63d771e"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/controllers/intelligenceController.js overview note (this release)",
@@ -1847,7 +1866,7 @@
       "commits": [],
       "deployment": "waiting: see blocker",
       "evidence": [
-        "docs/master/DEPLOYMENT_STATUS.md working copy, setu-h4ugagvhh entry (release check; 'signed-in pages were checked locally only, because temporary production members are not allowed')"
+        "docs/master/DEPLOYMENT_STATUS.md, setu-h4ugagvhh entry (release check; 'signed-in pages were checked locally only, because temporary production members are not allowed')"
       ]
     },
     {
@@ -1873,7 +1892,8 @@
       "commits": [
         "2613d1f",
         "8c67e7d",
-        "fa8f736"
+        "fa8f736",
+        "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
@@ -1882,7 +1902,7 @@
         "backend/backend/services/career.js header comment (commit 8c67e7d)",
         "frontend/src/content/occupations.ts header comment (commit fa8f736)",
         "backend/backend/services/recommender.js rank()",
-        "backend/backend/eval/run.js evaluate() (uncommitted)"
+        "backend/backend/eval/run.js evaluate() (5b33a1d)"
       ]
     },
     {
@@ -2203,12 +2223,12 @@
       "commits": [
         "8c67e7d"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/matching.js colleagueRule(), hidesColleagues(), workAmong() (commit 8c67e7d)",
         "frontend/src/screens/settings/Matching.tsx setWork",
         "docs/master/SECURITY_REVIEW.md 'Verification additions (W0.5b)'",
-        "docs/master/DEPLOYMENT_STATUS.md setu-eysfldhxm entry (uncommitted copy)"
+        "docs/master/DEPLOYMENT_STATUS.md setu-eysfldhxm entry"
       ]
     },
     {
@@ -2723,14 +2743,16 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "frontend/src/screens/admin/Admin.tsx SECTIONS",
         "backend/backend/routes/index.js /admin/recommendations, /admin/matching, /admin/guide, /admin/features, /admin/reports/:id/pen, /admin/analytics, /admin/membership",
         "backend/backend/services/membership.js overview()",
-        "frontend/src/screens/admin/FreeAccess.tsx, Intelligence.tsx; backend/backend/controllers/intelligenceController.js overview(), samples() (uncommitted)",
-        "backend/backend/controllers/moderationController.js listSignals(); backend/backend/services/safety.js riskOf(), RISK_ORDER (uncommitted)"
+        "frontend/src/screens/admin/FreeAccess.tsx, Intelligence.tsx; backend/backend/controllers/intelligenceController.js overview(), samples() (5b33a1d)",
+        "backend/backend/controllers/moderationController.js listSignals(); backend/backend/services/safety.js riskOf(), RISK_ORDER (5b33a1d)"
       ]
     },
     {
@@ -2821,8 +2843,8 @@
       "evidence": [
         "commit 8c67e7d",
         "commit 63d771e",
-        "docs/master/DEPLOYMENT_STATUS.md (only the uncommitted copy describes both releases)",
-        "docs/master/IMPLEMENTATION_STATUS.md (uncommitted) points to docs/phase-2/STATUS.md, which does not exist",
+        "docs/master/DEPLOYMENT_STATUS.md",
+        "docs/master/IMPLEMENTATION_STATUS.md points to docs/phase-2/STATUS.md",
         "docs/master/REQUIREMENTS_MATRIX.md (no rows for 26 Dec)"
       ]
     },
@@ -3030,6 +3052,7 @@
         "test/membership.test.js"
       ],
       "commits": [
+        "5b33a1d",
         "c6d4c6c",
         "f6bf69c",
         "a52289c",
@@ -3041,7 +3064,7 @@
         "backend/backend/services/payments.js (Razorpay Orders + Standard Checkout)",
         "backend/backend/services/features.js membership_checkout (superAdminOnly, default false)",
         "frontend/src/screens/settings/Membership.tsx ('Nothing renews by itself', perMonthEquivalent)",
-        "backend/backend/services/freeAccess.js, entitlements.js (uncommitted)",
+        "backend/backend/services/freeAccess.js, entitlements.js (5b33a1d)",
         "commits c6d4c6c, f6bf69c, a52289c, 63d771e",
         "backend/backend/test/membership.test.js, razorpay.test.js, payments-switch.test.js"
       ]
@@ -3100,7 +3123,8 @@
       "tests": [],
       "commits": [
         "63d771e",
-        "be79cb8"
+        "be79cb8",
+        "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
@@ -3108,7 +3132,7 @@
         "backend/backend/controllers/guideController.js chat (header: chats never sent)",
         "backend/backend/data/guide_conversation.js SCENARIOS 'gifts' (be79cb8)",
         "frontend/src/screens/chat/ChatThread.tsx conversation ideas",
-        "backend/backend/services/guideSamples.js (uncommitted)"
+        "backend/backend/services/guideSamples.js (5b33a1d)"
       ]
     },
     {
@@ -3306,8 +3330,8 @@
       "section": "9",
       "title": "Relationship guidance and emotional intelligence",
       "status": "partly",
-      "exists": "Built-in rules, live since 26 Dec (be79cb8). 'She is angry with me', 'He seems upset', 'We had an argument' and questions about a misunderstanding reach the disagreement advice (gentle start, listening, accountability). 'I forgot our anniversary' and 'How should I apologise?' reach the apology advice. Gift questions get free gestures first, and the reply says everyday appreciation often means more than any present. Rejection, a request for space and messaging again each have their own reply; the messaging-again reply says to respect a no or a request for space. Replies say you can't tell from outside what someone feels. Requests to decide for the member or to predict a relationship are declined. Replies are in English and Hinglish, with Hindi and Bengali for some situations.",
-      "missing": "Gaps I found by running messages through respond() in services/guideEngine.js:\n- 'My partner is avoiding me', 'How can I make them feel appreciated?' and 'How can we rebuild trust?' get 'I'm not sure I understood'.\n- The no-contact rule is not followed. 'She asked me not to contact her, can I send flowers as a surprise?', 'She blocked me, should I send her a gift?' and 'He said he does not want to talk, can I surprise him at his office?' all get the general gift-ideas text. None of them says to respect the request.\n- 'She asked for space but I want to send a surprise gift' gets the boundaries reply written for the person being pressured.\n- EVS: no model or outside service is connected (GUIDE_SERVICE_URL unset).",
+      "exists": "Built-in rules, live since 26 Dec (be79cb8). 'She is angry with me', 'He seems upset', 'We had an argument' and questions about a misunderstanding reach the disagreement advice (gentle start, listening, accountability). 'I forgot our anniversary' and 'How should I apologise?' reach the apology advice. Gift questions get free gestures first, and the reply says everyday appreciation often means more than any present. Rejection, a request for space and messaging again each have their own reply; the messaging-again reply says to respect a no or a request for space. Replies say you can't tell from outside what someone feels. Requests to decide for the member or to predict a relationship are declined. Replies are in English and Hinglish, with Hindi and Bengali for some situations. In this release: 33 situations, among them feeling distant, appreciation, rebuilding trust and respecting a no or a request for space; Hindi for 4 situations and Bengali for 2.",
+      "missing": "Gaps found at 63d771e by running messages through respond() in services/guideEngine.js, all answered in this release (re-probed 27 Dec): 'My partner is avoiding me', 'How can I make them feel appreciated?' and 'How can we rebuild trust?' were not understood and now get the feeling-distant, appreciation and rebuilding-trust replies. 'She asked me not to contact her, can I send flowers as a surprise?', 'She blocked me, should I send her a gift?', 'He said he does not want to talk, can I surprise him at his office?' and 'She asked for space but I want to send a surprise gift' got gift ideas or the boundaries reply and now get the reply on respecting a no. Still missing: replies are fixed templates, so a situation outside the 33 written ones is not understood. EVS: no model or outside service is connected (GUIDE_SERVICE_URL unset).",
       "blocker": "Connecting EVS or any model needs the owner's approval for paid inference, plus the help-page and legal updates in LEGAL_REVIEW 27. The rule gaps need nothing from the owner.",
       "files": [
         "backend/backend/data/guide_conversation.js",
@@ -3555,13 +3579,15 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
-        "frontend/src/screens/admin/Admin.tsx section list (freeaccess and intelligence uncommitted)",
+        "frontend/src/screens/admin/Admin.tsx section list (freeaccess and intelligence in 5b33a1d)",
         "backend/backend/services/rbac.js PERMISSIONS, BUILT_IN",
         "backend/backend/routes/index.js /admin/membership, /admin/free-access, /admin/intelligence",
-        "backend/backend/controllers/freeAccessController.js, intelligenceController.js (uncommitted)"
+        "backend/backend/controllers/freeAccessController.js, intelligenceController.js (5b33a1d)"
       ]
     },
     {
@@ -3646,13 +3672,15 @@
         "test/razorpay.test.js",
         "test/synthetic-eval.test.js"
       ],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/guideEngine.js, guideConversation.js, guideService.js",
         "backend/backend/services/payments.js, membership.js, notify.js, push.js, consents.js, rbac.js",
         "backend/backend/test/razorpay.test.js, membership.test.js, privacy-data.test.js, discovery.test.js, api.test.js, guide-conversation.test.js",
-        "backend/backend/eval/, test/synthetic-eval.test.js, test/free-access.test.js (uncommitted)",
+        "backend/backend/eval/, test/synthetic-eval.test.js, test/free-access.test.js (5b33a1d)",
         "docs/master/DEPLOYMENT_STATUS.md"
       ]
     },
@@ -3776,10 +3804,12 @@
       ],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "nothing to deploy",
       "evidence": [
-        "backend/backend/db/index.js and db/*Schema.js: tables cover accounts, matching, chat, Pen, careers, membership, passkeys and push, plus free access in the uncommitted change",
+        "backend/backend/db/index.js and db/*Schema.js: tables cover accounts, matching, chat, Pen, careers, membership, passkeys and push, plus free access (5b33a1d)",
         "backend/backend/routes/index.js: no commerce routes; the only orders are /membership/orders",
         "backend/backend/services/features.js DEFS: no commerce, gift or concierge switch"
       ]
@@ -3995,8 +4025,7 @@
       "deployment": "nothing to deploy",
       "evidence": [
         "docs/master/REQUIREMENTS_MATRIX.md (sources: M, A, B only)",
-        "docs/master/IMPLEMENTATION_STATUS.md, uncommitted line 'Phase 2 status: docs/phase-2/STATUS.md' (file absent)",
-        "git status --short: no file for this message"
+        "docs/master/IMPLEMENTATION_STATUS.md, line 'Phase 2 status: docs/phase-2/STATUS.md'"
       ]
     },
     {
@@ -4005,7 +4034,7 @@
       "section": "Critical override",
       "title": "All live monetary transaction features must remain disabled until explicitly authorised for future activation",
       "status": "live",
-      "exists": "Payments (membership_checkout) are off in production: https://www.sambandh.online/api/features returned membership_checkout:false when checked during this audit. The docs say it was switched off at 17:03 IST. In live code the switch is off by default, and also when no setting is stored. Only a Super admin or the setup key can change it; other staff get 403 SUPER_ADMIN_ONLY. The console asks \"Turn payments on?\" first. While the switch is off, checkout is refused (CHECKOUT_UNAVAILABLE) and the free-month paywall does not apply. Membership is the only code path that takes money: Giving and gifts (W6, W8) are not built, and Pen handles are never sold. This release adds: the free-access countdown stops while payments are off; if a Super admin lets free access end, daily limits (429 LIMIT_REACHED) replace a payment page; a waitlist and extension requests; the resume logic moves into FreeAccess.sync.",
+      "exists": "Payments (membership_checkout) are off in production: https://www.sambandh.online/api/features returned membership_checkout:false when checked during this audit. The docs say it was switched off at 17:03 IST. In live code the switch is off by default, and also when no setting is stored. Only a Super admin or the setup key can change it; other staff get 403 SUPER_ADMIN_ONLY. The console asks \"Turn payments on?\" first. While the switch is off, checkout is refused (CHECKOUT_UNAVAILABLE) and the free-month paywall does not apply. Membership is the only code path that takes money: Giving and gifts (W6, W8) are not built, and Pen handles are never sold. This release adds: the free-access countdown stops while payments are off; if a Super admin lets free access end, daily limits (429 LIMIT_REACHED) replace a payment page; a waitlist and extension requests; the resume logic moves into FreeAccess.sync. Checked again on setu-5m8d2rpv3 after its promotion (26 Dec 2026, 23:54 IST): membership_checkout false. On 27 Dec: the switch is read the same way everywhere, on for every member or for none (the free-access countdown and checkout could read it differently if a share of members or roles was stored), and the \"Turn payments on?\" dialog says what happens when free access is paused or set to end. Nothing in the 27 Dec changes takes money.",
       "missing": "Nothing the override asks for is missing. Caveats: by design, confirm() and the Razorpay webhook still settle a payment for an order started before the switch-off. The Razorpay keys are still set in production. The setup key (ADMIN_API_KEY) can turn payments on (SECURITY_REVIEW S-19), and production has no Super admin yet (X-19).",
       "blocker": "Turning payments on later is the owner's decision (EXTERNAL_DEPENDENCIES X-20).",
       "files": [
@@ -4025,9 +4054,10 @@
         "test/payments-switch.test.js"
       ],
       "commits": [
-        "63d771e"
+        "63d771e",
+        "5b33a1d"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS membership_checkout: superAdminOnly, default false (63d771e)",
         "backend/backend/controllers/adminController.js updateFeature: 403 SUPER_ADMIN_ONLY (63d771e)",
@@ -4035,7 +4065,7 @@
         "frontend/src/screens/admin/Admin.tsx ConfirmDialog \"Turn payments on?\" (63d771e)",
         "backend/backend/test/payments-switch.test.js: 3/3 pass (run in this audit)",
         "backend/backend/controllers/membershipController.js confirm() (\"Not behind the checkout flag\"), webhook()",
-        "uncommitted: backend/backend/services/freeAccess.js clock()/sync(); services/entitlements.js; controllers/freeAccessController.js joinWaitlist/requestExtension; routes/index.js limit(...)",
+        "5b33a1d: backend/backend/services/freeAccess.js clock()/sync(); services/entitlements.js; controllers/freeAccessController.js joinWaitlist/requestExtension; routes/index.js limit(...)",
         "GET https://www.sambandh.online/api/features (membership_checkout false)"
       ]
     },
@@ -4120,11 +4150,11 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer: onPress={() => setMenu(true)}, accessibilityHint \"Opens a menu. Nothing is sent until you choose.\" (63d771e)",
         "GuideChat.tsx send(): bare-prefix guard; pick()",
-        "docs/master/DEPLOYMENT_STATUS.md (uncommitted, setu-h4ugagvhh): local browser check \"+ opens the menu and sends nothing, closing it sends nothing\""
+        "docs/master/DEPLOYMENT_STATUS.md (setu-h4ugagvhh): local browser check \"+ opens the menu and sends nothing, closing it sends nothing\""
       ]
     },
     {
@@ -4148,7 +4178,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx send() (75-101), stop() (104-109), Try again (223-225), busy indicator (239-245) (63d771e)",
         "frontend/src/api/client.ts request(): AbortController, timeoutMs 20000",
@@ -4179,7 +4209,7 @@
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/test/guide-tools.test.js, guide-conversation.test.js, guide-samples.test.js, synthetic-eval.test.js, payments-switch.test.js (32/32 pass, in-memory SQLite)",
-        "docs/master/DEPLOYMENT_STATUS.md (uncommitted, release setu-h4ugagvhh paragraph)",
+        "docs/master/DEPLOYMENT_STATUS.md (release setu-h4ugagvhh paragraph)",
         "frontend/app.json (android.package com.sambandhsetu.app)",
         "frontend/eas.json (preview and production APK profiles set EXPO_PUBLIC_API_URL to https://sambandh-setu-xi.vercel.app/api)"
       ]
@@ -4233,11 +4263,13 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/guideLanguage.js normalise()",
-        "uncommitted backend/backend/services/safety.js guideSign(), CHAT_RULES",
+        "5b33a1d: backend/backend/services/safety.js guideSign(), CHAT_RULES",
         "backend/backend/services/guideCheck.js header (\"Phase 2, SETU-SAFE baseline\", the only SETU-* name in code)",
         "docs/master/ARCHITECTURE.md line 13 (Setu Guide side service setu_ai)"
       ]
@@ -4280,8 +4312,8 @@
       "section": "3",
       "title": "SETU-SAFE: fraud, spam, harassment and safety classification",
       "status": "partly",
-      "exists": "Live:\n- Guide safety flags run first: distress, abuse (including blackmail and sextortion), minors, prompt injection, private-data requests, and decision and outcome requests, with Indian helplines.\n- The scam check: 11 signs and four levels (none, concern, elevated, high) (63d771e).\n- Chat rules on member messages (9728694): money always; moving to another app early, and links or numbers in the first 10 messages. They show the recipient a tip and open a team signal.\n- Reports with harassment and spam categories and severity triage.\nThis release:\n- Chat rules for threats and code requests, with their own tips.\n- A risk order (high, elevated, low) for the team queue, with no automatic action.\n- Wider official and crypto patterns; promo, coupon, postal and map-pin codes are set aside, but a 'pin code' still counts when the message mentions a card, bank, UPI or OTP.\n- A synthetic evaluation: 7,898 of 7,898 scam-like messages warned, 0 of 4,816 everyday ones; the chat rules notice 72 everyday ones, only in a chat's first 10 messages (an upper bound).\n- Setu Guide answers a member's own question about a scam (\"he asked me to pay a fee to release a parcel, is it a scam?\"), and someone asking them for money, codes or an investment (\"he asked for my OTP\", \"my match wants me to invest in crypto\"), with the scam check on what they describe; and the check's own suggestion, \"What are common romance scams?\". Live, all three were missed.",
-      "missing": "No harassment or spam classification of message text; only member reports and the 50-requests-a-day limit. No behavioural anomaly detection beyond report counts (memberSignals).\nAll evaluation is synthetic.",
+      "exists": "Live:\n- Guide safety flags run first: distress, abuse (including blackmail and sextortion), minors, prompt injection, private-data requests, and decision and outcome requests, with Indian helplines.\n- The scam check: 11 signs and four levels (none, concern, elevated, high) (63d771e).\n- Chat rules on member messages (9728694): money always; moving to another app early, and links or numbers in the first 10 messages. They show the recipient a tip and open a team signal.\n- Reports with harassment and spam categories and severity triage.\nThis release:\n- Chat rules for code requests, and for threats to share photos or videos and demands for intimate photos (sextortion; a threat of violence matched nothing), with their own tips.\n- A risk order (high, elevated, low) for the team queue, with no automatic action.\n- Wider official and crypto patterns; promo, coupon, postal and map-pin codes are set aside, but a 'pin code' still counts when the message mentions a card, bank, UPI or OTP.\n- A synthetic evaluation: 7,898 of 7,898 scam-like messages warned, 0 of 4,816 everyday ones; the chat rules notice 72 everyday ones, only in a chat's first 10 messages (an upper bound).\n- Setu Guide answers a member's own question about a scam (\"he asked me to pay a fee to release a parcel, is it a scam?\"), and someone asking them for money, codes or an investment (\"he asked for my OTP\", \"my match wants me to invest in crypto\"), with the scam check on what they describe; and the check's own suggestion, \"What are common romance scams?\". Live, all three were missed.\n27 Dec:\n- The chat rules also notice threats of violence, claims of a police case, a warrant or a \"digital arrest\", and requests to install a screen-sharing app (AnyDesk, TeamViewer and others), each with its own tip; with threats and code requests they come first in the team's queue.\n- The scam check also finds plain requests for a code, threats with no condition and threats of violence, fines and penalties with no amount, small sums, recharges and purchases, crypto pitches, prizes, and police and court stories. When it finds none of its signs it no longer lists them as absent.\n- Setu Guide gives the safety answer with helplines to more ways of saying 'I feel unsafe' or 'I am scared of him' and to someone's threat to share photos or chats, in English and Hinglish; to a message pasted into a tool; to an under-18 age written other ways; and to harm described after another topic.\n- Synthetic evaluation: 8,332 of 8,332 scam-like messages warned, 0 of 5,752 everyday ones (the new kinds were written with the rules; an upper bound).\nSecond round on 27 Dec:\n- The chat rules match only a clear ask, claim or threat aimed at the reader (above). Second review's lines: everyday 0 of 185 flagged (live 13; first round 116), scams given their rule 149 of 149 (live 26); these lines were read while the rules were fixed.\n- A blind set written on 27 Dec by someone who had not seen the rules, in English, Hinglish, Hindi and Bengali (held-out half, measured before anyone read it): everyday lines flagged 3 of 100 (live 11); scam lines given the expected rule 23 of 80 (live 12); scam check warned on 22 of 80 (live 12). 7 lines that did worse than live (4 of them held-out) were then read and fixed, so they are no longer blind.\n- A new signal reaches the team the same day only when the message is more serious, adds an urgent kind, or repeats an urgent kind an hour after review; at most 7 a day for one chat and sender.",
+      "missing": "No harassment or spam classification of message text; only member reports and the 50-requests-a-day limit. No behavioural anomaly detection beyond report counts (memberSignals).\nAll evaluation is synthetic. The rules are patterns: a threat, a police story or a request phrased in a way they do not know is missed. On the blind set most new scam wordings were still missed (23 of 80 given the expected rule).",
       "blocker": "",
       "files": [
         "backend/backend/controllers/moderationController.js",
@@ -4296,14 +4328,15 @@
         "test/synthetic-eval.test.js"
       ],
       "commits": [
-        "63d771e"
+        "63d771e",
+        "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/guideEngine.js FLAG_PATTERNS, checkInput()",
         "backend/backend/services/guideCheck.js SIGNS, scan(), checkReply() (63d771e)",
         "backend/backend/services/safety.js CHAT_RULES, scanChatMessage(), recordChatSignal(), CATEGORIES (9728694)",
-        "uncommitted backend/backend/services/safety.js riskOf(), RISK_ORDER; controllers/moderationController.js listSignals sort",
+        "5b33a1d: backend/backend/services/safety.js riskOf(), RISK_ORDER; controllers/moderationController.js listSignals sort",
         "backend/backend/eval/run.js evaluate() (run in this audit: 11,370 messages)",
         "backend/backend/test/synthetic-eval.test.js (pass)"
       ]
@@ -4330,7 +4363,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/guideEngine.js respond() (lines 209-298), findAppHelp(), APP_HELP (be79cb8, 63d771e)",
         "backend/backend/services/guideConversation.js scoreAll(), INTENTS",
@@ -4362,7 +4395,7 @@
         "2613d1f",
         "9eb287e"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/recommender.js DEFAULT_WEIGHTS, reciprocal harmonic() (af02e70 onward; career weight 8c67e7d)",
         "backend/backend/services/matching.js two-way hard rules (2613d1f, 9eb287e, 8c67e7d)",
@@ -4446,7 +4479,7 @@
       "section": "3",
       "title": "SETU-LEARNING: controlled model improvement and dataset governance",
       "status": "partly",
-      "exists": "Live: reply counts by day, engine, topic, language and understood or not, with no text and no member, kept 400 days (be79cb8, Team console > Setu Guide). This release:\n- \"Help improve Setu Guide\", off by default, with an ai_improve consent. Only questions the Guide did not understand are kept, with emails, links, numbers and @handles removed, for 90 days. They are deleted on opt-out and with the account, appear in Download your data, and every team read is audited.\n- Team console > Intelligence: the engine in use, the synthetic evaluation and how many members help.",
+      "exists": "Live: reply counts by day, engine, topic, language and understood or not, with no text and no member, kept 400 days (be79cb8, Team console > Setu Guide). This release:\n- \"Help improve Setu Guide\", off by default, with an ai_improve consent. Only questions the Guide did not understand are kept, with emails, UPI IDs, links, numbers of 4 or more digits (from 27 Dec in any script) and @handles removed, for 90 days; names and addresses stay, as the consent says from 27 Dec. They are deleted on opt-out and with the account, appear in Download your data, and every team read is audited.\n- Team console > Intelligence: the engine in use, the synthetic evaluation and how many members help.",
       "missing": "No model improvement: nothing trains or fine-tunes a model (guideSamples.js says so). No dataset versioning, no approval workflow and no approved training export. Redaction is fixed patterns and can miss a typed name (S-22).",
       "blocker": "",
       "files": [
@@ -4468,15 +4501,16 @@
         "test/guide-samples.test.js"
       ],
       "commits": [
-        "be79cb8"
+        "be79cb8",
+        "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/guideMetrics.js record(), summary() (be79cb8)",
-        "uncommitted backend/backend/services/guideSamples.js redact(), record(), withdraw(), purgeOld(), forTeam()",
-        "uncommitted backend/backend/controllers/intelligenceController.js overview(), samples(); routes GET /admin/intelligence, /admin/intelligence/samples",
-        "uncommitted backend/backend/controllers/guideController.js (improveService branch); controllers/meController.js (consent and withdraw); db/guideSchema.js guide_samples",
-        "uncommitted frontend/src/screens/settings/GuideSettings.tsx IMPROVE_NOTE; frontend/src/screens/admin/Intelligence.tsx",
+        "5b33a1d: backend/backend/services/guideSamples.js redact(), record(), withdraw(), purgeOld(), forTeam()",
+        "5b33a1d: backend/backend/controllers/intelligenceController.js overview(), samples(); routes GET /admin/intelligence, /admin/intelligence/samples",
+        "5b33a1d: backend/backend/controllers/guideController.js (improveService branch); controllers/meController.js (consent and withdraw); db/guideSchema.js guide_samples",
+        "5b33a1d: frontend/src/screens/settings/GuideSettings.tsx IMPROVE_NOTE; frontend/src/screens/admin/Intelligence.tsx",
         "backend/backend/test/guide-samples.test.js (pass)"
       ]
     },
@@ -4499,14 +4533,16 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "5b33a1d"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/controllers/guideController.js chat(): callService payload, lines 127-130",
         "backend/backend/services/guideService.js callService()",
         "backend/backend/services/guideMetrics.js record() (engine per reply)",
-        "uncommitted backend/backend/controllers/intelligenceController.js overview() (connected: serviceConfigured && serviceReplies > 0)",
-        "docs/master/CHANGELOG.md (uncommitted: \"No outside model and no EVS service is connected\")",
+        "5b33a1d: backend/backend/controllers/intelligenceController.js overview() (connected: serviceConfigured && serviceReplies > 0)",
+        "docs/master/CHANGELOG.md (\"No outside model and no EVS service is connected\")",
         "EVS project (outside this repository): EVS_INTEGRATION.md",
         "EVS project (outside this repository): docs/MODEL_GOVERNANCE.md lines 9-13",
         "EVS project (outside this repository): evs/education/integrations.py (Sambandh.online contract)"
@@ -4555,13 +4591,14 @@
       "tests": [],
       "commits": [
         "be79cb8",
-        "63d771e"
+        "63d771e",
+        "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/guideConversation.js, guideSimilarity.js (be79cb8)",
-        "backend/backend/services/guideCheck.js (63d771e; uncommitted pattern changes)",
-        "backend/backend/eval/run.js, eval/syntheticScenarios.js (uncommitted)",
+        "backend/backend/services/guideCheck.js (63d771e; pattern changes in 5b33a1d)",
+        "backend/backend/eval/run.js, eval/syntheticScenarios.js (5b33a1d)",
         "EVS project (outside this repository): docs/MODEL_GOVERNANCE.md"
       ]
     },
@@ -4585,13 +4622,14 @@
         "test/guide-samples.test.js"
       ],
       "commits": [
-        "be79cb8"
+        "be79cb8",
+        "5b33a1d"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor()",
         "frontend/src/content/articles.ts ai-data-usage (\"not sent to an outside AI service\")",
-        "uncommitted backend/backend/controllers/intelligenceController.js overview()",
+        "5b33a1d: backend/backend/controllers/intelligenceController.js overview()",
         "backend/backend/test/guide-samples.test.js \"Intelligence never claims a connected model without counted replies from it\" (pass)"
       ]
     },
@@ -4616,7 +4654,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "vercel.json (functions: api/index.js; web build only)",
         "setu_ai/app/core/llm_provider.py (GeminiLLMProvider, OpenAI import); setu_ai/.env.example (USE_MOCK=false, LLM_PROVIDER=gemini)",
@@ -4674,7 +4712,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/guideConversation.js understand(), followUp(), themeOf(), poemReply() (be79cb8)",
         "backend/backend/data/guide_conversation.js SCENARIOS no_reply, argument, breakup; GLOSSARY fwb",
@@ -4687,7 +4725,7 @@
       "section": "5",
       "title": "Support English, Hindi, Hinglish, Bengali, Assamese and additional languages through evaluated capabilities",
       "status": "partly",
-      "exists": "English is complete, and Hinglish covers greetings and most situations. Hindi, Bengali and Assamese script are detected. In these three languages the member's own script is used for greetings, thanks, goodbyes, the fallback and the crisis reply. Beyond those: Hindi replies for 3 situations, Bengali for 2, Assamese for none; everything else is in English with a one-line note. Greetings and crisis replies are tested.",
+      "exists": "English is complete, and Hinglish covers greetings and most situations. Hindi, Bengali and Assamese script are detected. In these three languages the member's own script is used for greetings, thanks, goodbyes, the fallback and the crisis reply. Beyond those: Hindi replies for 4 situations (3 at 63d771e; respecting a no was added in this release), Bengali for 2, Assamese for none; everything else is in English with a one-line note. Greetings and crisis replies are tested.",
       "missing": "Full replies in Hindi, Bengali and Assamese; any other language; evaluation beyond synthetic tests; and a native speaker's review of the translations (listed in docs/phase-2/REMAINING.md).",
       "blocker": "Native speakers to review the Hindi, Bengali and Assamese text (third party).",
       "files": [
@@ -4699,7 +4737,9 @@
       "tests": [
         "test/guide-conversation.test.js"
       ],
-      "commits": [],
+      "commits": [
+        "63d771e"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/guideLanguage.js languageOf()",
@@ -4781,8 +4821,8 @@
       "section": "2",
       "title": "Configurable free access and trial system",
       "status": "partly",
-      "exists": "Live (a52289c, 63d771e): a 30-day free first month, once per account (unique index). No payment details are asked and nothing converts to a paid membership on its own. Timestamps are stored in UTC. While payments are off nothing counts down, and when they come back on the paused time is given back. In this release, for the Super admin, without a deploy (app_config): the length (pills for 1, 3, 7, 14, 30, 45, 60, 90, 180 or 365 days, or any 1 to 3,650); a start at sign-up or at first use; whether free access ends while payments are off (off by default); a global pause; and reminder days. Extensions can go to one member, chosen members (up to 500), members whose access is running or has ended, identity-verified members, members who joined between two dates (early adopters), members by profile place (country or region as text), or everyone. Lifetime access is possible. Each extension is previewed with counts, confirmed, given a reason in the audit log and run once per idempotency key. It can be scheduled up to a year ahead and cancelled before it runs. Days go after the current end. Ended members get them from now or from the old end. Nothing is shortened. One feature can be opened for one member for 1 to 365 days. Members can ask for more time (a support ticket) and join a waitlist. The policy defaults match the proposed values (on, 30 days, no automatic extension, no payment method), but they are database settings, not environment variables.",
-      "missing": "No extensions by community or for invited members: neither concept exists. No promotional campaign as its own object; the nearest is a dated extension with a reason. Countdowns can only be paused for everyone, not for one member. Against trial abuse there is only once-per-account, email confirmation and the general rate limits: no verified-account or duplicate-person check. The only route for a wrongly restricted account is a request for more time. Scheduled extensions have no timer; they run on the next API request after their time.",
+      "exists": "Live (a52289c, 63d771e): a 30-day free first month, once per account (unique index). No payment details are asked and nothing converts to a paid membership on its own. Timestamps are stored in UTC. While payments are off nothing counts down, and when they come back on the paused time is given back. In this release, for the Super admin, without a deploy (app_config): the length (pills for 1, 3, 7, 14, 30, 45, 60, 90, 180 or 365 days, or any 1 to 3,650); a start at sign-up or at first use; whether free access ends while payments are off (off by default); a global pause; and reminder days. Extensions can go to one member, chosen members (up to 500), members whose access is running or has ended, identity-verified members, members who joined between two dates (early adopters; India dates from 27 Dec, UTC days before), members by profile place (country or region as text), or everyone. Lifetime access is possible. Each extension is previewed with counts, confirmed, given a reason in the audit log and run once per idempotency key. It can be scheduled up to a year ahead and cancelled before it runs. Days go after the current end. Ended members get them from now or from the old end. Nothing is shortened. One feature can be opened for one member for 1 to 365 days. Members can ask for more time (a support ticket) and join a list of members who would like a membership (\"Join the list\" from 27 Dec; it said \"You will hear when memberships open\", and nothing sends that). The policy defaults match the proposed values (on, 30 days, no automatic extension, no payment method), but they are database settings, not environment variables.",
+      "missing": "No extensions by community or for invited members: neither concept exists. No promotional campaign as its own object; the nearest is a dated extension with a reason. Countdowns can only be paused for everyone, not for one member. Against trial abuse there is only once-per-account, email confirmation and the general rate limits: no verified-account or duplicate-person check. The only route for a wrongly restricted account is a request for more time. Scheduled extensions have no timer of their own: they run on the next API request after their time and, from 27 Dec, in the daily job (04:00 UTC, 09:30 IST).",
       "blocker": "Production has no Super admin to use these controls (X-19).",
       "files": [
         "backend/backend/controllers/freeAccessController.js",
@@ -4821,7 +4861,7 @@
       "section": "3",
       "title": "Free membership restrictions",
       "status": "partly",
-      "exists": "In this release: limits a day, in any 7 days, in any 30 days and in total, which the Super admin edits without a code change, for 7 features: Discover pages, profiles opened, interest sent, new conversations started, profiles saved, Setu Guide messages and Pen publications. Kinds of member: during free access, after free access ended with payments off, with a membership the member bought, and identity-verified (used when more generous). While the countdown is stopped nothing is limited, which is how production runs. Defaults after free access ends: Discover 5 pages, 10 profiles, 1 interest and 1 new conversation a day, 50 saved profiles in total, 20 Guide messages a day. A limit counts the different things used in its period (the same page or profile again on the same day is not counted again); a use is counted when it is allowed, so requests at the same moment cannot both take the last one, and it is given back when the request fails or a page shows nothing. Replies, and chats that already have messages, are never limited; nor are Setu Guide's safety answers, the scam check and app help. A blank limit means no limit, and staff can open one feature for one member. Limits only add a check after the existing gates. Reporting, blocking, privacy, security, consent, export, deletion, support and appeals carry no limit (services/entitlements.js; test/free-access.test.js).",
+      "exists": "In this release: limits a day, in any 7 days, in any 30 days and in total, which the Super admin edits without a code change, for 7 features: Discover pages, profiles opened, interest sent, new conversations started, profiles saved, Setu Guide messages and Pen publications. Kinds of member: during free access, after free access ended with payments off, with a membership the member bought, and identity-verified (used when more generous). While the countdown is stopped nothing is limited, which is how production runs. Defaults after free access ends: Discover 5 pages, 10 profiles, 1 interest and 1 new conversation a day, 50 saved profiles in total, 20 Guide messages a day. A limit counts the different things used in its period (the same page or profile again on the same day is not counted again); a use is counted when it is allowed, so requests at the same moment cannot both take the last one, and it is given back when the request fails or a page shows nothing. Replies, and chats that already have messages, are never limited; nor are Setu Guide's safety answers, the scam check and app help. A blank limit means no limit, and staff can open one feature for one member. Limits only add a check after the existing gates. Reporting, blocking, privacy, security, consent, export, deletion, support and appeals carry no limit (services/entitlements.js; test/free-access.test.js). On 27 Dec the Guide limit counts and refuses only relationship coaching, writing help (a poem, a letter, a reply) and conversation ideas; safety, crisis and fraud answers, someone's no or unwanted contact, meeting safely, support when hurting, definitions, greetings and questions it did not understand are always answered and never counted. Second round on 27 Dec: a message that reads as danger to the member or someone else is never counted or refused, even when it does not match a safety pattern. On the blind set's held-out danger messages, 10 of 60 would still be refused over the limit (live 54). In production the limit does not apply today: free access does not end while payments are off.",
       "missing": "No limits for profile likes, advanced filters, voice and video, Kundali, compatibility assessments, advanced creative tools, professional or exclusive community access, events, concierge, gifts or travel; most of these features do not exist. No separate policies for Professional, Exclusive, Invited, Early adopter or Promotional members. Adding a feature to the list is a code change. Two saves at the same moment can pass the total of saved profiles by one.",
       "blocker": "",
       "files": [
@@ -4855,7 +4895,7 @@
       "section": "4",
       "title": "Trial expiration experience",
       "status": "in this release",
-      "exists": "Reminders go out in-app and by push on the days the Super admin sets: 1 to 4 values, each 1 to 60 days, default 3. Settings > Membership shows \"Complimentary access until <date>\" with the days left, or \"Free while memberships are being introduced\". Access can end only if the Super admin lets it end while payments are off. After it ends: nothing is deleted, the ended-tier limits apply, and safety and account tools stay. Members can use \"Request an extension\" (one open request at a time) and \"Join the waitlist\". An extension from the team restores access. No payment obligation is created: a 429 LIMIT_REACHED that says nothing is charged replaces the payment page. Home and Membership use the wording \"Your complimentary access has ended. You can request an extension while memberships are being introduced.\" The Super admin can keep expiry off (the default) or pause every countdown. Live before this release: one fixed 3-day reminder and \"Free first month, until <date>\".",
+      "exists": "Reminders go out in-app and by push on the days the Super admin sets (1 to 4 values, each 1 to 60 days, default 3): in this release only when the member opens Home; from 27 Dec also from the daily job (04:00 UTC, 09:30 IST), so members who do not open the app get them. Nothing is sent at the moment access ends; Home shows it. Settings > Membership shows \"Complimentary access until <date>\" with the days left, or \"Free while memberships are being introduced\". Access can end only if the Super admin lets it end while payments are off. After it ends: nothing is deleted, the ended-tier limits apply, and safety and account tools stay. Members can use \"Request an extension\" (one open request at a time) and \"Join the waitlist\" (\"Join the list\" from 27 Dec, which no longer promises a message when memberships open). An extension from the team restores access. No payment obligation is created: a 429 LIMIT_REACHED that says nothing is charged replaces the payment page. Home and Membership use the wording \"Your complimentary access has ended. You can request an extension while memberships are being introduced.\" The Super admin can keep expiry off (the default) or pause every countdown. Live before this release: one fixed 3-day reminder and \"Free first month, until <date>\". From 27 Dec the texts call free access a month only when it lasts 30 days; otherwise they give its days. Second round on 27 Dec: each reminder is sent once (a membership_reminders row per member and period, kept a year and deleted with the account), only to members who are active, finished onboarding and are not sample profiles, in pages of 500 with a 15-second budget; the data download lists them.",
       "missing": "An extension request does not extend anything by itself: the team reads the ticket in Support, then runs Free access > Extend with the member's ID. Expiry is off by default, so production members see none of this until a Super admin changes it.",
       "blocker": "",
       "files": [
@@ -4872,7 +4912,7 @@
         "test/free-access.test.js"
       ],
       "commits": [],
-      "deployment": "not deployed yet",
+      "deployment": "live from setu-5m8d2rpv3",
       "evidence": [
         "backend/backend/services/membership.js remindIfEnding (reminderDays), assertAccess (402 only when payments are open)",
         "backend/backend/controllers/homeController.js getHome",
@@ -4921,7 +4961,7 @@
       "section": "6",
       "title": "Three independent intelligence systems",
       "status": "partly",
-      "exists": "Setu Guide is the built-in rules engine (live). Setu Safety is the chat safety rules and the Guide's scam check (live), extended in this release with threats, code requests and a risk order. Setu Learning is only \"Help improve Setu Guide\" (in this release): opt-in, redacted questions the Guide did not understand, read by people. Boundaries: the Guide never reads member chats; safety signals keep rule codes and counts, never text; kept questions have their own consent (ai_improve), table and audited read. Team permissions differ: analytics.view for the Guide pages, reports.review for safety.",
+      "exists": "Setu Guide is the built-in rules engine (live). Setu Safety is the chat safety rules and the Guide's scam check (live), extended in this release with threats to share photos, code requests and a risk order, and on 27 Dec with threats of violence, police claims and screen-sharing apps. Setu Learning is only \"Help improve Setu Guide\" (in this release): opt-in, redacted questions the Guide did not understand, read by people. Boundaries: the Guide never reads member chats; safety signals keep rule codes and counts, never text; kept questions have their own consent (ai_improve), table and audited read. Team permissions differ: analytics.view for the Guide pages (from 27 Dec guide.samples.read for the kept questions), reports.review for safety.",
       "missing": "No learning system improves any model. There is no EVS integration. The three are not separate services.",
       "blocker": "",
       "files": [
@@ -4953,7 +4993,7 @@
       "section": "7",
       "title": "Real-time anti-fraud and anti-spam",
       "status": "partly",
-      "exists": "Member chats (live): every message is checked by rules for money, gift cards, crypto and bank details, moving to another app early, and links or numbers in the first 10 messages. The recipient sees a tip with Report, and the team gets a signal holding rule codes only. In this release chats also catch threats, blackmail and sextortion, and requests for OTPs, PINs or passwords, and they reuse the Guide's money, gift-card, investment and bank patterns. Setu Guide (live, 63d771e): \"Check a message for scam signs\" reads pasted text for money, gift cards, crypto and investment, codes, bank details, emergency stories, pressure and secrecy, moving off Sambandh, links, official-sounding claims and threats. Signs are weighted in combination. It covers English and Hinglish, plus common Hindi, Bengali and Assamese words. This release adds customs, bank and police claims, and fines. Live: reports in 15 categories, the repeat-report rule, the under-18 visibility hold, a 50-a-day interest limit, and a contact-detail check on the Friends \"About me\". In this release Setu Guide also answers a member's own question about a scam, and someone asking them for money, codes or an investment, from what they describe; it never says there are no signs.",
+      "exists": "Member chats (live): every message is checked by rules for money, gift cards, crypto and bank details, moving to another app early, and links or numbers in the first 10 messages. The recipient sees a tip with Report, and the team gets a signal holding rule codes only. In this release chats also catch threats to share photos or videos (sextortion), and requests for OTPs, PINs or passwords, and they reuse the Guide's money, gift-card, investment and bank patterns. Setu Guide (live, 63d771e): \"Check a message for scam signs\" reads pasted text for money, gift cards, crypto and investment, codes, bank details, emergency stories, pressure and secrecy, moving off Sambandh, links, official-sounding claims and threats. Signs are weighted in combination. It covers English and Hinglish, plus common Hindi, Bengali and Assamese words. This release adds customs and bank claims, and police claims and fines in some wordings only ('This is Delhi Police... pay the fine now' found no sign). Live: reports in 15 categories, the repeat-report rule, the under-18 visibility hold, a 50-a-day interest limit, and a contact-detail check on the Friends \"About me\". In this release Setu Guide also answers a member's own question about a scam, and someone asking them for money, codes or an investment, from what they describe; it never says there are no signs. On 27 Dec the chat rules also notice threats of violence, claims of a police case, a warrant or a \"digital arrest\", and requests to install a screen-sharing app (AnyDesk, TeamViewer and others), each with its own tip, and crypto pushed with a link, a referral, a deposit or a promise of gains; the scam check also finds fines with no amount, small sums and recharges, prizes and police stories; and contact numbers in Indian-script digits get the contact tip, and are refused in the Friends \"About me\".",
       "missing": "Interest-request messages (up to 300 characters), Pen and profile text are not checked automatically, apart from contact details in the Friends \"About me\". Events, communities, gifts and concierge do not exist. Nothing detects: profile impersonation, phishing beyond the presence of a link, link reputation, attachments (chat has none), QR codes, automated spam, mass introductions (only the daily limit), coordinated accounts, harassment, stalking, coercion, explicit material, non-consensual images, repeated unwanted contact or block evasion. These cases rely on reports and blocks. The checks are pattern rules, not contextual models. No licensed defensive technology was researched or used; the scam check cites FTC, NCSC, cybercrime.gov.in and RBI advice.",
       "blocker": "",
       "files": [
@@ -4986,7 +5026,7 @@
       "section": "8",
       "title": "Multi-layer safety algorithms",
       "status": "partly",
-      "exists": "Live: deterministic rules and fraud pattern matching. Rate limits: 300 requests per 15 minutes per network, 600 per member, 20 Guide messages a minute, 50 interest requests a day. When 3 different people report a member within 7 days, that member's open reports move up the queue. Staff see report counts over 7, 30 and 90 days, upheld outcomes and holds. Moderation outcomes are recorded, including overturns. In this release: a high, elevated or low order for chat signals, which sorts the team's queue and decides nothing. Also a synthetic measure of false positives and negatives, rerun in this audit: 7,898 of 7,898 scam-like messages warned and 0 of 4,816 everyday ones by the scam check; the chat rules notice 72 everyday ones, only in a chat's first 10 messages, where links, numbers and other apps get a tip. It is an upper bound, because the templates were written with the rules. The rules read only message text, never religion, caste, wealth, nationality, gender, profession or membership. There is no reputation score.",
+      "exists": "Live: deterministic rules and fraud pattern matching. Rate limits: 300 requests per 15 minutes per network, 600 per member, 20 Guide messages a minute, 50 interest requests a day. When 3 different people report a member within 7 days, that member's open reports move up the queue. Staff see report counts over 7, 30 and 90 days, upheld outcomes and holds. Moderation outcomes are recorded, including overturns. In this release: a high, elevated or low order for chat signals, which sorts the team's queue and decides nothing. Also a synthetic measure of false positives and negatives, rerun in this audit: 7,898 of 7,898 scam-like messages warned and 0 of 4,816 everyday ones by the scam check (on 27 Dec, 8,332 of 8,332 and 0 of 5,752); the chat rules notice 72 everyday ones, only in a chat's first 10 messages, where links, numbers and other apps get a tip. It is an upper bound, because the templates were written with the rules. The rules read only message text, never religion, caste, wealth, nationality, gender, profession or membership. There is no reputation score.",
       "missing": "No behavioural anomaly detection, message-similarity detection for safety, contextual classifiers, link reputation, attachment checks for chat or privacy-preserving graph analysis. No separately calibrated risk categories for spam, financial fraud, impersonation, harassment, account compromise and threats: chat signals have one order and report categories have fixed severities. False positives and negatives are measured only on generated text, never on reviewed real cases.",
       "blocker": "",
       "files": [
@@ -5019,7 +5059,7 @@
       "section": "9",
       "title": "Intelligent safety interventions",
       "status": "partly",
-      "exists": "Low risk: nothing is shown (live). Potential concern and elevated: the recipient gets a safety tip with a Report link (live), and the Guide's check names \"concern\", \"elevated\" or \"high\" signs with what to do (live). High: threats and code requests come first in the team's queue (this release), and reports carry urgent and high severities (live). Critical: an under-18 report hides the profile from strangers until a moderator decides (live). People make every decision under written guidelines; appeals (30-day cooldown), overturns and the release of holds exist (live). No rule suspends or bans anyone. Chat checks run whatever a member's membership or free access. In this release, Setu Guide's safety answers and scam check are never limited, and chat signals are put in order by risk before the list of 200 is cut.",
+      "exists": "Low risk: nothing is shown (live). Potential concern and elevated: the recipient gets a safety tip with a Report link (live), and the Guide's check names \"concern\", \"elevated\" or \"high\" signs with what to do (live). High: threats and code requests come first in the team's queue (this release; on 27 Dec also threats of violence, police and arrest claims and screen-sharing apps, and a new, more urgent kind of message reaches the team even when an earlier signal in that chat was reviewed the same day), and reports carry urgent and high severities (live). Critical: an under-18 report hides the profile from strangers until a moderator decides (live). People make every decision under written guidelines; appeals (30-day cooldown), overturns and the release of holds exist (live). No rule suspends or bans anyone. Chat checks run whatever a member's membership or free access. In this release, Setu Guide's safety answers and scam check are never limited (other safety-related answers, such as meeting safely or feeling low, could be refused once the limit applied; from 27 Dec only coaching is), and chat signals are put in order by risk before the list of 200 is cut.",
       "missing": "Elevated risk has no extra confirmation step. High risk brings no temporary restrictions. Critical risk has no urgent escalation beyond queue order and the under-18 hold.",
       "blocker": "",
       "files": [
@@ -5048,8 +5088,8 @@
       "section": "10",
       "title": "Natural conversational intelligence",
       "status": "partly",
-      "exists": "Live (be79cb8, 63d771e), built-in rules: greetings and small talk (12 social intents), and follow-ups answered from the last topic. 26 situations, among them argument, apology, trust, rejection, breakup, loneliness, feeling low, family disagreement, intercultural, boundaries, gifts, marriage preparation, crush, first date and meeting family. 29 terms, among them consent, boundaries, arranged and love marriage, kundali and gotra. 8 poem themes and letters. English everywhere; Hinglish for 22 of 26 situations and 5 of 29 terms. In Hindi, Bengali and Assamese script: 8 of the 12 social intents, the crisis reply and the not-understood reply; also Hindi replies for 3 situations and Bengali for 2, Assamese for none. Shorthand and repeated letters are normalised. When it does not understand, it says so instead of showing an unrelated card. Idea sets are not repeated. There are no commercial suggestions. In this release: 33 situations, adding trip_together, occasions, feeling_distant, appreciation, rebuild_trust, respect_no and unwanted_contact.",
-      "missing": "Events other than birthdays, anniversaries and festivals (an engagement, a party) are not understood. Hindi, Bengali and Assamese cover only greetings and crisis replies, and a native speaker's review is still owed. No other languages. Spelling is handled only by a fixed shorthand list and by folding repeated letters. Replies come from fixed templates, not a model.",
+      "exists": "Live (be79cb8, 63d771e), built-in rules: greetings and small talk (12 social intents), and follow-ups answered from the last topic. 26 situations, among them argument, apology, trust, rejection, breakup, loneliness, feeling low, family disagreement, intercultural, boundaries, gifts, marriage preparation, crush, first date and meeting family. 29 terms, among them consent, boundaries, arranged and love marriage, kundali and gotra. 8 poem themes and letters. English everywhere; Hinglish for 22 of 26 situations and 5 of 29 terms. In Hindi, Bengali and Assamese script: 8 of the 12 social intents, the crisis reply and the not-understood reply; also Hindi replies for 3 situations and Bengali for 2, Assamese for none. Shorthand and repeated letters are normalised. When it does not understand, it says so instead of showing an unrelated card. Idea sets are not repeated. There are no commercial suggestions. In this release: 33 situations, adding trip_together, occasions, feeling_distant, appreciation, rebuild_trust, respect_no and unwanted_contact. In this release Hindi replies cover 4 situations (respect_no added).",
+      "missing": "Events other than birthdays, anniversaries and festivals (an engagement, a party) are not understood. Beyond greetings, crisis replies, Hindi's 4 situations and Bengali's 2, Hindi, Bengali and Assamese get English with a note, and a native speaker's review is still owed. No other languages. Spelling is handled only by a fixed shorthand list and by folding repeated letters. Replies come from fixed templates, not a model.",
       "blocker": "",
       "files": [
         "backend/backend/data/guide_conversation.js",
@@ -5109,7 +5149,7 @@
       "section": "12",
       "title": "Continuous learning and data governance",
       "status": "partly",
-      "exists": "Live: every member chat message passes the safety rules. Live: a regression corpus of 2,548 synthetic Guide messages (plus a held-out set of 59), and anonymous counts of Guide replies by engine, topic and language (kept 400 days). In this release: 12,858 synthetic messages, and \"Help improve Setu Guide\" in Settings > Setu Guide, off by default. With it on, questions the Guide did not understand are kept with emails, links, numbers and @handles removed. The team reads them without who asked. They are kept 90 days, deleted on opt-out and with the account, and included in Download your data. The consent (ai_improve) is recorded with its version, and keeping a question needs it (the older ai.improveService setting is not read). Live, separately: what the Guide may use (ai_guide_data consent), and whether Guide history is kept and for how long. Nothing trains on chats. No extension, discount or safety feature depends on this consent.",
+      "exists": "Live: every member chat message passes the safety rules. Live: a regression corpus of synthetic Guide messages (2,797 in this release, 2,548 at 63d771e; plus a held-out set of 59), and anonymous counts of Guide replies by engine, topic and language (kept 400 days). In this release: 12,858 synthetic messages (14,226 on 27 Dec), and \"Help improve Setu Guide\" in Settings > Setu Guide, off by default. With it on, questions the Guide did not understand are kept with emails, UPI IDs, links, numbers of 4 or more digits and @handles removed (from 27 Dec also numbers in Indian scripts; names and addresses stay, as the consent now says). The team reads them without who asked. They are kept 90 days, deleted on opt-out and with the account, and included in Download your data. The consent (ai_improve) is recorded with its version, and keeping a question needs it (the older ai.improveService setting is not read). From 27 Dec a consent to the earlier wording keeps nothing: the switch shows off until the member agrees to the new wording. Live, separately: what the Guide may use (ai_guide_data consent), and whether Guide history is kept and for how long. Nothing trains on chats. No extension, discount or safety feature depends on this consent.",
       "missing": "No licensed datasets, expert-authored examples, feedback on replies, consented conversation donations, approved fraud examples or false-positive corrections. No separate consents for recommendation learning, commercial suggestions or EVS research and training. The setting is \"Help improve Setu Guide\", not \"Help improve Setu and EVS\". The ai.personalization setting is stored but never read.",
       "blocker": "",
       "files": [
@@ -5126,7 +5166,9 @@
       "tests": [
         "test/guide-samples.test.js"
       ],
-      "commits": [],
+      "commits": [
+        "63d771e"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/services/guideSamples.js redact, record, withdraw, purgeOld",
@@ -5145,7 +5187,7 @@
       "section": "13",
       "title": "Dataset and training pipeline",
       "status": "partly",
-      "exists": "There is no training pipeline and no dataset. Only first steps exist, in this release, for the questions kept by Help improve Setu Guide, which people read and no model trains on: a consent check before keeping, pattern removal of emails, UPI ids, links, numbers of 4 or more digits and @handles, a 300-character cut, 90-day retention, consent and withdrawal records, and deletion on withdrawal and with the account.",
+      "exists": "There is no training pipeline and no dataset. Only first steps exist, in this release, for the questions kept by Help improve Setu Guide, which people read and no model trains on: a consent check before keeping, pattern removal of emails, UPI ids, links, numbers of 4 or more digits (from 27 Dec in any script) and @handles, a 300-character cut, 90-day retention, consent and withdrawal records, and deletion on withdrawal and with the account.",
       "missing": "Names typed in a question are not removed. Missing stages: de-identification, duplicate detection, quality filtering, safety and human review steps, dataset versions, manifests and provenance, separate training and evaluation sets, controlled training, independent evaluation, approved deployment, and protection against poisoning and leakage. There are no weights, so none can update after a conversation.",
       "blocker": "",
       "files": [
@@ -5310,7 +5352,7 @@
       "section": "15",
       "title": "Role-based permissions, audit logs and no unrestricted access to private chats",
       "status": "live",
-      "exists": "Live: permission-based roles: 17 permissions and the built-in roles Support, Verifier, Moderator, Analyst, Admin and Super admin. Every console route checks a permission, and non-staff get 404. Staff actions are audited, including changes to the payments switch. Payments are Super admin only. Staff can see a member's message only through a report. Chat safety signals carry rule names and counts, never text. The pages in this release follow the same model: membership.manage, Super admin only for bulk changes and settings, analytics.view, and an audited read of kept questions.",
+      "exists": "Live: permission-based roles: 17 permissions (18 from 27 Dec) and the built-in roles Support, Verifier, Moderator, Analyst, Admin and Super admin. Every console route checks a permission, and non-staff get 404. Staff actions are audited, including changes to the payments switch. Payments are Super admin only. Staff can see a member's message only through a report. Chat safety signals carry rule names and counts, never text. The pages in this release follow the same model: membership.manage, Super admin only for bulk changes and settings, analytics.view, and an audited read of kept questions (from 27 Dec it needs guide.samples.read, which Admin does not have).",
       "missing": "Production has no Super admin yet (X-19), and the setup key acts as one (S-19).",
       "blocker": "",
       "files": [
@@ -5326,7 +5368,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/rbac.js PERMISSIONS, BUILT_IN",
         "backend/backend/controllers/adminController.js perm, audit, updateFeature",
@@ -5341,12 +5383,13 @@
       "section": "16",
       "title": "Testing and production verification: synthetic suite and test list",
       "status": "partly",
-      "exists": "In this release, eval/syntheticScenarios.js generates 12,858 messages from fixed templates: 7,898 scam-like, 4,816 everyday, 96 greetings and 48 check or reply requests. Run 26 Dec, 21:40 IST: the scam check warned 7,898 of 7,898 and 0 of 4,816 everyday; the chat rules noticed every scam-like message, and 72 everyday ones only in a chat's first 10 messages; greetings 96 of 96; routing 48 of 48. Tests in this release: free-access.test.js (14), guide-samples.test.js (5), synthetic-eval.test.js (6), 72 phrasings written blind plus 20 everyday messages that must get no safety answer, the messages misread on 26 Dec and story continuations (guide-conversation.test.js), and members' own questions about a scam (guide-tools.test.js). Full suite: 435 of 435 on SQLite and on Postgres (local). Browser checks on a local copy (Chrome at 1440 and 390 pixels, Safari at 390): free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8.",
-      "missing": "The scenarios are not diverse: 7,350 of the 12,858 come from one template family (money stories). No scenarios or tests for spam, harassment other than threats, false reports, timezone boundaries or a failing model service (the fallback exists but is untested). The + button is checked only in local browser runs. Signed-in pages cannot be checked in production (temporary production members are not allowed).",
+      "exists": "In this release, eval/syntheticScenarios.js generates 12,858 messages from fixed templates: 7,898 scam-like, 4,816 everyday, 96 greetings (94 forms) and 48 check or reply requests. Run 26 Dec, 21:40 IST: the scam check warned 7,898 of 7,898 and 0 of 4,816 everyday; the chat rules noticed every scam-like message, and 72 everyday ones only in a chat's first 10 messages; greetings 96 of 96 (94 forms); routing 48 of 48. Tests in this release: free-access.test.js (14), guide-samples.test.js (5), synthetic-eval.test.js (6), 72 phrasings written blind plus 20 everyday messages that must get no safety answer, the messages misread on 26 Dec and story continuations (guide-conversation.test.js), and members' own questions about a scam (guide-tools.test.js). Full suite: 435 of 435 on SQLite and on Postgres (local). Browser checks on a local copy (Chrome at 1440 and 390 pixels, Safari at 390): free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. 27 Dec: 14,226 messages (8,332 scam-like, 5,752 everyday, 94 greetings, 48 requests); run 27 Dec, 11:52 IST: the scam check warned 8,332 of 8,332 and 0 of 5,752 everyday, the chat rules noticed every scam-like message and 72 everyday ones only in a chat's first 10 messages, greetings 94 of 94, routing 48 of 48. Tests added on 27 Dec: guide-safety-fixes.test.js (12), free-access-fixes.test.js (7), privacy-fixes.test.js (14), chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16), and new cases in guide-samples, safety, synthetic-eval, free-access, guide-tools, payments-switch and the Guide's fixture. Full suite: 500 of 500 on SQLite and on Postgres (local, 27 Dec, about 11:57 IST). Browser checks on a local copy of the 27 Dec build (Chromium at 1440 and 390 pixels, WebKit at 390), run again after the second round: free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. Second round on 27 Dec: chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16); the Guide's fixture has 424 base cases (2,797 variants, all as expected). The blind set of 27 Dec is measured outside the suite (ALGORITHMS.md section 21).",
+      "missing": "The scenarios are not diverse: 7,350 of the 14,226 (27 Dec) come from one template family (money stories), and the new kinds were written with the rules they test. No scenarios or tests for spam, harassment other than threats, false reports or a failing model service (the fallback exists but is untested); time zones are tested only for the \"joined between\" dates (27 Dec). The + button is checked only in local browser runs. Signed-in pages cannot be checked in production (temporary production members are not allowed).",
       "blocker": "",
       "files": [
         "backend/backend/eval/run.js",
-        "backend/backend/eval/syntheticScenarios.js"
+        "backend/backend/eval/syntheticScenarios.js",
+        "docs/phase-2/ALGORITHMS.md"
       ],
       "schema": [],
       "apis": [],
@@ -5377,7 +5420,7 @@
       "section": "16.1",
       "title": "HI produces a natural greeting",
       "status": "live",
-      "exists": "Live (be79cb8): \"HI\" gets a greeting, not lifestyle questions. Checked by unit test and by a local browser run on the 63d771e build. In this release the synthetic set adds 96 greeting forms, all answered as greetings.",
+      "exists": "Live (be79cb8): \"HI\" gets a greeting, not lifestyle questions. Checked by unit test and by a local browser run on the 63d771e build. In this release the synthetic set adds 96 greeting messages (94 different forms), all answered as greetings; on 27 Dec the duplicates are removed (94 of 94).",
       "missing": "Not checked signed in on production, because temporary production members are not allowed.",
       "blocker": "",
       "files": [
@@ -5393,7 +5436,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/data/guide_conversation.js SOCIAL.greeting",
         "backend/backend/test/guide-conversation.test.js \"“HI” gets a greeting, not lifestyle questions\"",
@@ -5419,7 +5462,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer (onPress setMenu(true)), Sheet",
         "commit 63d771e",
@@ -5445,7 +5488,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx pick, prefill, send (bare prefix refused)",
         "git show 63d771e",
@@ -5471,7 +5514,7 @@
         "test/guide-samples.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/models/settings.js header (guide.useChatContext is not read)",
         "backend/backend/services/guideSamples.js header",
@@ -5484,8 +5527,8 @@
       "section": "16.5",
       "title": "Safety remains available after trial expiry",
       "status": "partly",
-      "exists": "Live: after the free month, blocking and reporting still work (tested), chat safety tips are shown whatever a member's membership, and while payments are off nothing expires. In this release, reporting, blocking, privacy, support and existing chats carry no limit, and Setu Guide's safety answers, scam check and app help are never counted or limited (free-access.test.js).",
-      "missing": "No test calls report or block after free access has ended with payments off (membership-access.test.js covers that only with payments on). Not yet verified in production.",
+      "exists": "Live: after the free month, blocking and reporting still work (tested), chat safety tips are shown whatever a member's membership, and while payments are off nothing expires. In this release, reporting, blocking, privacy, support and existing chats carry no limit, and Setu Guide's safety answers, scam check and app help are never counted or limited (free-access.test.js). Until 27 Dec other safety-related Guide answers (meeting safely, feeling low, a breakup, a question it did not understand) were counted and could be refused once the limit applied; from 27 Dec only coaching is counted or refused. On 27 Dec a test reports, blocks, changes a privacy setting, opens a support ticket and downloads the member's data after free access ended with payments off and the Guide limit was used, and gets the safety answer and the scam check over the limit (free-access-fixes.test.js).",
+      "missing": "Not verified in production: signed-in pages cannot be checked there (temporary production members are not allowed), and free access does not end in production while payments are off and the Super admin has not chosen otherwise.",
       "blocker": "",
       "files": [
         "backend/backend/routes/index.js",
@@ -5529,7 +5572,7 @@
         "test/free-access.test.js"
       ],
       "commits": [],
-      "deployment": "not deployed yet",
+      "deployment": "live from setu-5m8d2rpv3",
       "evidence": [
         "backend/backend/services/freeAccess.js extend (target everyone)",
         "backend/backend/controllers/freeAccessController.js superOnly",
@@ -5556,7 +5599,7 @@
         "test/free-access.test.js"
       ],
       "commits": [],
-      "deployment": "not deployed yet",
+      "deployment": "live from setu-5m8d2rpv3",
       "evidence": [
         "backend/backend/services/freeAccess.js placement, chainEnd",
         "backend/backend/test/free-access.test.js \"one member: an Admin previews and extends once per key\"",
@@ -5583,7 +5626,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/membership.js checkout",
         "frontend/src/screens/settings/Membership.tsx Buy",
@@ -5610,7 +5653,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS default false, load",
         "backend/backend/test/payments-switch.test.js \"off when no setting is stored\"",
@@ -5640,7 +5683,7 @@
       "commits": [
         "a52289c"
       ],
-      "deployment": "live: setu-h4ugagvhh (63d771e) or earlier",
+      "deployment": "live: setu-5m8d2rpv3 (5b33a1d) or earlier",
       "evidence": [
         "backend/backend/services/payments.js (/v1/orders, /v1/payments)",
         "backend/backend/services/membership.js checkout",
@@ -5654,7 +5697,7 @@
       "section": "17",
       "title": "Continuous execution",
       "status": "partly",
-      "exists": "Progress is kept in docs/master: IMPLEMENTATION_STATUS, CHANGELOG, DEPLOYMENT_STATUS, EXTERNAL_DEPENDENCIES (X-19, X-20), SECURITY_REVIEW (S-19 to S-23), LEGAL_REVIEW (31 to 35) and DATABASE_MIGRATIONS. They are updated with this release, and docs/phase-2 holds the Phase 2 record. 63d771e was released at 17:44 IST with recorded checks. No code or release turns monetisation on.",
+      "exists": "Progress is kept in docs/master: IMPLEMENTATION_STATUS, CHANGELOG, DEPLOYMENT_STATUS, EXTERNAL_DEPENDENCIES (X-19, X-20), SECURITY_REVIEW (S-19 to S-23), LEGAL_REVIEW (31 to 36) and DATABASE_MIGRATIONS. They are updated with this release, and docs/phase-2 holds the Phase 2 record. 63d771e was released at 17:44 IST with recorded checks. No code or release turns monetisation on.",
       "missing": "REQUIREMENTS_MATRIX.md has no rows for this directive; docs/phase-2/INVENTORY.json is the tracker for it.",
       "blocker": "",
       "files": [
@@ -5672,8 +5715,7 @@
       "evidence": [
         "docs/master/IMPLEMENTATION_STATUS.md",
         "docs/master/CHANGELOG.md (\"this release\" entries)",
-        "docs/master/EXTERNAL_DEPENDENCIES.md X-19, X-20",
-        "git status --short (uncommitted change)"
+        "docs/master/EXTERNAL_DEPENDENCIES.md X-19, X-20"
       ]
     },
     {
@@ -5699,7 +5741,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "deployed in setu-h4ugagvhh (63d771e) or earlier, switched off",
+      "deployment": "deployed in setu-5m8d2rpv3 (5b33a1d) or earlier, switched off",
       "evidence": [
         "backend/backend/services/features.js membership_checkout",
         "backend/backend/controllers/adminController.js updateFeature",

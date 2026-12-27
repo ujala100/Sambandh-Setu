@@ -7,15 +7,33 @@ import { useBlock } from './People';
 /**
  * Shown when the API answers MEMBERSHIP_REQUIRED (402): after the free first month, discovering people,
  * sending interest and sending messages need a membership (backend services/membership.js). Says what
- * stays free, and opens Membership.
+ * stays free, and opens Membership. With `person` (a profile that could not open), reporting and blocking
+ * them stay one tap away: safety never needs a membership.
  */
 export const MEMBERSHIP_STAYS_FREE = 'Your chats, answering interest, safety tools and your account stay free.';
 
-export function MembershipNeeded({ title, navigation }: { title: string; navigation: any }) {
+export function MembershipNeeded({ title, navigation, person }: { title: string; navigation: any; person?: { id: string; name: string } | null }) {
   return (
-    <EmptyState icon="card-outline" tint="pink" title={title}
-      text={`A membership lets you discover people, send interest and send messages. ${MEMBERSHIP_STAYS_FREE}`}
-      action="See membership" onAction={() => navigation.navigate('Membership')} />
+    <View>
+      <EmptyState icon="card-outline" tint="pink" title={title}
+        text={`A membership lets you discover people, send interest and send messages. ${MEMBERSHIP_STAYS_FREE}`}
+        action="See membership" onAction={() => navigation.navigate('Membership')} />
+      {person ? <ReportOrBlock person={person} navigation={navigation} /> : null}
+    </View>
+  );
+}
+
+/** Report and Block for the person whose profile could not open (a membership needed, or a limit reached). */
+function ReportOrBlock({ person, navigation }: { person: { id: string; name: string }; navigation: any }) {
+  const block = useBlock();
+  return (
+    <>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.lg, marginTop: space.sm }}>
+        <TextLink title={`Report ${person.name}`} icon="flag-outline" size={13} onPress={() => navigation.navigate('ReportFlow', { userId: person.id, name: person.name })} />
+        <TextLink title={`Block ${person.name}`} icon="ban-outline" size={13} onPress={() => block.ask(person.id, person.name)} />
+      </View>
+      {block.dialog}
+    </>
   );
 }
 
@@ -30,19 +48,12 @@ export const limitPeriod = (details?: any[] | null): string | null => (Array.isA
  * `person`, reporting and blocking them stay one tap away: safety is never limited.
  */
 export function LimitReached({ message, period, navigation, person }: { message: string | null; period?: string | null; navigation: any; person?: { id: string; name: string } | null }) {
-  const block = useBlock();
   return (
     <View>
       <EmptyState icon="time-outline" tint="blue" title={limitTitle(period)}
         text={message || 'Nothing is charged, and you can ask for more time in Settings > Membership.'}
         action="See your limits" onAction={() => navigation.navigate('Membership')} />
-      {person ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.lg, marginTop: space.sm }}>
-          <TextLink title={`Report ${person.name}`} icon="flag-outline" size={13} onPress={() => navigation.navigate('ReportFlow', { userId: person.id, name: person.name })} />
-          <TextLink title={`Block ${person.name}`} icon="ban-outline" size={13} onPress={() => block.ask(person.id, person.name)} />
-        </View>
-      ) : null}
-      {block.dialog}
+      {person ? <ReportOrBlock person={person} navigation={navigation} /> : null}
     </View>
   );
 }

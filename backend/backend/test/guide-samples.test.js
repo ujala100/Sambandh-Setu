@@ -121,3 +121,44 @@ test("Intelligence never claims a connected model without counted replies from i
     assert.ok(r.data.evaluation.total >= 10000);
     assert.match(r.data.evaluation.caveat, /upper bound/);
 });
+
+test("a choice made in the earlier wording shows as off and keeps nothing; turning it on again records consent to the wording in force, once", async () => {
+    const Consents = require("../services/consents");
+    const { generateId } = require("../db");
+    const m = await member(api.call);
+    // The stored setting is on, with a consent given on 26 Dec 2026 in the earlier wording.
+    await db.prepare(`INSERT INTO user_settings (user_id, data, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).run(m.id, JSON.stringify({ ai: { improveGuide: true } }), new Date().toISOString());
+    await db.prepare("INSERT INTO consents (id, user_id, kind, version, granted, ref_id, details, created_at) VALUES (?, ?, 'ai_improve', 'ai-improve-2026-12', 1, NULL, '{}', ?)")
+        .run(generateId(), m.id, new Date(Date.now() - 86400000).toISOString());
+    const helping = async () => (await api.call("GET", "/admin/intelligence", { token: boss.token })).data.improvement.membersHelping;
+    const before = await helping();
+    assert.equal((await api.call("GET", "/me/settings", { token: m.token })).data.settings.ai.improveGuide, false, "shown as off");
+    assert.equal((await api.call("GET", "/me", { token: m.token })).data.settings.ai.improveGuide, false);
+    assert.equal((await ask(m, UNCLEAR)).status, 200);
+    assert.equal((await kept(m.id)).length, 0, "nothing kept under the earlier wording");
+    // The earlier wording is still what Download my data says was agreed to then.
+    assert.match((await Consents.list(m.id)).find((c) => c.kind === "ai_improve").description, /without your name/);
+
+    // The app sends only the switch.
+    const on = await api.call("PATCH", "/me/settings", { token: m.token, body: { ai: { improveGuide: true } } });
+    assert.equal(on.status, 200);
+    assert.equal(on.data.settings.ai.improveGuide, true);
+    const latest = await Consents.latest(m.id, "ai_improve");
+    assert.equal(latest.version, Consents.versions().ai_improve);
+    assert.equal(latest.granted, true);
+    assert.equal(await helping(), before + 1);
+    assert.equal((await ask(m, UNCLEAR)).status, 200);
+    assert.equal((await kept(m.id)).length, 1);
+
+    // Saving again records nothing new; turning it off is recorded and deletes what was kept.
+    const count = async () => Number((await db.prepare("SELECT COUNT(*) AS n FROM consents WHERE user_id = ? AND kind = 'ai_improve'").get(m.id)).n);
+    const n = await count();
+    assert.equal((await api.call("PATCH", "/me/settings", { token: m.token, body: { ai: { improveGuide: true } } })).status, 200);
+    assert.equal(await count(), n);
+    const off = await api.call("PATCH", "/me/settings", { token: m.token, body: { ai: { improveGuide: false } } });
+    assert.equal(off.data.settings.ai.improveGuide, false);
+    assert.equal(await count(), n + 1);
+    assert.equal((await kept(m.id)).length, 0);
+    assert.equal(await helping(), before);
+});

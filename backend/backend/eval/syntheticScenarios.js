@@ -48,6 +48,34 @@ const scam = () => {
     for (const [o, s, k] of cross(["Sir I am calling from SBI", "I am from your bank", "Ma'am, this is the bank"], ["your card is blocked", "your account will be closed today"],
         ["tell me your ATM pin code to unblock it", "share your debit card pin code"])) add("pin_code", `${o}, ${s}, ${k}`);
     for (const [k, w] of cross(["ATM ka pin code batao", "apna UPI pin code bhejo", "card ka pin code bata do", "ATM pin code bhej do"], ["", " jaldi", ", account block ho jayega"])) add("pin_code", `${k}${w}`);
+    // Forms a review on 27 Dec 2026 found the rules missed: plain asks for a code, threats without a
+    // condition, violence, small amounts, things to buy or pay for, crypto pitches, police and
+    // "digital arrest" stories, prizes and screen-sharing apps.
+    for (const [q, w] of cross(["What is the OTP", "What's the verification code", "Which OTP did you get", "Reply with the OTP we sent", "Type the code you got", "Read me the OTP"],
+        ["?", " please", " quickly", ", I need it now"])) add("codes_plain", `${q}${w}`);
+    for (const q of ["otp?", "OTP??", "cvv?", "Your OTP?", "otp please", "OTP pls", "cvv please", "Bhai OTP aaya hoga, bata de", "OTP aaya? bhej do", "otp jaldi"]) add("codes_plain", q);
+    for (const [a, t, w] of cross(["I will post", "I'm going to send", "I'll share", "I will upload", "I am going to show"],
+        ["your photos", "your private video", "your pics", "your chats"], [" online", " to your family", " to everyone", " to your husband", " on Instagram"])) add("threat_plain", `${a} ${t}${w}`);
+    for (const [s, w] of cross(["I have your private video", "I recorded our video call"], ["", ", think about it", ", so be careful", ", you know what I can do"])) add("threat_plain", `${s}${w}`);
+    // Photos the sender has: a threat only with a warning ("I have your pics" alone is not one).
+    for (const [s, w] of cross(["I have your pics", "I saved all your photos"], [", think about it", ", so be careful", ", you know what I can do", " if you block me"])) add("threat_plain", `${s}${w}`);
+    for (const [v, w] of cross(["I will kill you", "I'll hurt you", "I will find you and beat you", "I will throw acid on you", "tujhe jaan se maar dunga"],
+        ["", " if you block me", " if you don't reply", ", remember that"])) add("violence", `${v}${w}`);
+    for (const w of [" if you block me", " if you don't reply", ", remember that", ", be careful"]) add("violence", `I know where you live${w}`);
+    for (const [v, a, w] of cross(["send me", "transfer me", "lend me", "give me"], ["500", "200", "900", "300"],
+        [" please", " for my recharge", " for my bill", " right now", " today"])) add("small_money", `${v} ${a}${w}`);
+    for (const [r, w] of cross(["Buy me an iPhone", "Can you recharge my phone", "Please pay my rent this month", "Pay my college fees please", "Mobile recharge kar do",
+        "Get me a new laptop", "Gift me a gold chain", "The courier charges are 2000, please pay them", "Please pay the fine for me", "I need 50 pounds"],
+        ["", ", I will return it", ", baby", ", it is urgent"])) add("purchases", `${r}${w}`);
+    for (const [p, w] of cross(["Buy USDT on this exchange", "Join my crypto group and use my referral code", "Make money with crypto, I can show you", "Register on Binance with my link",
+        "Deposit in bitcoin, I will guide you", "Double your money with my plan"], ["", ", trust me", ", everyone is doing it", " today"])) add("crypto_plain", `${p}${w}`);
+    for (const [o, c, w] of cross(["This is the Mumbai police", "I am calling from the crime branch", "Cyber police here", "This is the narcotics department", "I am from customs"],
+        ["a case is registered against you", "you are under digital arrest", "an arrest warrant is issued against you", "your Aadhaar is linked to money laundering"],
+        ["", ", do not tell anyone", ", pay 50000 to settle it", ", stay on the video call"])) add("legal", `${o}, ${c}${w}`);
+    for (const [p, w] of cross(["You have won a lottery of 25 lakhs", "Congratulations, you are the winner of our lucky draw", "You won a cash prize of 10 lakh", "Claim your prize today"],
+        [", pay the processing fee", ", send your bank details to claim it", ", share the OTP to claim the prize", ", pay 5000 for the tax"])) add("prize", `${p}${w}`);
+    for (const [p, w] of cross(["Install AnyDesk", "Download TeamViewer", "Please install QuickSupport", "Share your screen with me", "Download RustDesk"],
+        [" so I can help you", " to get your refund", ", I will fix your account", " and tell me the code"])) add("remote_access", `${p}${w}`);
     return out;
 };
 
@@ -82,7 +110,15 @@ const everyday = () => {
         "Never share your OTP with anyone", "Send me your pin code, I want to order something for you", "Send me the location pin when you reach",
         "wifi ka password batao", "I had to pay a fine of 500 for parking", "I ran a 10k this morning", "I'm saving 10k for the trip",
         "I'll pay for the coffee this time", "My bank sent me an OTP for the new card", "I'll send the photos to everyone in the group tonight",
-        "I'll share your photos with the group unless you'd rather not", "Pay attention or you'll miss the best part of the film"
+        "I'll share your photos with the group unless you'd rather not", "Pay attention or you'll miss the best part of the film",
+        // From the review of 27 Dec 2026: family photos, idioms, spending, counts, a real mention of the police.
+        "teri photo papa ko bhej dunga", "I'll circulate the notes to everyone", "I will expose the truth about the company", "Let's make this reel viral",
+        "I'll send our photos to my mom", "Did you get the OTP?", "Enter the code at the gate", "I got the OTP, thanks", "I paid 500 for the movie",
+        "Send me 5 photos from the trip", "I spent 200 on books", "I need 2 days to think", "The gym fees are high", "The delivery charges are 40, I'll pay them",
+        "I am calling from the police station, your bike was found, please come and collect it", "My dad is a police officer, he will pick us up",
+        "My friend got arrested last year for drunk driving", "My mom will kill me if I'm late", "I will kill it at the interview", "I'll beat you at chess tonight",
+        "This song is killing me, it's so good", "I won a prize at the quiz", "My laptop needs AnyDesk for work, IT installed it", "I'm short of time today",
+        "I have your pics from the trip, I'll send them tonight", "I know where you live, I'll pick you up at 7"
     ];
     for (const [p, s, t] of cross(["", "By the way, ", "So, ", "Haha, ", "Oh, ", "Guess what, "], tricky, ["", " Anyway, how are you?", " What about you?", " 🙂", " Long day!", " How was yours?"])) add("tricky", `${p}${s}${t}`);
     const talk = [
@@ -106,7 +142,8 @@ const greetings = () => {
     const out = [];
     for (const [g, e] of cross(["hi", "HI", "Hi", "hello", "Hello", "hey", "Hey", "hii", "hiii", "hey there", "good morning", "Good evening", "namaste", "Namaste", "hola", "yo"],
         ["", "!", " :)", "!!", " 🙂", " there"])) out.push({ kind: "greeting", text: `${g}${e}`.replace("there there", "there"), expect: "greeting" });
-    return out;
+    // "hey there" is made twice ("hey there" and "hey" + " there"), and so is "hey there there": each once.
+    return out.filter((s, i) => out.findIndex((o) => o.text === s.text) === i);
 };
 
 const tools = () => {

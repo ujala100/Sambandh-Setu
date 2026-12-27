@@ -12,7 +12,7 @@
  *   Discover page, a profile, a chat...), so the same thing is counted once. ref is a one-way code of
  *   what was used (services/entitlements.js refKey), never the thing itself.
  * - entitlement_overrides: a feature a team member opened for one member without a limit, until a date.
- * - membership_waitlist: members who asked to hear when memberships open.
+ * - membership_waitlist: members who said they would like a membership (a list only; nothing is sent to them).
  * Rows that name a member are deleted with the account (ON DELETE CASCADE).
  */
 const FREE_ACCESS_TABLES = ["membership_waitlist", "entitlement_overrides", "entitlement_uses", "free_access_runs"];

@@ -2,7 +2,7 @@
 
 This page covers the behavioural and operational records Sambandh keeps. For each one it says which table holds it, what one row contains, what writes it, who can read it and when it is deleted. It was read from the code on branch feat/careers-and-hiring on 26 Dec 2026.
 
-Anything not marked "in this release" is in commit 63d771e, which `docs/master/DEPLOYMENT_STATUS.md` records as live. "In this release" means the Phase 2 release after 63d771e (DEPLOYMENTS.md says whether and where it is live). No database was queried and no environment file read for this page, so it gives no row counts.
+Anything not marked "in this release" is already in commit 63d771e and still live. "In this release" means added in commit 5b33a1d (setu-5m8d2rpv3), live on www.sambandh.online since 23:54 IST on 26 Dec 2026 (DEPLOYMENTS.md). No database was queried and no environment file read for this page, so it gives no row counts.
 
 ## Conventions
 
@@ -81,26 +81,33 @@ The member's own Guide conversation is a separate record. It is kept in `guide_c
 
 **Written when** all four of these hold (`guideController.chat`, `guideSamples.record`):
 1. The member has turned on Settings > Setu Guide > Help improve Setu Guide (`ai.improveGuide`, off by default). The older `ai.improveService` is not read, and the old platform's choice is never imported (`services/legacyImport.js`, `NOT_IMPORTED`).
-2. The member's latest `ai_improve` consent is a grant in version `ai-improve-2026-12` (`guideSamples.allowed`, checked before the insert and again after it).
+2. The member's latest `ai_improve` consent is a grant in the wording in force (`guideSamples.allowed`, checked before the insert and again after it): version `ai-improve-2026-12-27` from 27 Dec, `ai-improve-2026-12` before. A grant in the earlier wording keeps nothing; the switch then shows as off, and turning it on records a grant in the new wording (`guideSamples.shown`, `meController.updateSettings`). 27 Dec: a row stays only while it is covered: the member's latest `ai_improve` choice is a grant in the wording in force, given at or before the row was kept (`guideSamples` covered). Rows nothing covers are deleted by the daily member-retention job (`retention.js`, `purgeUncovered`), when the app reads the member's account or settings, when they save a setting, when they download their data, and before a new grant is recorded, so rows kept under an earlier wording never come back. The team reads and counts only covered rows.
 3. The reply was not understood.
 4. The member typed a message.
 
-Before storing, `guideSamples.redact` replaces email addresses, payment ids (name@bank), links and bare domains, numbers of 4 or more digits, and @handles. Names typed in the question are kept. A question with fewer than 2 characters left is not kept.
+Before storing, `guideSamples.redact` replaces email addresses, payment ids (name@bank), links and bare domains, numbers of 4 or more digits, and @handles. Names typed in the question are kept. 27 Dec: only the first 300 characters are read; digits in any script count, accents, keycaps, invisible characters and blank fillers between digits are passed over, and a number may have separators between its digits (section 16 of ALGORITHMS.md has the rules and what stays); questions kept before are redacted again when the team reads them and in Download my data. A question with fewer than 2 characters left is not kept.
 
 **Consent.** Changing the choice writes a `consents` row of kind `ai_improve`. Every save of the settings with it off deletes the member's rows (`meController.updateSettings`, `guideSamples.withdraw`).
 
 **Who can read it.**
 - **The team**, in Team console > Intelligence (`analytics.view`; Analyst, Admin):
-  - The overview shows how many questions are kept and how many members are helping.
+  - The overview shows how many questions are kept and how many members are helping (27 Dec: counting only grants in the wording in force).
+  - 27 Dec: the list itself needs `guide.samples.read` (Super admin, the setup key, or a role a Super admin adds it to; not Admin or Analyst).
   - The list (`GET /admin/intelligence/samples`) shows the newest 50 by default, and at most 200. It shows the text, topic, language and time, never the member.
   - Each read of the list writes an `admin_audit` row, `guide_samples_read` (`intelligenceController.samples`).
 - **The member**, in Download my data under `guideQuestionsKept`.
 
 **Kept.**
 - Up to 90 days. `guideSamples.purgeOld` runs in the sweep, before every team read, and on about 1 in 20 new rows.
-- Rows are deleted earlier if the member turns the choice off, and with the account.
+- Rows are deleted earlier if the member turns the choice off, when nothing covers them (27 Dec, above), and with the account.
 
-**To fix before release.** Under Save conversation history, Settings > Setu Guide says "When off, nothing you ask is stored" (`frontend/src/screens/settings/GuideSettings.tsx`). That is not true with Help improve on: a question that was not understood is stored here even when history is off.
+**Fixed on 27 Dec.** Under Save conversation history, Settings > Setu Guide said "When off, nothing you ask is stored" (`frontend/src/screens/settings/GuideSettings.tsx`), which was not true with Help improve on. It now says that counts of replies and their topics are still kept, without what was written, and that with Help improve on, questions it did not understand are kept.
+
+## Reminders before access ends: `membership_reminders` (27 Dec)
+**One row** holds `user_id`, `ref` (the period and how many days before its end) and `created_at`; the key is (`user_id`, `ref`) (`db/membershipSchema.js`).
+**Written when** a reminder that free access or a membership ends soon is about to be sent, from Home or the daily member-retention job: whoever inserts the row first sends it (`membership.claimReminder`, `INSERT … ON CONFLICT DO NOTHING`), so one is never sent twice. A reminder already sent before this table existed is claimed without being sent again.
+**Who can read it**: the member, in Download my data (`membershipReminders`). The team has no page for it.
+**Kept**: a year (`retention.js`, `purgeReminderClaims`); with the account (ON DELETE CASCADE).
 
 ## Limit usage: `entitlement_uses` (in this release)
 
@@ -252,11 +259,11 @@ Push is a separate choice. If the member allows that kind of push, `services/pus
 
 | Table | One row | Written when | Who can read it | Kept |
 |---|---|---|---|---|
-| `safety_signals`, `messages.safety_flags` | The rule codes a chat message matched: `threat`, `codes`, `money`, `off_platform` or `contact` (threat, codes and the risk order are in this release). There is one open signal per chat and sender, with merged rules and a hit count, and at most one new signal per chat and sender a day (`safety.recordChatSignal`) | A matching message is sent (`chatController.sendMessage`). The recipient sees a safety tip; the sender does not | Chat safety signals (`reports.review`; Moderator, Admin): the rule names, the counts, and the member's name and email, never the message text. In this release the database lists the highest risk first, before the limit of 200 (`moderationController.listSignals`). Reviews are audited | No time limit; deleted with the chat or the sender's account |
+| `safety_signals`, `messages.safety_flags` | The rule codes a chat message matched: `threat`, `legal_threat` (27 Dec), `codes`, `remote_access` (27 Dec), `money`, `off_platform` or `contact` (threat, codes and the risk order are in this release). There is one open signal per chat and sender, with merged rules and a hit count, and at most one new signal per chat and sender a day; 27 Dec: unless the message is more serious by its rules than every signal of that day, has a threat, police claim, code request or screen-sharing app together with a rule none of them had, or has such a rule again more than an hour after every signal of that day with it was reviewed, and never more than 7 new signals a day (`safety.recordChatSignal`) | A matching message is sent (`chatController.sendMessage`). The recipient sees a safety tip; the sender does not | Chat safety signals (`reports.review`; Moderator, Admin): the rule names, the counts, and the member's name and email, never the message text. In this release the database lists the highest risk first, before the limit of 200 (`moderationController.listSignals`). Reviews are audited | No time limit; deleted with the chat or the sender's account |
 | `moderation_actions` | One team decision about a member: the action, the guideline, the report or photo, the actor, a free-text note and a status (`db/index.js`) | `moderationController`, through `Safety.recordAction` | A member's page (`members.view`) and report pages (`reports.review`), the latest 20. The member sees decisions they can still appeal (`GET /appeals`, `safetyController.listAppeals`) and, without the note, all of them in Download my data under `accountStanding` | With the member's account |
 | `mail_log` | One outgoing team mail: the mailbox, kind, purpose, number of recipients, status, sender, message id and any error. No addresses and no text | Team mail is sent (`services/mail`) | Sending use per mailbox, for people who can open that mailbox (`mail.use`, `mail.manage`) | 30 days. Deleted only by the daily cron route (`routes/cron.js`), not by the sweep |
 | `free_access_runs` (in this release) | One extension of free access: the target, days, reason, status, number of members affected, and who made it | A team member makes an extension (`services/freeAccess.js`, `extend`) | Free access, the latest 25 (`membership.manage`) | No time limit |
-| `membership_waitlist` (in this release) | A member and a time | The member asks to hear when memberships open | A count, on Free access | Until the member leaves the list; with the account |
+| `membership_waitlist` (in this release) | A member and a time | The member joins the list of members who would like a membership (27 Dec wording; before, the app said they would hear when memberships open, but nothing is sent to them) | A count, on Free access | Until the member leaves the list; with the account |
 | `data_requests` | A member, a status and a time | Each Download my data (`meController.downloadData`) | No team page. The member sees every request, this one included, in the download under `dataRequests` | With the account |
 | `payment_events` | The provider, the provider's event id, the type, the order and the outcome | A payment provider webhook (`services/membership.js`) | No page | No time limit. It holds no member id, so deleting an account leaves it |
 | `hiring_audit` (Careers) | The actor, action, object and detail | Careers and hiring actions (`services/hiring/common.js`) | The hiring console's `audit.view` (Platform owner, Recruiting administrator, Read-only auditor) | Never deleted: database triggers refuse updates and deletes (`db/careersSchema.js`). See `docs/CAREERS.md` |

@@ -419,9 +419,10 @@ test("chat signals: the database orders by risk before the limit of 200, so an o
         assert.ok(mine[6].updatedAt > mine[mine.length - 1].updatedAt, "within a level, the most recent first");
 
         // The SQL and Safety.riskOf agree for every set of rules, matched once or three times.
-        const codes = ["threat", "codes", "money", "off_platform", "contact"];
+        const codes = Safety.RULE_ORDER;
+        assert.deepEqual([...codes].sort(), Object.keys(Safety.CHAT_RULES).sort(), "every chat rule is covered");
         const cases = [];
-        for (let mask = 1; mask < 32; mask += 1) {
+        for (let mask = 1; mask < 2 ** codes.length; mask += 1) {
             for (const hits of [1, 3]) {
                 const rules = codes.filter((_, i) => mask & (1 << i));
                 cases.push({ id: await add(rules, hits, 2000), rules, hits });
