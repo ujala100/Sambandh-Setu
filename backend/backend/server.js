@@ -27,6 +27,8 @@ if (require.main === module) {
             const retentionTimer = require("./services/retention").startRetentionTimer();
             // Hiring jobs: role expiry and candidate data retention (Vercel runs them through routes/cron.js instead).
             const stopHiringTimers = require("./services/hiring/jobs").startHiringTimers();
+            // The chat rules' and Setu Guide's patterns, compiled before the first message needs them.
+            require("./services/warmup").start();
             const stop = () => { clearInterval(retentionTimer); stopHiringTimers(); server.close(() => closeDb().finally(() => process.exit(0))); };
             process.on("SIGINT", stop);
             process.on("SIGTERM", stop);

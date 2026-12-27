@@ -298,8 +298,8 @@ const bookmark = async (req, res) => {
     if (!t) throw notAvailable();
     const mode = await relationshipMode(req.user.id, targetId) || modeParam(req.body?.mode);
     if (!(await Access.canViewProfile(req.user, myProfile, t, { mode }))) throw notAvailable();
-    await getDb().prepare("INSERT INTO bookmarks (user_id, target_id, created_at, mode) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, target_id) DO UPDATE SET mode = excluded.mode")
-        .run(req.user.id, targetId, nowIso(), mode);
+    const check = req.limitCheck?.feature === "saved_profiles" ? req.limitCheck : {};
+    await Entitlements.saveWithinTotal(req.user.id, targetId, mode, { total: check.total, tier: check.tier });
     Rec.logEvent(req.user.id, targetId, "bookmark", mode);
     H.ok(res, { bookmarked: true });
 };

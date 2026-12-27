@@ -218,12 +218,15 @@ const check = async (user, feature, state, { ref } = {}) => {
         .run(user.id, feature, day, key);
     // Already used today: every period includes today, so nothing new is counted. A profile saved earlier
     // today, removed and saved again still needs a free place among the profiles saved in total.
+    // The total of saved profiles is checked again when the profile is saved (saveWithinTotal), in one
+    // transaction with the save, so that saves arriving at the same moment cannot pass it together.
+    const total = feature === "saved_profiles" && periods.includes("lifetime") ? limits.lifetime : undefined;
     if (!added.changes) {
-        if (feature === "saved_profiles" && periods.includes("lifetime")) {
+        if (total !== undefined) {
             const saved = Number((await db.prepare("SELECT COUNT(*) AS n FROM bookmarks WHERE user_id = ?").get(user.id))?.n || 0);
             if (saved + 1 > limits.lifetime) throw limitError(feature, "lifetime", limits.lifetime, tier);
         }
-        return notCounted(tier);
+        return { ...notCounted(tier), total };
     }
     let released = null;
     const release = () => {
@@ -245,8 +248,31 @@ const check = async (user, feature, state, { ref } = {}) => {
             throw limitError(feature, p, limits[p], tier);
         }
     }
-    return { counted: true, tier, release };
+    return { counted: true, tier, release, total };
 };
+
+/** Lock keys for saveWithinTotal: a namespace and a number from the member's id. */
+const SAVE_LOCK = 0x5a17;
+const lockKeyOf = (userId) => crypto.createHash("sha256").update(`bookmarks\n${userId}`).digest().readInt32BE(0);
+
+/**
+ * Saves a profile (bookmarks) and, when the member has a total of saved profiles (`total`, from the
+ * limit checked for this request), keeps that total also when several saves arrive at the same moment:
+ * the count and the save run in one transaction that holds a lock for this member (Postgres: an
+ * advisory lock; SQLite: one writer at a time). Saving a profile that is saved already only updates it.
+ */
+const saveWithinTotal = (userId, targetId, mode, { total, tier } = {}) => getDb().transaction(async (tx) => {
+    if (Number.isInteger(total)) {
+        if (tx.isPostgres) await tx.prepare("SELECT pg_advisory_xact_lock(CAST(? AS integer), CAST(? AS integer)) AS locked").get(SAVE_LOCK, lockKeyOf(userId));
+        const saved = await tx.prepare("SELECT 1 AS x FROM bookmarks WHERE user_id = ? AND target_id = ?").get(userId, targetId);
+        if (!saved) {
+            const n = Number((await tx.prepare("SELECT COUNT(*) AS n FROM bookmarks WHERE user_id = ?").get(userId))?.n || 0);
+            if (n + 1 > total) throw limitError("saved_profiles", "lifetime", total, tier);
+        }
+    }
+    await tx.prepare("INSERT INTO bookmarks (user_id, target_id, created_at, mode) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, target_id) DO UPDATE SET mode = excluded.mode")
+        .run(userId, targetId, nowIso(), mode);
+});
 
 /**
  * Gives the use back when the request it was counted for fails: before the error answer is sent
@@ -270,6 +296,8 @@ const limit = (feature, { ref, skip } = {}) => (req, res, next) => {
         return check(req.user, feature, req.access, { ref: ref ? ref(req) : undefined });
     })().then((use) => {
         releaseOnFailure(req, res, use);
+        // What the handler needs to keep a total in the same transaction as its change (saveWithinTotal).
+        if (use) req.limitCheck = { feature, tier: use.tier, total: use.total };
         next();
     }, next);
 };
@@ -342,5 +370,5 @@ const closeFeature = async (id) => {
 
 module.exports = {
     FEATURES, FEATURE_KEYS, PERIODS, TIERS, DEFAULTS, load, invalidate, updateLimits, tierOf, limitsFor, usage, applies, check, limit,
-    releaseOnFailure, usedBy, alreadySaved, memberView, adminView, overrides, openFeature, closeFeature
+    releaseOnFailure, usedBy, alreadySaved, saveWithinTotal, memberView, adminView, overrides, openFeature, closeFeature
 };

@@ -12,6 +12,7 @@ const { notFoundHandler, errorHandler } = require("./middleware/errorMiddleware"
 const { ensureReady, isReady } = require("./db");
 const apiRoutes = require("./routes");
 const ApiError = require("./utils/ApiError");
+const Warmup = require("./services/warmup");
 
 initSentry();
 
@@ -28,6 +29,8 @@ if (process.env.NODE_ENV !== "test" && process.env.LOG_REQUESTS !== "false") {
     });
 }
 
+// The chat rules' and Setu Guide's patterns are compiled after the first response, a few ms at a time (services/warmup.js).
+app.use(Warmup.afterFirstResponse);
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(cors(corsOptions));
 // Photos are sent as data URLs (max 1.5 MB each, up to 2 per verification request).
