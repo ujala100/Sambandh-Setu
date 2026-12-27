@@ -58,7 +58,9 @@ const paymentsOn = async () => {
 
 /**
  * The sentence shown for each reason. They name the membership because it is the only module built;
- * a module added later says what it sells.
+ * a module added later says what it sells. A visibility hold is not named: it can come from a report,
+ * and telling the reported member that a report is being reviewed could put the person who sent it at
+ * risk (the reporter is never named, but the timing can tell).
  */
 const REASONS = {
     account_inactive: "This account can't buy a membership right now.",
@@ -66,7 +68,7 @@ const REASONS = {
     EMAIL_VERIFICATION_REQUIRED: "Please confirm your email address before buying a membership.",
     ONBOARDING_REQUIRED: "Please finish setting up your profile, including your date of birth, before buying a membership.",
     AGE_REQUIREMENT: "Sambandh is only for adults aged 18 and over, so this account can't buy a membership.",
-    visibility_hold: "You can't buy a membership while our team is reviewing a report about your profile."
+    visibility_hold: "This account can't buy a membership right now. If you think this is a mistake, write to us from Settings > Help & Support."
 };
 
 /**
