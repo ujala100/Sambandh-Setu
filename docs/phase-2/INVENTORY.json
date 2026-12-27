@@ -1,14 +1,14 @@
 {
   "about": "Machine-readable tracker for the owner's Phase 2 directive of 26 Dec 2026 (docs/master/DIRECTIVE_2026-12-26_PHASE_2.md): one entry per section, what exists, the files, schema modules (the schema is applied when the API starts; there are no separate migration files), routes, tests and commits behind it, and where it is deployed. Written from an audit of the code; docs/phase-2/STATUS.md is the readable version.",
-  "updated": "27 Dec 2026, 18:15 IST",
+  "updated": "27 Dec 2026, 22:40 IST",
   "production": {
-    "deployment": "setu-gh8atbxh4",
-    "commit": "8a68eb0",
-    "promoted": "27 Dec 2026, 18:01 IST"
+    "deployment": "setu-3rm6vhp46",
+    "commit": "9a4a356",
+    "promoted": "27 Dec 2026, 22:21 IST"
   },
   "previous": {
-    "deployment": "setu-ordln7h39",
-    "commit": "c0224e6"
+    "deployment": "setu-ci2eif08n",
+    "commit": "820d0ad"
   },
   "statusValues": [
     "live",
@@ -237,8 +237,8 @@
       "section": "6",
       "title": "Design and human-computer interaction",
       "status": "partly",
-      "exists": "Control states reach screen readers on the web (d19b63d). Phones in desktop-site mode and narrow windows get the phone layout (bdb3c50, deb0a39). Pen drafts autosave. Chat puts unsent text back when sending fails. A skip can be undone. Reduced motion is respected on Pen home and the start-up screen.",
-      "missing": "No handling of slow or intermittent connections: nothing in frontend/src detects connectivity. No dark mode (app.appearance is read by nothing). Reduced motion is handled in only those two places.",
+      "exists": "Control states reach screen readers on the web (d19b63d). Phones in desktop-site mode and narrow windows get the phone layout (bdb3c50, deb0a39). Pen drafts autosave. Chat puts unsent text back when sending fails. A skip can be undone. Reduced motion is respected on Pen home and the start-up screen. Since 27 Dec (d6db89e) the app script every visit downloads is a third smaller (3.61 MB to 2.42 MB), careers, the hiring console, Pen and the team console load their screens when first opened, and a screen file or a font that fails to download is fetched again.",
+      "missing": "No handling of slow or intermittent connections beyond fetching a failed file or font again (d6db89e): nothing in frontend/src detects connectivity. No dark mode (app.appearance is read by nothing). Reduced motion is handled in only those two places.",
       "blocker": "",
       "files": [
         "frontend/public/index.html",
@@ -254,7 +254,8 @@
       "commits": [
         "d19b63d",
         "bdb3c50",
-        "deb0a39"
+        "deb0a39",
+        "d6db89e"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
@@ -356,7 +357,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/controllers/familyController.js PERMISSION_KEYS, SHARES, NEVER_SHARED",
         "backend/backend/routes/index.js /family, /family/invites, PATCH /family/:memberId, DELETE /family/:memberId, /family/invitations/:token/accept",
@@ -568,7 +569,7 @@
         "test/pen.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/matching.js dateCompatible, meetsDealbreakers, gendersFit",
         "backend/backend/services/recommender.js prefFit (soft score; no membership input)",
@@ -1062,7 +1063,7 @@
       "section": "25",
       "title": "Quality metrics and continuous optimisation",
       "status": "partly",
-      "exists": "Recommendation metrics count impressions, views, interests, saves, skips and acceptances, with their rates. There are team analytics, Setu Guide usage counts, App health and rollout percentages on switches. This release adds the Intelligence page.",
+      "exists": "Recommendation metrics count impressions, views, interests, saves, skips and acceptances, with their rates. There are team analytics, Setu Guide usage counts, App health and rollout percentages on switches. This release adds the Intelligence page. Since 27 Dec (820d0ad) App health lists reports from browsers driven by a program, such as our own release checks, apart from people's (navigator.webdriver); until then it could not tell them apart, and all 169 reports of that week matched our own WebKit checks.",
       "missing": "Not measured: time to first relevant recommendation, meaningful conversation rate, satisfaction, repetition, diversity and exposure distribution, onboarding completion, latency, error rates and cost. No offline ranking metrics. No controlled experiments with guardrails.",
       "blocker": "",
       "files": [
@@ -1076,6 +1077,7 @@
       "apis": [],
       "tests": [],
       "commits": [
+        "820d0ad",
         "5b33a1d"
       ],
       "deployment": "partly deployed: see exists and missing",
@@ -1428,7 +1430,7 @@
         "test/guide-conversation.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor",
         "frontend/src/screens/journey/GuideChat.tsx aiLabel on each reply",
@@ -1497,7 +1499,7 @@
       "section": "6",
       "title": "Memory and personalisation: no access to private chats, reflections or Pen drafts; no training on private conversations",
       "status": "live",
-      "exists": "chat() reads only the member's own interests, values and languages and a summary of partner preferences, each only if the member allowed it. It also reads the other person's displayed first name and profile interests. It never reads member chats, Reflect answers or Pen drafts. No other code reads the Guide tables except the member's own export and retention. Nothing trains a model. In this release, 'Help improve Setu Guide' is off by default. When on, it keeps only questions the Guide did not understand, redacted, for 90 days. It never uses member chats, and the questions train no model. On 27 Dec: numbers written in Indian scripts are removed too; a choice made under the earlier wording keeps nothing until the member agrees to the new one; and reading the questions needs its own permission, guide.samples.read. Second round on 27 Dec: questions kept under an earlier wording of the consent are deleted, not only hidden, when the member's settings are read or changed and in the daily job; the team sees only questions kept under the current wording; at most 300 characters are kept, cut before and after the removal of details; and a member's data download lists their kept questions. In production 0 questions were kept on 27 Dec, 11:45 IST, so the deletion removes nothing there today.",
+      "exists": "chat() reads only the member's own interests, values and languages and a summary of partner preferences, each only if the member allowed it. It also reads the other person's name as their card shows it (since 27 Dec, 2f33fcf: the first initial while they keep their name to themselves, never a surname) and profile interests. It never reads member chats, Reflect answers or Pen drafts. No other code reads the Guide tables except the member's own export and retention. Nothing trains a model. In this release, 'Help improve Setu Guide' is off by default. When on, it keeps only questions the Guide did not understand, redacted, for 90 days. It never uses member chats, and the questions train no model. On 27 Dec: numbers written in Indian scripts are removed too; a choice made under the earlier wording keeps nothing until the member agrees to the new one; and reading the questions needs its own permission, guide.samples.read. Second round on 27 Dec: questions kept under an earlier wording of the consent are deleted, not only hidden, when the member's settings are read or changed and in the daily job; the team sees only questions kept under the current wording; at most 300 characters are kept, cut before and after the removal of details; and a member's data download lists their kept questions. In production 0 questions were kept on 27 Dec, 11:45 IST, so the deletion removes nothing there today.",
       "missing": "Nothing for these two rules.",
       "blocker": "",
       "files": [
@@ -1510,8 +1512,10 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "commits": [
+        "2f33fcf"
+      ],
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js header and chat",
         "Search of backend/backend controllers, services and routes: only guideController.js, retention.js and memberExport.js touch guide_messages and guide_conversations",
@@ -1701,7 +1705,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "docs/master/CHANGELOG.md 'Setu Guide (live, be79cb8…)' entry",
         "commit be79cb8 message",
@@ -2233,7 +2237,7 @@
       "commits": [
         "8c67e7d"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/matching.js colleagueRule(), hidesColleagues(), workAmong() (commit 8c67e7d)",
         "frontend/src/screens/settings/Matching.tsx setWork",
@@ -4071,7 +4075,7 @@
         "63d771e",
         "5b33a1d"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS membership_checkout: superAdminOnly, default false (63d771e)",
         "backend/backend/controllers/adminController.js updateFeature: 403 SUPER_ADMIN_ONLY (63d771e)",
@@ -4164,7 +4168,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer: onPress={() => setMenu(true)}, accessibilityHint \"Opens a menu. Nothing is sent until you choose.\" (63d771e)",
         "GuideChat.tsx send(): bare-prefix guard; pick()",
@@ -4192,7 +4196,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx send() (75-101), stop() (104-109), Try again (223-225), busy indicator (239-245) (63d771e)",
         "frontend/src/api/client.ts request(): AbortController, timeoutMs 20000",
@@ -4377,7 +4381,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/guideEngine.js respond() (lines 209-298), findAppHelp(), APP_HELP (be79cb8, 63d771e)",
         "backend/backend/services/guideConversation.js scoreAll(), INTENTS",
@@ -4409,7 +4413,7 @@
         "2613d1f",
         "9eb287e"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/recommender.js DEFAULT_WEIGHTS, reciprocal harmonic() (af02e70 onward; career weight 8c67e7d)",
         "backend/backend/services/matching.js two-way hard rules (2613d1f, 9eb287e, 8c67e7d)",
@@ -4639,7 +4643,7 @@
         "be79cb8",
         "5b33a1d"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor()",
         "frontend/src/content/articles.ts ai-data-usage (\"not sent to an outside AI service\")",
@@ -4668,7 +4672,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "vercel.json (functions: api/index.js; web build only)",
         "setu_ai/app/core/llm_provider.py (GeminiLLMProvider, OpenAI import); setu_ai/.env.example (USE_MOCK=false, LLM_PROVIDER=gemini)",
@@ -4726,7 +4730,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/guideConversation.js understand(), followUp(), themeOf(), poemReply() (be79cb8)",
         "backend/backend/data/guide_conversation.js SCENARIOS no_reply, argument, breakup; GLOSSARY fwb",
@@ -5382,7 +5386,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/rbac.js PERMISSIONS, BUILT_IN",
         "backend/backend/controllers/adminController.js perm, audit, updateFeature",
@@ -5452,7 +5456,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/data/guide_conversation.js SOCIAL.greeting",
         "backend/backend/test/guide-conversation.test.js \"“HI” gets a greeting, not lifestyle questions\"",
@@ -5478,7 +5482,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer (onPress setMenu(true)), Sheet",
         "commit 63d771e",
@@ -5504,7 +5508,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx pick, prefill, send (bare prefix refused)",
         "git show 63d771e",
@@ -5530,7 +5534,7 @@
         "test/guide-samples.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/models/settings.js header (guide.useChatContext is not read)",
         "backend/backend/services/guideSamples.js header",
@@ -5642,7 +5646,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/membership.js checkout",
         "frontend/src/screens/settings/Membership.tsx Buy",
@@ -5669,7 +5673,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS default false, load",
         "backend/backend/test/payments-switch.test.js \"off when no setting is stored\"",
@@ -5699,7 +5703,7 @@
       "commits": [
         "a52289c"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "backend/backend/services/payments.js (/v1/orders, /v1/payments)",
         "backend/backend/services/membership.js checkout",
@@ -5757,7 +5761,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "deployed in setu-gh8atbxh4 (8a68eb0) or earlier, switched off",
+      "deployment": "deployed in setu-3rm6vhp46 (9a4a356) or earlier, switched off",
       "evidence": [
         "backend/backend/services/features.js membership_checkout",
         "backend/backend/controllers/adminController.js updateFeature",
@@ -5791,7 +5795,7 @@
       "commits": [
         "111232c"
       ],
-      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
+      "deployment": "live: setu-3rm6vhp46 (9a4a356) or earlier",
       "evidence": [
         "frontend/src/navigation/RootNavigator.tsx (Admin: 'admin/:section?')",
         "frontend/src/screens/admin/Admin.tsx Claim",

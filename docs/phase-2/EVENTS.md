@@ -152,7 +152,7 @@ Since 27 Dec (d6db89e, live in setu-2g07sqng1 at 21:03 IST):
 - a screen file (careers, the hiring console, Pen, the team console) is reported only when it still fails after it was fetched again ("Screen code did not load (group): ...", `navigation/lazyScreen.tsx`), and fonts only after the third try ("Fonts did not load", `diagnostics/fonts.ts`);
 - download reports are not sent while the page is being left (`pagehide`), when the browser ends the downloads still running.
 
-From the App health change of 27 Dec on (the commit after d6db89e), the app and the start-up script say whether a program is driving the browser (`navigator.webdriver`, which test tools such as Playwright set). Our own release checks run in such browsers. Before that, App health could not tell them from members: on 27 Dec all 169 reports of the week came from the two browser names the checks use (docs/phase-2/REMAINING.md, Browser checks).
+Since 27 Dec (820d0ad, live in setu-ci2eif08n at 21:54 IST), the app and the start-up script say whether a program is driving the browser (`navigator.webdriver`, which test tools such as Playwright set). Our own release checks run in such browsers. Before that, App health could not tell them from members: on 27 Dec all 169 reports of the week came from the two browser names the checks use (docs/phase-2/REMAINING.md, Browser checks).
 
 Reports are capped at:
 - 20 per page load, and 3 of the same report (`frontend/src/diagnostics/report.ts`);
