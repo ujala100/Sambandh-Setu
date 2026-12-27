@@ -17,12 +17,14 @@
  *   while either hides from colleagues (on unless turned off, as The League does). In Date a
  *   member with a confirmed work email can meet only people who have one too, and is then seen
  *   only by them. Nothing here is inferred: only the confirmed domain counts, never a profession
- *   or an employer someone typed. Career stage (services/career.js) can be a dealbreaker.
+ *   or an employer someone typed. Career stage (services/career.js) can be a dealbreaker; a stage
+ *   hidden with the profession counts as unanswered in it (sharedStage).
  *
  * This module must not require services/access.js or services/recommender.js: both require it.
  */
 const { getDb, nowIso } = require("../db");
 const Users = require("../models/users");
+const Settings = require("../models/settings");
 const Features = require("./features");
 const Consents = require("./consents");
 const Safety = require("./safety");
@@ -203,7 +205,16 @@ const dealbreakerAvailable = (p) => {
 };
 const dealbreakersOf = (p) => Object.fromEntries(DEALBREAKERS.map((k) => [k, p?.matching?.dealbreakers?.[k] === true]));
 
-/** Does `other` meet the dealbreakers that `setter` turned on? A missing answer does not. */
+/**
+ * A member's career stage as other people's dealbreakers read it: unanswered while they hide their
+ * profession in Profile information sharing, which hides the stage on their card too
+ * (services/views.js). Otherwise everyone a member with the career dealbreaker saw would have one of
+ * the chosen stages, and trying one stage at a time would tell a stage someone keeps to themselves.
+ * `ctx.sharing` is that member's privacy.sharing (contextFor, contextOf).
+ */
+const sharedStage = (ctx) => (ctx.sharing?.profession === false ? "" : ctx.profile.careerStage);
+
+/** Does `other` meet the dealbreakers that `setter` turned on? A missing answer does not, nor a hidden stage. */
 const meetsDealbreakers = (setter, other, flags) => {
     const s = setter.profile, o = other.profile;
     const on = s.matching?.dealbreakers || {};
@@ -214,7 +225,7 @@ const meetsDealbreakers = (setter, other, flags) => {
     if (on.maritalStatus && can.maritalStatus && lc(o.maritalStatus) !== lc(b.maritalStatus)) return false;
     if (on.languages && can.languages && !(o.languages || []).some((l) => langSet(s).has(lc(l)))) return false;
     if (on.diet && can.diet && !VEG.has(dietOf(o))) return false;
-    if (on.career && can.career && !Career.wantedStages(s.preferences).includes(o.careerStage)) return false;
+    if (on.career && can.career && !Career.wantedStages(s.preferences).includes(sharedStage(other))) return false;
     return true;
 };
 
@@ -496,14 +507,30 @@ const isVerified = async (userId) => Boolean(await getDb()
 // ---------------- Contexts ----------------
 
 /**
- * { id, profile, casualConsent, work } for the rules above. The consent is loaded only for members
- * in the pool; `work` is the member's confirmed work email (workAmong), NO_WORK without one.
+ * { id, profile, casualConsent, work, sharing } for the rules above. The consent is loaded only for
+ * members in the pool; `work` is the member's confirmed work email (workAmong), NO_WORK without one;
+ * `sharing` is privacy.sharing from their settings (models/settings.js), so what they hide counts as
+ * unanswered in other people's dealbreakers (sharedStage). Pass `settings` when already loaded.
  */
-const contextFor = async (user, profile, flags) => ({
+const contextFor = async (user, profile, flags, settings) => ({
     id: String(user.id),
     profile,
     casualConsent: inCasualPool(profile, flags) ? await casualConsentActive(user.id) : false,
-    work: await workOf(user.id)
+    work: await workOf(user.id),
+    sharing: (settings || await Settings.getSettings(user.id)).privacy.sharing
+});
+
+/**
+ * The same context from what a caller loaded already, often in bulk (Discover, the Requests list,
+ * a profile page): the member's id, expanded profile and settings, their Casual consent and their
+ * confirmed work email. Settings are required, so a context never misses the sharing switches.
+ */
+const contextOf = ({ id, profile, settings, casualConsent = false, work = NO_WORK }) => ({
+    id: String(id),
+    profile,
+    casualConsent: casualConsent === true,
+    work: work || NO_WORK,
+    sharing: settings.privacy.sharing
 });
 
 // ---------------- Looking for ----------------
@@ -825,13 +852,13 @@ module.exports = {
     FRIENDS_GENDERS, DEALBREAKERS, MATCHING_MAX_BYTES, VEG, dietOf, wantsVegetarian, TYPE_REASONS, HOLD_MESSAGE, CASUAL_PAUSED_TEXT,
     CASUAL_EVENTS_PER_DAY, friendsOff, activitiesOff, modeOfKind,
     flagsFor, requiresVerification, inCasualPool, casualRule, gendersFit, dateGendersOf, closeTypes, typeScore,
-    dealbreakerAvailable, dealbreakersOf, meetsDealbreakers, dateCompatible, friendsCompatible, compatible, typeVisibleTo,
+    dealbreakerAvailable, dealbreakersOf, sharedStage, meetsDealbreakers, dateCompatible, friendsCompatible, compatible, typeVisibleTo,
     kindFor, usesJourney, canStartJourney, journeyCheck, journeyInviteView, poolSql,
     availabilityEndsAt, endsLabel, dateLabel, activeAvailabilityAmong, shownIn, availabilityFor, setAvailability, clearAvailability,
     purgeExpiredAvailability, trimAvailability, availabilityView, cardAvailability,
     casualConsentAmong, casualConsentActive, latestCasualConsent, casualRestricted, recentCasualEvents, isVerified,
     organisationOf, NO_WORK, workAmong, workOf, hidesColleagues, confirmedOnlyOn, colleagueRule, confirmedRule, storedWork, validateWork,
-    contextFor, normaliseLegacyType, checkType, applyType, endCasual,
+    contextFor, contextOf, normaliseLegacyType, checkType, applyType, endCasual,
     validateDate, validateFriends, withFriendsDefaults, friendsAgeDefaults, validateDealbreakers, validateActivities, validateAvailability, activitiesOf, modesOn,
     typeLabel, activityRefs, activityRef, activityPhrase, activitySentence, activityIdea, stateFor, exportFor
 };

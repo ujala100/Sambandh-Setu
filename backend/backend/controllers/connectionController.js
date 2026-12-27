@@ -120,7 +120,7 @@ const sendRequest = async (req, res) => {
     if (!t || !(await Access.canViewProfile(me, myProfile, t, { mode, flags, viewerCtx: sender }))) throw ApiError.notFound("This profile is not available");
     // The recipient's side too: their Requests list shows a request only while the sender fits their
     // own choices in this mode (Access.requestsShownTo), so one that would be hidden is refused here.
-    const recipient = { id: String(t.user.id), profile: t.profile, casualConsent: t.casualConsent === true, work: t.work || Matching.NO_WORK };
+    const recipient = Matching.contextOf({ id: t.user.id, profile: t.profile, settings: t.settings, casualConsent: t.casualConsent, work: t.work });
     if (!Matching.compatible(mode, recipient, sender, flags)) throw ApiError.notFound("This profile is not available");
     if (activity) {
         // One of their activities, or of their Free this week activities shown in this mode.

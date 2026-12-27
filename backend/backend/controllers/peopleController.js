@@ -26,7 +26,7 @@ const Entitlements = require("../services/entitlements");
 const Matching = require("../services/matching");
 const Places = require("../services/places");
 const Career = require("../services/career");
-const { personCard, friendsCard, personProfile, friendsProfile } = require("../services/views");
+const { personCard, friendsCard, personProfile, friendsProfile, sharedFields } = require("../services/views");
 const { canBeShown } = require("../services/eligibility");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -56,23 +56,35 @@ const verifiedAmong = async (ids) => {
     return new Set(rows.map((r) => r.user_id));
 };
 
-/** Search over what the card shows: in Friends that leaves out profession and education. */
+/**
+ * Search over what the card shows, with the member's sharing switches applied (views.js
+ * sharedFields): the name as shown (the initial while Name is off), and the city, profession and
+ * education only while they are shared, so nobody is found by something they keep to themselves.
+ * Interests and values have no switch. In Friends the card has no profession or education.
+ */
 const matchesQuery = (t, q, mode = "date") => {
     if (!q) return true;
-    const dating = mode === "friends" ? [] : [t.profile.profession, t.profile.education];
-    const hay = [Users.firstName(t.user), t.profile.location, ...dating, ...(t.profile.interests || []), ...(t.profile.values || [])]
+    const shown = sharedFields(t);
+    const dating = mode === "friends" ? [] : [shown.profession, shown.education];
+    const hay = [shown.name, shown.location, ...dating, ...(t.profile.interests || []), ...(t.profile.values || [])]
         .join(" ").toLowerCase();
     return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 };
 
+/**
+ * The filters read the age, city, education, profession and career stage as the card shows them
+ * (views.js sharedFields). A member who hides one does not match a filter on it: otherwise a filter
+ * narrowed step by step would tell what they hide, such as an exact age.
+ */
 const matchesFilters = (t, f, mode = "date") => {
     const p = t.profile;
+    const shown = sharedFields(t);
     const friends = mode === "friends";
-    if (f.ageMin && (!p.age || p.age < f.ageMin)) return false;
-    if (f.ageMax && (!p.age || p.age > f.ageMax)) return false;
-    if (f.location && !String(p.location).toLowerCase().includes(f.location.toLowerCase())) return false;
-    if (!friends && f.education && !String(p.education).toLowerCase().includes(f.education.toLowerCase())) return false;
-    if (!friends && f.profession && !String(p.profession).toLowerCase().includes(f.profession.toLowerCase())) return false;
+    if (f.ageMin && (!shown.age || shown.age < f.ageMin)) return false;
+    if (f.ageMax && (!shown.age || shown.age > f.ageMax)) return false;
+    if (f.location && !String(shown.location).toLowerCase().includes(f.location.toLowerCase())) return false;
+    if (!friends && f.education && !String(shown.education).toLowerCase().includes(f.education.toLowerCase())) return false;
+    if (!friends && f.profession && !String(shown.profession).toLowerCase().includes(f.profession.toLowerCase())) return false;
     if (f.verifiedOnly && !t.verified) return false;
     // Activities: any of the keys, in their activities or in Free this week (as shown in this mode).
     if (f.activities?.length) {
@@ -82,7 +94,7 @@ const matchesFilters = (t, f, mode = "date") => {
     if (f.freeThisWeek && !t.availability) return false;
     if (!friends && f.lookingFor?.length && !f.lookingFor.includes(p.intent)) return false;
     // Career stage (Date): only what the card may show, so a hidden profession hides the stage too.
-    if (!friends && f.careerStages?.length && (t.settings?.privacy?.sharing?.profession === false || !f.careerStages.includes(p.careerStage))) return false;
+    if (!friends && f.careerStages?.length && !f.careerStages.includes(shown.careerStage)) return false;
     return true;
 };
 
@@ -142,7 +154,7 @@ const loadCandidates = async (me, myProfile, { mode = "date", flags, meCtx }) =>
             casualConsent: consented.has(u.id), work: work.get(u.id) || Matching.NO_WORK,
             availability: Matching.shownIn(availability.get(u.id) || null, mode)
         };
-        if (!Matching.compatible(mode, meCtx, { id: u.id, profile: t.profile, casualConsent: t.casualConsent, work: t.work }, flags)) continue;
+        if (!Matching.compatible(mode, meCtx, Matching.contextOf({ id: u.id, profile: t.profile, settings: t.settings, casualConsent: t.casualConsent, work: t.work }), flags)) continue;
         if (!(await Access.canAppearInDiscover(me, myProfile, t, { verifiedViewer, mode, flags, viewerCtx: meCtx }))) continue;
         if (t.settings.discovery.distanceVisibility === "city" && !sameCity(t.profile.location, myProfile.location)) continue;
         t.completeness = Users.completeness(u, t.profile).percent;
@@ -158,7 +170,7 @@ const discover = async (req, res) => {
     if (mode === "friends" && !flags.friends) throw Matching.friendsOff();
     const myProfile = Users.expandProfile(await Users.getProfile(me.id));
     const mySettings = await Settings.getSettings(me.id);
-    const meCtx = await Matching.contextFor(me, myProfile, flags);
+    const meCtx = await Matching.contextFor(me, myProfile, flags, mySettings);
     const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
     const requestedPage = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
     const sort = ["recommended", "newest", "active"].includes(req.query.sort) ? req.query.sort : "recommended";
@@ -262,7 +274,7 @@ const getPerson = async (req, res) => {
     if (t.relation === "none" || t.relation === "closed") interest = await Access.canSendRequest(me, myProfile, t, { verifiedSender: await Access.isVerified(me.id) });
     if (t.relation === "none") Rec.logEvent(me.id, targetId, "view", mode);
     t.availability = flags.activities ? Matching.shownIn(await Matching.availabilityFor(targetId), mode) : null;
-    const tCtx = { id: targetId, profile: t.profile, casualConsent: t.casualConsent, work: t.work };
+    const tCtx = Matching.contextOf({ id: targetId, profile: t.profile, settings: t.settings, casualConsent: t.casualConsent, work: t.work });
     // Casual is named only inside the Casual pool, also to people who were connected before.
     const typeVisible = Matching.typeVisibleTo(meCtx, tCtx, flags);
     const kind = open ? conn.kind || "setu" : null;

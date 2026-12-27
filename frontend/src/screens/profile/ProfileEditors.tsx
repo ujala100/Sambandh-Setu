@@ -221,7 +221,7 @@ export function PreferencesReview({ navigation }: any) {
   );
 }
 
-/** Family background + involvement preference + sharing switch. */
+/** Family background + involvement preference + the Religion and Family details sharing switches. */
 export function FamilyEdit({ navigation }: any) {
   const { user, setUser, settings, updateSettings } = useAuth();
   const toast = useToast();
@@ -245,6 +245,12 @@ export function FamilyEdit({ navigation }: any) {
       <TextField label="Religion" optional value={f.religion || ''} onChangeText={(v) => set('religion', v)} maxLength={40} />
       <TextField label="Caste / Community" optional value={f.caste || ''} onChangeText={(v) => set('caste', v)} maxLength={40} />
       <TextField label="Sub-caste" optional value={f.subCaste || ''} onChangeText={(v) => set('subCaste', v)} maxLength={40} />
+      {/* The Religion switch of Profile Information Sharing, here beside the fields it covers. It decides alone, whatever the
+          family switch below says; the server never sends the sub-caste to other members (services/views.js). */}
+      <Card padded={false} style={{ paddingHorizontal: 16, marginBottom: space.lg }}>
+        <ToggleRow title="Show religion and community on my Date profile" description="On by default. People who can see your Date profile see your religion and caste or community. Your sub-caste is never shown to other members."
+          value={settings?.privacy.sharing.religion !== false} onChange={(v) => updateSettings({ privacy: { sharing: { religion: v } } }).catch((e) => toast.show(errorMessage(e), 'error'))} last />
+      </Card>
       <TextField label="Family Location" value={f.location || ''} onChangeText={(v) => set('location', v)} maxLength={60} />
       <SelectField label="Family Values" value={f.values || ''} options={['Traditional', 'Traditional with modern outlook, respect, togetherness', 'Moderate', 'Liberal']} onChange={(v) => set('values', v)} />
       <TextField label="A note about your family" optional multiline value={f.note || ''} onChangeText={(v) => set('note', v.slice(0, 200))} counter={200} placeholder="e.g. My family is supportive of my choices and values open communication." />

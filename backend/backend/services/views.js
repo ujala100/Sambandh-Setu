@@ -18,6 +18,51 @@ const displayNameFor = (user, sharing) => {
 };
 
 /**
+ * What other members may read of a person, with the sharing switches applied: the name as cards show
+ * it (the first initial while Name is off), and the age, city, profession, career stage (it goes with
+ * the profession) and education only while each is shared. Cards show these, and Discover search and
+ * filters read only these (controllers/peopleController.js), so a member cannot be found or filtered
+ * by something they keep to themselves. `careerStage` is the key; cards show its label.
+ */
+const sharedFields = (t) => {
+    const { user, profile } = t;
+    const s = t.settings.privacy.sharing;
+    const profession = s.profession !== false;
+    return {
+        name: displayNameFor(user, s),
+        age: s.age === false ? null : profile.age,
+        location: s.location === false ? "" : profile.location,
+        profession: profession ? profile.profession : "",
+        careerStage: profession ? profile.careerStage : "",
+        education: s.education === false ? "" : profile.education
+    };
+};
+
+/**
+ * The parts of the free-form profile sections that another member's Date profile carries, named one
+ * by one, so nothing else kept there reaches them: an income (the API and the earlier service's
+ * import accept one inside lifestyle, and it is never shown to another member), the profile
+ * builder's answers (that screen tells the member they are private), religion, caste and sub-caste,
+ * or any other key an import brought along. Lifestyle: the seven sections of the Lifestyle tab
+ * (frontend/src/content/forms.ts LIFESTYLE_ORDER). Family: Family Background as the Family tab shows
+ * it; religion and caste go with the Religion switch instead, and the sub-caste is never shown.
+ * Communication: the two answers the About tab shows. A new field shown to others is added here.
+ */
+const LIFESTYLE_SHOWN = ["food", "travel", "hobbies", "music", "movies", "fitness", "routine"];
+const FAMILY_SHOWN = ["father", "mother", "familyType", "siblings", "location", "values", "note", "involvement"];
+const INVOLVEMENT_SHOWN = ["preferredStage", "meeting"];
+const COMMUNICATION_SHOWN = ["channels", "styles"];
+
+const isPlain = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+/** The named keys of a stored object that are set, and nothing else. */
+const pick = (obj, keys) => (isPlain(obj) ? Object.fromEntries(keys.filter((k) => Object.hasOwn(obj, k)).map((k) => [k, obj[k]])) : {});
+const familyShown = (family) => {
+    const out = pick(family, FAMILY_SHOWN);
+    if (Object.hasOwn(out, "involvement")) out.involvement = pick(out.involvement, INVOLVEMENT_SHOWN);
+    return out;
+};
+
+/**
  * Activities and Free this week as other members see them (services/matching.js): never the end
  * time. Empty while the "activities" feature is off (`activities: false`); they are kept.
  */
@@ -30,15 +75,16 @@ const activityFields = (t, { activities = true } = {}) => ({
 const personCard = (t, { verified = false, bookmarked = false, mode = "date", activities = true } = {}) => {
     const { user, profile, settings } = t;
     const s = settings.privacy.sharing;
+    const shared = sharedFields(t);
     return {
         id: user.id,
-        name: displayNameFor(user, s),
-        age: s.age === false ? null : profile.age,
-        location: s.location === false ? "" : profile.location,
-        profession: s.profession === false ? "" : profile.profession,
+        name: shared.name,
+        age: shared.age,
+        location: shared.location,
+        profession: shared.profession,
         // Career stage goes with the profession switch (services/career.js); "" when not chosen.
-        careerStage: s.profession === false ? "" : Career.labelOf(profile.careerStage),
-        education: s.education === false ? "" : profile.education,
+        careerStage: Career.labelOf(shared.careerStage),
+        education: shared.education,
         bio: profile.bio,
         interests: (profile.interests || []).slice(0, 6),
         values: (profile.values || []).slice(0, 6),
@@ -59,12 +105,13 @@ const personCard = (t, { verified = false, bookmarked = false, mode = "date", ac
 const friendsCard = (t, { verified = false, bookmarked = false, activities = true } = {}) => {
     const { user, profile, settings } = t;
     const s = settings.privacy.sharing;
+    const shared = sharedFields(t);
     const bio = profile.matching?.friends?.bio;
     return {
         id: user.id,
-        name: displayNameFor(user, s),
-        age: s.age === false ? null : profile.age,
-        location: s.location === false ? "" : profile.location,
+        name: shared.name,
+        age: shared.age,
+        location: shared.location,
         bio: typeof bio === "string" ? bio : "",
         interests: (profile.interests || []).slice(0, 6),
         values: (profile.values || []).slice(0, 6),
@@ -80,13 +127,15 @@ const friendsCard = (t, { verified = false, bookmarked = false, activities = tru
 /**
  * Full profile page of another member in Date (tabs: Overview, About, Lifestyle, Family).
  * `typeVisible: false` (a viewer outside the Casual pool looking at someone in it) blanks Looking for.
+ * Lifestyle, family and communication carry only the keys listed above (LIFESTYLE_SHOWN and the others).
  */
 const personProfile = (t, extra = {}) => {
     const card = personCard(t, { ...extra, mode: "date" });
     const { user, profile, settings, relation } = t;
     const s = settings.privacy.sharing;
-    const family = profile.family || {};
+    const family = isPlain(profile.family) ? profile.family : {};
     const showFamily = s.family === true;
+    // Religion and caste follow the Religion switch alone, also while family details are shared.
     const religion = s.religion === false ? null : { religion: family.religion || "", caste: family.caste || "" };
     const intent = extra.typeVisible === false ? "" : profile.intent;
     return {
@@ -97,13 +146,15 @@ const personProfile = (t, extra = {}) => {
         intent,
         lookingForLabel: Matching.typeLabel(intent),
         languages: profile.languages,
-        lifestyle: profile.lifestyle,
-        communication: profile.communication,
+        lifestyle: pick(profile.lifestyle, LIFESTYLE_SHOWN),
+        communication: pick(profile.communication, COMMUNICATION_SHOWN),
         religion,
-        family: showFamily ? family : null,
+        family: showFamily ? familyShown(family) : null,
         familyShared: showFamily,
         relocation: profile.preferences?.additional?.relocation || "",
-        income: s.contact === true ? profile.lifestyle?.income || "" : "",
+        // Always empty, kept for older apps: an income is never shown to another member, whatever the
+        // contact switch says. Only its owner sees it (GET /me, Download my data).
+        income: "",
         contact: relation === "connected" && s.contact === true ? { email: user.email, phone: user.phone || "" } : null,
         memberSince: user.created_at,
         ...extra.links
@@ -152,4 +203,4 @@ const meView =(user, profile, settings, { verification = {}, photoCount = 0 } = 
     };
 };
 
-module.exports = { personCard, friendsCard, personProfile, friendsProfile, meView, isOnline };
+module.exports = { personCard, friendsCard, personProfile, friendsProfile, meView, isOnline, sharedFields };

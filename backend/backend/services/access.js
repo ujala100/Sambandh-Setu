@@ -125,7 +125,7 @@ const loadTarget = async (viewer, targetId) => {
 const matchesBothWays = async (viewer, viewerProfile, t, mode, flags, viewerCtx) => {
     const me = viewerCtx || await Matching.contextFor(viewer, viewerProfile, flags);
     const work = t.work !== undefined ? t.work : await Matching.workOf(t.user.id);
-    return Matching.compatible(mode, me, { id: t.user.id, profile: t.profile, casualConsent: t.casualConsent === true, work }, flags);
+    return Matching.compatible(mode, me, Matching.contextOf({ id: t.user.id, profile: t.profile, settings: t.settings, casualConsent: t.casualConsent, work }), flags);
 };
 
 /**
@@ -232,11 +232,14 @@ const requestsShownTo = async (user, rows, { flags, profile } = {}) => {
     const profiles = new Map(profileRows.map((r) => [r.user_id, Users.expandProfile(r)]));
     const consented = await Matching.casualConsentAmong(left.filter((id) => profiles.has(id) && Matching.inCasualPool(profiles.get(id), f)));
     const work = await Matching.workAmong(left);
+    // Their sharing switches: a stage they hide counts as unanswered in the member's dealbreakers.
+    const settings = await Settings.getMany(left);
     const kept = rows.filter((r) => {
         const id = partnerOf(r);
         const p = profiles.get(id);
         if (!p || blocked.has(id) || away.has(id)) return false;
-        return Matching.compatible(Matching.modeOfKind(r.mode), myCtx, { id, profile: p, casualConsent: consented.has(id), work: work.get(id) || Matching.NO_WORK }, f);
+        const partner = Matching.contextOf({ id, profile: p, settings: settings[id], casualConsent: consented.has(id), work: work.get(id) });
+        return Matching.compatible(Matching.modeOfKind(r.mode), myCtx, partner, f);
     });
     return { rows: kept, profiles, flags: f };
 };

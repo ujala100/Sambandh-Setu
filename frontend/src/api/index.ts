@@ -150,6 +150,7 @@ export type PersonProfile = Person & {
   family: Record<string, any> | null;
   familyShared: boolean;
   relocation: string;
+  /** Always empty: an income is never shown to another member (services/views.js). Kept for older app versions. */
   income: string;
   contact: { email: string; phone: string } | null;
   memberSince: string;
