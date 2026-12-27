@@ -12,6 +12,13 @@ Updated 27 Dec 2026. What is left of the owner's Phase 2 directive (docs/master/
 - **Push and passkeys on a real device (X-15, X-18).** One push notification test and one passkey test with your own account.
 - **EVS.** Which EVS repositories and checkpoints may be used for Sambandh. Nothing from EVS is connected, and no paid model provider is configured.
 - **Casual (X-14).** Built and off until the legal review of items 17 to 25.
+- **Questions from the 27 Dec evening release (8a68eb0).**
+  - Religion and community show on a Date profile by default, as before. The new switch in Family Background says so. Keep that default, or make it off for new members? Changing it for existing members would quietly hide what they show today.
+  - A hidden age is still read by the age range dealbreaker and the Friends age ranges, so a narrow range can still narrow it down. Should a hidden age count as unanswered there too? Members who hide their age would then leave everyone's age dealbreaker, both ways.
+  - Hiding Profession now takes a member out of other people's career-stage dealbreaker, and pending requests with those people leave both lists until it is shown again. Should the app say so beside the switch?
+  - Opening Settings > Membership while the free access clock runs starts free access for any signed-in account, including one that has not finished sign-up. Should it start only after sign-up is finished?
+  - When payments are on, a member put on hold while Razorpay Checkout is already open can still pay, because settling a payment already made is always allowed. Keep that, or refund such payments by hand?
+  - Clearing Setu Guide history does not delete the server's note of a message about danger (a time only, gone within 24 hours, written only while a limit applies). Should clearing delete it too?
 - **Commerce, concierge, events and travel (Message 4).** These need real partners and inventory, prices and terms. Nothing is built or shown, and no product is invented.
 
 ## A qualified reviewer

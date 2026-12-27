@@ -1,14 +1,14 @@
 {
   "about": "Machine-readable tracker for the owner's Phase 2 directive of 26 Dec 2026 (docs/master/DIRECTIVE_2026-12-26_PHASE_2.md): one entry per section, what exists, the files, schema modules (the schema is applied when the API starts; there are no separate migration files), routes, tests and commits behind it, and where it is deployed. Written from an audit of the code; docs/phase-2/STATUS.md is the readable version.",
-  "updated": "27 Dec 2026, 17:45 IST",
+  "updated": "27 Dec 2026, 18:15 IST",
   "production": {
-    "deployment": "setu-ordln7h39",
-    "commit": "c0224e6",
-    "promoted": "27 Dec 2026, 17:25 IST"
+    "deployment": "setu-gh8atbxh4",
+    "commit": "8a68eb0",
+    "promoted": "27 Dec 2026, 18:01 IST"
   },
   "previous": {
-    "deployment": "setu-j2qd1urzq",
-    "commit": "111232c"
+    "deployment": "setu-ordln7h39",
+    "commit": "c0224e6"
   },
   "statusValues": [
     "live",
@@ -307,7 +307,7 @@
       "section": "8",
       "title": "Traditional and matrimonial mode: declared attributes",
       "status": "partly",
-      "exists": "Optional free-text religion, caste and sub-caste; family type and background; diet (including Jain, Satvik, Halal and Kosher); marital status including divorced, widowed, awaiting divorce and annulled. Religion has its own sharing switch. Religion and caste are never sent to Setu Guide, and ranking does not read them.",
+      "exists": "Optional free-text religion, caste and sub-caste; family type and background; diet (including Jain, Satvik, Halal and Kosher); marital status including divorced, widowed, awaiting divorce and annulled. Religion has its own sharing switch. Religion and caste are never sent to Setu Guide, and ranking does not read them. Since 27 Dec (8a68eb0) the Religion switch is also in Family Background; religion and caste follow it alone, also while family details are shared, and the sub-caste is never shown to other members.",
       "missing": "These fields do not exist: denomination, community and subcommunity, gotra, pravara and lineage, kul, mother tongue and dialect, spiritual practices, marriage customs, family expectations, interfaith and remarriage preferences, heritage, international traditions, family-assisted matchmaking. The Caste Preference choice is collected but never used.",
       "blocker": "",
       "files": [
@@ -321,7 +321,9 @@
       "schema": [],
       "apis": [],
       "tests": [],
-      "commits": [],
+      "commits": [
+        "8a68eb0"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "frontend/src/screens/profile/ProfileEditors.tsx FamilyEdit",
@@ -354,7 +356,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/controllers/familyController.js PERMISSION_KEYS, SHARES, NEVER_SHARED",
         "backend/backend/routes/index.js /family, /family/invites, PATCH /family/:memberId, DELETE /family/:memberId, /family/invitations/:token/accept",
@@ -566,7 +568,7 @@
         "test/pen.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/matching.js dateCompatible, meetsDealbreakers, gendersFit",
         "backend/backend/services/recommender.js prefFit (soft score; no membership input)",
@@ -905,11 +907,12 @@
       "section": "21",
       "title": "Membership and commercial infrastructure",
       "status": "partly",
-      "exists": "A single membership with four durations priced in CHF, fixed in code. Razorpay checkout and webhook (payment succeeded, failed, refunded) are built and live, switched off since 17:03 IST; only a Super admin can turn them on. Free months and memberships are extended by the time payments were off. The server returns 402 only while payments are on, and safety features cost nothing. This release adds a free access clock with extensions: one member by any staff with membership.manage (the Admin role has it); groups, everyone, the policy and the limits by a Super admin only. It also adds limits (429; per day, 7 days, 30 days or in total) after free access ends while payments are off, a waitlist and extension requests.",
+      "exists": "A single membership with four durations priced in CHF, fixed in code. Razorpay checkout and webhook (payment succeeded, failed, refunded) are built and live, switched off since 17:03 IST; only a Super admin can turn them on. Free months and memberships are extended by the time payments were off. The server returns 402 only while payments are on, and safety features cost nothing. This release adds a free access clock with extensions: one member by any staff with membership.manage (the Admin role has it); groups, everyone, the policy and the limits by a Super admin only. It also adds limits (429; per day, 7 days, 30 days or in total) after free access ends while payments are off, a waitlist and extension requests. Since 27 Dec (8a68eb0, payments still off) checkout refuses accounts that cannot use dating (sign-up not finished, email not confirmed, no date of birth or under 18, a visibility hold, sample profiles) with 403 PURCHASE_NOT_ELIGIBLE before anything is written, and every provider order goes through one money guard (services/commerce.js).",
       "missing": "Prices are fixed in code, not configurable. No invoices, no verification-related discounts, no premium handle purchases and no creator contributions.",
       "blocker": "X-20 (owner's decision to turn payments on); X-5 (webhook plus one real payment and refund); X-6; X-7; X-16; LEGAL_REVIEW items 15-16",
       "files": [
         "backend/backend/routes/index.js",
+        "backend/backend/services/commerce.js",
         "backend/backend/services/entitlements.js",
         "backend/backend/services/features.js",
         "backend/backend/services/freeAccess.js",
@@ -919,6 +922,7 @@
       "apis": [],
       "tests": [],
       "commits": [
+        "8a68eb0",
         "63d771e",
         "5b33a1d"
       ],
@@ -1089,7 +1093,7 @@
       "section": "26",
       "title": "Engineering and release standards",
       "status": "partly",
-      "exists": "At 63d771e, 51 backend test files run on SQLite and on Postgres; 404/404 passed as recorded. A release check runs against each deployment, migrations are additive and recorded, and rollback means promoting the previous deployment. This release adds 3 test files (free-access, guide-samples and synthetic-eval): 54 files, 435 of 435 passed on SQLite and on Postgres (local, 26 Dec evening). On 27 Dec: 60 files, 500 of 500 passed on SQLite and on Postgres (local, 27 Dec, about 11:57 IST). The evening of 27 Dec: 62 files, 509 of 509 on both (local, about 17:05 IST).",
+      "exists": "At 63d771e, 51 backend test files run on SQLite and on Postgres; 404/404 passed as recorded. A release check runs against each deployment, migrations are additive and recorded, and rollback means promoting the previous deployment. This release adds 3 test files (free-access, guide-samples and synthetic-eval): 54 files, 435 of 435 passed on SQLite and on Postgres (local, 26 Dec evening). On 27 Dec: 60 files, 500 of 500 passed on SQLite and on Postgres (local, 27 Dec, about 11:57 IST). The evening of 27 Dec: 62 files, 509 of 509 on both (local, about 17:05 IST); with 8a68eb0, 65 files, 531 of 531 on both.",
       "missing": "No end-to-end tests in the repository (no Playwright or similar in any package.json). No frontend unit tests and no checks that the website and apps match. Error reporting (Sentry) works only if it is configured.",
       "blocker": "X-11 (native app builds)",
       "files": [
@@ -1103,7 +1107,8 @@
         "backend/test/prod-config-isolation.test.js"
       ],
       "commits": [
-        "63d771e"
+        "63d771e",
+        "8a68eb0"
       ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
@@ -1423,7 +1428,7 @@
         "test/guide-conversation.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor",
         "frontend/src/screens/journey/GuideChat.tsx aiLabel on each reply",
@@ -1506,7 +1511,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js header and chat",
         "Search of backend/backend controllers, services and routes: only guideController.js, retention.js and memberExport.js touch guide_messages and guide_conversations",
@@ -1696,7 +1701,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "docs/master/CHANGELOG.md 'Setu Guide (live, be79cb8…)' entry",
         "commit be79cb8 message",
@@ -2228,7 +2233,7 @@
       "commits": [
         "8c67e7d"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/matching.js colleagueRule(), hidesColleagues(), workAmong() (commit 8c67e7d)",
         "frontend/src/screens/settings/Matching.tsx setWork",
@@ -3731,7 +3736,7 @@
       "section": "1",
       "title": "Financial preference intelligence",
       "status": "not started",
-      "exists": "There is no store, setting or screen for financial preferences. The only financial detail Sambandh can hold is an optional free-text income inside the Date profile's lifestyle object. The API and the old Render import accept it, but no app screen sets it. It is not confidential: GET /people/:userId returns the whole lifestyle object to other members, so lifestyle.income reaches them even when the contact-sharing switch is off (that switch only gates the separate income field). No screen shows it. Travel preferences exist only as the public Date profile section 'Travel & Experiences'. There is no currency or market setting. Nothing infers wealth: Setu Guide is never given income, religion, caste or chats, and it refuses questions about another member's income. The membership price reads verification only, and career stage is never inferred.",
+      "exists": "There is no store, setting or screen for financial preferences. The only financial detail Sambandh can hold is an optional free-text income inside the Date profile's lifestyle object. The API and the old Render import accept it, but no app screen sets it. Since 27 Dec (8a68eb0, live in setu-gh8atbxh4 at 18:01 IST) it is never shown to another member: GET /people/:userId sends only the seven Lifestyle sections, and its income field is always empty for others. Its owner sees it in GET /me and Download my data. Before that, the whole lifestyle object went to other members (LEGAL_REVIEW 37). No screen shows it. Travel preferences exist only as the public Date profile section 'Travel & Experiences'. There is no currency or market setting. Nothing infers wealth: Setu Guide is never given income, religion, caste or chats, and it refuses questions about another member's income. The membership price reads verification only, and career stage is never inferred.",
       "missing": "All 15 inputs, as optional, private fields the member controls. Confidential, purpose-limited storage that can be edited and deleted. Explicit budgets ranked above estimates. Net worth never deciding spend.",
       "blocker": "Privacy Policy wording and legal review before any financial detail is collected. docs/LEGAL_REVIEW.md has no item for this.",
       "files": [
@@ -3749,10 +3754,12 @@
       ],
       "schema": [],
       "apis": [
-        "GET /people/:userId"
+        "GET /people/:userId",
+        "GET /me"
       ],
       "tests": [],
       "commits": [
+        "8a68eb0",
         "af02e70"
       ],
       "deployment": "nothing to deploy",
@@ -4039,7 +4046,7 @@
       "section": "Critical override",
       "title": "All live monetary transaction features must remain disabled until explicitly authorised for future activation",
       "status": "live",
-      "exists": "Payments (membership_checkout) are off in production: https://www.sambandh.online/api/features returned membership_checkout:false when checked during this audit. The docs say it was switched off at 17:03 IST. In live code the switch is off by default, and also when no setting is stored. Only a Super admin or the setup key can change it; other staff get 403 SUPER_ADMIN_ONLY. The console asks \"Turn payments on?\" first. While the switch is off, checkout is refused (CHECKOUT_UNAVAILABLE) and the free-month paywall does not apply. Membership is the only code path that takes money: Giving and gifts (W6, W8) are not built, and Pen handles are never sold. This release adds: the free-access countdown stops while payments are off; if a Super admin lets free access end, daily limits (429 LIMIT_REACHED) replace a payment page; a waitlist and extension requests; the resume logic moves into FreeAccess.sync. Checked again on setu-5m8d2rpv3 after its promotion (26 Dec 2026, 23:54 IST): membership_checkout false. On 27 Dec: the switch is read the same way everywhere, on for every member or for none (the free-access countdown and checkout could read it differently if a share of members or roles was stored), and the \"Turn payments on?\" dialog says what happens when free access is paused or set to end. Nothing in the 27 Dec changes takes money. Checked again after the promotion of setu-boohk181s (27 Dec 2026, 12:26 IST): membership_checkout false, and the free access countdown still stopped.",
+      "exists": "Payments (membership_checkout) are off in production: https://www.sambandh.online/api/features returned membership_checkout:false when checked during this audit. The docs say it was switched off at 17:03 IST. In live code the switch is off by default, and also when no setting is stored. Only a Super admin or the setup key can change it; other staff get 403 SUPER_ADMIN_ONLY. The console asks \"Turn payments on?\" first. While the switch is off, checkout is refused (CHECKOUT_UNAVAILABLE) and the free-month paywall does not apply. Membership is the only code path that takes money: Giving and gifts (W6, W8) are not built, and Pen handles are never sold. This release adds: the free-access countdown stops while payments are off; if a Super admin lets free access end, daily limits (429 LIMIT_REACHED) replace a payment page; a waitlist and extension requests; the resume logic moves into FreeAccess.sync. Checked again on setu-5m8d2rpv3 after its promotion (26 Dec 2026, 23:54 IST): membership_checkout false. On 27 Dec: the switch is read the same way everywhere, on for every member or for none (the free-access countdown and checkout could read it differently if a share of members or roles was stored), and the \"Turn payments on?\" dialog says what happens when free access is paused or set to end. Nothing in the 27 Dec changes takes money. Checked again after the promotion of setu-boohk181s (27 Dec 2026, 12:26 IST): membership_checkout false, and the free access countdown still stopped. Since 27 Dec (8a68eb0) every provider order passes one money guard (services/commerce.js): it reads the switch from the database on every call and refuses modules that are not built (events, gifts, handles, contributions, concierge, payouts) by name.",
       "missing": "Nothing the override asks for is missing. Caveats: by design, confirm() and the Razorpay webhook still settle a payment for an order started before the switch-off. The Razorpay keys are still set in production. The setup key (ADMIN_API_KEY) can turn payments on (SECURITY_REVIEW S-19), as can the owner's own Super admin account (since 27 Dec, 13:01 IST).",
       "blocker": "Turning payments on later is the owner's decision (EXTERNAL_DEPENDENCIES X-20).",
       "files": [
@@ -4047,6 +4054,7 @@
         "backend/backend/controllers/freeAccessController.js",
         "backend/backend/controllers/membershipController.js",
         "backend/backend/routes/index.js",
+        "backend/backend/services/commerce.js",
         "backend/backend/services/entitlements.js",
         "backend/backend/services/features.js",
         "backend/backend/services/freeAccess.js",
@@ -4059,10 +4067,11 @@
         "test/payments-switch.test.js"
       ],
       "commits": [
+        "8a68eb0",
         "63d771e",
         "5b33a1d"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS membership_checkout: superAdminOnly, default false (63d771e)",
         "backend/backend/controllers/adminController.js updateFeature: 403 SUPER_ADMIN_ONLY (63d771e)",
@@ -4155,7 +4164,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer: onPress={() => setMenu(true)}, accessibilityHint \"Opens a menu. Nothing is sent until you choose.\" (63d771e)",
         "GuideChat.tsx send(): bare-prefix guard; pick()",
@@ -4183,7 +4192,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx send() (75-101), stop() (104-109), Try again (223-225), busy indicator (239-245) (63d771e)",
         "frontend/src/api/client.ts request(): AbortController, timeoutMs 20000",
@@ -4368,7 +4377,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/guideEngine.js respond() (lines 209-298), findAppHelp(), APP_HELP (be79cb8, 63d771e)",
         "backend/backend/services/guideConversation.js scoreAll(), INTENTS",
@@ -4400,7 +4409,7 @@
         "2613d1f",
         "9eb287e"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/recommender.js DEFAULT_WEIGHTS, reciprocal harmonic() (af02e70 onward; career weight 8c67e7d)",
         "backend/backend/services/matching.js two-way hard rules (2613d1f, 9eb287e, 8c67e7d)",
@@ -4630,7 +4639,7 @@
         "be79cb8",
         "5b33a1d"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/controllers/guideController.js LABELS, labelFor()",
         "frontend/src/content/articles.ts ai-data-usage (\"not sent to an outside AI service\")",
@@ -4659,7 +4668,7 @@
       "apis": [],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "vercel.json (functions: api/index.js; web build only)",
         "setu_ai/app/core/llm_provider.py (GeminiLLMProvider, OpenAI import); setu_ai/.env.example (USE_MOCK=false, LLM_PROVIDER=gemini)",
@@ -4717,7 +4726,7 @@
       "commits": [
         "be79cb8"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/guideConversation.js understand(), followUp(), themeOf(), poemReply() (be79cb8)",
         "backend/backend/data/guide_conversation.js SCENARIOS no_reply, argument, breakup; GLOSSARY fwb",
@@ -5373,7 +5382,7 @@
       ],
       "tests": [],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/rbac.js PERMISSIONS, BUILT_IN",
         "backend/backend/controllers/adminController.js perm, audit, updateFeature",
@@ -5388,7 +5397,7 @@
       "section": "16",
       "title": "Testing and production verification: synthetic suite and test list",
       "status": "partly",
-      "exists": "In this release, eval/syntheticScenarios.js generates 12,858 messages from fixed templates: 7,898 scam-like, 4,816 everyday, 96 greetings (94 forms) and 48 check or reply requests. Run 26 Dec, 21:40 IST: the scam check warned 7,898 of 7,898 and 0 of 4,816 everyday; the chat rules noticed every scam-like message, and 72 everyday ones only in a chat's first 10 messages; greetings 96 of 96 (94 forms); routing 48 of 48. Tests in this release: free-access.test.js (14), guide-samples.test.js (5), synthetic-eval.test.js (6), 72 phrasings written blind plus 20 everyday messages that must get no safety answer, the messages misread on 26 Dec and story continuations (guide-conversation.test.js), and members' own questions about a scam (guide-tools.test.js). Full suite: 435 of 435 on SQLite and on Postgres (local). Browser checks on a local copy (Chrome at 1440 and 390 pixels, Safari at 390): free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. 27 Dec: 14,226 messages (8,332 scam-like, 5,752 everyday, 94 greetings, 48 requests); run 27 Dec, 11:52 IST: the scam check warned 8,332 of 8,332 and 0 of 5,752 everyday, the chat rules noticed every scam-like message and 72 everyday ones only in a chat's first 10 messages, greetings 94 of 94, routing 48 of 48. Tests added on 27 Dec: guide-safety-fixes.test.js (12), free-access-fixes.test.js (7), privacy-fixes.test.js (14), chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16), and new cases in guide-samples, safety, synthetic-eval, free-access, guide-tools, payments-switch and the Guide's fixture. Full suite: 500 of 500 on SQLite and on Postgres (local, 27 Dec, about 11:57 IST); 509 of 509 on both since the evening of 27 Dec. Browser checks on a local copy of the 27 Dec build (Chromium at 1440 and 390 pixels, WebKit at 390), run again after the second round: free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. Second round on 27 Dec: chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16); the Guide's fixture has 424 base cases (2,797 variants, all as expected). The blind set of 27 Dec is measured outside the suite (ALGORITHMS.md section 21).",
+      "exists": "In this release, eval/syntheticScenarios.js generates 12,858 messages from fixed templates: 7,898 scam-like, 4,816 everyday, 96 greetings (94 forms) and 48 check or reply requests. Run 26 Dec, 21:40 IST: the scam check warned 7,898 of 7,898 and 0 of 4,816 everyday; the chat rules noticed every scam-like message, and 72 everyday ones only in a chat's first 10 messages; greetings 96 of 96 (94 forms); routing 48 of 48. Tests in this release: free-access.test.js (14), guide-samples.test.js (5), synthetic-eval.test.js (6), 72 phrasings written blind plus 20 everyday messages that must get no safety answer, the messages misread on 26 Dec and story continuations (guide-conversation.test.js), and members' own questions about a scam (guide-tools.test.js). Full suite: 435 of 435 on SQLite and on Postgres (local). Browser checks on a local copy (Chrome at 1440 and 390 pixels, Safari at 390): free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. 27 Dec: 14,226 messages (8,332 scam-like, 5,752 everyday, 94 greetings, 48 requests); run 27 Dec, 11:52 IST: the scam check warned 8,332 of 8,332 and 0 of 5,752 everyday, the chat rules noticed every scam-like message and 72 everyday ones only in a chat's first 10 messages, greetings 94 of 94, routing 48 of 48. Tests added on 27 Dec: guide-safety-fixes.test.js (12), free-access-fixes.test.js (7), privacy-fixes.test.js (14), chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16), and new cases in guide-samples, safety, synthetic-eval, free-access, guide-tools, payments-switch and the Guide's fixture. Full suite: 500 of 500 on SQLite and on Postgres (local, 27 Dec, about 11:57 IST); 509 of 509 on both since the evening of 27 Dec, and 531 of 531 with 8a68eb0. Browser checks on a local copy of the 27 Dec build (Chromium at 1440 and 390 pixels, WebKit at 390), run again after the second round: free access, limits, Help improve and Intelligence 31 of 31 each and 13 of 13 after free access ends; Setu Guide 23 of 23 each; Team console 12 of 12 each; the payments switch 8 of 8. Second round on 27 Dec: chat-precision.test.js (10), guide-limit-safety.test.js (5) and privacy-round2.test.js (16); the Guide's fixture has 424 base cases (2,797 variants, all as expected). The blind set of 27 Dec is measured outside the suite (ALGORITHMS.md section 21).",
       "missing": "The scenarios are not diverse: 7,350 of the 14,226 (27 Dec) come from one template family (money stories), and the new kinds were written with the rules they test. No scenarios or tests for spam, harassment other than threats, false reports or a failing model service (the fallback exists but is untested); time zones are tested only for the \"joined between\" dates (27 Dec). The + button is checked only in local browser runs. Signed-in pages cannot be checked in production (temporary production members are not allowed).",
       "blocker": "",
       "files": [
@@ -5406,7 +5415,9 @@
         "test/payments-switch.test.js",
         "test/synthetic-eval.test.js"
       ],
-      "commits": [],
+      "commits": [
+        "8a68eb0"
+      ],
       "deployment": "partly deployed: see exists and missing",
       "evidence": [
         "backend/backend/eval/syntheticScenarios.js generate",
@@ -5441,7 +5452,7 @@
         "be79cb8",
         "63d771e"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/data/guide_conversation.js SOCIAL.greeting",
         "backend/backend/test/guide-conversation.test.js \"“HI” gets a greeting, not lifestyle questions\"",
@@ -5467,7 +5478,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx composer (onPress setMenu(true)), Sheet",
         "commit 63d771e",
@@ -5493,7 +5504,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "frontend/src/screens/journey/GuideChat.tsx pick, prefill, send (bare prefix refused)",
         "git show 63d771e",
@@ -5519,7 +5530,7 @@
         "test/guide-samples.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/models/settings.js header (guide.useChatContext is not read)",
         "backend/backend/services/guideSamples.js header",
@@ -5631,7 +5642,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/membership.js checkout",
         "frontend/src/screens/settings/Membership.tsx Buy",
@@ -5658,7 +5669,7 @@
         "test/payments-switch.test.js"
       ],
       "commits": [],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/features.js DEFS default false, load",
         "backend/backend/test/payments-switch.test.js \"off when no setting is stored\"",
@@ -5688,7 +5699,7 @@
       "commits": [
         "a52289c"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "backend/backend/services/payments.js (/v1/orders, /v1/payments)",
         "backend/backend/services/membership.js checkout",
@@ -5746,7 +5757,7 @@
       "commits": [
         "63d771e"
       ],
-      "deployment": "deployed in setu-ordln7h39 (c0224e6) or earlier, switched off",
+      "deployment": "deployed in setu-gh8atbxh4 (8a68eb0) or earlier, switched off",
       "evidence": [
         "backend/backend/services/features.js membership_checkout",
         "backend/backend/controllers/adminController.js updateFeature",
@@ -5780,7 +5791,7 @@
       "commits": [
         "111232c"
       ],
-      "deployment": "live: setu-ordln7h39 (c0224e6) or earlier",
+      "deployment": "live: setu-gh8atbxh4 (8a68eb0) or earlier",
       "evidence": [
         "frontend/src/navigation/RootNavigator.tsx (Admin: 'admin/:section?')",
         "frontend/src/screens/admin/Admin.tsx Claim",
