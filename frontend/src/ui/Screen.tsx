@@ -1,5 +1,6 @@
 import React from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLinkProps, useNavigation } from '@react-navigation/native';
@@ -37,6 +38,11 @@ type Props = {
   onRefresh?: () => void;
   breadcrumb?: string[];
   centerContent?: boolean;
+  /**
+   * When this changes, the page scrolls back to the top: for a screen that shows another part in place
+   * (the team console's sections), so the new part is not left above a long side menu scrolled down.
+   */
+  scrollResetKey?: string | number;
 };
 
 /**
@@ -70,8 +76,12 @@ export function LinkPressable({ to, ...rest }: Omit<React.ComponentProps<typeof 
     />
   );
 }
-export function Screen({ title, titleNode, subtitle, back, onBack, variant = 'large', headerRight, children, footer, aside, asideOnMobile, asideWidth, sidebar, scroll = true, padded = true, maxWidth, bg = colors.bg, tab, refreshing, onRefresh, breadcrumb, centerContent, fill = false }: Props) {
+export function Screen({ title, titleNode, subtitle, back, onBack, variant = 'large', headerRight, children, footer, aside, asideOnMobile, asideWidth, sidebar, scroll = true, padded = true, maxWidth, bg = colors.bg, tab, refreshing, onRefresh, breadcrumb, centerContent, fill = false, scrollResetKey }: Props) {
   const { wide, gutter } = useLayout();
+  const scrollRef = React.useRef<ScrollViewInstance | null>(null);
+  React.useEffect(() => {
+    if (scrollResetKey !== undefined) scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollResetKey]);
   const goBack = useGoBack(typeof back === 'string' ? back : undefined);
   const handleBack = onBack || goBack;
   const refresh = onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined;
@@ -117,7 +127,7 @@ export function Screen({ title, titleNode, subtitle, back, onBack, variant = 'la
     );
     if (!scroll) return <View style={{ flex: 1, backgroundColor: bg, padding: padded ? gutter : 0 }}>{body}</View>;
     return (
-      <ScrollView style={{ flex: 1, backgroundColor: bg }} contentContainerStyle={{ padding: padded ? gutter : 0, paddingBottom: 48 }} refreshControl={refresh} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} style={{ flex: 1, backgroundColor: bg }} contentContainerStyle={{ padding: padded ? gutter : 0, paddingBottom: 48 }} refreshControl={refresh} keyboardShouldPersistTaps="handled">
         {body}
       </ScrollView>
     );
@@ -167,7 +177,7 @@ export function Screen({ title, titleNode, subtitle, back, onBack, variant = 'la
   }
 >
         {scroll ? (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: padded ? gutter : 0, paddingTop: showBar ? (variant === 'large' ? 0 : 4) : padded ? gutter : 0, paddingBottom: tab ? 120 : 32, flexGrow: 1 }} refreshControl={refresh} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: padded ? gutter : 0, paddingTop: showBar ? (variant === 'large' ? 0 : 4) : padded ? gutter : 0, paddingBottom: tab ? 120 : 32, flexGrow: 1 }} refreshControl={refresh} keyboardShouldPersistTaps="handled">
             {content}
           </ScrollView>
         ) : (

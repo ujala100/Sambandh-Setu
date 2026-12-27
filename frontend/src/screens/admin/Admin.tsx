@@ -143,7 +143,7 @@ export default function Admin({ route, navigation }: any) {
 
   return (
     <Screen title={SECTIONS.find((s) => s.key === section)?.label || 'Team console'} subtitle={wide ? undefined : 'Team console'}
-      back={wide ? home : undefined} onBack={wide ? undefined : () => navigation.setParams({ section: undefined })} sidebar={nav} maxWidth={980}>
+      back={wide ? home : undefined} onBack={wide ? undefined : () => navigation.setParams({ section: undefined })} sidebar={nav} maxWidth={980} scrollResetKey={section}>
       {body}
     </Screen>
   );
