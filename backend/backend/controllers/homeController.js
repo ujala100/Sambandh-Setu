@@ -5,6 +5,7 @@
 const { getDb } = require("../db");
 const Users = require("../models/users");
 const Access = require("../services/access");
+const ShownName = require("../services/shownName");
 const J = require("../services/journey");
 const Membership = require("../services/membership");
 const FreeAccess = require("../services/freeAccess");
@@ -53,7 +54,7 @@ const getHome = async (req, res) => {
         const done = await db.prepare("SELECT user_id FROM stage_completions WHERE connection_id = ? AND stage = ?").all(c.id, c.stage);
         const partner = otherId(c, me.id);
         if (done.some((d) => d.user_id === partner) && !done.some((d) => d.user_id === me.id)) {
-            const name = Users.firstName(await Users.findById(partner));
+            const name = (await ShownName.of(partner)) || "Someone";
             attention.push({ key: `stage-${c.id}`, icon: "journey", title: `${name} is waiting on you`, description: `They completed the ${J.STAGES.find((s) => s.key === c.stage)?.title} stage.`, target: "journey", connectionId: c.id });
         }
     }

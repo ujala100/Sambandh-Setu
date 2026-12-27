@@ -363,7 +363,7 @@ function Limits({ d, onSaved }: { d: AdminFreeAccess; onSaved: () => void }) {
     <Card>
       <Txt variant="section">Limits{l.version ? ` · version ${l.version}` : ' · the defaults'}</Txt>
       <Text style={[styles.small, { marginTop: 4, marginBottom: space.md }]}>
-        Empty means no limit. Limits apply only while the countdown runs; with payments off they replace any payment page. Safety, reporting, blocking, privacy, existing chats, support and requests for review are never limited.
+        Empty means no limit. Limits apply only while the countdown runs; with payments off they replace any payment page. Safety, reporting, blocking, privacy, existing chats, support and requests for review are never limited. Uses are kept for 31 days, and longer only for a feature with a limit in total, so a limit in total set later counts the uses still kept.
       </Text>
       <FilterPills value={tier} onChange={setTier} options={l.tiers.map((t) => ({ key: t.key, label: t.label }))} />
       {l.tiers.find((t) => t.key === tier)?.note ? <Text style={[styles.small, { marginTop: space.sm }]}>{l.tiers.find((t) => t.key === tier)!.note}</Text> : null}

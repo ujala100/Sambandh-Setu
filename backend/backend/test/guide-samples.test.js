@@ -94,7 +94,10 @@ test("turned on: only questions it did not understand are kept, redacted; turnin
     // The team sees it without who asked, and the read is audited.
     const intel = await api.call("GET", "/admin/intelligence", { token: boss.token });
     assert.equal(intel.status, 200, JSON.stringify(intel.body));
-    assert.equal(intel.data.improvement.membersHelping, 1);
+    // One member is helping: the team is told only "fewer than 5".
+    assert.equal(intel.data.improvement.membersHelping, null);
+    assert.equal(intel.data.improvement.membersHelpingFewerThan, 5);
+    assert.equal(await require("../controllers/intelligenceController").helping(), 1);
     assert.equal(intel.data.improvement.questionsKept, 1);
     assert.equal(intel.data.improvement.trainsModels, false);
     const s = await api.call("GET", "/admin/intelligence/samples", { token: boss.token });
@@ -110,7 +113,28 @@ test("turned on: only questions it did not understand are kept, redacted; turnin
     const off = await api.call("PATCH", "/me/settings", { token: m.token, body: { ai: { improveGuide: false } } });
     assert.equal(off.status, 200);
     assert.equal((await kept(m.id)).length, 0);
-    assert.equal((await api.call("GET", "/admin/intelligence", { token: boss.token })).data.improvement.membersHelping, 0);
+    const none = (await api.call("GET", "/admin/intelligence", { token: boss.token })).data.improvement;
+    assert.deepEqual([none.membersHelping, none.membersHelpingFewerThan], [0, null], "none is said as it is");
+});
+
+test("Intelligence gives the number of members helping only from 5; from 1 to 4 it says fewer than 5", async () => {
+    const intel = async () => (await api.call("GET", "/admin/intelligence", { token: boss.token })).data.improvement;
+    const Intelligence = require("../controllers/intelligenceController");
+    const joined = [];
+    while ((await Intelligence.helping()) < 5) {
+        const m = await member(api.call);
+        assert.equal((await api.call("PATCH", "/me/settings", { token: m.token, body: { ai: { improveGuide: true } } })).status, 200);
+        joined.push(m);
+        const n = await Intelligence.helping();
+        const shown = await intel();
+        if (n < 5) assert.deepEqual([shown.membersHelping, shown.membersHelpingFewerThan], [null, 5], `${n} helping`);
+        else assert.deepEqual([shown.membersHelping, shown.membersHelpingFewerThan], [n, null], `${n} helping`);
+    }
+    assert.ok(joined.length >= 1);
+    // Back below 5: fewer than 5 again.
+    assert.equal((await api.call("PATCH", "/me/settings", { token: joined.at(-1).token, body: { ai: { improveGuide: false } } })).status, 200);
+    assert.deepEqual([(await intel()).membersHelping, (await intel()).membersHelpingFewerThan], [null, 5]);
+    for (const m of joined.slice(0, -1)) await api.call("PATCH", "/me/settings", { token: m.token, body: { ai: { improveGuide: false } } });
 });
 
 test("Intelligence never claims a connected model without counted replies from it", async () => {
@@ -131,7 +155,7 @@ test("a choice made in the earlier wording shows as off and keeps nothing; turni
         ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`).run(m.id, JSON.stringify({ ai: { improveGuide: true } }), new Date().toISOString());
     await db.prepare("INSERT INTO consents (id, user_id, kind, version, granted, ref_id, details, created_at) VALUES (?, ?, 'ai_improve', 'ai-improve-2026-12', 1, NULL, '{}', ?)")
         .run(generateId(), m.id, new Date(Date.now() - 86400000).toISOString());
-    const helping = async () => (await api.call("GET", "/admin/intelligence", { token: boss.token })).data.improvement.membersHelping;
+    const helping = () => require("../controllers/intelligenceController").helping();
     const before = await helping();
     assert.equal((await api.call("GET", "/me/settings", { token: m.token })).data.settings.ai.improveGuide, false, "shown as off");
     assert.equal((await api.call("GET", "/me", { token: m.token })).data.settings.ai.improveGuide, false);

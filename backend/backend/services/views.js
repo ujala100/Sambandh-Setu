@@ -6,16 +6,12 @@ const Users = require("../models/users");
 const { isAdult } = require("./eligibility");
 const Matching = require("./matching");
 const Career = require("./career");
+const ShownName = require("./shownName");
 
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
 const isOnline = (user, settings) => Boolean(settings?.privacy?.showOnlineStatus) &&
     Boolean(user.last_active_at) && Date.now() - Date.parse(user.last_active_at) < ONLINE_WINDOW_MS;
-
-const displayNameFor = (user, sharing) => {
-    const first = Users.firstName(user);
-    return sharing?.name === false ? `${first.charAt(0)}.` : first;
-};
 
 /**
  * What other members may read of a person, with the sharing switches applied: the name as cards show
@@ -29,7 +25,7 @@ const sharedFields = (t) => {
     const s = t.settings.privacy.sharing;
     const profession = s.profession !== false;
     return {
-        name: displayNameFor(user, s),
+        name: ShownName.shown(user, s),
         age: s.age === false ? null : profile.age,
         location: s.location === false ? "" : profile.location,
         profession: profession ? profile.profession : "",

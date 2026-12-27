@@ -124,8 +124,9 @@ const completeness = (user, profile, extra = {}) => {
  * about danger, Discover activity, moderation decisions, appeals, chat safety signals and devices trusted
  * to skip the second sign-in step.
  * One-time codes, email confirmation links and daily email counts have no foreign key and are
- * deleted here. Kept: reports other members made about this member (the reported member is cleared), and
- * the team's audit log, which holds ids only.
+ * deleted here, and the member's id leaves extensions of free access that chose members one by one.
+ * Kept: reports other members made about this member (the reported member is cleared), and the team's
+ * audit log, which holds ids only.
  */
 const deleteUserCompletely = async (userId) => {
     const user = await findById(userId);
@@ -138,6 +139,8 @@ const deleteUserCompletely = async (userId) => {
         await tx.prepare(`DELETE FROM email_send_counts WHERE subject IN (${ph})`).run(...keys);
         // Pen first, so counts on other members' publications stay right (the rest cascades from users).
         await require("../services/pen/forget").forgetMember(tx, String(user.id));
+        // Extensions of free access that chose them one by one keep a count, not their id.
+        await require("../services/freeAccess").forgetMember(tx, String(user.id));
         await tx.prepare("DELETE FROM users WHERE id = ?").run(String(user.id));
     });
 };

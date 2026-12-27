@@ -339,6 +339,25 @@ const memberView = async (user, state) => {
     return { tier, items: out };
 };
 
+/**
+ * Retention (services/retention.js): uses older than 31 days are deleted, a day more than the longest
+ * window a limit reads ("any 30 days"), except for a feature that some kind of member has a limit "in
+ * total" on, which counts every day. Profiles saved in total count the profiles saved now (bookmarks),
+ * so their old uses go too. A limit in total added later counts the uses still kept.
+ */
+const KEEP_USES_DAYS = 31;
+const purgeOld = async () => {
+    const { tiers } = await load();
+    const total = new Set();
+    for (const t of Object.values(tiers)) {
+        for (const [feature, row] of Object.entries(t || {})) if (feature !== "saved_profiles" && Number.isInteger(row?.lifetime)) total.add(feature);
+    }
+    const keep = [...total];
+    const before = dayOf(Date.now() - KEEP_USES_DAYS * DAY);
+    const r = await getDb().prepare(`DELETE FROM entitlement_uses WHERE day < ?${keep.length ? ` AND feature NOT IN (${keep.map(() => "?").join(", ")})` : ""}`).run(before, ...keep);
+    return Number(r?.changes) || 0;
+};
+
 const adminView = async () => {
     const cfg = await load();
     return { features: FEATURES, periods: PERIODS, tiers: TIERS, limits: cfg.tiers, version: cfg.version, updatedAt: cfg.updatedAt, defaults: clean(DEFAULTS) };
@@ -370,5 +389,5 @@ const closeFeature = async (id) => {
 
 module.exports = {
     FEATURES, FEATURE_KEYS, PERIODS, TIERS, DEFAULTS, load, invalidate, updateLimits, tierOf, limitsFor, usage, applies, check, limit,
-    releaseOnFailure, usedBy, alreadySaved, saveWithinTotal, memberView, adminView, overrides, openFeature, closeFeature
+    releaseOnFailure, usedBy, alreadySaved, saveWithinTotal, memberView, adminView, overrides, openFeature, closeFeature, purgeOld, KEEP_USES_DAYS
 };

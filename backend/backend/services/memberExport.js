@@ -49,12 +49,12 @@ const SECTIONS = {
     supportTickets: "Messages you sent to support.",
     dataRequests: "Earlier downloads of your data.",
     activity: "Actions you took in Discover (viewed, saved, skipped, sent interest), used to order your suggestions.",
-    membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included). Sambandh does not store card or bank details.",
+    membership: "Your membership periods, orders and payment outcomes, and any equivalent verification recorded for your price (the team's note is not included); what you used while limits applied (kept 31 days, or while a limit in total needs it), features the team opened for you and free access the team extended by choosing you, with the team's reasons. Sambandh does not store card or bank details.",
     membershipReminders: "Reminders that your access was about to end: which period, how many days before its end, and when. Each is kept for a year.",
     signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included.",
     movedAccount: "If your account moved here from the earlier Sambandh service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
     matching: "What you are looking for, whether Date and Friends are on, your Friends profile, dealbreakers, your work choices (hiding from colleagues, meeting only people with a confirmed work email), activities, and Free this week if it is on now. Earlier Free this week entries are not kept.",
-    pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications. Other members appear by their Pen handle only."
+    pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications, the kept-back handles you asked for with the team's answers, and any handle the team gave you. Other members appear by their Pen handle only."
 };
 
 const firstNameShown = (user, settings) => {
@@ -239,7 +239,9 @@ const buildExport = async (userId) => {
             limitUsage: (await all("SELECT feature, day, COUNT(*) AS count FROM entitlement_uses WHERE user_id = ? GROUP BY feature, day ORDER BY day, feature", uid))
                 .map((u) => ({ feature: u.feature, day: u.day, count: Number(u.count) })),
             featuresOpened: (await all("SELECT feature, reason, expires_at, revoked_at, created_at FROM entitlement_overrides WHERE user_id = ? ORDER BY created_at", uid))
-                .map((o) => ({ feature: o.feature, reason: o.reason, openedAt: o.created_at, until: o.expires_at, endedAt: o.revoked_at || null }))
+                .map((o) => ({ feature: o.feature, reason: o.reason, openedAt: o.created_at, until: o.expires_at, endedAt: o.revoked_at || null })),
+            // Free access the team extended by choosing them one by one, with the team's reason (services/freeAccess.js).
+            extensions: await require("./freeAccess").exportFor(uid)
         },
         // Reminders that access was about to end (membership_reminders): which period, how many days before its end, and when.
         membershipReminders: await require("./membership").remindersFor(uid),
@@ -285,7 +287,9 @@ const penExport = async (uid) => {
         collections: await Promise.all((await db.prepare("SELECT id, title, description, created_at FROM pen_collections WHERE owner_id = ? ORDER BY created_at").all(uid))
             .map(async (c) => ({ ...c, items: (await db.prepare("SELECT publication_id, added_at FROM pen_collection_items WHERE collection_id = ? ORDER BY added_at").all(c.id)) }))),
         topics: (await db.prepare("SELECT topic FROM pen_topic_follows WHERE user_id = ? ORDER BY topic").all(uid)).map((r) => r.topic),
-        featured: (await db.prepare("SELECT publication_id FROM pen_featured WHERE user_id = ? ORDER BY position").all(uid)).map((r) => r.publication_id)
+        featured: (await db.prepare("SELECT publication_id FROM pen_featured WHERE user_id = ? ORDER BY position").all(uid)).map((r) => r.publication_id),
+        // Kept-back handles they asked for, with the team's answers, and handles the team gave them (services/pen/handles.js).
+        handles: await require("./pen/handles").exportFor(uid)
     };
 };
 

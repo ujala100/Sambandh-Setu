@@ -684,7 +684,8 @@ export type AdminIntelligence = {
     };
     greetings: { n: number; greeted: number }; tools: { n: number; routed: number };
   };
-  improvement: { membersHelping: number; questionsKept: number; keepDays: number; trainsModels: boolean; readsMemberChats: boolean };
+  /** From 1 to 4 members helping, membersHelping is null and membersHelpingFewerThan is 5: the page says "Fewer than 5". */
+  improvement: { membersHelping: number | null; membersHelpingFewerThan: number | null; questionsKept: number; keepDays: number; trainsModels: boolean; readsMemberChats: boolean };
 };
 export type AdminGuideOverview = {
   days: number; since: string; total: number; notUnderstood: number;

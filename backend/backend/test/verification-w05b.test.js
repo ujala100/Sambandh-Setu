@@ -158,9 +158,24 @@ test("a work email is confirmed by a code sent to it; personal mail services are
     assert.equal((await confirmWork(m, again.codes[0])).data.status, "verified");
     assert.equal((await getDb().prepare("SELECT COUNT(*) AS n FROM verifications WHERE user_id = ? AND type = 'work_email'").get(m.id)).n, 1, "the old one is replaced");
 
-    // The member can remove it.
+    // The member can remove it, and the consent log records that they withdrew.
     assert.equal((await api.call("DELETE", "/verification/work-email", { token: m.token })).status, 200);
     assert.equal((await status(m)).workEmail, null);
+    const log = async () => (await getDb().prepare("SELECT granted, details FROM consents WHERE user_id = ? AND kind = 'work_email_check' ORDER BY created_at, id").all(m.id))
+        .map((r) => [Number(r.granted), JSON.parse(r.details)]);
+    const events = await log();
+    assert.deepEqual(events.at(-1), [0, { action: "remove" }]);
+    assert.equal(events.filter(([g]) => g === 1).length, 2, "the two checks they agreed to stay in the log");
+    // Nothing left to remove: nothing more is recorded.
+    assert.equal((await api.call("DELETE", "/verification/work-email", { token: m.token })).status, 200);
+    assert.equal((await log()).length, events.length);
+    // A code still waiting is removed with its address, and the withdrawal is recorded.
+    const pending = await startWork(m, "p.sharma@acme-industries.in");
+    assert.equal(pending.result.status, 200, JSON.stringify(pending.result.body));
+    assert.equal((await api.call("DELETE", "/verification/work-email", { token: m.token })).status, 200);
+    assert.ok(!(await getDb().prepare("SELECT 1 AS x FROM otps WHERE subject = ? AND purpose = 'work_email'").get(m.id)), "the waiting code is gone");
+    assert.deepEqual((await log()).at(-1), [0, { action: "remove" }]);
+    assert.equal((await confirmWork(m, pending.codes[0])).status, 400, "and cannot be used");
 });
 
 test("work email codes follow the daily email limit", async () => {

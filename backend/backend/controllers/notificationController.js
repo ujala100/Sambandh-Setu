@@ -1,5 +1,5 @@
 const { getDb, nowIso } = require("../db");
-const Users = require("../models/users");
+const ShownName = require("../services/shownName");
 const Access = require("../services/access");
 const H = require("../utils/helpers");
 // The words of each notification are shared with push notifications (services/push.js).
@@ -8,11 +8,11 @@ const { TEXT } = require("../services/notificationText");
 const listNotifications = async (req, res) => {
     const rows = await getDb().prepare("SELECT * FROM notifications WHERE recipient_id = ? ORDER BY created_at DESC LIMIT 100").all(req.user.id);
     const blocked = await Access.blockedIdsFor(req.user.id);
-    const names = {};
+    // Named as their cards name them: the first initial while a person keeps their name to themselves.
+    const names = await ShownName.ofMany(rows.filter((r) => r.actor_id && !r.type.startsWith("pen_") && !blocked.has(r.actor_id)).map((r) => r.actor_id));
     const items = [];
     for (const r of rows) {
         if (r.actor_id && blocked.has(r.actor_id)) continue;
-        if (r.actor_id && !r.type.startsWith("pen_") && !(r.actor_id in names)) names[r.actor_id] = Users.firstName(await Users.findById(r.actor_id));
         const fn = TEXT[r.type];
         if (!fn) continue;
         const payload = H.parseJson(r.payload, {});

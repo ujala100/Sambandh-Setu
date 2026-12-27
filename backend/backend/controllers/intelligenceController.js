@@ -7,6 +7,8 @@
  *   rules they test, so the figures are an upper bound, not a measure of real conversations.
  * - improvement: how many members turned on "Help improve Setu Guide", and (separately, audited) the
  *   questions it did not understand, without who asked. Chats between members are never read here.
+ *   From 1 to 4 members, the count says only "fewer than 5", so the team cannot tell how few people the
+ *   kept questions come from.
  */
 const { getDb, generateId, nowIso } = require("../db");
 const H = require("../utils/helpers");
@@ -23,6 +25,9 @@ const helping = async () => Number((await getDb().prepare(`SELECT COUNT(DISTINCT
     WHERE c.kind = 'ai_improve' AND c.granted = 1 AND c.version = ? AND NOT EXISTS (
         SELECT 1 FROM consents d WHERE d.user_id = c.user_id AND d.kind = 'ai_improve' AND d.created_at > c.created_at)`)
     .get(require("../services/consents").versions().ai_improve))?.n || 0);
+
+/** Counts of members below this are shown only as "fewer than" it. */
+const FEWEST_SHOWN = 5;
 
 /** GET /admin/intelligence */
 const overview = async (req, res) => {
@@ -51,7 +56,7 @@ const overview = async (req, res) => {
         },
         usage: { days: usage.days, total: usage.total, notUnderstood: usage.notUnderstood, topics: usage.topics.slice(0, 15) },
         evaluation: { ...evalCache, caveat: "Synthetic messages written alongside the rules they test: an upper bound, not a measure of real conversations." },
-        improvement: { membersHelping: await helping(), questionsKept: samples.total, keepDays: samples.keepDays, trainsModels: false, readsMemberChats: false }
+        improvement: { ...membersCount(await helping()), questionsKept: samples.total, keepDays: samples.keepDays, trainsModels: false, readsMemberChats: false }
     });
 };
 
@@ -62,4 +67,9 @@ const samples = async (req, res) => {
     H.ok(res, out);
 };
 
-module.exports = { overview, samples };
+/** { membersHelping, membersHelpingFewerThan }: the exact count, or null and FEWEST_SHOWN when from 1 to 4. */
+const membersCount = (n) => (n > 0 && n < FEWEST_SHOWN
+    ? { membersHelping: null, membersHelpingFewerThan: FEWEST_SHOWN }
+    : { membersHelping: n, membersHelpingFewerThan: null });
+
+module.exports = { overview, samples, helping, FEWEST_SHOWN };

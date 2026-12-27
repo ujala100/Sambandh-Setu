@@ -130,12 +130,18 @@ const sweepVerificationImages = async () => {
     return purged + orphans;
 };
 
-/** Deletes expired trusted devices, email links and passkey challenges, and daily email counts whose window has passed. */
+/**
+ * Deletes expired trusted devices, email links and passkey challenges, daily email counts whose
+ * window has passed, and emailed codes that have expired (services/otpService.js). A code row keeps
+ * the address it was sent to, such as a work address being confirmed, so it goes once the code is
+ * of no use: expired, and not holding back new codes after too many wrong tries.
+ */
 const purgeSignInRecords = async () => {
     const db = getDb();
     const now = new Date().toISOString();
     const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
     return changes(await db.prepare("DELETE FROM trusted_devices WHERE expires_at <= ?").run(now))
+        + changes(await db.prepare("DELETE FROM otps WHERE expires_at <= ? AND (locked_until IS NULL OR locked_until <= ?)").run(now, now))
         + changes(await db.prepare("DELETE FROM email_links WHERE expires_at <= ?").run(now))
         + changes(await db.prepare("DELETE FROM email_send_counts WHERE window_started_at <= ?").run(dayAgo))
         + changes(await db.prepare("DELETE FROM webauthn_challenges WHERE expires_at <= ?").run(now));
@@ -167,6 +173,9 @@ const sweep = () => {
         // Notes of a Setu Guide message about danger (services/guideDangerNotes.js), 24 hours old.
         out.guideDangerNotes = 0;
         try { out.guideDangerNotes = await require("./guideDangerNotes").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=guide_danger_notes code=%s", error.code || "none"); }
+        // Limit uses (services/entitlements.js) older than 31 days, unless a limit "in total" counts them.
+        out.limitUses = 0;
+        try { out.limitUses = await require("./entitlements").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=limit_uses code=%s", error.code || "none"); }
         // Claims of reminders that access ends soon (services/membership.js), older than a year.
         out.reminderClaims = 0;
         try { out.reminderClaims = await require("./membership").purgeReminderClaims(); } catch (error) { console.error("Retention sweep failed: part=reminder_claims code=%s", error.code || "none"); }

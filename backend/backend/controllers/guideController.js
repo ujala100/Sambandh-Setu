@@ -38,6 +38,7 @@ const Metrics = require("../services/guideMetrics");
 const Entitlements = require("../services/entitlements");
 const DangerNotes = require("../services/guideDangerNotes");
 const Check = require("../services/guideCheck");
+const ShownName = require("../services/shownName");
 const { myConnection, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
@@ -151,11 +152,8 @@ const chat = async (req, res) => {
         connectionId = conn.id;
         stage = conn.stage;
         const partnerId = otherId(conn, req.user.id);
-        const partner = await Users.findById(partnerId);
         // The name the member sees in the app: an initial when the other person switched name sharing off.
-        const partnerSettings = await Settings.getSettings(partnerId);
-        const first = Users.firstName(partner);
-        partnerName = partnerSettings.privacy.sharing.name === false ? `${first.charAt(0)}.` : first;
+        partnerName = (await ShownName.of(partnerId)) || "Member";
         match.first_name = partnerName;
         const partnerProfile = Users.expandProfile(await Users.getProfile(partnerId));
         // Interests are already visible on their profile card; nothing else about them is sent.

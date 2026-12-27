@@ -416,6 +416,21 @@ const decideRequest = async (staffId, id, body = {}) => {
     return { ...q, status: approve ? "approved" : "declined" };
 };
 
+/**
+ * For "Download my data" (services/memberExport.js): every handle the member asked for, with the
+ * team's answer once there is one, and the kept-back handles the team gave them. Who decided, and the
+ * team's own label and note on a kept-back name, are left out.
+ */
+const exportFor = async (userId) => {
+    const db = getDb();
+    const uid = String(userId);
+    return {
+        requests: (await db.prepare("SELECT * FROM pen_handle_requests WHERE user_id = ? ORDER BY created_at, id").all(uid)).map(requestView),
+        given: (await db.prepare("SELECT handle, assigned_at FROM pen_handle_rules WHERE assigned_to = ? ORDER BY assigned_at, handle").all(uid))
+            .map((r) => ({ handle: r.handle, givenAt: r.assigned_at }))
+    };
+};
+
 /** Pen data a member removes when leaving Pen (services/pen/forget.js). Handles the team gave them go back to being kept. */
 const forgetMember = async (tx, uid) => {
     await tx.prepare("DELETE FROM pen_handle_requests WHERE user_id = ?").run(uid);
@@ -424,5 +439,5 @@ const forgetMember = async (tx, uid) => {
 
 module.exports = {
     CATEGORIES, HANDLE_RE, normalize, formatProblem, lookalikeKey, lookalikeKeys, coreKeys, prepareRules, matchRule, seedRows, classify, assertClaimable, suggest, ensureSeeded,
-    myRequests, requestHandle, withdrawRequest, listRules, addRule, removeRule, listRequests, decideRequest, forgetMember, invalidate,
+    myRequests, requestHandle, withdrawRequest, listRules, addRule, removeRule, listRequests, decideRequest, forgetMember, exportFor, invalidate,
 };

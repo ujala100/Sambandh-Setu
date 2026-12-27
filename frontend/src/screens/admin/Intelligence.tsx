@@ -110,12 +110,12 @@ export function IntelligenceAdmin() {
 
       <Card>
         <Txt variant="section">Members helping improve Setu Guide</Txt>
-        <Line label="Members who turned it on (off by default)" value={String(d.improvement.membersHelping)} />
+        <Line label="Members who turned it on (off by default)" value={d.improvement.membersHelping === null ? `Fewer than ${d.improvement.membersHelpingFewerThan ?? 5}` : String(d.improvement.membersHelping)} />
         <Line label="Questions kept now" value={String(d.improvement.questionsKept)} />
         <Line label="Kept for" value={`${d.improvement.keepDays} days`} />
         <Line label="Used to train an AI model" value="No" />
         <Line label="Chats between members used" value="Never" last />
-        <Text style={[styles.small, { marginTop: space.md }]}>Only questions Setu Guide did not understand are kept, without who asked. Emails, payment IDs, links, numbers of 4 or more digits and handles are removed; names or other details a member typed can remain. They are deleted when the member turns the choice off and with their account.</Text>
+        <Text style={[styles.small, { marginTop: space.md }]}>Only questions Setu Guide did not understand are kept, without who asked. Emails, payment IDs, links, numbers of 4 or more digits and handles are removed; names or other details a member typed can remain. They are deleted when the member turns the choice off and with their account. While 1 to 4 members are helping, the count says only "Fewer than 5", so nobody can tell how few people the questions come from.</Text>
         {d.improvement.questionsKept && staff.data ? (
           staff.data.permissions.includes(READ_SAMPLES) ? <Samples /> : (
             <Text style={[styles.small, { marginTop: space.md }]}>Your role can't read these questions. Super admins can, and anyone who edits roles can add "Read the questions members chose to share to improve Setu Guide" to a role in Roles & access.</Text>

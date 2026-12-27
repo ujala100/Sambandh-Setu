@@ -11,6 +11,7 @@ const { getDb, generateId, nowIso } = require("../db");
 const { jwtSecret } = require("../middleware/requireAuth");
 const Users = require("../models/users");
 const Photos = require("../services/photos");
+const ShownName = require("../services/shownName");
 const Safety = require("../services/safety");
 const LoginAttempts = require("../services/loginAttempts");
 const ApiError = require("../utils/ApiError");
@@ -37,7 +38,8 @@ const listBlocks = async (req, res) => {
             const pen = await getDb().prepare("SELECT handle, display_name FROM pen_profiles WHERE user_id = ?").get(r.blocked_id);
             items.push({ userId: null, ref: penBlockRef(req.user.id, r.blocked_id), handle: pen?.handle || null, name: pen?.display_name || "A former Pen member", source: "pen", blockedAt: r.created_at });
         } else {
-            items.push({ userId: u.id, name: u.display_name || Users.firstName(u), source: "dating", blockedAt: r.created_at });
+            // As their card named them: the first name (the first initial while they keep it to themselves), never a surname.
+            items.push({ userId: u.id, name: await ShownName.of(u), source: "dating", blockedAt: r.created_at });
         }
     }
     H.ok(res, { items });

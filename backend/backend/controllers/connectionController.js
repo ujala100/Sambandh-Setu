@@ -8,6 +8,7 @@
 const { getDb, generateId, nowIso } = require("../db");
 const Users = require("../models/users");
 const Access = require("../services/access");
+const ShownName = require("../services/shownName");
 const J = require("../services/journey");
 const Matching = require("../services/matching");
 const { notify } = require("../services/notify");
@@ -403,7 +404,7 @@ const getReflect = async (req, res) => {
         stage,
         questions: J.questionsFor(stage),
         answers: mine,
-        partner: { id: partner, name: Users.firstName(partnerUser), answered: partnerAnswered, completed: done.has(partner), answers: theirs },
+        partner: { id: partner, name: (await ShownName.of(partnerUser)) || "Member", answered: partnerAnswered, completed: done.has(partner), answers: theirs },
         completed: done.has(req.user.id),
         total: J.questionsFor(stage).length
     });

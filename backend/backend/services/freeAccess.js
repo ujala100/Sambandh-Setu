@@ -291,7 +291,8 @@ const normaliseTarget = (t) => {
 
 const describeTarget = (t) => ({
     everyone: "Everyone",
-    members: `${(t.ids || []).length} chosen member${(t.ids || []).length === 1 ? "" : "s"}`,
+    // `removed`: chosen members who have since deleted their account (forgetMember); they still count here.
+    members: `${(t.ids || []).length + (Number(t.removed) || 0)} chosen member${(t.ids || []).length + (Number(t.removed) || 0) === 1 ? "" : "s"}`,
     running: "Members whose access is running",
     ended: "Members whose free access has ended",
     verified: "Identity-verified members",
@@ -570,7 +571,37 @@ const overview = async () => {
     };
 };
 
+/** Runs whose target chose this member one by one. A member id has no LIKE wildcard that matters: the JSON is checked after. */
+const runsNaming = async (db, uid) => (await db.prepare("SELECT * FROM free_access_runs WHERE target LIKE ? ORDER BY created_at, id").all(`%${uid}%`))
+    .filter((r) => {
+        const t = parseJson(r.target, null);
+        return t?.kind === "members" && Array.isArray(t.ids) && t.ids.map(String).includes(uid);
+    });
+
+/**
+ * Account deletion (models/users.js deleteUserCompletely): the member's id leaves every extension that
+ * chose members one by one. The run keeps how many members it chose (`removed` counts those who have
+ * since deleted their account), its days and the team's reason; a scheduled one skips them.
+ */
+const forgetMember = async (tx, userId) => {
+    const uid = String(userId);
+    for (const r of await runsNaming(tx, uid)) {
+        const t = parseJson(r.target, {});
+        const next = { ...t, ids: t.ids.map(String).filter((id) => id !== uid), removed: (Number(t.removed) || 0) + 1 };
+        await tx.prepare("UPDATE free_access_runs SET target = ? WHERE id = ?").run(JSON.stringify(next), r.id);
+    }
+};
+
+/**
+ * For "Download my data": extensions of free access that chose the member one by one, with the days and
+ * the team's reason, never the other members chosen with them. Extensions given to a group show only as
+ * the member's own membership periods.
+ */
+const exportFor = async (userId) => (await runsNaming(getDb(), String(userId)))
+    .map((r) => ({ id: r.id, days: Number(r.days), lifetime: Boolean(r.lifetime), reason: r.reason, status: r.status, runAt: r.run_at, doneAt: r.done_at || null }));
+
 module.exports = {
+    forgetMember, exportFor,
     POLICY_KEY, CLOCK_KEY, DAY_CHOICES, LIFETIME_END, COMPLIMENTARY, TARGET_KINDS,
     loadPolicy, updatePolicy, clock, now, sync, runningFor, paymentsOn, invalidate,
     chainEnd, isLifetime, memberView, preview, extend, cancelRun, runDue, resetDueTimer,

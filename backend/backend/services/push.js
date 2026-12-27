@@ -33,6 +33,7 @@ const Settings = require("../models/settings");
 const Features = require("./features");
 const Access = require("./access");
 const Text = require("./notificationText");
+const ShownName = require("./shownName");
 const { labelFrom } = require("./trustedDevices");
 const ApiError = require("../utils/ApiError");
 
@@ -264,8 +265,9 @@ const deliver = async (recipientId, { type, actorId = null, refId = null, payloa
         if (!kind || s.notifications?.pushKinds?.[kind] === false) return { sent: 0, skipped: "kind" };
         // Nothing from a person blocked either way (the bell hides them too).
         if (actorId && (await Access.blockedIdsFor(user.id)).has(String(actorId))) return { sent: 0, skipped: "blocked" };
-        // Pen notifications name the pen name in the payload, never the account behind it.
-        const name = actorId && !type.startsWith("pen_") ? Users.firstName(await Users.findById(String(actorId))) || "Someone" : "Someone";
+        // Pen notifications name the pen name in the payload, never the account behind it. Others name
+        // the person as the bell does: the first initial while they keep their name to themselves.
+        const name = actorId && !type.startsWith("pen_") ? (await ShownName.of(String(actorId))) || "Someone" : "Someone";
         const message = Text.pushMessage({ type, name, payload, refId, preview: s.notifications?.pushPreview !== false });
         if (!message) return { sent: 0, skipped: "no_text" };
         const urgency = kind === "messages" || kind === "requests" ? "high" : "normal";

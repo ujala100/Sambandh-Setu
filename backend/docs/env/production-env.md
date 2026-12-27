@@ -3,6 +3,12 @@
 Owner: Aditya (DevOps 1). Updated: 2026-11-16.
 Rule: **names and paths only — this file must never contain a secret value.**
 
+> **27 Dec 2026:** production no longer runs on the Render + Atlas setup described
+> in sections 1 and 2. It is the Express app in `backend/backend`, served by Vercel
+> with Postgres (`DATABASE_URL`, or `POSTGRES_URL` as Supabase names it); see
+> `docs/master/DEPLOYMENT_STATUS.md`. `scripts/check-prod-config.js` checks that
+> setup (section 3) and still runs the Mongo checks on a file that has `MONGODB_URI`.
+
 Source of names: `setu-guide/docs/env-vars.md` (PR #44) plus `SENTRY_DSN` from
 D2-23. Production adds no new application variables.
 
@@ -116,10 +122,17 @@ node scripts/check-prod-config.js --prod <prod.env> --staging <staging.env>
 
 The check fails when:
 
-- a sensitive value equals staging (`JWT_SECRET`, `MONGODB_URI`,
-  `GUIDE_SERVICE_URL`, `SENTRY_DSN`, `LLM_API_KEY`, `INTERNAL_API_KEY`,
+- a sensitive value equals staging (`JWT_SECRET`, `OTP_HMAC_SECRET`,
+  `ADMIN_API_KEY`, `CRON_SECRET`, `DATABASE_URL`, `POSTGRES_URL`, `MONGODB_URI`,
+  `GUIDE_SERVICE_URL`, `VAPID_PRIVATE_KEY`, `RAZORPAY_KEY_SECRET`,
+  `RAZORPAY_WEBHOOK_SECRET`, `SENTRY_DSN`, `LLM_API_KEY`, `INTERNAL_API_KEY`,
   `CORS_ALLOWED_ORIGINS`, `EXPO_PUBLIC_API_URL`);
-- the production Mongo host or DB user equals staging;
+- there is no database address (`DATABASE_URL` or `POSTGRES_URL`; a November
+  file may have `MONGODB_URI` instead), or it is not a valid connection string;
+- the production Postgres database or DB user equals staging, or its URL turns
+  TLS off (`sslmode=disable`); for a November file, the Mongo host or DB user;
+- `GUIDE_SERVICE_URL` is set without https (it may be left unset: the built-in
+  Setu Guide then answers, and the check prints a note);
 - `JWT_SECRET` is shorter than 32 characters;
 - `NODE_ENV` is not `production`;
 - a placeholder (`REPLACE-WITH...`, `changeme`, `<...>`) or a staging/local

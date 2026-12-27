@@ -197,6 +197,36 @@ test("the team adds and removes kept-back names; a protected one needs to say wh
     assert.ok(audit.some((a) => a.action === "handle_rule_add") && audit.some((a) => a.action === "handle_rule_remove"));
 });
 
+test("Download my data has the handles the member asked for with the team's answers, and the handle the team gave them", async () => {
+    const m = await member(api.call);
+    await setUp(m, uniq("exporter"));
+    ok(await api.call("POST", "/pen/handles/requests", { token: m.token, body: { handle: "ghazal", message: "I write ghazals every week." } }), 201);
+    ok(await api.call("POST", "/pen/handles/requests", { token: m.token, body: { handle: "kavita" } }), 201);
+    ok(await api.call("POST", "/pen/handles/requests", { token: m.token, body: { handle: "nazm" } }), 201);
+    const waiting = ok(await api.call("GET", "/admin/handles/requests", { token: boss.token })).items.filter((x) => x.member.userId === m.id);
+    const id = (h) => waiting.find((x) => x.handle === h).id;
+    ok(await api.call("POST", `/admin/handles/requests/${id("ghazal")}/decide`, { token: boss.token, body: { approve: true, note: "Long-standing writer" } }));
+    ok(await api.call("POST", `/admin/handles/requests/${id("kavita")}/decide`, { token: boss.token, body: { approve: false, note: "Kept for now" } }));
+
+    const res = await api.call("GET", "/me/export", { token: m.token });
+    assert.equal(res.status, 200);
+    const { requests, given } = res.data.pen.handles;
+    const byHandle = Object.fromEntries(requests.map((r) => [r.handle, r]));
+    assert.deepEqual(Object.keys(byHandle).sort(), ["ghazal", "kavita", "nazm"]);
+    assert.equal(byHandle.ghazal.status, "approved");
+    assert.equal(byHandle.ghazal.message, "I write ghazals every week.");
+    assert.equal(byHandle.ghazal.decisionNote, "Long-standing writer");
+    assert.equal(byHandle.kavita.status, "declined");
+    assert.equal(byHandle.kavita.decisionNote, "Kept for now");
+    assert.equal(byHandle.nazm.status, "pending");
+    assert.equal(byHandle.nazm.decisionNote, "");
+    assert.deepEqual(given.map((g) => g.handle), ["ghazal"]);
+    assert.ok(given[0].givenAt);
+    // Who decided is not in it.
+    assert.doesNotMatch(JSON.stringify(res.data.pen.handles), new RegExp(boss.id));
+    assert.match(res.data.about.sections.pen, /handles you asked for/);
+});
+
 test("Leave Pen removes the member's requests and returns a given handle to being kept", async () => {
     const m = await member(api.call);
     await setUp(m, uniq("leaver"));

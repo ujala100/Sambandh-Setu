@@ -176,10 +176,19 @@ const confirmWorkEmail = async (req, res) => {
     H.ok(res, view(await db.prepare("SELECT * FROM verifications WHERE id = ?").get(id)));
 };
 
-/** DELETE /verification/work-email: the member removes the confirmation (and its masked address). */
+/**
+ * DELETE /verification/work-email: the member removes the confirmation (and its masked address) and any
+ * code still waiting to be entered. The consent log records that they withdrew, as it recorded the
+ * check they agreed to; nothing is recorded when there was nothing to remove.
+ */
 const removeWorkEmail = async (req, res) => {
-    await getDb().prepare("DELETE FROM verifications WHERE user_id = ? AND type = 'work_email'").run(req.user.id);
-    await getDb().prepare("DELETE FROM otps WHERE subject = ? AND purpose = 'work_email'").run(req.user.id);
+    await getDb().transaction(async (tx) => {
+        const confirmation = await tx.prepare("DELETE FROM verifications WHERE user_id = ? AND type = 'work_email'").run(req.user.id);
+        const code = await tx.prepare("DELETE FROM otps WHERE subject = ? AND purpose = 'work_email'").run(req.user.id);
+        if (Number(confirmation?.changes) || Number(code?.changes)) {
+            await Consents.record(req.user.id, "work_email_check", { granted: false, details: { action: "remove" }, db: tx });
+        }
+    });
     H.ok(res, { removed: true });
 };
 
