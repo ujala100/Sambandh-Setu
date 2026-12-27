@@ -2,14 +2,16 @@
  * Error reports from the apps (POST /api/client-errors), read in the team console.
  *
  * A report says what failed in a browser or app: the kind of failure, the error message, a short
- * stack, the screen, the build, the browser and system families, and whether someone was signed in.
- * It never says who. The Authorization header is not read, no member id, IP address or User-Agent
+ * stack, the screen, the build, the browser and system families, whether someone was signed in, and
+ * whether a program was running the browser (navigator.webdriver: our own release checks, test
+ * tools). It never says who. The Authorization header is not read, no member id, IP address or User-Agent
  * string is stored, and every text is sanitized before it is stored (sanitize below): addresses,
  * phone-like numbers, tokens, long ids, query strings and id-like path segments are replaced.
  *
- * Reports are grouped per UTC day by fingerprint (the kind, the message with digits as 0 and the
- * first stack location), so a failure seen a thousand times is one row with a count, written by a
- * single upsert. At most DAILY_LIMIT fingerprints are stored a day; after that only fingerprints
+ * Reports are grouped per UTC day by fingerprint (the kind, the message with digits as 0, the first
+ * stack location and, for automated browsers only, that mark), so a failure seen a thousand times is
+ * one row with a count, written by a single upsert, and a failure seen by our own checks never adds
+ * to the row of the same failure seen by members. At most DAILY_LIMIT fingerprints are stored a day; after that only fingerprints
  * already stored that day are counted. Rows older than RETENTION_DAYS are deleted by the member
  * retention sweep (services/retention.js, run daily by /api/cron/member-retention).
  */
@@ -186,7 +188,9 @@ const parseReport = (body) => {
         screen: typeof b.screen === "string" && SCREEN_RE.test(b.screen) ? b.screen : "",
         build: typeof b.build === "string" && BUILD_RE.test(b.build) ? b.build : "",
         signedIn: b.signedIn === true,
-        platform: PLATFORMS.includes(b.platform) ? b.platform : "web"
+        platform: PLATFORMS.includes(b.platform) ? b.platform : "web",
+        // true or false from apps that say (since 27 Dec); null from older copies, which did not.
+        automated: b.automated === true ? true : b.automated === false ? false : null
     };
 };
 
@@ -200,10 +204,16 @@ const firstLocation = (stack) => {
     return "";
 };
 
-/** First 16 hex characters of sha256(kind + message with digits as 0 + first stack location). */
-const fingerprintOf = ({ kind, message, stack }) => crypto.createHash("sha256")
-    .update(kind + message.replace(/\d/g, "0") + firstLocation(stack))
+/**
+ * First 16 hex characters of sha256(kind + message with digits as 0 + first stack location), with a
+ * mark added for automated browsers only: reports from people keep the fingerprints they always had.
+ */
+const fingerprintOf = ({ kind, message, stack, automated }) => crypto.createHash("sha256")
+    .update(kind + message.replace(/\d/g, "0") + firstLocation(stack) + (automated === true ? "\nautomated" : ""))
     .digest("hex").slice(0, 16);
+
+/** 1 (automated), 0 (a person's browser) or null (not said: a report from an older copy of the app). */
+const automatedValue = (automated) => (automated === true ? 1 : automated === false ? 0 : null);
 
 const dayOf = (date) => date.toISOString().slice(0, 10);
 
@@ -217,13 +227,15 @@ const stateFor = (day) => {
 /** Forgets the per-instance state (tests that empty the table). */
 const resetDailyState = () => { today = { day: "", known: new Set(), full: false }; };
 
-// One statement, so reports arriving at several instances at once cannot race.
-const UPSERT_SQL = `INSERT INTO client_errors (id, day, fingerprint, kind, message, stack, screen, build, browser, os, platform, signed_in, count, first_seen, last_seen)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+// One statement, so reports arriving at several instances at once cannot race. A row says "a person's
+// browser" (automated 0) only while every report in it said so; once one did not say, it is null.
+const UPSERT_SQL = `INSERT INTO client_errors (id, day, fingerprint, kind, message, stack, screen, build, browser, os, platform, signed_in, automated, count, first_seen, last_seen)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
     ON CONFLICT (day, fingerprint) DO UPDATE SET
         count = client_errors.count + 1,
         last_seen = CASE WHEN excluded.last_seen > client_errors.last_seen THEN excluded.last_seen ELSE client_errors.last_seen END,
         signed_in = CASE WHEN excluded.signed_in = 1 THEN 1 ELSE client_errors.signed_in END,
+        automated = CASE WHEN client_errors.automated IS NULL OR excluded.automated IS NULL THEN NULL ELSE client_errors.automated END,
         stack = CASE WHEN client_errors.stack = '' THEN excluded.stack ELSE client_errors.stack END,
         screen = COALESCE(NULLIF(excluded.screen, ''), client_errors.screen),
         build = COALESCE(NULLIF(excluded.build, ''), client_errors.build),
@@ -253,7 +265,7 @@ const record = async (report, { userAgent = "", now = new Date() } = {}) => {
     }
     const { browser, os } = parseUserAgent(userAgent);
     await db.prepare(UPSERT_SQL).run(generateId(), day, fingerprint, report.kind, report.message, report.stack, report.screen, report.build,
-        browser, os, report.platform, report.signedIn ? 1 : 0, at, at);
+        browser, os, report.platform, report.signedIn ? 1 : 0, automatedValue(report.automated), at, at);
     state.known.add(fingerprint);
     return { stored: true, fingerprint };
 };
@@ -264,36 +276,62 @@ const windowDays = (value) => {
     return Number.isInteger(n) ? Math.min(MAX_DAYS, Math.max(1, n)) : DEFAULT_DAYS;
 };
 
+// Where a fingerprint's reports came from, over its rows in the window: "automated" (a program ran the
+// browser; those fingerprints carry the mark, so all their rows are 1), "unknown" (a row from an older
+// copy of the app, which did not say) or "people".
+const SOURCE_SQL = `CASE WHEN MAX(automated) {over} = 1 THEN 'automated'
+    WHEN COUNT(*) {over} > COUNT(automated) {over} THEN 'unknown' ELSE 'people' END`;
+const SOURCES = Object.freeze(["people", "unknown", "automated"]);
+
 // Per fingerprint over the window: the latest row for the text, with the count summed, the earliest
-// first sighting, the latest last sighting and whether any report was signed in.
-const LIST_SQL = `SELECT id, fingerprint, kind, message, stack, screen, build, browser, os, platform, total, any_signed_in, window_first, window_last
+// first sighting, the latest last sighting, whether any report was signed in, and the source. People's
+// reports and older ones come before automated ones, so our own checks never push them off the list.
+const LIST_SQL = `SELECT id, fingerprint, kind, message, stack, screen, build, browser, os, platform, total, any_signed_in, window_first, window_last, source
     FROM (
         SELECT id, fingerprint, kind, message, stack, screen, build, browser, os, platform,
                SUM(count) OVER (PARTITION BY fingerprint) AS total,
                MAX(signed_in) OVER (PARTITION BY fingerprint) AS any_signed_in,
                MIN(first_seen) OVER (PARTITION BY fingerprint) AS window_first,
                MAX(last_seen) OVER (PARTITION BY fingerprint) AS window_last,
+               ${SOURCE_SQL.replace(/\{over\}/g, "OVER (PARTITION BY fingerprint)")} AS source,
                ROW_NUMBER() OVER (PARTITION BY fingerprint ORDER BY last_seen DESC, id DESC) AS rn
           FROM client_errors WHERE day >= ?
     ) ranked
     WHERE rn = 1
-    ORDER BY window_last DESC, fingerprint
+    ORDER BY CASE WHEN source = 'automated' THEN 1 ELSE 0 END, window_last DESC, fingerprint
     LIMIT ${LIST_LIMIT}`;
 
-/** The console view: { days, totals: { reports, distinct }, items } for today and the days - 1 before it. */
+// Reports and fingerprints per source over the window.
+const SOURCE_TOTALS_SQL = `SELECT source, COUNT(*) AS fingerprints, COALESCE(SUM(total), 0) AS reports
+    FROM (
+        SELECT fingerprint, SUM(count) AS total, ${SOURCE_SQL.replace(/\{over\}/g, "")} AS source
+          FROM client_errors WHERE day >= ? GROUP BY fingerprint
+    ) per
+    GROUP BY source`;
+
+/**
+ * The console view for today and the days - 1 before it: { days, totals, items }. totals holds the
+ * reports and distinct fingerprints of every source together, and bySource the same for "people",
+ * "unknown" (older copies of the app did not say) and "automated" (a program ran the browser).
+ */
 const list = async (daysParam, now = new Date()) => {
     const days = windowDays(daysParam);
     const since = dayOf(new Date(now.getTime() - (days - 1) * DAY_MS));
     const db = getDb();
     const totals = await db.prepare("SELECT COALESCE(SUM(count), 0) AS reports, COUNT(DISTINCT fingerprint) AS fingerprints FROM client_errors WHERE day >= ?").get(since);
+    const bySource = Object.fromEntries(SOURCES.map((s) => [s, { reports: 0, distinct: 0 }]));
+    for (const r of await db.prepare(SOURCE_TOTALS_SQL).all(since)) {
+        if (bySource[r.source]) bySource[r.source] = { reports: Number(r.reports || 0), distinct: Number(r.fingerprints || 0) };
+    }
     const rows = await db.prepare(LIST_SQL).all(since);
     return {
         days,
-        totals: { reports: Number(totals?.reports || 0), distinct: Number(totals?.fingerprints || 0) },
+        totals: { reports: Number(totals?.reports || 0), distinct: Number(totals?.fingerprints || 0), bySource },
         items: rows.map((r) => ({
             id: r.id, fingerprint: r.fingerprint, kind: r.kind, message: r.message, stack: r.stack,
             screen: r.screen, build: r.build, browser: r.browser, os: r.os, platform: r.platform,
-            signedIn: Number(r.any_signed_in) === 1, count: Number(r.total), firstSeen: r.window_first, lastSeen: r.window_last
+            signedIn: Number(r.any_signed_in) === 1, count: Number(r.total), firstSeen: r.window_first, lastSeen: r.window_last,
+            source: SOURCES.includes(r.source) ? r.source : "unknown"
         }))
     };
 };
@@ -306,7 +344,7 @@ const purgeOld = async (now = new Date()) => {
 };
 
 module.exports = {
-    KINDS, PLATFORMS, LIMITS, DAILY_LIMIT, RETENTION_DAYS, DEFAULT_DAYS, MAX_DAYS, LIST_LIMIT,
+    KINDS, PLATFORMS, SOURCES, LIMITS, DAILY_LIMIT, RETENTION_DAYS, DEFAULT_DAYS, MAX_DAYS, LIST_LIMIT,
     sanitize, cleanMessage, cleanStack, parseUserAgent, parseReport, firstLocation, fingerprintOf,
     record, list, windowDays, purgeOld, resetDailyState
 };

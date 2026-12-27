@@ -1,8 +1,8 @@
 /**
  * Error reports from the apps (services/clientErrors.js): POST /api/client-errors and the console's
  * GET /api/admin/client-errors. Sanitized storage, grouping by fingerprint, validation, no link to a
- * member, browser and system families, the per-IP limit, console access, retention and the daily
- * limit of distinct reports (last, because it fills the day).
+ * member, browser and system families, the per-IP limit, console access, automated browsers kept
+ * apart, retention and the daily limit of distinct reports (last, because it fills the day).
  */
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
@@ -22,7 +22,7 @@ after(async () => { await api.stop(); });
 const DAY_MS = 864e5;
 const dayOf = (date) => date.toISOString().slice(0, 10);
 const daysAgo = (n) => dayOf(new Date(Date.now() - n * DAY_MS));
-const COLUMNS = ["id", "day", "fingerprint", "kind", "message", "stack", "screen", "build", "browser", "os", "platform", "signed_in", "count", "first_seen", "last_seen"];
+const COLUMNS = ["id", "day", "fingerprint", "kind", "message", "stack", "screen", "build", "browser", "os", "platform", "signed_in", "count", "first_seen", "last_seen", "automated"];
 
 // The API trusts one proxy (app.js), so X-Forwarded-For gives each test its own rate limit bucket.
 let ipCounter = 0;
@@ -282,12 +282,19 @@ test("the console lists reports grouped by fingerprint over the chosen days, for
     assert.equal(data.days, 7);
     assert.equal(data.items.length, ClientErrors.LIST_LIMIT, "at most 200 items");
     const inWindow = await db.prepare("SELECT COALESCE(SUM(count), 0) AS reports, COUNT(DISTINCT fingerprint) AS fps FROM client_errors WHERE day >= ?").get(daysAgo(6));
-    assert.deepEqual(data.totals, { reports: Number(inWindow.reports), distinct: Number(inWindow.fps) });
+    assert.deepEqual(Object.keys(data.totals).sort(), ["bySource", "distinct", "reports"]);
+    assert.equal(data.totals.reports, Number(inWindow.reports));
+    assert.equal(data.totals.distinct, Number(inWindow.fps));
+    const sources = Object.values(data.totals.bySource);
+    assert.deepEqual(Object.keys(data.totals.bySource).sort(), ["automated", "people", "unknown"]);
+    assert.equal(sources.reduce((n, s) => n + s.reports, 0), data.totals.reports, "the sources add up to the total");
+    assert.equal(sources.reduce((n, s) => n + s.distinct, 0), data.totals.distinct);
     assert.ok(data.totals.distinct > ClientErrors.LIST_LIMIT, "totals cover every fingerprint, not only the listed ones");
     const seen = data.items.map((i) => i.lastSeen);
     assert.deepEqual(seen, [...seen].sort().reverse(), "newest last sighting first");
     const item = data.items.find((i) => i.fingerprint === fp);
-    assert.deepEqual(Object.keys(item).sort(), ["browser", "build", "count", "fingerprint", "firstSeen", "id", "kind", "lastSeen", "message", "os", "platform", "screen", "signedIn", "stack"]);
+    assert.deepEqual(Object.keys(item).sort(), ["browser", "build", "count", "fingerprint", "firstSeen", "id", "kind", "lastSeen", "message", "os", "platform", "screen", "signedIn", "source", "stack"]);
+    assert.equal(item.source, "unknown", "rows that do not say whether a program ran the browser");
     assert.equal(item.count, 5);
     assert.equal(item.message, "Latest text");
     assert.equal(item.firstSeen, `${daysAgo(2)}T08:00:00.000Z`);
@@ -307,6 +314,63 @@ test("the console lists reports grouped by fingerprint over the chosen days, for
         assert.equal(res.status, 200, query);
         assert.equal(res.body.data.days, days, query);
     }
+});
+
+test("reports from automated browsers are kept apart from people's; reports that do not say are older reports", async () => {
+    const message = "Automated split: the profile list failed";
+    const person = { kind: "error", message, automated: false };
+    const automated = { kind: "error", message, automated: true };
+    const older = { kind: "error", message }; // an older copy of the app does not say
+    assert.equal(fingerprintOf(person), fingerprintOf(older), "people's reports keep the fingerprint they always had");
+    assert.notEqual(fingerprintOf(automated), fingerprintOf(person), "an automated browser's report has its own");
+    for (const value of ["true", 1, "yes", null]) {
+        assert.equal(ClientErrors.parseReport({ ...person, automated: value }).automated, null, `${JSON.stringify(value)} says nothing`);
+    }
+
+    for (const body of [person, person, automated, automated, automated]) assert.equal((await send(body)).status, 202);
+    const peopleRow = await rowFor(fingerprintOf(person));
+    assert.equal(Number(peopleRow.count), 2, "our own checks never add to the count members see");
+    assert.equal(Number(peopleRow.automated), 0, "a person's browser while every report in the row says so");
+    const botRow = await rowFor(fingerprintOf(automated));
+    assert.equal(Number(botRow.count), 3);
+    assert.equal(Number(botRow.automated), 1);
+
+    // One report that does not say makes its row not known, whichever came first.
+    const mixed = { kind: "error", message: "Automated split: the chat list failed", automated: false };
+    for (const body of [mixed, { kind: mixed.kind, message: mixed.message }, mixed]) assert.equal((await send(body)).status, 202);
+    const mixedRow = await rowFor(fingerprintOf(mixed));
+    assert.equal(Number(mixedRow.count), 3);
+    assert.equal(mixedRow.automated, null);
+
+    // The boot script sends its report as text/plain (navigator.sendBeacon), with the same field.
+    const boot = { kind: "boot", message: "Automated split: app script could not run", platform: "web", signedIn: false, automated: true };
+    assert.equal((await send(null, { type: "text/plain;charset=UTF-8", raw: JSON.stringify(boot) })).status, 202);
+    assert.equal(Number((await rowFor(fingerprintOf(boot))).automated), 1);
+
+    // Today only, so the rows of the console test (yesterday) do not fill the list.
+    const res = await consoleGet("/admin/client-errors?days=1", { key: KEY });
+    assert.equal(res.status, 200);
+    const { totals, items } = res.body.data;
+    const itemOf = (body) => items.find((i) => i.fingerprint === fingerprintOf(body));
+    assert.equal(itemOf(person).source, "people");
+    assert.equal(itemOf(person).count, 2);
+    assert.equal(itemOf(automated).source, "automated");
+    assert.equal(itemOf(mixed).source, "unknown");
+    assert.equal(itemOf(boot).source, "automated");
+    const firstAutomated = items.findIndex((i) => i.source === "automated");
+    assert.ok(firstAutomated > 0, "people's problems are listed first");
+    assert.ok(items.slice(firstAutomated).every((i) => i.source === "automated"), "automated browsers' problems come after all others");
+
+    // Per source, from the rows (one row per fingerprint and day).
+    const rows = (await allRows()).filter((r) => r.day === daysAgo(0));
+    const expected = { people: { reports: 0, distinct: 0 }, unknown: { reports: 0, distinct: 0 }, automated: { reports: 0, distinct: 0 } };
+    for (const r of rows) {
+        const source = r.automated === null ? "unknown" : Number(r.automated) === 1 ? "automated" : "people";
+        expected[source].reports += Number(r.count);
+        expected[source].distinct += 1;
+    }
+    assert.deepEqual(totals.bySource, expected);
+    assert.equal(totals.reports, rows.reduce((n, r) => n + Number(r.count), 0));
 });
 
 test("the daily member-retention job removes reports from days more than 30 days ago", async () => {

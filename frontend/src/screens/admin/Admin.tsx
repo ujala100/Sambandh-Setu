@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AdminApi, AdminCount, AdminFeature, AdminFreeAccess, AdminGuideOverview, AdminMe, AdminMember, AdminMemberMatching, AdminRole, ApiError, ClientErrorItem, RecMetrics, errorMessage } from '../../api';
+import { AdminApi, AdminCount, AdminFeature, AdminFreeAccess, AdminGuideOverview, AdminMe, AdminMember, AdminMemberMatching, AdminRole, ApiError, ClientErrorItem, ClientErrorSource, RecMetrics, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLive } from '../../context/LiveContext';
 import { useLoad } from '../../hooks/useAsync';
@@ -1060,31 +1060,69 @@ const KIND_LABEL: Record<ClientErrorItem['kind'], string> = {
   resource: 'File failed to load',
 };
 const seen = (iso: string) => `${formatDate(iso)} (${timeAgo(iso)})`;
+const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const reportsAndProblems = (c: { reports: number; distinct: number }) =>
+  `${countOf(c.reports, 'report', 'reports')}, ${countOf(c.distinct, 'problem', 'problems')}`;
 
-/** Problems people's browsers reported (POST /client-errors), grouped by kind of problem. */
+/** The groups below people's own, closed until asked for. */
+const OTHER_SOURCES: { key: Exclude<ClientErrorSource, 'people'>; title: string; note: string }[] = [
+  {
+    key: 'unknown',
+    title: 'Older reports',
+    note: 'Sent before reports said whether a program was running the browser. They can include our own release checks.',
+  },
+  {
+    key: 'automated',
+    title: 'From automated browsers',
+    note: 'Browsers run by a program, not a person: our own release checks and other test tools. Listed apart so they do not hide what members see.',
+  },
+];
+
+/**
+ * Problems browsers reported (POST /client-errors), grouped by kind of problem: people's browsers
+ * first; older reports and automated browsers (our own release checks) in their own groups.
+ */
 function Health() {
   const [days, setDays] = useState<'1' | '7' | '30'>('7');
   const { data, error, loading, reload } = useLoad(() => AdminApi.clientErrors(Number(days)), [days]);
   const [open, setOpen] = useState<string | null>(null);
+  const [shown, setShown] = useState<Partial<Record<ClientErrorSource, boolean>>>({});
+  const by = data?.totals.bySource;
+  const itemsOf = (source: ClientErrorSource) => (data ? data.items.filter((i) => (i.source || 'unknown') === source) : []);
+  const list = (items: ClientErrorItem[]) => items.map((item) => {
+    const k = item.fingerprint || item.id;
+    return <HealthItem key={k} item={item} open={open === k} onToggle={() => setOpen(open === k ? null : k)} />;
+  });
+  const people = itemsOf('people');
   return (
     <View style={{ gap: space.lg }}>
-      <InfoNote icon="lock-closed-outline" text="Reports come from people's browsers when something fails. They hold no names, messages or profile content." />
+      <InfoNote icon="lock-closed-outline" text="Reports come from browsers when something fails. They hold no names, messages or profile content." />
       <FilterPills value={days} onChange={setDays} options={[{ key: '1', label: '1 day' }, { key: '7', label: '7 days' }, { key: '30', label: '30 days' }]} />
-      {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : data ? (
+      {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : data && by ? (
         <>
           <Card>
-            <KeyValue label="Reports" value={String(data.totals.reports)} />
-            <KeyValue label="Distinct problems" value={String(data.totals.distinct)} last />
+            <KeyValue label="From people's browsers" value={reportsAndProblems(by.people)} />
+            {by.unknown.reports ? <KeyValue label="Older reports" value={reportsAndProblems(by.unknown)} /> : null}
+            <KeyValue label="From automated browsers" value={reportsAndProblems(by.automated)} last />
           </Card>
-          {!data.items.length ? <Card><EmptyState icon="pulse-outline" tint="green" title="No problems were reported in this period." /></Card> : (
-            <>
-              {data.totals.distinct > data.items.length ? <Text style={styles.small}>Showing the {data.items.length} problems seen most recently.</Text> : null}
-              {data.items.map((item) => {
-                const k = item.fingerprint || item.id;
-                return <HealthItem key={k} item={item} open={open === k} onToggle={() => setOpen(open === k ? null : k)} />;
-              })}
-            </>
-          )}
+          {data.totals.distinct > data.items.length ? <Text style={styles.small}>{`Showing ${data.items.length} of the ${data.totals.distinct} problems: people's and older reports first, then the most recent.`}</Text> : null}
+          <Text style={styles.sectionTitle}>{"From people's browsers"}</Text>
+          {people.length ? list(people) : <Card><EmptyState icon="pulse-outline" tint="green" title="No problems were reported from people's browsers in this period." /></Card>}
+          {OTHER_SOURCES.map(({ key, title, note }) => {
+            const items = itemsOf(key);
+            if (!items.length) return null;
+            const isShown = !!shown[key];
+            return (
+              <View key={key} style={{ gap: space.sm }}>
+                <Text style={styles.sectionTitle}>{title}</Text>
+                <Text style={styles.body}>{note}</Text>
+                <Pressable onPress={() => setShown((s) => ({ ...s, [key]: !isShown }))} accessibilityRole="button" aria-expanded={isShown} hitSlop={8}>
+                  <Text style={styles.link}>{isShown ? 'Hide them' : `Show ${countOf(items.length, 'problem', 'problems')}`}</Text>
+                </Pressable>
+                {isShown ? list(items) : null}
+              </View>
+            );
+          })}
         </>
       ) : null}
     </View>
@@ -1173,5 +1211,6 @@ const styles = StyleSheet.create({
   rollout: { marginTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
   auditTime: { width: 104, fontFamily: fonts.regular, fontSize: 12, color: colors.muted },
   reportCount: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+  sectionTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text, marginTop: space.sm },
   stack: { fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }), fontSize: 12, lineHeight: 18, color: colors.textSoft, backgroundColor: colors.bg, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, padding: 12 },
 });

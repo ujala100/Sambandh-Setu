@@ -17,7 +17,7 @@ Anything not marked "in this release" is already in commit 63d771e and still liv
 | Discover activity | `rec_events` | A Discover page is served; a profile is opened, saved or marked Not interested; interest is sent or accepted | Totals only | No time limit; deleted with either member's account |
 | Setu Guide counts | `guide_metrics` | Every Setu Guide reply | Totals only | 400 days |
 | Questions kept to improve Setu Guide (in this release) | `guide_samples` | A question was not understood, and the member opted in and holds the current consent | The text, without the member; each read is audited | 90 days; deleted on opt-out and with the account |
-| Limit usage (in this release) | `entitlement_uses` | A use that passes its check while a limit applies; given back if the request fails | Per member, read-only | No time limit; with the account |
+| Limit usage (in this release) | `entitlement_uses` | A use that passes its check while a limit applies; given back if the request fails | Per member, read-only | 31 days since 27 Dec, longer only for a feature with a limit in total; with the account |
 | App error reports | `client_errors` | The app reports a failure | Grouped list | 30 days |
 | Team audit log | `admin_audit` | Team actions, some team reads, automatic rules, appeals | The latest 300 rows | No time limit; kept after account deletion |
 | Consents | `consents` | Each grant or withdrawal | No list; one count (in this release) | No time limit; with the account |
@@ -127,31 +127,39 @@ With the default limits (`DEFAULTS`), only members whose free access has ended w
 - **The member** sees used against limit in Settings > Membership > Your limits, for features that have a limit (`membershipController.get`, `Entitlements.memberView`). Download my data has the number of rows for each feature and day under `membership.limitUsage`, without the codes (`services/memberExport.js`).
 - **The team** sees a member's Free access view (`GET /admin/members/:userId/free-access`, `membership.manage`; Admin). It is read-only: looking never starts free access (`accessState` with `readOnly`). Reading it is not audited.
 
-**Kept.** There is no time limit, because lifetime limits add up every row. The rows are deleted with the account.
+**Kept.** 31 days since 27 Dec (2f33fcf, live in setu-2g07sqng1 at 21:03 IST): the retention sweep deletes rows from an earlier UTC day (`Entitlements.purgeOld`, `KEEP_USES_DAYS`), except for a feature that has a limit in total in some tier, because that limit adds up every row. `saved_profiles` is not kept for that reason: its total is counted from the saves themselves. Until then there was no time limit. The rows are deleted with the account.
 
 **Related.** `entitlement_overrides` records a feature opened for one member, with the reason, the end date and who opened it. Opening and ending one are audited (`feature_access`, `feature_access_end`). The rows stay after they end and are deleted with the account.
 
 ## App error reports: `client_errors`
 
-**One row** covers one UTC day and one fingerprint. The fingerprint is built from the kind, the message with digits replaced by 0, and the first stack location. The row holds:
+**One row** covers one UTC day and one fingerprint. The fingerprint is built from the kind, the message with digits replaced by 0, and the first stack location; a report from an automated browser also carries a mark, so it never shares a row with members' reports. The row holds:
 - the kind;
 - the cleaned message (at most 300 characters);
 - the stack (at most 20 lines and 2,000 characters);
 - the screen and the build;
 - the browser family and major version, the system family and the platform;
 - whether someone was signed in;
+- whether a program ran the browser (`automated`: 1; 0 for a person's browser; empty when a report did not say, as in every row from before this column and reports from older copies of the app);
 - a count, and the times it was first and last seen.
 
 It holds no member id, no IP address and no User-Agent string (`services/clientErrors.js`).
 
 **Written when** the app's handlers catch a failure (`frontend/src/diagnostics/GlobalErrors.tsx`, `components/ErrorBoundary.tsx`, `navigation/RootNavigator.tsx`), or when the start-up script sees a file fail to load or the app not start within 12 seconds (`frontend/public/setu-boot.js`). `POST /api/client-errors` needs no sign-in and never reads the Authorization header.
 
+Since 27 Dec (d6db89e, live in setu-2g07sqng1 at 21:03 IST):
+- a start file that cannot run ("App script could not run") carries the browser's own message after its path, such as "SyntaxError: Unexpected end of script" (a copy cut short); when the message is not one of a copy cut short, it is also the report's title, so a script the browser cannot read is its own line in App health;
+- a screen file (careers, the hiring console, Pen, the team console) is reported only when it still fails after it was fetched again ("Screen code did not load (group): ...", `navigation/lazyScreen.tsx`), and fonts only after the third try ("Fonts did not load", `diagnostics/fonts.ts`);
+- download reports are not sent while the page is being left (`pagehide`), when the browser ends the downloads still running.
+
+From the App health change of 27 Dec on (the commit after d6db89e), the app and the start-up script say whether a program is driving the browser (`navigator.webdriver`, which test tools such as Playwright set). Our own release checks run in such browsers. Before that, App health could not tell them from members: on 27 Dec all 169 reports of the week came from the two browser names the checks use (docs/phase-2/REMAINING.md, Browser checks).
+
 Reports are capped at:
 - 20 per page load, and 3 of the same report (`frontend/src/diagnostics/report.ts`);
 - 30 per 10 minutes per IP address (`routes/index.js`);
 - 1,000 new fingerprints a day (`DAILY_LIMIT`).
 
-**Who can read it.** Team console > App health (`GET /admin/client-errors`, `audit.view` or `analytics.view`; Analyst, Admin). It shows reports grouped by fingerprint over 1 to 30 days. Reading it is not audited.
+**Who can read it.** Team console > App health (`GET /admin/client-errors`, `audit.view` or `analytics.view`; Analyst, Admin). It shows reports grouped by fingerprint over 1 to 30 days: people's browsers first, then older reports that did not say, then automated browsers; the last two are closed until opened. Reading it is not audited.
 
 **Kept.** 30 days (`clientErrors.purgeOld`, run by the sweep).
 
@@ -239,7 +247,7 @@ Push is a separate choice. If the member allows that kind of push, `services/pus
 | Table | One row | Written when | Kept |
 |---|---|---|---|
 | `login_failures` | An HMAC of the typed email or mobile number, or, for the second step, of the account id, with a failure count and the window start. No address is stored (`services/loginAttempts.js`) | A wrong password or second-step code (`authController.login`, `loginMfa`) | Deleted after a successful sign-in. A row whose window has ended (15 minutes by default) is deleted at the next failure on any account. Not in the sweep |
-| `otps` | One per account and purpose, for a member or a Careers account: an HMAC of the 6-digit code, the address it went to, the attempts, when it was sent, its expiry (10 minutes) and any lock (`services/otpService.js`) | Sign-up, sign-in by code, password reset, email change, account deletion, work email check; Careers verification, sign-in and reset | Deleted when the code is used, when the email fails, and with the account. An expired code that nobody used is not swept: it stays until the next code for the same purpose replaces it |
+| `otps` | One per account and purpose, for a member or a Careers account: an HMAC of the 6-digit code, the address it went to, the attempts, when it was sent, its expiry (10 minutes) and any lock (`services/otpService.js`) | Sign-up, sign-in by code, password reset, email change, account deletion, work email check; Careers verification, sign-in and reset | Deleted when the code is used, when the email fails, and with the account. Since 27 Dec (2f33fcf) the retention sweep also deletes a code once it has expired and no longer holds back new codes after too many wrong tries (`retention.purgeSignInRecords`); until then an expired code that nobody used stayed until the next code for the same purpose replaced it |
 | `email_links` | A hash of the 24-hour sign-up link, its address and its expiry | The sign-up email | Deleted when used; swept once expired |
 | `email_send_counts` | The number of code emails asked for in a 24-hour window, per account and purpose, refused requests included. Sign-in and reset codes are counted per account and also per account and network. The network is a 16-character keyed hash, not the address (`otpService.countSend`, `networkKey`) | Each request for a code email | Swept 24 hours after the window started |
 | `trusted_devices` | A hash of the device token, a label such as "Chrome on Windows", the time it was created, its expiry (24 hours) and its last use (`services/trustedDevices.js`) | The second step, when the member chooses to trust the device (`authController.loginMfa`) | Swept once expired. Also removed by the member, on a password change or reset, on logging out everywhere, and when the authenticator app is turned off. At most 10 per member |

@@ -16,8 +16,8 @@
  *    running app, and it is removed when the app reports that it has started:
  *    window.__SETU_BOOTED__ = true and the window event "setu:booted".
  * 3. Reports a file that failed to load, or a start that took too long, to /api/client-errors:
- *    fixed text, the build id, the file's path and whether a session exists. Nothing the member
- *    wrote and nothing that identifies them.
+ *    fixed text, the build id, the file's path, whether a session exists and whether a program is
+ *    driving the browser (navigator.webdriver). Nothing the member wrote and nothing that identifies them.
  * 4. A damaged copy of an app script. The app's scripts (index.html loads the module runtime, the
  *    shared code and the app, each /_expo/static/js/web/<name>-<hash>.js) are served as immutable
  *    for a year, so a copy the browser stored cut short (seen in WebKit, 25 Dec) would fail with a
@@ -219,10 +219,15 @@
     return first;
   }
 
+  // A program is driving the browser (navigator.webdriver: test tools, our own release checks).
+  function automatedBrowser() {
+    try { return !!(w.navigator && w.navigator.webdriver === true); } catch (_e) { return false; }
+  }
+
   function report(message, detail) {
     if (sent[message]) return;
     sent[message] = true;
-    var body = { kind: 'boot', message: message, platform: 'web', signedIn: hasSession() };
+    var body = { kind: 'boot', message: message, platform: 'web', signedIn: hasSession(), automated: automatedBrowser() };
     var id = buildId();
     if (id) body.build = id;
     if (detail) body.stack = detail;

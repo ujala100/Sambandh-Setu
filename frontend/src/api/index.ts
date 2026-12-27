@@ -702,14 +702,18 @@ export type AdminMemberMatching = {
 /**
  * App health (POST /client-errors reports, aggregated): one item per kind of problem across the
  * chosen days. The server keeps only cleaned text (emails, numbers, tokens and ids replaced), never
- * the IP address or the full browser User-Agent, and never links a report to a member.
+ * the IP address or the full browser User-Agent, and never links a report to a member. source says
+ * whose browser sent the reports: a person's, a program's (navigator.webdriver: test tools such as our
+ * own release checks) or not known (older copies of the app did not say).
  */
+export type ClientErrorSource = 'people' | 'unknown' | 'automated';
 export type ClientErrorItem = {
   id: string; fingerprint: string; kind: 'error' | 'rejection' | 'render' | 'navigation' | 'boot' | 'resource';
   message: string; stack: string; screen: string; build: string; browser: string; os: string; platform: string;
-  signedIn: boolean; count: number; firstSeen: string; lastSeen: string;
+  signedIn: boolean; count: number; firstSeen: string; lastSeen: string; source: ClientErrorSource;
 };
-export type ClientErrorsReport = { days: number; totals: { reports: number; distinct: number }; items: ClientErrorItem[] };
+type ClientErrorCounts = { reports: number; distinct: number };
+export type ClientErrorsReport = { days: number; totals: ClientErrorCounts & { bySource: Record<ClientErrorSource, ClientErrorCounts> }; items: ClientErrorItem[] };
 
 export type MembershipPolicy = { version: number; weights: Record<MembershipStep['key'], number>; validityDays: { identity: number }; updatedAt?: string; updatedBy?: string | null };
 export type MembershipGrant = { id: string; group: string; reason: string; grantedBy: string | null; expiresAt: string | null; revokedAt: string | null; createdAt: string };

@@ -677,7 +677,10 @@ const MIGRATIONS = [
     { table: "pen_profiles", column: "handle_key", ddl: "TEXT NOT NULL DEFAULT ''" },
     { table: "pen_profiles", column: "confirmed_at", ddl: "TEXT" },
     // Career stage (services/career.js): optional, chosen by the member from a fixed list.
-    { table: "profiles", column: "career_stage", ddl: "TEXT NOT NULL DEFAULT ''" }
+    { table: "profiles", column: "career_stage", ddl: "TEXT NOT NULL DEFAULT ''" },
+    // App health (services/clientErrors.js): 1 when a program ran the browser (navigator.webdriver),
+    // 0 for a person's browser, null when the report did not say (rows from before 27 Dec, older copies).
+    { table: "client_errors", column: "automated", ddl: "INTEGER" }
 ];
 
 /** Indexes on columns the migrations add: run after them. */

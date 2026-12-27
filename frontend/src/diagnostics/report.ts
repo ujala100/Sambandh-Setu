@@ -6,7 +6,8 @@ import { buildId } from './bundle';
 /**
  * Client error reports (POST /api/client-errors). A report never carries the session token or any
  * account detail, only what went wrong and where: the error text, its stack, the screen name, the
- * build, whether someone was signed in, and the platform. The server cleans the text again and
+ * build, whether someone was signed in, the platform, and whether a program is running the browser
+ * (navigator.webdriver, set by test tools such as our own release checks; App health lists those apart). The server cleans the text again and
  * keeps counts per day; it does not store the address or the browser string.
  */
 export type ClientErrorKind = 'error' | 'rejection' | 'render' | 'navigation' | 'boot' | 'resource';
@@ -46,6 +47,15 @@ if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addE
   window.addEventListener('pageshow', () => { leaving = false; });
 }
 
+/** True when the browser says a program is driving it (the WebDriver standard's navigator.webdriver). */
+function automatedBrowser(): boolean {
+  try {
+    return Platform.OS === 'web' && typeof navigator !== 'undefined' && (navigator as { webdriver?: boolean }).webdriver === true;
+  } catch {
+    return false;
+  }
+}
+
 function currentScreen(): string | undefined {
   try {
     return navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
@@ -78,6 +88,7 @@ export function reportClientError(input: ClientErrorInput): void {
       ...(build && BUILD_NAME.test(build) ? { build } : {}),
       signedIn: tokenStore.current() !== null,
       platform: Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web',
+      automated: automatedBrowser(),
     };
     // No Authorization header and no cookies: a report is never linked to a member.
     fetch(`${API_BASE}/client-errors`, {

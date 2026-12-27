@@ -20,6 +20,7 @@ never the person. Code: `backend/backend/services/clientErrors.js`, tests:
 | `build` | no | letters, digits, `.`, `_` and `-`, up to 40; anything else is dropped |
 | `signedIn` | no | `true` or `false` |
 | `platform` | no | `web`, `ios` or `android` (default `web`) |
+| `automated` | no | `true` when a program is driving the browser (`navigator.webdriver`), `false` otherwise; anything else, or nothing, counts as not said |
 
 Answers: `202 { data: { received: true } }` when accepted, also when the daily limit drops it;
 `400 VALIDATION_ERROR` for an unknown kind or a missing message; `429 RATE_LIMITED` after 30
@@ -34,15 +35,23 @@ For the apps:
   those lengths loses its last partial word on the server, so an address or a number split by the
   cut is never stored; a cut at another length is not detected.
 - Do not report a failure to send a report.
+- Send `automated` as `navigator.webdriver === true` on the web and `false` in the native apps
+  (`frontend/src/diagnostics/report.ts`, `frontend/public/setu-boot.js`). Test tools such as
+  Playwright set `navigator.webdriver`, so the team's own release checks are listed apart.
 
 ## What is stored
 
 Table `client_errors`: one row per UTC day and fingerprint, with a count, the first and last time it
 was seen, the kind, the message (up to 300 characters) and stack (up to 20 lines and 2000
-characters) of the first report, the screen, build, browser, system and platform of the latest, and
-whether any of the reports was sent signed in.
+characters) of the first report, the screen, build, browser, system and platform of the latest,
+whether any of the reports was sent signed in, and `automated`: 1 when a program ran the browser, 0
+for a person's browser, null when a report did not say (every row from before the column existed,
+and reports from older copies of the app). A row stays 0 only while every report in it said `false`;
+one report that did not say makes it null.
 The fingerprint is the first 16 hex characters of sha256 of the kind, the message with every digit
-replaced by 0, and the first stack location, so the same failure seen many times is one row.
+replaced by 0, and the first stack location, with a mark added only when `automated` is `true`. The
+same failure seen many times is one row, members' reports keep the fingerprints they always had, and
+a failure seen by an automated browser is a row of its own.
 
 Before anything is stored, in the message and the stack:
 
@@ -83,7 +92,13 @@ family (`Windows`, `Android`, `iOS`), both taken from the User-Agent header.
 Team console: `GET /api/admin/client-errors?days=N` for roles with `audit.view` or `analytics.view`
 (Analyst, Admin, Super admin). `days` is 1 to 30 (values outside are clamped, default 7) and means
 today and the days before it. The answer is
-`{ days, totals: { reports, distinct }, items }`: items are grouped by fingerprint over the window
-(count summed, earliest first sighting, latest last sighting, signed in if any report was), newest
-last sighting first, at most 200. Without a staff session the route answers 404 like the rest of
-the console.
+`{ days, totals: { reports, distinct, bySource }, items }`. `bySource` gives `{ reports, distinct }`
+for `people`, `unknown` and `automated`. Items are grouped by fingerprint over the window (count
+summed, earliest first sighting, latest last sighting, signed in if any report was) with a `source`:
+`automated` for the marked fingerprints, `unknown` when any of its rows is null, else `people`.
+Automated items come last, then newest last sighting first, at most 200, so the team's own checks
+never push members' reports off the list. Without a staff session the route answers 404 like the
+rest of the console.
+
+App health shows the three groups: people's browsers first, then "Older reports" and "From automated
+browsers", each closed until opened.
