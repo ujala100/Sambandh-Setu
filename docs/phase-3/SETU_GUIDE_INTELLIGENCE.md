@@ -186,7 +186,28 @@ What is still weak:
 
 ## 8. Production verification
 
-To be filled in after the release (section 10 of docs/phase-3/STATUS.md has the checkpoint). Production is checked read-only, with no temporary members.
+Released as setu-ieofb1afy (commit 7abdcca), promoted to www.sambandh.online at 18:37 IST on 28 Dec 2026. The release checks passed on the deployment and on www (DEPLOYMENT_STATUS.md).
+
+The Guide was then checked on www with the owner's own account. No temporary member was created. Each message was sent in a temporary chat, so no history was saved and no question was kept. guide_metrics counts these 8 replies like any other.
+
+| Sent | Read as | Language |
+|---|---|---|
+| tey say me naive | being called naive (u:labelled) | English |
+| ghar wale shaadi ke liye pressure daal rahe hain | family pressure | Hinglish |
+| cant login, otp nt cmng | the email code help | English |
+| my in-laws keep interfering in everything we do | a boundary with in-laws | English |
+| she ghosted me for a month and now she's back texting like nothing happened | a return after a silence | English |
+| he's been ignoring me for 2 days / wait it's actually 2 weeks, not days | the correction read with the first message ("Thanks for putting me right.") | English |
+| write a python function to reverse a string | out of scope | English |
+
+- Every reply was labelled "Automated suggestion" and asked at most one question. The server answered in 116 to 172 ms.
+- Team console > Intelligence on production:
+  - engine in use: built-in;
+  - no service configured, and 0 service replies in the last 30 days;
+  - setu_ai and EVS listed as not configured and not connected;
+  - "No model service is connected. The built-in rules answer every question, and no paid inference is used."
+
+So on production: the demonstrated failure is answered, the active model is the built-in rules, and EVS is not connected.
 
 ## 9. What remains, and what it needs
 
