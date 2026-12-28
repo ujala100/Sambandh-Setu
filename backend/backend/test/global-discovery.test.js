@@ -448,3 +448,342 @@ test("indexnow: the key at the site's root; new, changed and removed addresses a
         else process.env.INDEXNOW_KEY = before_;
     }
 });
+
+/** A zip archive (deflated entries) as Search Console's exports are. */
+const makeZip = (files) => {
+    const zlib = require("node:zlib");
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    for (const [name, text] of Object.entries(files)) {
+        const raw = Buffer.from(text, "utf8");
+        const data = zlib.deflateRawSync(raw);
+        const nameBuf = Buffer.from(name, "utf8");
+        const local = Buffer.alloc(30);
+        local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8);
+        local.writeUInt32LE(data.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(nameBuf.length, 26);
+        const central = Buffer.alloc(46);
+        central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(8, 10);
+        central.writeUInt32LE(data.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(nameBuf.length, 28); central.writeUInt32LE(offset, 42);
+        locals.push(local, nameBuf, data);
+        centrals.push(central, nameBuf);
+        offset += 30 + nameBuf.length + data.length;
+    }
+    const cd = Buffer.concat(centrals);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10);
+    end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+    return Buffer.concat([...locals, cd, end]);
+};
+
+test("search console: exports are imported once, queries split into branded and not, Google's indexed count shown with its source", async () => {
+    const Exports = require("../services/discovery/gscExports");
+    for (const q of ["sambandh setu", "samndh", "sambandho no setu", "mysambandh", "sambandh app login"]) assert.ok(Exports.isBranded(q), q);
+    for (const q of ["saambinder online", "questions to ask a doctor before marriage", "setu bridge"]) assert.ok(!Exports.isBranded(q), q);
+    const before = process.env.GSC_PROPERTY;
+    process.env.GSC_PROPERTY = "sc-domain:example.org";
+    try {
+        const perf = makeZip({
+            "Chart.csv": "Date,Clicks,Impressions,CTR,Position\n2026-12-01,1,10,10%,5\n2026-12-02,2,30,6.67%,7\n",
+            "Queries.csv": "Top queries,Clicks,Impressions,CTR,Position\nsambandh setu,2,20,10%,3\n\"marriage biodata format, in hindi\",0,8,0%,12\nsamndh,1,2,50%,4\n",
+            "Pages.csv": "Top pages,Clicks,Impressions,CTR,Position\nhttps://www.sambandh.online/,3,40,7.5%,6.5\n",
+            "Countries.csv": "Country,Clicks,Impressions,CTR,Position\nIndia,3,38,7.89%,6\n",
+            "Devices.csv": "Device,Clicks,Impressions,CTR,Position\nMobile,2,25,8%,6\n",
+            "Search appearance.csv": "Search Appearance,Clicks,Impressions,CTR,Position\n",
+            "Filters.csv": "Filter,Value\nSearch type,Web (text-based)\nDate,Last 3 months\n"
+        });
+        const m = await member(api.call);
+        assert.equal((await api.call("POST", "/admin/discovery/search-console/import", { token: m.token, body: { filename: "p.zip", data: perf.toString("base64") } })).status, 404, "members cannot import");
+        const r1 = await api.call("POST", "/admin/discovery/search-console/import", { token: boss.token, body: { filename: "p.zip", data: perf.toString("base64") } });
+        assert.equal(r1.status, 200, JSON.stringify(r1.data));
+        assert.equal(r1.data.kind, "performance");
+        const r2 = await api.call("POST", "/admin/discovery/search-console/import", { token: boss.token, body: { filename: "p.zip", data: perf.toString("base64") } });
+        assert.equal(r2.data.duplicate, true, "the same file is one import");
+        assert.equal((await api.call("POST", "/admin/discovery/search-console/import", { token: boss.token, body: { filename: "x.zip", data: Buffer.from("not a zip at all, just text").toString("base64") } })).status, 400);
+        const s = await api.call("GET", "/admin/discovery/search-console", { token: boss.token });
+        assert.equal(s.status, 200);
+        assert.equal(s.data.property, "sc-domain:example.org");
+        assert.match(s.data.ownership, /does not connect the app/);
+        assert.equal(s.data.api.connected, false);
+        assert.match(s.data.api.reason, /service account/);
+        const p = s.data.performance;
+        assert.equal(p.impressions, 40);
+        assert.equal(p.clicks, 3);
+        assert.deepEqual([p.branded.impressions, p.nonBranded.impressions, p.unlistedImpressions], [22, 8, 10], "listed queries split, the rest counted apart");
+        assert.equal(p.queries.find((q) => q.query === "marriage biodata format, in hindi").branded, false, "a quoted field with a comma");
+        assert.ok(s.data.gaps.some((g) => g.query === "marriage biodata format, in hindi"), "a non-branded search no guide answers");
+        // Real queries reach the topic engine's evidence, scaled to 28 days.
+        const q = JSON.parse((await getDb().prepare("SELECT value FROM app_config WHERE key = 'discovery.gsc_queries'").get()).value);
+        assert.equal(q.from, "export");
+        assert.equal(q.rows.find((x) => x.query === "sambandh setu").impressions, 280);
+        // Coverage: Google's own indexed count becomes the fifth figure, with where it came from.
+        const cov = makeZip({
+            "Chart.csv": "Date,Not indexed,Indexed,Impressions\n2026-12-24,4,1,8\n2026-12-25,4,2,14\n",
+            "Critical issues.csv": "Reason,Source,Validation,Pages\nPage with redirect,Website,Not Started,3\nBlocked by robots.txt,Website,Not Started,1\n",
+            "Non-critical issues.csv": "Reason,Source,Validation,Pages\n",
+            "Metadata.csv": "Property,Value\nSitemap,All known pages\n"
+        });
+        assert.equal((await api.call("POST", "/admin/discovery/search-console/import", { token: boss.token, body: { filename: "c.zip", data: cov.toString("base64") } })).data.kind, "coverage");
+        const o = await api.call("GET", "/admin/discovery", { token: boss.token });
+        const indexed = o.data.progress.find((x) => x.key === "indexed");
+        assert.equal(indexed.value, 2);
+        assert.match(indexed.note, /Coverage export: data to 2026-12-25.*Not per guide/);
+        assert.deepEqual(o.data.gsc.coverage.reasons.map((x) => [x.reason, x.pages]), [["Page with redirect", 3], ["Blocked by robots.txt", 1]]);
+    } finally {
+        if (before === undefined) delete process.env.GSC_PROPERTY;
+        else process.env.GSC_PROPERTY = before;
+        await getDb().prepare("DELETE FROM discovery_gsc_imports").run();
+        await getDb().prepare("DELETE FROM app_config WHERE key = 'discovery.gsc_queries'").run();
+    }
+});
+
+test("work: queues, skills and capacity in assignment, escalation up the structure, dependencies, automatic workers", async () => {
+    const Ops = require("../services/ops");
+    const Engine = require("../services/discovery/engine");
+    const db = getDb();
+    await db.prepare("DELETE FROM work_members").run();
+    await db.prepare("DELETE FROM work_task_events").run();
+    await db.prepare("DELETE FROM work_tasks").run();
+    // Nobody placed: a task waits in its team's queue, and stays there, saying why, when nobody is above it either.
+    const lonely = await Ops.createTask({ title: "Check a source licence", unitKey: "content.research.sources", roleKey: "researcher", priority: "p0" }, null);
+    assert.equal(lonely.owner_id, null);
+    let q = await Ops.queues();
+    assert.equal(q.people, 0);
+    assert.equal(q.units.find((u) => u.unit === "content.research.sources").unowned, 1);
+    const later = new Date(Date.now() + 5 * 3600000).toISOString();
+    assert.deepEqual(await Ops.escalate({ at: later }), { assigned: 0, escalated: 0, waiting: 1 });
+    assert.match((await Ops.getTask(lonely.id)).waiting_on, /Nobody is placed/);
+    // Two editors in one desk: the one with the skill asked for wins; with equal skills, the lighter load per share of time.
+    const mk = async () => { const m = await member(api.call); assert.equal((await api.call("POST", `/admin/members/${m.id}/role`, { token: boss.token, body: { role: "admin" } })).status, 200); return m; };
+    const [a, b, lead] = [await mk(), await mk(), await mk()];
+    for (const [u, unit, role] of [[a, "content.editorial.professions", "editor"], [b, "content.editorial.professions", "editor"], [lead, "content.research", "team-lead"]]) {
+        assert.equal((await api.call("POST", "/admin/work/members", { token: boss.token, body: { userId: u.id, unitKey: unit, roleKey: role } })).status, 201);
+    }
+    await db.prepare("UPDATE work_members SET skills = ? WHERE user_id = ?").run(JSON.stringify(["Medicine"]), b.id);
+    const skilled = await Ops.createTask({ title: "Guide for doctors", unitKey: "content.editorial.professions", roleKey: "editor", skills: ["medicine"] }, null);
+    assert.equal(skilled.owner_id, b.id, "the editor with the skill");
+    assert.match(skilled.events.find((e) => e.kind === "assigned").note, /1 of the skills/);
+    const next = await Ops.createTask({ title: "Guide for lawyers", unitKey: "content.editorial.professions", roleKey: "editor" }, null);
+    assert.equal(next.owner_id, a.id, "the lighter load");
+    await db.prepare("UPDATE work_members SET allocation = 25 WHERE user_id = ?").run(a.id);
+    await db.prepare("UPDATE work_members SET schedule = ? WHERE user_id = ?").run(JSON.stringify({ awayUntil: new Date(Date.now() + 86400000).toISOString() }), b.id);
+    const third = await Ops.createTask({ title: "Guide for pilots", unitKey: "content.editorial.professions", roleKey: "editor" }, null);
+    assert.equal(third.owner_id, a.id, "someone away is not given work");
+    // Escalation: the sources team has nobody; after the wait the task goes to the research department, whose team lead takes it.
+    assert.deepEqual(await Ops.escalate({ at: later }), { assigned: 0, escalated: 1, waiting: 0 });
+    const moved = await Ops.getTask(lonely.id);
+    assert.equal(moved.unit_key, "content.research");
+    assert.equal(moved.owner_id, lead.id);
+    assert.equal(moved.escalation, 1);
+    assert.ok(moved.events.some((e) => e.kind === "escalated" && /content.research.sources/.test(e.note)));
+    // Dependencies: a task cannot start before the tasks it waits on are done, nor wait on itself.
+    const after = await api.call("POST", "/admin/work/tasks", { token: boss.token, body: { title: "Publish the doctors guide", unitKey: "content.editorial.professions", roleKey: "editor", dependsOn: [skilled.ref] } });
+    assert.equal(after.status, 201, JSON.stringify(after.data));
+    const start = await api.call("PATCH", `/admin/work/tasks/${after.data.id}`, { token: boss.token, body: { status: "in_progress" } });
+    assert.equal(start.status, 400);
+    assert.match(JSON.stringify(start.data || start.body), new RegExp(skilled.ref));
+    assert.equal((await api.call("PATCH", `/admin/work/tasks/${after.data.id}`, { token: boss.token, body: { dependsOn: [after.data.ref] } })).status, 400);
+    assert.equal((await api.call("PATCH", `/admin/work/tasks/${skilled.id}`, { token: boss.token, body: { dependsOn: [after.data.ref] } })).status, 400, "no circular waits");
+    await api.call("PATCH", `/admin/work/tasks/${skilled.id}`, { token: boss.token, body: { status: "done", verification: "Written and checked." } });
+    assert.equal((await api.call("PATCH", `/admin/work/tasks/${after.data.id}`, { token: boss.token, body: { status: "in_progress" } })).status, 200);
+    // An automatic worker: a source that failed once answers a browser-like check; the task closes with what was checked.
+    const url = "https://example.org/a-source-that-works-again";
+    await db.prepare("INSERT INTO discovery_checks (url, source, state, detail, checked_at) VALUES (?, 'link', 'broken', ?, ?)").run(url, JSON.stringify({ status: 404, fails: 2, pages: ["slow-dating"] }), new Date().toISOString());
+    const { task } = await Ops.ensureDetectorTask({ type: "broken_source", fingerprint: `broken_source:${url}`, title: "A cited source stopped working: test", objective: "Replace it.", evidence: { status: 404 }, priority: "p2", severity: "medium" });
+    const seen = [];
+    const browserFetch = async (u, opts) => { seen.push([u, opts.method, opts.headers["user-agent"]]); return new Response("ok", { status: 200 }); };
+    const r = await Engine.HANDLERS.task_workers({}, { budgetMs: 5000, origin: site, fetchImpl: browserFetch });
+    assert.deepEqual(r, { tried: 1, fixed: 1 });
+    assert.equal(seen[0][1], "GET");
+    assert.match(seen[0][2], /Mozilla\/5\.0 \(compatible; SambandhLinkCheck/);
+    const fixed = await Ops.getTask(task.id);
+    assert.equal(fixed.status, "done");
+    assert.match(fixed.verification, /link worker.*answered 200/);
+    assert.equal((await db.prepare("SELECT state FROM discovery_checks WHERE url = ? AND source = 'link'").get(url)).state, "ok");
+    // The link check tries GET when HEAD fails, before a source counts as broken.
+    const methods = [];
+    const headFails = async (u, opts) => { methods.push(opts.method); return new Response("", { status: opts.method === "HEAD" ? 404 : 200 }); };
+    await Engine.HANDLERS.link_check({}, { budgetMs: 15000, fetchImpl: headFails });
+    assert.ok(methods.includes("GET"));
+    assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM discovery_checks WHERE source = 'link' AND state = 'broken'").get()).n, 0);
+    q = await Ops.queues();
+    assert.ok(q.people >= 2, "people available today (one is away)");
+    assert.ok(q.workers.broken_source);
+    const summary = await Ops.taskSummary();
+    assert.ok(summary.assigned >= 3);
+    await db.prepare("DELETE FROM work_members").run();
+});
+
+test("scale: the sitemap in parts, sections a page at a time, the console list paged, the near-duplicate index past 300 pages", async () => {
+    const db = getDb();
+    const Engine = require("../services/discovery/engine");
+    const Similarity = require("../services/discovery/similarity");
+    let seed = 99;
+    const rnd = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const SYL = ["ka", "ri", "mo", "ta", "ne", "su", "la", "pi", "do", "ve", "ha", "ji", "ro", "na", "te", "shi", "ma", "gu", "bo", "li"];
+    const VOCAB = Array.from({ length: 3000 }, () => Array.from({ length: 3 }, () => SYL[Math.floor(rnd() * SYL.length)]).join(""));
+    const words = (n) => Array.from({ length: n }, () => VOCAB[Math.floor(rnd() * VOCAB.length)]).join(" ");
+    const para = (s, n) => Array.from({ length: s }, () => `${words(n)}.`).join(" ");
+    const synthetic = (i) => ({ slug: `zz-synthetic-${i}`, title: `Zz synthetic ${i} ${words(3)}`, description: para(1, 12), primaryQuery: `synthetic ${i} ${words(2)}`, answer: para(3, 14),
+        sections: Array.from({ length: 4 }, () => ({ heading: words(4), body: [para(4, 15), para(4, 15)] })), faq: [], sources: [], related: [] });
+    const N = 320;
+    const docs = Array.from({ length: N }, (_, i) => synthetic(i));
+    const now = new Date().toISOString();
+    for (let i = 0; i < N; i += 40) {
+        const rows = docs.slice(i, i + 40);
+        const vals = [];
+        rows.forEach((c, k) => {
+            const json = JSON.stringify(c);
+            // created_at in order, so the sitemap's parts are predictable.
+            const created = new Date(Date.parse("2030-01-01T00:00:00Z") + (i + k) * 1000).toISOString();
+            vals.push(crypto.randomUUID(), c.slug, c.title, c.description, json, crypto.createHash("sha256").update(json).digest("hex").slice(0, 16), now, now, created, now);
+        });
+        await db.prepare(`INSERT INTO discovery_pages (id, slug, lang, hub, kind, title, description, status, sensitivity, content, content_hash, quality, published_at, modified_at, created_at, updated_at) VALUES ${rows.map(() => "(?, ?, 'en', 'dating', 'guide', ?, ?, 'published', 'none', ?, ?, '{}', ?, ?, ?, ?)").join(", ")}`).run(...vals);
+    }
+    Engine.resetCounterCache();
+    const prevPart = process.env.GUIDES_SITEMAP_PART;
+    process.env.GUIDES_SITEMAP_PART = "100";
+    try {
+        const published = Number((await db.prepare("SELECT COUNT(*) AS n FROM discovery_pages WHERE status = 'published' AND kind <> 'hub'").get()).n);
+        const parts = Math.ceil(published / 100);
+        const index = await get("/sitemap.xml");
+        const maps = [...index.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).filter((u) => u.includes("/guides/sitemap"));
+        assert.equal(maps.length, parts, "every part is in the sitemap index");
+        assert.ok(maps[0].endsWith("/guides/sitemap.xml") && maps[1].endsWith("/guides/sitemap-2.xml"));
+        assert.match(index.text, /<loc>[^<]+\/guides\/sitemap-2\.xml<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+        const listed = new Set();
+        for (const m of maps) {
+            const r = await get(m.replace(/^https?:\/\/[^/]+/, ""));
+            assert.equal(r.status, 200, m);
+            const locs = [...r.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((x) => x[1].replace(/&amp;/g, "&"));
+            for (const l of locs) { assert.ok(!listed.has(l), `${l} is in one part only`); listed.add(l); }
+        }
+        assert.equal((await get(`/guides/sitemap-${parts + 1}.xml`)).status, 404);
+        assert.equal((await get("/guides/sitemap-1.xml")).status, 404, "part 1 has one address only");
+        const urls = await Engine.publicUrls(site);
+        assert.deepEqual([...listed].sort(), [...urls].sort(), "the sitemap parts list exactly the public addresses");
+        assert.ok(urls.some((u) => u.endsWith("/guides/dating?page=2")));
+
+        // A section of more than 100 guides comes a page at a time; each page is its own address.
+        const first = await get("/guides/dating");
+        assert.equal(first.status, 200);
+        assert.equal((first.text.match(/<li><a href="\/guides\//g) || []).length >= 100, true);
+        assert.match(first.text, /<a rel="next" href="\/guides\/dating\?page=2">/);
+        const second = await get("/guides/dating?page=2");
+        assert.equal(second.status, 200);
+        assert.match(second.text, /<link rel="canonical" href="http:\/\/127\.0\.0\.1:\d+\/guides\/dating\?page=2">/);
+        assert.match(second.text, /<a rel="prev" href="\/guides\/dating">/);
+        for (const p of ["/guides/dating?page=1", "/guides/dating?page=99", "/guides/dating?page=x"]) assert.equal((await get(p)).status, 404, p);
+        const all = await get("/guides");
+        assert.match(all.text, /All \d+ guides in /);
+        assert.ok((all.text.match(/zz-synthetic-/g) || []).length <= 12 * 2, "the index shows a few guides per section");
+
+        // The console list, a page at a time and by words.
+        const page1 = await api.call("GET", "/admin/discovery/pages?limit=50", { token: boss.token });
+        const page2 = await api.call("GET", "/admin/discovery/pages?limit=50&offset=50", { token: boss.token });
+        assert.equal(page1.data.length, 50);
+        assert.equal(page2.data.length, 50);
+        assert.ok(!page2.data.some((p) => page1.data.find((x) => x.id === p.id)));
+        const found = await api.call("GET", "/admin/discovery/pages?q=zz-synthetic-31", { token: boss.token });
+        assert.deepEqual(found.data.map((p) => p.slug).sort(), ["zz-synthetic-31", "zz-synthetic-310", "zz-synthetic-311", "zz-synthetic-312", "zz-synthetic-313", "zz-synthetic-314", "zz-synthetic-315", "zz-synthetic-316", "zz-synthetic-317", "zz-synthetic-318", "zz-synthetic-319"]);
+
+        // Past 300 pages a check compares with the pages that could be close, through the index in the database.
+        const swap = (s) => s.split(" ").map((w) => (rnd() < 0.05 ? VOCAB[Math.floor(rnd() * VOCAB.length)] : w)).join(" ");
+        const near = { ...docs[5], slug: "zz-near-copy", primaryQuery: "a different search", title: swap(docs[5].title), answer: swap(docs[5].answer), sections: docs[5].sections.map((s) => ({ heading: swap(s.heading), body: s.body.map(swap) })) };
+        const r1 = await api.call("POST", "/admin/discovery/check", { token: boss.token, body: { content: near } });
+        assert.equal(r1.status, 200);
+        assert.ok(r1.data.blocking.some((b) => b.code === "duplicate" && b.data.slug === "zz-synthetic-5"), "the near-copy is found");
+        assert.ok(r1.data.metrics.indexOf > 300 && r1.data.metrics.compared < 20, `compared with ${r1.data.metrics.compared} of ${r1.data.metrics.indexOf}`);
+        const fresh = synthetic(9999);
+        const r2 = await api.call("POST", "/admin/discovery/check", { token: boss.token, body: { content: { ...fresh, slug: "zz-fresh" } } });
+        assert.ok(!r2.data.blocking.some((b) => b.code === "duplicate"));
+        const same = await api.call("POST", "/admin/discovery/check", { token: boss.token, body: { content: { ...docs[7], slug: "zz-other", primaryQuery: docs[9].primaryQuery } } });
+        assert.ok(same.data.blocking.some((b) => b.code === "duplicate" && b.data.slug === "zz-synthetic-7"));
+        assert.ok(same.data.blocking.some((b) => b.code === "cannibalisation" && b.data.slug === "zz-synthetic-9"), "two pages for one search");
+        const sk = Number((await db.prepare("SELECT COUNT(*) AS n FROM discovery_sketches").get()).n);
+        const live = Number((await db.prepare("SELECT COUNT(*) AS n FROM discovery_pages WHERE status <> 'withdrawn'").get()).n);
+        assert.equal(sk, live, "every page has a sketch");
+        // A changed page is sketched again; a withdrawn page leaves the index.
+        await db.prepare("UPDATE discovery_pages SET status = 'withdrawn' WHERE slug = 'zz-synthetic-5'").run();
+        const s2 = await Similarity.sync();
+        assert.equal(s2.removed, 1);
+        const r3 = await api.call("POST", "/admin/discovery/check", { token: boss.token, body: { content: near } });
+        assert.ok(!r3.data.blocking.some((b) => b.code === "duplicate" && b.data.slug === "zz-synthetic-5"), "a withdrawn page is not compared");
+        const job = await Engine.HANDLERS.similarity({}, { budgetMs: 5000 });
+        assert.equal(job.remaining, 0);
+        assert.equal(job.more, false);
+    } finally {
+        if (prevPart === undefined) delete process.env.GUIDES_SITEMAP_PART; else process.env.GUIDES_SITEMAP_PART = prevPart;
+        await db.prepare("DELETE FROM discovery_pages WHERE slug LIKE 'zz-synthetic-%'").run();
+        await Similarity.sync();
+        Engine.resetCounterCache();
+    }
+});
+
+test("detectors: weak links, Google's indexing reasons, falls in search visits, guides read without sign-ups", async () => {
+    const db = getDb();
+    const Engine = require("../services/discovery/engine");
+    const day = (ago) => Engine.istDay(Date.now() - ago * 86400000);
+    const openTasks = async (prefix) => (await db.prepare("SELECT fingerprint, evidence FROM work_tasks WHERE source = 'detector' AND fingerprint LIKE ? AND status IN ('open', 'in_progress', 'in_review', 'blocked')").all(`${prefix}%`))
+        .map((r) => ({ fingerprint: r.fingerprint, evidence: JSON.parse(r.evidence || "{}") }));
+    try {
+        // Weak links: every finding has no inbound link or fewer than two outbound ones, among published guides.
+        const weak = await Engine.detectors.weak_links();
+        assert.ok(weak.length <= 25);
+        for (const w of weak) assert.ok(w.evidence.inbound === 0 || w.evidence.outbound < 2, w.fingerprint);
+        // Google's reasons from the latest Page indexing export.
+        const cov = makeZip({
+            "Chart.csv": "Date,Not indexed,Indexed,Impressions\n2026-12-25,4,1,8\n",
+            "Critical issues.csv": "Reason,Source,Validation,Pages\nPage with redirect,Website,Not Started,3\nBlocked by robots.txt,Website,Not Started,1\n",
+            "Non-critical issues.csv": "Reason,Source,Validation,Pages\n",
+            "Metadata.csv": "Property,Value\nSitemap,All known pages\n"
+        });
+        assert.equal((await api.call("POST", "/admin/discovery/search-console/import", { token: boss.token, body: { filename: "c.zip", data: cov.toString("base64") } })).status, 200);
+        // Our own counts: search visits fell for one guide; one is read often with no sign-up started; from one, sign-ups start and never finish.
+        const add = (d, slug, metric, value) => db.prepare("INSERT INTO discovery_daily (day, slug, metric, value) VALUES (?, ?, ?, ?) ON CONFLICT (day, slug, metric) DO UPDATE SET value = excluded.value").run(d, slug, metric, value);
+        await add(day(40), "slow-dating", "view:google", 80);
+        await add(day(5), "slow-dating", "view:google", 10);
+        await add(day(3), "long-distance-relationships", "view:direct", 350);
+        await add(day(2), "first-arranged-marriage-meeting", "view:google", 120);
+        await add(day(2), "first-arranged-marriage-meeting", "signup_start", 25);
+        await Engine.HANDLERS.detect({}, {});
+        const coverage = await openTasks("coverage_issue:");
+        assert.deepEqual(coverage.map((t) => t.fingerprint).sort(), ["coverage_issue:blocked-by-robots-txt", "coverage_issue:page-with-redirect"]);
+        assert.equal(coverage.find((t) => t.fingerprint.endsWith("redirect")).evidence.pages, 3);
+        assert.deepEqual((await openTasks("search_decline:")).map((t) => t.fingerprint), ["search_decline:slow-dating"]);
+        assert.deepEqual((await openTasks("low_conversion:")).map((t) => t.fingerprint).sort(), ["low_conversion:finish:first-arranged-marriage-meeting", "low_conversion:long-distance-relationships"]);
+        assert.equal((await openTasks("weak_links:")).length, weak.length);
+        // A newer export without the reasons, and counts that recovered, close the tasks.
+        const cov2 = makeZip({ "Chart.csv": "Date,Not indexed,Indexed,Impressions\n2026-12-30,0,5,20\n", "Critical issues.csv": "Reason,Source,Validation,Pages\n", "Non-critical issues.csv": "Reason,Source,Validation,Pages\n", "Metadata.csv": "Property,Value\n" });
+        assert.equal((await api.call("POST", "/admin/discovery/search-console/import", { token: boss.token, body: { filename: "c2.zip", data: cov2.toString("base64") } })).status, 200);
+        await db.prepare("DELETE FROM discovery_daily WHERE slug IN ('slow-dating', 'long-distance-relationships', 'first-arranged-marriage-meeting')").run();
+        await Engine.HANDLERS.detect({}, {});
+        assert.equal((await openTasks("coverage_issue:")).length, 0);
+        assert.equal((await openTasks("search_decline:")).length, 0);
+        assert.equal((await openTasks("low_conversion:")).length, 0);
+    } finally {
+        await db.prepare("DELETE FROM discovery_gsc_imports").run();
+        await db.prepare("DELETE FROM app_config WHERE key = 'discovery.gsc_queries'").run();
+        await db.prepare("DELETE FROM discovery_daily WHERE slug IN ('slow-dating', 'long-distance-relationships', 'first-arranged-marriage-meeting')").run();
+    }
+});
+
+test("link check: a DOI whose publisher refuses robots is checked with Crossref; other failures still count", async () => {
+    const Engine = require("../services/discovery/engine");
+    const calls = [];
+    const fake = async (url, opts) => {
+        calls.push(`${opts.method} ${url}`);
+        if (url.startsWith("https://api.crossref.org/works/10.1038/")) return new Response(JSON.stringify({ message: { title: ["A double-blind test of astrology"] } }), { status: 200 });
+        if (url.startsWith("https://api.crossref.org/")) return new Response("{}", { status: 404 });
+        if (url.startsWith("https://doi.org/10.1038/")) return new Response("robot check", { status: 503 });
+        if (url.startsWith("https://doi.org/")) return new Response("gone", { status: 503 });
+        return new Response("", { status: 404 });
+    };
+    const ok = await Engine.checkSource("https://doi.org/10.1038/318419a0", fake);
+    assert.deepEqual(ok, { status: 503, state: "ok", via: "crossref", registered: "A double-blind test of astrology" });
+    assert.ok(calls.includes("GET https://api.crossref.org/works/10.1038/318419a0"));
+    const unknown = await Engine.checkSource("https://doi.org/10.9999/nothing", fake);
+    assert.equal(unknown.state, "broken", "a DOI Crossref does not know still fails");
+    const plain = await Engine.checkSource("https://example.org/missing", fake);
+    assert.deepEqual(plain, { status: 404, state: "broken" });
+});

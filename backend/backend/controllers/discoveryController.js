@@ -10,7 +10,6 @@ const Engine = require("../services/discovery/engine");
 const Topics = require("../services/discovery/topics");
 const Kb = require("../services/discovery/kb");
 const Ops = require("../services/ops");
-const Quality = require("../services/discovery/quality");
 
 const actor = (req) => ({ id: req.staff.id, name: req.user ? req.user.display_name : "" });
 const requireAccount = (req) => { if (!req.staff || !req.staff.id) throw ApiError.forbidden("Sign in with your own account to do this."); };
@@ -19,13 +18,22 @@ const requireAccount = (req) => { if (!req.staff || !req.staff.id) throw ApiErro
 
 const overview = async (req, res) => ok(res, await Engine.overview());
 
+/** The console's guide list, a page at a time (?limit, at most 1,000; ?offset), by state and by words in the title or address (?q). */
 const listPages = async (req, res) => {
     await Pages.ensureSeeded();
     const status = Pages.STATUSES.includes(req.query.status) ? req.query.status : null;
+    const limit = Math.min(1000, Math.max(1, Math.floor(Number(req.query.limit)) || 500));
+    const offset = Math.max(0, Math.floor(Number(req.query.offset)) || 0);
+    const q = String(req.query.q || "").trim().toLowerCase().slice(0, 80);
+    const where = [];
+    const args = [];
+    if (status) { where.push("status = ?"); args.push(status); }
+    if (q) { where.push("(LOWER(title) LIKE ? OR slug LIKE ?)"); args.push(`%${q}%`, `%${q.replace(/\s+/g, "-")}%`); }
     const rows = await getDb().prepare(`SELECT id, slug, lang, hub, kind, title, status, sensitivity, review_required, quality, published_at, modified_at, review_due_at, reviewed_at,
-        edited_by_team, review_note, version FROM discovery_pages ${status ? "WHERE status = ?" : ""} ORDER BY hub, title`).all(...(status ? [status] : []));
+        edited_by_team, review_note, version FROM discovery_pages ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY hub, title, slug LIMIT ${limit} OFFSET ${offset}`).all(...args);
     const since = Engine.istDay(Date.now() - 27 * 86400000);
-    const views = new Map((await getDb().prepare("SELECT slug, metric, SUM(value) AS n FROM discovery_daily WHERE day >= ? GROUP BY slug, metric").all(since))
+    const slugs = [...new Set(rows.map((r) => r.slug))];
+    const views = new Map((slugs.length ? await getDb().prepare(`SELECT slug, metric, SUM(value) AS n FROM discovery_daily WHERE day >= ? AND slug IN (${slugs.map(() => "?").join(", ")}) GROUP BY slug, metric`).all(since, ...slugs) : [])
         .reduce((m, r) => m.set(r.slug, { ...(m.get(r.slug) || {}), [r.metric]: Number(r.n) }), new Map()));
     ok(res, rows.map((r) => {
         const q = parseJson(r.quality, {});
@@ -60,10 +68,7 @@ const checkContent = async (req, res) => {
     let content = req.body && req.body.content;
     if (typeof content === "string") { try { content = JSON.parse(content); } catch { throw ApiError.badRequest("The content is not valid JSON."); } }
     if (!content || typeof content !== "object") throw ApiError.badRequest("Send the page content.");
-    const rows = await Pages.allRows();
-    const others = rows.filter((r) => r.slug !== content.slug && r.status !== "withdrawn").map((r) => r.content);
-    const slugs = new Set(rows.filter((r) => r.status === "published").map((r) => r.slug));
-    ok(res, Quality.check(content, { others, knownPaths: Pages.KNOWN_PATHS, guideSlugs: slugs }));
+    ok(res, await Pages.checkAgainstOthers(content, { exceptSlug: String(content.slug || "") }));
 };
 
 const reviewPage = async (req, res) => {
@@ -116,6 +121,33 @@ const runNow = async (req, res) => {
     ok(res, { ran });
 };
 
+// ---------------- Search Console ----------------
+
+/**
+ * Search Console as the console shows it: who owns the property (the owner's Google account, stated by the
+ * owner), whether the app's own read-only connection exists, and what the imported exports say.
+ */
+const searchConsole = async (req, res) => {
+    const Gsc = require("../services/discovery/searchConsole");
+    const property = String(process.env.GSC_PROPERTY || "").trim() || null;
+    ok(res, {
+        property,
+        ownership: property ? "The property is verified in Search Console under the owner's Google account. That gives people access in Search Console; it does not connect the app." : null,
+        api: Gsc.status(),
+        ...(await require("../services/discovery/gscExports").analysis())
+    });
+};
+
+/** Imports a Search Console export: { filename, data: the zip file, base64 }. */
+const importSearchConsole = async (req, res) => {
+    requireAccount(req);
+    const b = req.body || {};
+    const data = String(b.data || "").replace(/^data:[^,]*,/, "");
+    if (!data || data.length > Math.ceil((require("../services/discovery/gscExports").MAX_ZIP * 4) / 3) + 8) throw ApiError.badRequest("Upload the zip file Search Console gave (at most 5 MB).");
+    const r = await require("../services/discovery/gscExports").importZip(Buffer.from(data, "base64"), actor(req), { filename: b.filename });
+    ok(res, r);
+};
+
 // ---------------- Counters (public, anonymous) ----------------
 
 const view = async (req, res) => {
@@ -141,6 +173,7 @@ const getTask = async (req, res) => ok(res, await Ops.getTask(req.params.id));
 const createTask = async (req, res) => { requireAccount(req); ok(res, await Ops.createTask({ ...(req.body || {}), source: "manual" }, actor(req)), 201); };
 const updateTask = async (req, res) => { requireAccount(req); ok(res, await Ops.updateTask(req.params.id, req.body || {}, actor(req))); };
 const myWork = async (req, res) => { requireAccount(req); ok(res, await Ops.myWork(req.staff.id)); };
+const queues = async (req, res) => ok(res, await Ops.queues());
 
 /** Staff accounts that can be placed in a unit (members without a console role are not listed). */
 const staff = async (req, res) => {
@@ -151,6 +184,6 @@ const staff = async (req, res) => {
 };
 
 module.exports = {
-    overview, listPages, getPage, savePage, checkContent, reviewPage, publishPage, withdrawPage, listTopics, decideTopic, kbSummary, kbEntities, listChecks, runNow, view, signup,
-    workOverview, addUnit, placeMember, removeMember, listTasks, getTask, createTask, updateTask, myWork, staff
+    overview, listPages, getPage, savePage, checkContent, reviewPage, publishPage, withdrawPage, listTopics, decideTopic, kbSummary, kbEntities, listChecks, runNow, view, signup, searchConsole, importSearchConsole,
+    workOverview, addUnit, placeMember, removeMember, listTasks, getTask, createTask, updateTask, myWork, staff, queues
 };

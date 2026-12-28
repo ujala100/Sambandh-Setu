@@ -12,14 +12,14 @@ import React, { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  DiscoveryAdminApi, DiscoveryCheck, DiscoveryOverview, DiscoveryPage, DiscoveryPageRow, DiscoveryPageStatus, DiscoveryQuality, DiscoveryTopic, KbEntity, errorMessage,
+  DiscoveryAdminApi, DiscoveryCheck, DiscoveryOverview, DiscoverySearchConsole, GscTotals, DiscoveryPage, DiscoveryPageRow, DiscoveryPageStatus, DiscoveryQuality, DiscoveryTopic, KbEntity, errorMessage,
 } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button, Card, EmptyState, ErrorState, FilterPills, InfoNote, Loading, SelectField, Sheet, TextField, Txt, UnderlineTabs, useToast } from '../../ui';
 import { formatDate, timeAgo } from '../../utils/format';
 
-type Tab = 'progress' | 'pages' | 'topics' | 'kb' | 'checks' | 'automation';
+type Tab = 'progress' | 'search' | 'pages' | 'topics' | 'kb' | 'checks' | 'automation';
 
 const n = (v: number | null | undefined) => (v === null || v === undefined ? 'Unknown' : v.toLocaleString('en-IN'));
 const mb = (bytes: number) => `${(bytes / 1048576).toLocaleString('en-IN', { maximumFractionDigits: 1 })} MB`;
@@ -64,10 +64,11 @@ export function DiscoveryAdmin({ canEdit, canReview }: { canEdit: boolean; canRe
   return (
     <View style={{ gap: space.lg }}>
       <UnderlineTabs value={tab} onChange={setTab} options={[
-        { key: 'progress', label: 'Progress' }, { key: 'pages', label: 'Guides' }, { key: 'topics', label: 'Topics' },
+        { key: 'progress', label: 'Progress' }, { key: 'search', label: 'Search' }, { key: 'pages', label: 'Guides' }, { key: 'topics', label: 'Topics' },
         { key: 'kb', label: 'Knowledge base' }, { key: 'checks', label: 'Checks' }, { key: 'automation', label: 'Automation' },
       ]} />
       {tab === 'progress' ? <Progress canEdit={canEdit} /> : null}
+      {tab === 'search' ? <Search canEdit={canEdit} /> : null}
       {tab === 'pages' ? <Pages canEdit={canEdit} canReview={canReview} /> : null}
       {tab === 'topics' ? <Topics canEdit={canEdit} /> : null}
       {tab === 'kb' ? <Knowledge /> : null}
@@ -135,7 +136,7 @@ function Progress({ canEdit }: { canEdit: boolean }) {
         <Line label="Cited sources that stopped working" value={n(d.links.broken)} last />
         {!d.gsc.connected ? (
           <InfoNote icon="information-circle" style={{ marginTop: space.md }}
-            text="To connect: in Google Cloud, create a service account with the Search Console API enabled; in Search Console, add its email as a user of the sambandh.online property; then set GSC_SERVICE_ACCOUNT (its JSON key) and GSC_PROPERTY (for example sc-domain:sambandh.online) in the Vercel project. It only reads. Bing Webmaster Tools has no such connection here yet." />
+            text={`${d.gsc.property ? `The property ${d.gsc.property} is already verified under the owner's Google account; it does not need verifying again. ` : ''}To connect the app (read-only): in Google Cloud, create a service account and enable the Search Console API; in Search Console → Settings → Users and permissions, add the service account's email (Restricted is enough); then set GSC_SERVICE_ACCOUNT (its JSON key) in the Vercel project${d.gsc.property ? '' : ', with GSC_PROPERTY (sc-domain:sambandh.online)'}. Until then, import Search Console's exports under Search. Bing Webmaster Tools has no connection yet.`} />
         ) : null}
       </Card>
 
@@ -174,20 +175,38 @@ const PAGE_FILTERS: { key: 'all' | DiscoveryPageStatus; label: string }[] = [
   { key: 'needs_update', label: 'Needs an update' }, { key: 'draft', label: 'Drafts' }, { key: 'withdrawn', label: 'Withdrawn' },
 ];
 
+// The list comes from the server a page at a time; one row more than a page says whether there is a next page.
+const PAGE_ROWS = 100;
+
 function Pages({ canEdit, canReview }: { canEdit: boolean; canReview: boolean }) {
   const [status, setStatus] = useState<'all' | DiscoveryPageStatus>('all');
-  const { data, error, loading, reload } = useLoad(() => DiscoveryAdminApi.pages(status === 'all' ? undefined : status), [status]);
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
+  const [offset, setOffset] = useState(0);
+  const { data, error, loading, reload } = useLoad(() => DiscoveryAdminApi.pages(status === 'all' ? undefined : status, { q: search, limit: PAGE_ROWS + 1, offset }), [status, search, offset]);
   const [openRow, setOpenRow] = useState<DiscoveryPageRow | null>(null);
+  const rows = (data || []).slice(0, PAGE_ROWS);
+  const more = (data || []).length > PAGE_ROWS;
+  const pick = (s: 'all' | DiscoveryPageStatus) => { setStatus(s); setOffset(0); };
   return (
     <View style={{ gap: space.lg }}>
-      <FilterPills value={status} onChange={setStatus} options={PAGE_FILTERS} />
-      {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !data?.length ? (
-        <Card><EmptyState icon="document-text-outline" title="No guides here" text="No guide is in this state." /></Card>
+      <FilterPills value={status} onChange={pick} options={PAGE_FILTERS} />
+      <TextField label="Find a guide" optional placeholder="Words in the title or address" value={query} onChangeText={setQuery} autoCapitalize="none"
+        returnKeyType="search" onSubmitEditing={() => { setSearch(query.trim()); setOffset(0); }} onBlur={() => { if (query.trim() !== search) { setSearch(query.trim()); setOffset(0); } }} containerStyle={{ marginBottom: 0 }} />
+      {loading && !data ? <Loading /> : error && !data ? <ErrorState message={error} onRetry={reload} /> : !rows.length ? (
+        <Card><EmptyState icon="document-text-outline" title="No guides here" text={search ? 'No guide in this state has those words in its title or address.' : 'No guide is in this state.'} /></Card>
       ) : (
         <Card padded={false}>
-          {data.map((p, i) => <PageRow key={p.id} p={p} last={i === data.length - 1} onPress={() => setOpenRow(p)} />)}
+          {rows.map((p, i) => <PageRow key={p.id} p={p} last={i === rows.length - 1} onPress={() => setOpenRow(p)} />)}
         </Card>
       )}
+      {offset > 0 || more ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          {offset > 0 ? <Button title="Previous" variant="ghost" size="sm" full={false} onPress={() => setOffset(Math.max(0, offset - PAGE_ROWS))} /> : null}
+          <Text style={styles.small}>Guides {(offset + 1).toLocaleString('en-IN')} to {(offset + rows.length).toLocaleString('en-IN')}</Text>
+          {more ? <Button title="Next" variant="ghost" size="sm" full={false} onPress={() => setOffset(offset + PAGE_ROWS)} /> : null}
+        </View>
+      ) : null}
       <PageSheet row={openRow} onClose={() => setOpenRow(null)} onChanged={reload} canEdit={canEdit} canReview={canReview} />
     </View>
   );
@@ -447,6 +466,7 @@ function Topics({ canEdit }: { canEdit: boolean }) {
 
 const KIND: Record<string, string> = {
   country: 'Countries', admin1: 'States and first-level divisions', admin2: 'Districts and second-level divisions', city: 'Cities (15,000 people or more)', continent: 'Continents',
+  admin3: 'Subdistricts in India (tehsils, taluks, mandals)', town: 'Towns in India (under 15,000 people, by GeoNames)', locality: 'Localities and parts of cities in India', region: 'Named regions and coasts in India',
   isco_group: 'ISCO-08 occupation groups', occupation: 'ESCO occupations', relationship_mode: 'Relationship modes', discovery_method: 'Ways of meeting', astrology_concept: 'Astrology concepts',
   tradition: 'Religious traditions (research subjects)', community: 'Communities (research subjects)', language: 'Languages', interest: 'Interests', pen_topic: 'Pen topics',
   event_type: 'Event types', career_level: 'Career levels', industry: 'Industries', profession_focus: 'Professions in focus',
@@ -490,6 +510,10 @@ function Knowledge() {
         <Line label="States and union territories" value={n(d.india.states)} />
         <Line label="Districts" value={n(d.india.districts)} />
         <Line label="Cities and towns of 15,000 people or more" value={n(d.india.cities)} />
+        {d.india.subdistricts ? <Line label="Subdistricts (tehsils, taluks, mandals)" value={n(d.india.subdistricts)} /> : null}
+        {d.india.towns ? <Line label="Towns under 15,000 people with a GeoNames population" value={n(d.india.towns)} /> : null}
+        {d.india.localities ? <Line label="Localities and parts of cities" value={n(d.india.localities)} /> : null}
+        {d.india.regions ? <Line label="Named regions and coasts" value={n(d.india.regions)} /> : null}
         <Line label="Villages and localities" value="Not imported" note="They need the Local Government Directory (data.gov.in key or bulk download), which the owner arranges." last />
       </Card>
       {d.storage ? (
@@ -575,6 +599,132 @@ function Checks() {
           ))}
         </Card>
       )}
+    </View>
+  );
+}
+
+// ---------------- Search (Search Console) ----------------
+
+const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : `${(v * 100).toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`);
+const pos = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toLocaleString('en-IN', { maximumFractionDigits: 1 }));
+const totalsLine = (t: GscTotals) => `${n(t.clicks)} clicks · ${n(t.impressions)} impressions · CTR ${pct(t.ctr)} · position ${pos(t.position)}`;
+
+/** A zip file chosen in the browser, as base64. The console's import runs on the web only. */
+const pickZip = (): Promise<{ name: string; data: string } | null> => new Promise((resolve) => {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') { resolve(null); return; }
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.zip,application/zip';
+  input.onchange = () => {
+    const f = input.files && input.files[0];
+    if (!f) { resolve(null); return; }
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: f.name, data: String(reader.result).replace(/^data:[^,]*,/, '') });
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(f);
+  };
+  input.click();
+});
+
+function Search({ canEdit }: { canEdit: boolean }) {
+  const toast = useToast();
+  const { data, error, loading, reload } = useLoad(() => DiscoveryAdminApi.searchConsole());
+  const [busy, setBusy] = useState(false);
+  const importFile = async () => {
+    const file = await pickZip();
+    if (!file) return;
+    setBusy(true);
+    try {
+      const r = await DiscoveryAdminApi.importSearchConsole(file.name, file.data);
+      toast.show(r.duplicate ? 'This export was already imported' : r.kind === 'coverage' ? 'Indexing export imported' : 'Performance export imported');
+      reload();
+    } catch (e) { toast.show(errorMessage(e), 'error'); } finally { setBusy(false); }
+  };
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  const d = data as DiscoverySearchConsole;
+  const p = d.performance;
+  const c = d.coverage;
+  return (
+    <View style={{ gap: space.lg }}>
+      <Card>
+        <Txt variant="section">Google Search Console</Txt>
+        <Line label="Property" value={d.property || 'Not set'} note={d.ownership || 'GSC_PROPERTY is not set in the Vercel project.'} />
+        <Line label="The app's own connection (read-only API)" value={d.api.connected ? 'Connected' : 'Not connected'} note={d.api.connected ? d.api.account : d.api.reason} last />
+        <Text style={[styles.small, { marginTop: space.md }]}>
+          Until the app is connected, Google’s figures come from exports: in Search Console open Performance (or Indexing → Pages), choose Export → Download CSV, and import the zip file here. Each import is kept, so later exports show the trend.
+        </Text>
+        {canEdit && Platform.OS === 'web' ? (
+          <Button title="Import a Search Console export" variant="secondary" size="sm" full={false} onPress={importFile} loading={busy} style={{ alignSelf: 'flex-start', marginTop: space.md }} />
+        ) : null}
+      </Card>
+
+      {p ? (
+        <Card>
+          <Txt variant="section">Google Search performance</Txt>
+          <Text style={[styles.small, { marginBottom: space.sm }]}>{p.start} to {p.end}{p.searchType ? ` · ${p.searchType}` : ''} · imported {formatDate(p.importedAt)}</Text>
+          <Line label="All searches" value={totalsLine(p)} />
+          <Line label="Branded queries (Sambandh and its misspellings)" value={totalsLine(p.branded)} />
+          <Line label="Non-branded queries" value={totalsLine(p.nonBranded)} note={p.nonBranded.impressions ? undefined : 'None among the queries Google listed: people find the site by its name so far.'} />
+          <Line label="Impressions from queries Google does not list" value={n(p.unlistedImpressions)} note="Google leaves out rare queries to protect searchers' privacy, so they cannot be counted as branded or not." />
+          <Line label={`Last ${p.trend.recent.days} days`} value={totalsLine(p.trend.recent)} />
+          <Line label={`The ${p.trend.before.days} days before`} value={totalsLine(p.trend.before)} last />
+        </Card>
+      ) : (
+        <Card><EmptyState icon="search-outline" title="No performance export yet" text="Import Search Console's Performance export to see clicks, impressions and queries here." /></Card>
+      )}
+
+      {p && p.queries.length ? (
+        <Card padded={false}>
+          <View style={styles.rowCol}><Txt variant="section">Queries Google listed</Txt></View>
+          {p.queries.map((q, i) => (
+            <View key={q.query} style={[styles.row, i < p.queries.length - 1 && styles.border]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.body} numberOfLines={2}>{q.query}</Text>
+                <Text style={styles.small}>{q.branded ? 'Branded' : 'Not branded'} · position {pos(q.position)}</Text>
+              </View>
+              <Text style={styles.small}>{n(q.impressions)} impressions · {n(q.clicks)} clicks</Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+
+      {p ? (
+        <Card>
+          <Txt variant="section">Pages, countries and devices</Txt>
+          {p.pages.map((r) => <Line key={r.page} label={r.page.replace(/^https?:\/\/[^/]+/, '') || '/'} value={`${n(r.impressions)} impressions · ${n(r.clicks)} clicks`} />)}
+          {p.countries.slice(0, 8).map((r) => <Line key={r.country} label={r.country} value={`${n(r.impressions)} impressions · ${n(r.clicks)} clicks`} />)}
+          {p.devices.map((r, i) => <Line key={r.device} label={r.device} value={`${n(r.impressions)} impressions · ${n(r.clicks)} clicks`} last={i === p.devices.length - 1} />)}
+        </Card>
+      ) : null}
+
+      {p ? (
+        <Card>
+          <Txt variant="section">Searches no guide answers yet</Txt>
+          {d.gaps.length ? d.gaps.map((g, i) => <Line key={g.query} label={g.query} value={`${n(g.impressions)} impressions`} last={i === d.gaps.length - 1} />)
+            : <Text style={[styles.small, { marginTop: space.sm }]}>None among the non-branded queries Google listed.</Text>}
+        </Card>
+      ) : null}
+
+      <Card>
+        <Txt variant="section">Indexing, by Google’s Coverage report</Txt>
+        {c ? (
+          <>
+            <Text style={[styles.small, { marginBottom: space.sm }]}>Data to {c.end} · imported {formatDate(c.importedAt)} · the whole site, not per guide</Text>
+            <Line label="Indexed" value={n(c.indexed)} />
+            <Line label="Not indexed" value={n(c.notIndexed)} last={!c.reasons.length} />
+            {c.reasons.map((r, i) => <Line key={r.reason} label={`Not indexed: ${r.reason}`} value={n(r.pages)} note={r.validation ? `Validation: ${r.validation}` : undefined} last={i === c.reasons.length - 1} />)}
+            <Text style={[styles.small, { marginTop: space.md }]}>The export gives counts only. Which addresses are affected is listed in Search Console under Indexing → Pages, by reason.</Text>
+          </>
+        ) : <Text style={[styles.small, { marginTop: space.sm }]}>No indexing export imported yet.</Text>}
+      </Card>
+
+      {d.imports.length ? (
+        <Card>
+          <Txt variant="section">Imports</Txt>
+          {d.imports.map((im, i) => <Line key={im.id} label={`${im.kind === 'coverage' ? 'Indexing' : 'Performance'}: ${im.start_date || '?'} to ${im.end_date || '?'}`} value={formatDate(im.imported_at)} note={im.filename || undefined} last={i === d.imports.length - 1} />)}
+        </Card>
+      ) : null}
     </View>
   );
 }

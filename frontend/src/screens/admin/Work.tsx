@@ -10,14 +10,14 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { StaffAccount, WorkApi, WorkStructure, WorkTask, WorkTaskDetail, WorkTaskStatus, WorkUnit, errorMessage } from '../../api';
+import { StaffAccount, WorkApi, WorkQueues, WorkStructure, WorkTask, WorkTaskDetail, WorkTaskStatus, WorkUnit, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
 import { Button, Card, EmptyState, ErrorState, FilterPills, InfoNote, Loading, SelectField, Sheet, TextField, Txt, UnderlineTabs, useToast } from '../../ui';
 import { formatDate, timeAgo } from '../../utils/format';
 
-type Tab = 'mine' | 'tasks' | 'structure';
+type Tab = 'mine' | 'tasks' | 'queues' | 'structure';
 
 const STATUS: Record<WorkTaskStatus, string> = { open: 'Open', in_progress: 'In progress', in_review: 'In review', blocked: 'Blocked', done: 'Done', cancelled: 'Cancelled' };
 // The same moves the server allows (services/ops.js TRANSITIONS).
@@ -39,9 +39,10 @@ export function WorkAdmin({ canManage, canTasks }: { canManage: boolean; canTask
   }, [structure.data]);
   return (
     <View style={{ gap: space.lg }}>
-      <UnderlineTabs value={tab} onChange={setTab} options={[{ key: 'mine', label: 'My work' }, { key: 'tasks', label: 'Tasks' }, { key: 'structure', label: 'Structure' }]} />
+      <UnderlineTabs value={tab} onChange={setTab} options={[{ key: 'mine', label: 'My work' }, { key: 'tasks', label: 'Tasks' }, { key: 'queues', label: 'Queues' }, { key: 'structure', label: 'Structure' }]} />
       {tab === 'mine' ? <Mine structure={structure.data?.structure || null} names={names} /> : null}
       {tab === 'tasks' ? <Tasks structure={structure.data?.structure || null} names={names} /> : null}
+      {tab === 'queues' ? <Queues structure={structure.data?.structure || null} names={names} /> : null}
       {tab === 'structure' ? (
         structure.loading && !structure.data ? <Loading /> : structure.error && !structure.data ? <ErrorState message={structure.error} onRetry={structure.reload} /> : (
           <Structure s={structure.data!.structure} canManage={canManage} onChanged={structure.reload} />
@@ -94,6 +95,54 @@ function TaskList({ tasks, names, units, onOpen }: { tasks: WorkTask[]; names: M
         </Pressable>
       ))}
     </Card>
+  );
+}
+
+// ---------------- Queues ----------------
+
+function Queues({ structure, names }: { structure: WorkStructure | null; names: Map<string, string> }) {
+  const { data, error, loading, reload } = useLoad(() => WorkApi.queues());
+  const [openTask, setOpenTask] = useState<{ id: string; ref: string; title: string } | null>(null);
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorState message={error} onRetry={reload} />;
+  const q = data as WorkQueues;
+  const unitName = (k: string | null) => (k ? structure?.units.find((u) => u.key === k)?.name || k : 'No team');
+  const hours = (h: number) => (h < 24 ? `${h} hours` : h === 24 ? 'a day' : `${h / 24} days`);
+  return (
+    <View style={{ gap: space.lg }}>
+      <Text style={styles.body}>
+        Each problem goes to the team and role that fixes it. Someone available there gets it: the task’s role first, otherwise the team lead, then matching skills and the lightest load. An unowned task moves up to the next unit with someone in it after {hours(q.escalateAfterHours.p0)} (urgent), {hours(q.escalateAfterHours.p1)} (high), {hours(q.escalateAfterHours.p2)} (normal) or {hours(q.escalateAfterHours.p3)} (low). Nobody is invented: with no one placed, tasks wait here.
+      </Text>
+      {!q.people ? <InfoNote icon="information-circle" text="Nobody is placed in a team yet, so every task waits unowned. Place people under Structure; tasks are then assigned to them automatically." /> : null}
+      <Card padded={false}>
+        <View style={styles.rowCol}><Txt variant="section">Queues by team</Txt></View>
+        {q.units.length ? q.units.map((u, i) => (
+          <View key={u.unit || 'none'} style={[styles.rowCol, i < q.units.length - 1 && styles.border]}>
+            <Text style={styles.name}>{u.name}</Text>
+            <Text style={styles.small}>
+              {[`${u.open} open`, `${u.unowned} unowned`, u.needsPerson ? `${u.needsPerson} need a person` : null, u.worker ? `${u.worker} an automatic worker tries first` : null,
+                u.escalated ? `${u.escalated} escalated here` : null, u.blocked ? `${u.blocked} blocked` : null, u.people ? `${u.people} people placed` : 'nobody placed'].filter(Boolean).join('  ·  ')}
+            </Text>
+          </View>
+        )) : <View style={styles.rowCol}><Text style={styles.small}>No open tasks.</Text></View>}
+      </Card>
+      <Card padded={false}>
+        <View style={styles.rowCol}><Txt variant="section">Unassigned work</Txt></View>
+        {q.unassigned.length ? q.unassigned.map((t, i) => (
+          <Pressable key={t.id} onPress={() => setOpenTask(t)} accessibilityRole="button" style={({ hovered }: any) => [styles.rowCol, i < q.unassigned.length - 1 && styles.border, hovered && { backgroundColor: colors.bgTint }]}>
+            <Text style={styles.name}>{t.title}</Text>
+            <Text style={styles.small}>{[t.ref, PRIORITY[t.priority], unitName(t.unit_key), t.needsPerson ? 'Needs a person' : t.worker, t.escalation ? `Escalated ${t.escalation} time${t.escalation === 1 ? '' : 's'}` : null].filter(Boolean).join('  ·  ')}</Text>
+            {t.waiting_on ? <Text style={styles.small}>{t.waiting_on}</Text> : null}
+          </Pressable>
+        )) : <View style={styles.rowCol}><Text style={styles.small}>Every open task has an owner.</Text></View>}
+      </Card>
+      <Card>
+        <Txt variant="section">Automatic workers</Txt>
+        {Object.entries(q.workers).map(([k, v]) => <Text key={k} style={[styles.body, { marginTop: space.sm }]}>{v}.</Text>)}
+        <Text style={[styles.small, { marginTop: space.sm }]}>They never edit a page or anyone’s data. A task they fix is closed with what they checked; after three tries it waits for a person.</Text>
+      </Card>
+      <TaskSheet task={openTask} onClose={() => setOpenTask(null)} onChanged={reload} names={names} units={structure?.units || []} />
+    </View>
   );
 }
 
@@ -412,6 +461,7 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text, marginTop: space.lg, marginBottom: 4 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border, flexWrap: 'wrap' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  rowCol: { paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
   unit: { paddingRight: 16, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border, gap: 2 },
   border: { borderBottomWidth: 1, borderBottomColor: colors.border },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: space.md },

@@ -214,10 +214,13 @@ router.get("/admin/discovery/kb", DV, a(discovery.kbSummary));
 router.get("/admin/discovery/kb/entities", DV, a(discovery.kbEntities));
 router.get("/admin/discovery/checks", DV, a(discovery.listChecks));
 router.post("/admin/discovery/run", P("discovery.edit"), a(discovery.runNow));
+router.get("/admin/discovery/search-console", DV, a(discovery.searchConsole));
+router.post("/admin/discovery/search-console/import", P("discovery.edit"), a(discovery.importSearchConsole));
 // Teams and work (services/ops.js).
 const W = P("ops.tasks", "ops.manage");
 router.get("/admin/work", W, a(discovery.workOverview));
 router.get("/admin/work/mine", P(), a(discovery.myWork));
+router.get("/admin/work/queues", W, a(discovery.queues));
 router.get("/admin/work/staff", P("ops.manage"), a(discovery.staff));
 router.post("/admin/work/units", P("ops.manage"), a(discovery.addUnit));
 router.post("/admin/work/members", P("ops.manage"), a(discovery.placeMember));

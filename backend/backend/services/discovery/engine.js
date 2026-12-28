@@ -16,17 +16,22 @@ const Pages = require("./pages");
 const Kb = require("./kb");
 const Topics = require("./topics");
 const Gsc = require("./searchConsole");
+const Quality = require("./quality");
 const Ops = require("../ops");
 
 const AUTOMATIONS = [
     { key: "quality_gates", name: "Quality checks", level: 3, what: "Checks every page on save and before publication: structure, sources, links, duplicates, two pages for one search, filler, keyword stuffing.", limits: "A page that fails a blocking check cannot be published by anyone." },
+    { key: "similarity_index", name: "Near-duplicate index", level: 3, what: "Past 300 pages, keeps a signature of each page's phrases and its most distinctive words, so a check compares a page only with the pages that could be close to it instead of reading every page. Brought up to date every day and before each check.", limits: "Until the index has caught up with every page, checks compare with every page as before." },
     { key: "code_pages", name: "Publishing guides written with the code", level: 3, what: "A guide written with the code is published when it passes every check and needs no review.", limits: "Sensitive pages (communities, religion, law, health, adult) wait for a person's recorded review. A page the team edited is never overwritten." },
     { key: "kb_import", name: "Knowledge base import", level: 3, what: "Imports the bundled GeoNames and ESCO files in batches and resumes where it stopped.", limits: "Only named sources; communities and traditions stay research subjects." },
     { key: "topic_engine", name: "Opportunity engine", level: 2, what: "Finds candidate topics and opens tasks for the most useful uncovered ones.", limits: "Never writes or publishes a page. Combinations need evidence of searches first." },
     { key: "link_checks", name: "Source link checks", level: 2, what: "Checks every cited source address and opens a task when one stops working.", limits: "Reads public pages only." },
+    { key: "detectors", name: "Problem detectors", level: 2, what: "Every day: failing sources, crawl problems, pages Google has not indexed, Google's reasons from the latest Page indexing export, review dates passed, pages waiting for review, overlapping pages, guides to write, guides with few links to or from them, falls in search visits, guides read often without sign-ups, sign-ups that never finish, failing jobs. Each problem becomes one task, closed when the check no longer finds it.", limits: "Opens and closes tasks only. Never edits a page." },
     { key: "crawl_checks", name: "Crawl checks", level: 2, what: "Fetches every published guide as a search engine would: status, canonical address, robots rules, sitemap.", limits: "Reads our own public pages only." },
-    { key: "search_console", name: "Search Console", level: 1, what: "Reads Google's indexing verdict and search performance.", limits: "Read-only. Off until the owner connects it." },
-    { key: "task_routing", name: "Task routing", level: 3, what: "Sends each problem to the team and role that fixes it, suggests the person with the fewest open tasks, closes tasks the checks no longer find.", limits: "Never rates, penalises or removes anyone." },
+    { key: "search_console", name: "Search Console", level: 1, what: "Reads Google's indexing verdict and search performance; until the app is connected, reads the exports a team member imports.", limits: "Read-only. Nothing is ever sent to Google." },
+    { key: "task_routing", name: "Task routing", level: 3, what: "Sends each problem to the team and role that fixes it and assigns it to someone available there: the task's role first (else the team lead), matching skills, then the lightest load for their share of time. Closes tasks the checks no longer find.", limits: "Never rates, penalises or removes anyone. Nobody is invented: with no one placed, a task waits in its unit's queue." },
+    { key: "escalation", name: "Escalation", level: 3, what: "An unowned task that waits too long (4 hours for p0, a day for p1, 3 days for p2, a week for p3) is assigned in its unit if someone is now available, otherwise moved up to the first unit above with someone in it.", limits: "Moves and assigns tasks only; every move is recorded on the task." },
+    { key: "task_workers", name: "Automatic workers", level: 3, what: "Try safe technical fixes before a person is needed: the link worker checks a failing source again as a browser would; the crawl worker reads a guide again; the job worker runs a failed job once more. A task they fix is closed with what they checked.", limits: "Never edits a page, a source list or anyone's data. After three tries the task waits for a person." },
     { key: "indexnow", name: "IndexNow submissions", level: 3, what: "Tells the IndexNow search engines (Bing, Yandex, Seznam, Naver, Yep; they share what one receives) about addresses our sitemaps list for the first time, list with a new date, or no longer list.", limits: "Only our own public addresses, each sent once per change; nothing while the key is not set (INDEXNOW_KEY). Received is not indexed: the engines decide. Google does not take part in IndexNow." },
     { key: "translations", name: "Machine translation", level: 0, what: "No machine translation is published.", limits: "A translation is indexed only after a person who reads the language checks it." },
     { key: "payments", name: "Payments", level: 0, what: "Payments are switched off.", limits: "Only the Super admin's switch turns them on; no automation can." }
@@ -87,6 +92,7 @@ const daily = async ({ budgetMs = 20000, origin = null, fetchImpl = fetch } = {}
     const day = istDay();
     await enqueue("kb_import", {}, { dedupeKey: `kb_import:${day}` });
     await enqueue("topics_refresh", {}, { dedupeKey: `topics_refresh:${day}` });
+    await enqueue("similarity", {}, { dedupeKey: `similarity:${day}` });
     await enqueue("crawl", {}, { dedupeKey: `crawl:${day}` });
     await enqueue("link_check", {}, { dedupeKey: `link_check:${day}` });
     if (indexNowKey()) await enqueue("indexnow", {}, { dedupeKey: `indexnow:${day}`, maxAttempts: 2 });
@@ -95,6 +101,8 @@ const daily = async ({ budgetMs = 20000, origin = null, fetchImpl = fetch } = {}
         await enqueue("gsc_inspect", {}, { dedupeKey: `gsc_inspect:${day}` });
     }
     await enqueue("detect", {}, { dedupeKey: `detect:${day}`, runAfter: new Date(Date.now() + 1000).toISOString() });
+    await enqueue("task_workers", {}, { dedupeKey: `task_workers:${day}`, runAfter: new Date(Date.now() + 2000).toISOString() });
+    await enqueue("escalate", {}, { dedupeKey: `escalate:${day}`, runAfter: new Date(Date.now() + 3000).toISOString() });
     await Pages.ensureSeeded();
     return runDue({ budgetMs, origin, fetchImpl });
 };
@@ -108,13 +116,14 @@ const setCheck = (url, source, state, detail) => getDb()
 const siteOrigin = (origin) => String(origin || process.env.APP_URL || "https://www.sambandh.online").replace(/\/+$/, "");
 const pagePath = (p) => (p.lang && p.lang !== "en" ? `/guides/${p.lang}/${p.slug}` : `/guides/${p.slug}`);
 
-/** The public addresses of the guides: index, sections with enough guides, and every published page. */
+/** The public addresses of the guides: index, sections with enough guides (and their later pages), and every published page. */
 const publicUrls = async (origin) => {
     await Pages.ensureSeeded();
     const o = siteOrigin(origin);
-    const sections = await Pages.sectionsWithGuides();
-    const pub = await Pages.listPublishedMeta();
-    return [`${o}/guides`, ...sections.map((s) => `${o}/guides/${s.hub.key}`), ...pub.filter((p) => p.kind !== "hub").map((p) => `${o}${pagePath(p)}`)];
+    const sections = await Pages.sectionSummaries();
+    const sectionUrls = sections.flatMap((s) => [`${o}/guides/${s.hub.key}`, ...Array.from({ length: Math.max(0, Math.ceil(s.count / Pages.SECTION_PAGE) - 1) }, (_, i) => `${o}/guides/${s.hub.key}?page=${i + 2}`)]);
+    const pub = await getDb().prepare("SELECT slug, lang FROM discovery_pages WHERE status = 'published' AND kind <> 'hub' ORDER BY created_at, slug, lang").all();
+    return [`${o}/guides`, ...sectionUrls, ...pub.map((p) => `${o}${pagePath(p)}`)];
 };
 
 const fetchText = async (url, fetchImpl, { method = "GET", timeout = 8000 } = {}) => {
@@ -123,38 +132,49 @@ const fetchText = async (url, fetchImpl, { method = "GET", timeout = 8000 } = {}
     return { res, text };
 };
 
+/** What the crawl needs once per run: the guide addresses our sitemaps list, and whether robots.txt shuts /guides. */
+const crawlContext = async (o, fetchImpl) => {
+    let listed = new Set();
+    let robots = "";
+    try { listed = new Set((await sitemapEntries(o, fetchImpl)).entries.keys()); } catch { listed = new Set(); }
+    try { robots = (await fetchText(`${o}/robots.txt`, fetchImpl)).text; } catch { robots = ""; }
+    return { o, listed, disallowed: robots.split(/\r?\n/).some((l) => /^disallow:\s*\/guides\b/i.test(l.trim())) };
+};
+
+/** Reads one guide address as a crawler would and records what is wrong with it, if anything. */
+const crawlOne = async (url, ctx, fetchImpl) => {
+    const issues = [];
+    let status = 0;
+    try {
+        const { res, text } = await fetchText(url, fetchImpl);
+        status = res.status;
+        if (res.status !== 200) issues.push(`Answers ${res.status}`);
+        const canonical = (text.match(/<link rel="canonical" href="([^"]+)"/) || [])[1] || "";
+        if (canonical !== url) issues.push(`Canonical address is ${canonical || "missing"}`);
+        const robotsMeta = (text.match(/<meta name="robots" content="([^"]+)"/) || [])[1] || "";
+        if (/noindex/i.test(robotsMeta) || /noindex/i.test(res.headers.get("x-robots-tag") || "")) issues.push("Marked noindex");
+        if (!/<title>[^<]{5,}<\/title>/.test(text)) issues.push("No title");
+        if (!/<h1[\s>]/.test(text)) issues.push("No main heading");
+        if (url !== `${ctx.o}/guides` && !ctx.listed.has(url)) issues.push("Not in a sitemap");
+        if (ctx.disallowed) issues.push("robots.txt disallows /guides");
+    } catch (error) {
+        issues.push(`Could not be fetched: ${String(error.message || error).slice(0, 120)}`);
+    }
+    await setCheck(url, "crawl", issues.length ? "problem" : "ok", { status, issues });
+    return issues;
+};
+
 /** Fetches each published address as a crawler would and records what is wrong, if anything. */
 HANDLERS.crawl = async (payload, { budgetMs, origin, fetchImpl }) => {
     const started = Date.now();
     const o = siteOrigin(origin);
     const urls = await publicUrls(origin);
-    let sitemap = "";
-    let robots = "";
-    try { sitemap = (await fetchText(`${o}/guides/sitemap.xml`, fetchImpl)).text; } catch { sitemap = ""; }
-    try { robots = (await fetchText(`${o}/robots.txt`, fetchImpl)).text; } catch { robots = ""; }
-    const disallowed = robots.split(/\r?\n/).some((l) => /^disallow:\s*\/guides\b/i.test(l.trim()));
+    const ctx = await crawlContext(o, fetchImpl);
     let ok = 0;
     let problems = 0;
     for (const url of urls) {
         if (Date.now() - started > budgetMs) break;
-        const issues = [];
-        let status = 0;
-        try {
-            const { res, text } = await fetchText(url, fetchImpl);
-            status = res.status;
-            if (res.status !== 200) issues.push(`Answers ${res.status}`);
-            const canonical = (text.match(/<link rel="canonical" href="([^"]+)"/) || [])[1] || "";
-            if (canonical !== url) issues.push(`Canonical address is ${canonical || "missing"}`);
-            const robotsMeta = (text.match(/<meta name="robots" content="([^"]+)"/) || [])[1] || "";
-            if (/noindex/i.test(robotsMeta) || /noindex/i.test(res.headers.get("x-robots-tag") || "")) issues.push("Marked noindex");
-            if (!/<title>[^<]{5,}<\/title>/.test(text)) issues.push("No title");
-            if (!/<h1[\s>]/.test(text)) issues.push("No main heading");
-            if (url !== `${o}/guides` && !sitemap.includes(`<loc>${url}</loc>`)) issues.push("Not in the guides sitemap");
-            if (disallowed) issues.push("robots.txt disallows /guides");
-        } catch (error) {
-            issues.push(`Could not be fetched: ${String(error.message || error).slice(0, 120)}`);
-        }
-        await setCheck(url, "crawl", issues.length ? "problem" : "ok", { status, issues });
+        const issues = await crawlOne(url, ctx, fetchImpl);
         if (issues.length) problems += 1; else ok += 1;
     }
     // Addresses no longer published are forgotten.
@@ -176,6 +196,36 @@ const citedSources = async () => {
     return [...out.values()];
 };
 
+const LINK_UA = "SambandhLinkCheck/1.0 (+https://www.sambandh.online/guides/editorial-policy)";
+/**
+ * One source address: HEAD first; some servers answer HEAD wrongly (404, 405, 5xx) while the page itself
+ * works, so any answer of 400 or more is tried again with GET before the source counts as failing.
+ *
+ * A DOI address (https://doi.org/...) whose publisher refuses automated requests (Nature's site answers
+ * 503 with a robot check, 28 Dec) is checked with Crossref, the registry of DOIs: the source counts as
+ * working when Crossref has the DOI's record, and the detail says so (via: "crossref") with the
+ * publisher's own answer.
+ */
+const checkSource = async (url, fetchImpl, { browser = false } = {}) => {
+    const headers = browser
+        ? { "user-agent": `Mozilla/5.0 (compatible; ${LINK_UA})`, accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8", "accept-language": "en-IN,en;q=0.9" }
+        : { "user-agent": LINK_UA };
+    let res = browser ? null : await fetchImpl(url, { method: "HEAD", redirect: "follow", headers, signal: AbortSignal.timeout(8000) });
+    if (!res || res.status >= 400) res = await fetchImpl(url, { method: "GET", redirect: "follow", headers, signal: AbortSignal.timeout(10000) });
+    if (res.body && typeof res.body.cancel === "function") res.body.cancel().catch(() => {});
+    const state = res.status < 400 ? "ok" : [401, 403, 429].includes(res.status) ? "blocked" : "broken";
+    const doi = (String(url).match(/^https:\/\/(?:dx\.)?doi\.org\/(10\.\d{4,9}\/[^\s?#]+)$/i) || [])[1];
+    if (state !== "ok" && doi && [403, 429, 500, 502, 503].includes(res.status)) {
+        const reg = await fetchImpl(`https://api.crossref.org/works/${doi.split("/").map(encodeURIComponent).join("/")}`, { method: "GET", headers: { "user-agent": LINK_UA, accept: "application/json" }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+        if (reg && reg.status === 200) {
+            const record = await reg.json().catch(() => null);
+            const title = record && record.message && Array.isArray(record.message.title) ? String(record.message.title[0] || "").slice(0, 200) : "";
+            if (title) return { status: res.status, state: "ok", via: "crossref", registered: title };
+        } else if (reg && reg.body && typeof reg.body.cancel === "function") reg.body.cancel().catch(() => {});
+    }
+    return { status: res.status, state };
+};
+
 HANDLERS.link_check = async (payload, { budgetMs, fetchImpl }) => {
     const started = Date.now();
     const db = getDb();
@@ -188,18 +238,17 @@ HANDLERS.link_check = async (payload, { budgetMs, fetchImpl }) => {
         let status = 0;
         let state;
         let error = "";
+        let via = null;
+        let registered = null;
         try {
-            let res = await fetchImpl(s.url, { method: "HEAD", redirect: "follow", headers: { "user-agent": "SambandhLinkCheck/1.0 (+https://www.sambandh.online/guides/editorial-policy)" }, signal: AbortSignal.timeout(8000) });
-            if ([403, 405, 501].includes(res.status)) res = await fetchImpl(s.url, { method: "GET", redirect: "follow", headers: { "user-agent": "SambandhLinkCheck/1.0 (+https://www.sambandh.online/guides/editorial-policy)" }, signal: AbortSignal.timeout(8000) });
-            status = res.status;
-            state = res.status < 400 ? "ok" : [401, 403, 429].includes(res.status) ? "blocked" : "broken";
+            ({ status, state, via = null, registered = null } = await checkSource(s.url, fetchImpl));
         } catch (e) {
             state = "unreachable";
             error = String(e.message || e).slice(0, 200);
         }
         const prev = parseJson((last.get(s.url) || {}).detail, {});
         const fails = state === "broken" || state === "unreachable" ? (Number(prev.fails) || 0) + 1 : 0;
-        await setCheck(s.url, "link", state, { status, error, fails, pages: s.pages, title: s.title });
+        await setCheck(s.url, "link", state, { status, error, fails, pages: s.pages, title: s.title, ...(via ? { via, registered } : {}) });
         checked += 1;
     }
     return { checked, of: sources.length, more: false };
@@ -289,6 +338,57 @@ HANDLERS.indexnow = async (payload, { origin, fetchImpl }) => {
     return { ...summary, more: send.length > batch.length };
 };
 
+// ---------------- Escalation and automatic workers ----------------
+
+HANDLERS.escalate = async () => Ops.escalate();
+
+/**
+ * The approved automatic workers (Ops.WORKER_TYPES) on open, unowned detector tasks, once a day each, at
+ * most three times: a failing source is checked again as a browser would; a guide with a crawl problem is
+ * read again; a failed job runs once more. A fix is recorded on the task and closes it.
+ */
+HANDLERS.task_workers = async (payload, { budgetMs, origin, fetchImpl }) => {
+    const started = Date.now();
+    const db = getDb();
+    const tasks = (await db.prepare("SELECT id, fingerprint, evidence FROM work_tasks WHERE source = 'detector' AND owner_id IS NULL AND status = 'open'").all())
+        .filter((t) => Ops.WORKER_TYPES[String(t.fingerprint).split(":")[0]]);
+    const out = { tried: 0, fixed: 0 };
+    let ctx = null;
+    for (const t of tasks) {
+        if (Date.now() - started > budgetMs) break;
+        const ev = parseJson(t.evidence, {});
+        if (Number(ev.workerRuns || 0) >= 3) continue;
+        if (ev.workerLastRun && Date.now() - Date.parse(ev.workerLastRun) < 20 * 3600000) continue;
+        const type = String(t.fingerprint).split(":")[0];
+        const target = String(t.fingerprint).slice(type.length + 1);
+        out.tried += 1;
+        if (type === "broken_source") {
+            let r = { status: 0, state: "unreachable" };
+            try { r = await checkSource(target, fetchImpl, { browser: true }); } catch { /* still unreachable */ }
+            if (r.state === "ok") {
+                const prev = await db.prepare("SELECT detail FROM discovery_checks WHERE url = ? AND source = 'link'").get(target);
+                await setCheck(target, "link", "ok", { ...parseJson(prev && prev.detail, {}), status: r.status, fails: 0, error: "", recheckedBy: "link worker", ...(r.via ? { via: r.via, registered: r.registered } : {}) });
+                const how = r.via === "crossref"
+                    ? `the publisher's site still refuses automated requests (it answered ${r.status}), and Crossref, the DOI registry, has the record "${r.registered}" for this DOI`
+                    : `it answered ${r.status}. The earlier failure did not repeat`;
+                await Ops.workerResult(t.id, { verification: `The link worker fetched the source again on ${istDay()} as a browser would: ${how}.`, data: { status: r.status, via: r.via || null } });
+                out.fixed += 1;
+            } else await Ops.workerResult(t.id, { note: `The link worker fetched the source again as a browser would: it answered ${r.status || "nothing"}.`, data: { status: r.status } });
+        } else if (type === "crawl_problem") {
+            ctx = ctx || await crawlContext(siteOrigin(origin), fetchImpl);
+            const issues = await crawlOne(target, ctx, fetchImpl);
+            if (!issues.length) {
+                await Ops.workerResult(t.id, { verification: `The crawl worker read ${target} again on ${istDay()}: it answered 200 with its canonical address, a title, a heading and a sitemap entry.` });
+                out.fixed += 1;
+            } else await Ops.workerResult(t.id, { note: `The crawl worker read the guide again: ${issues.join("; ")}.` });
+        } else if (type === "job_failed") {
+            const r = await db.prepare("UPDATE discovery_jobs SET status = 'queued', attempts = 0, run_after = ?, updated_at = ? WHERE kind = ? AND status = 'dead'").run(nowIso(), nowIso(), target);
+            await Ops.workerResult(t.id, { note: r.changes ? `The job worker put ${r.changes} failed ${target} job${r.changes === 1 ? "" : "s"} back in the queue for one more run.` : "No failed job was left to run again." });
+        }
+    }
+    return out;
+};
+
 const indexNowState = async () => {
     const row = await getDb().prepare(`SELECT value FROM app_config WHERE key = '${INDEXNOW_STATE}'`).get();
     return row ? parseJson(row.value, null) : null;
@@ -301,6 +401,12 @@ HANDLERS.kb_import = async (payload, { budgetMs }) => {
 };
 
 HANDLERS.topics_refresh = async () => Topics.refresh();
+
+/** Brings the near-duplicate index up to date with the pages (similarity.js); a long catch-up continues on the next turn. */
+HANDLERS.similarity = async (payload, { budgetMs }) => {
+    const r = await require("./similarity").sync({ budgetMs: Math.max(1000, Math.min(8000, budgetMs - 2000)) });
+    return { ...r, more: r.remaining > 0 };
+};
 
 HANDLERS.gsc_inspect = async (payload, { budgetMs, origin, fetchImpl }) => {
     const started = Date.now();
@@ -410,6 +516,100 @@ const detectors = {
         }
         return out;
     },
+    /**
+     * Guides no other guide links to (reachable only from the section lists), and guides that link to
+     * fewer than two other guides. Links are the related guides a page names and the /guides/ links in its
+     * text, counted only to and from published guides. At most 25 at a time, the most visited first.
+     */
+    async weak_links() {
+        const pub = (await Pages.listPublished()).filter((p) => p.lang === "en" && (p.kind === "guide" || p.kind === "tool"));
+        const slugs = new Set(pub.map((p) => p.slug));
+        const inbound = new Map(pub.map((p) => [p.slug, 0]));
+        const outbound = new Map();
+        for (const p of pub) {
+            const to = new Set((p.content.related || []).map(String));
+            for (const href of Quality.linksIn(p.content)) { const m = String(href).match(/^\/guides\/([a-z0-9-]+)\/?$/); if (m) to.add(m[1]); }
+            to.delete(p.slug);
+            const valid = [...to].filter((s) => slugs.has(s));
+            outbound.set(p.slug, valid.length);
+            for (const s of valid) inbound.set(s, inbound.get(s) + 1);
+        }
+        const since = istDay(Date.now() - 27 * 86400000);
+        const views = new Map((await getDb().prepare("SELECT slug, SUM(value) AS n FROM discovery_daily WHERE day >= ? AND metric LIKE 'view:%' GROUP BY slug").all(since)).map((r) => [r.slug, Number(r.n)]));
+        return pub.filter((p) => inbound.get(p.slug) === 0 || outbound.get(p.slug) < 2)
+            .sort((a, b) => (views.get(b.slug) || 0) - (views.get(a.slug) || 0) || a.slug.localeCompare(b.slug)).slice(0, 25)
+            .map((p) => {
+                const facts = [inbound.get(p.slug) === 0 ? "no other guide links to it" : null, outbound.get(p.slug) < 2 ? `it links to ${outbound.get(p.slug)} other guide${outbound.get(p.slug) === 1 ? "" : "s"}` : null].filter(Boolean);
+                return { fingerprint: `weak_links:${p.slug}`, title: `Few links to or from /guides/${p.slug}`, objective: `${facts.join("; ")}. Link it from the guides that discuss the same subject, and name the guides a reader of it needs next, where they truly help.`,
+                    evidence: { slug: p.slug, inbound: inbound.get(p.slug), outbound: outbound.get(p.slug), views28: views.get(p.slug) || 0 }, priority: "p3", severity: "low", hub: p.hub };
+            });
+    },
+    /**
+     * Each reason Google gives for not indexing addresses, from the latest Page indexing (Coverage) export
+     * a team member imported, until an export no longer lists it. The export gives counts, not addresses.
+     */
+    async coverage_issue() {
+        const cov = await require("./gscExports").latest("coverage").catch(() => null);
+        if (!cov) return [];
+        return (cov.summary.reasons || []).filter((r) => Number(r.pages) > 0).map((r) => ({
+            fingerprint: `coverage_issue:${String(r.reason).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 80)}`,
+            title: `Google does not index ${r.pages} address${Number(r.pages) === 1 ? "" : "es"}: ${r.reason}`,
+            objective: `In Search Console, Indexing, Pages, open "${r.reason}" and list the addresses. Confirm each one is meant to stay out of the index (an old address that redirects to its new one, a private page robots.txt shuts) or fix it. Data to ${cov.summary.end || cov.end_date}.`,
+            evidence: { reason: r.reason, pages: r.pages, source: r.source, validation: r.validation, end: cov.summary.end || cov.end_date, importedAt: cov.imported_at }, priority: "p3", severity: "low"
+        }));
+    },
+    /**
+     * Fewer visits from search: the site's Google impressions or clicks in the last 28 days against the 28
+     * before (from the latest Performance export with at least 56 days), and each guide's visits from search
+     * engines (our own counts) on the same windows. A fall of 30% or more, from a base large enough to mean
+     * something.
+     */
+    async search_decline() {
+        const out = [];
+        const perf = await require("./gscExports").latest("performance").catch(() => null);
+        if (perf && Array.isArray(perf.data.chart)) {
+            const w = require("./gscExports").compareWindows(perf.data.chart, 28);
+            if (w.recent.days >= 28 && w.before.days >= 28) {
+                for (const m of ["impressions", "clicks"]) {
+                    const base = m === "impressions" ? 200 : 20;
+                    if (w.before[m] >= base && w.recent[m] <= w.before[m] * 0.7) {
+                        out.push({ fingerprint: `search_decline:site:${m}`, title: `Google ${m} fell ${Math.round((1 - w.recent[m] / w.before[m]) * 100)}% in 28 days`, objective: `${w.before[m]} in the 28 days before, ${w.recent[m]} in the last 28 (Search Console export, data to ${perf.summary.end}). Compare the queries and pages of the two periods in Search Console and find what changed.`,
+                            evidence: { metric: m, before: w.before[m], recent: w.recent[m], end: perf.summary.end }, priority: "p2", severity: "medium" });
+                    }
+                }
+            }
+        }
+        const SEARCH = ["view:google", "view:bing", "view:duckduckgo", "view:yahoo", "view:yandex"];
+        const rows = await getDb().prepare(`SELECT slug, SUM(CASE WHEN day >= ? THEN value ELSE 0 END) AS recent, SUM(CASE WHEN day < ? THEN value ELSE 0 END) AS before FROM discovery_daily
+            WHERE day >= ? AND metric IN (${SEARCH.map(() => "?").join(", ")}) GROUP BY slug`).all(istDay(Date.now() - 27 * 86400000), istDay(Date.now() - 27 * 86400000), istDay(Date.now() - 55 * 86400000), ...SEARCH);
+        for (const r of rows) {
+            const before = Number(r.before);
+            const recent = Number(r.recent);
+            if (before >= 50 && recent <= before * 0.7) out.push({ fingerprint: `search_decline:${r.slug}`, title: `Fewer visits from search to /guides/${r.slug}`, objective: `${before} visits from search engines in the 28 days before, ${recent} in the last 28. Check whether the page still answers the search well and whether its facts are current.`,
+                evidence: { slug: r.slug, before, recent }, priority: "p3", severity: "low" });
+        }
+        return out;
+    },
+    /**
+     * Guides read often that no one starts to sign up from (300 visits or more in 28 days, no start), and
+     * guides from which sign-ups start but never finish (20 starts or more, none finished): the second
+     * points at the sign-up path, not the guide. Counts only; no visitor is identified.
+     */
+    async low_conversion() {
+        const rows = await getDb().prepare(`SELECT slug, SUM(CASE WHEN metric LIKE 'view:%' THEN value ELSE 0 END) AS views, SUM(CASE WHEN metric = 'signup_start' THEN value ELSE 0 END) AS starts,
+            SUM(CASE WHEN metric = 'signup_done' THEN value ELSE 0 END) AS done FROM discovery_daily WHERE day >= ? GROUP BY slug`).all(istDay(Date.now() - 27 * 86400000));
+        const out = [];
+        for (const r of rows) {
+            const views = Number(r.views);
+            const starts = Number(r.starts);
+            const done = Number(r.done);
+            if (views >= 300 && starts === 0) out.push({ fingerprint: `low_conversion:${r.slug}`, title: `Read often, no sign-ups started: /guides/${r.slug}`, objective: `${views} visits in 28 days and no one opened sign-up from the page. Check that the page says plainly what Sambandh offers for its subject, without pressing; do not add prompts the checks count as repeated.`,
+                evidence: { slug: r.slug, views, starts, done }, priority: "p3", severity: "low" });
+            if (starts >= 20 && done === 0) out.push({ fingerprint: `low_conversion:finish:${r.slug}`, title: `Sign-ups started from /guides/${r.slug} never finish`, objective: `${starts} sign-ups started from the page in 28 days and none finished. Try the sign-up path from this page on a phone and a computer and find where it stops.`,
+                evidence: { slug: r.slug, views, starts, done }, priority: "p2", severity: "medium" });
+        }
+        return out;
+    },
     async job_failed() {
         const rows = await getDb().prepare("SELECT kind, last_error, COUNT(*) AS n FROM discovery_jobs WHERE status = 'dead' GROUP BY kind, last_error").all();
         return rows.map((r) => ({ fingerprint: `job_failed:${r.kind}`, title: `A discovery job keeps failing: ${r.kind}`, objective: String(r.last_error || "").slice(0, 500), evidence: { kind: r.kind, count: Number(r.n) }, priority: "p1", severity: "high" }));
@@ -438,15 +638,18 @@ HANDLERS.detect = async () => {
 // ---------------- Counters ----------------
 
 const FROM = new Set(["direct", "internal", "google", "bing", "duckduckgo", "yahoo", "yandex", "chatgpt", "perplexity", "copilot", "gemini", "other"]);
-let publishedCache = { at: 0, slugs: new Set() };
+// Whether a slug is published, remembered for a minute per slug: a visit reads one row at most, however many guides there are.
+const publishedCache = new Map();
 const isPublished = async (slug) => {
-    if (Date.now() - publishedCache.at > 60000) {
-        await Pages.ensureSeeded();
-        publishedCache = { at: Date.now(), slugs: new Set((await Pages.listPublishedMeta()).map((p) => p.slug)) };
-    }
-    return publishedCache.slugs.has(slug);
+    const hit = publishedCache.get(slug);
+    if (hit && Date.now() - hit.at < 60000) return hit.ok;
+    await Pages.ensureSeeded();
+    const ok = !!(await getDb().prepare("SELECT 1 AS x FROM discovery_pages WHERE slug = ? AND status = 'published' LIMIT 1").get(slug));
+    if (publishedCache.size >= 5000) publishedCache.clear();
+    publishedCache.set(slug, { at: Date.now(), ok });
+    return ok;
 };
-const resetCounterCache = () => { publishedCache = { at: 0, slugs: new Set() }; };
+const resetCounterCache = () => publishedCache.clear();
 
 const bump = (slug, metric) => getDb()
     .prepare("INSERT INTO discovery_daily (day, slug, metric, value) VALUES (?, ?, ?, 1) ON CONFLICT (day, slug, metric) DO UPDATE SET value = discovery_daily.value + 1")
@@ -486,6 +689,14 @@ const overview = async () => {
     const jobs = await db.prepare("SELECT kind, status, COUNT(*) AS n, MAX(updated_at) AS last FROM discovery_jobs GROUP BY kind, status").all();
     const lastRuns = await db.prepare("SELECT kind, status, result, last_error, updated_at FROM discovery_jobs ORDER BY updated_at DESC LIMIT 12").all();
     const TARGET = 10000000;
+    // Without the API, Google's own indexed count reaches the console through a Coverage export (gscExports.js).
+    const coverage = gsc.connected ? null : await require("./gscExports").latest("coverage").catch(() => null);
+    const covSummary = coverage ? coverage.summary : null;
+    const indexedFigure = gsc.connected
+        ? { value: checkCount("gsc", "indexed"), note: "Google's URL Inspection verdict: indexed." }
+        : covSummary && covSummary.indexed !== null && covSummary.indexed !== undefined
+            ? { value: covSummary.indexed, note: `Google's own count for the whole site (sc-domain property), from the Coverage export: data to ${covSummary.end}, imported ${String(coverage.imported_at).slice(0, 10)}. Not per guide; sitemap inclusion is not indexing.` }
+            : { value: null, note: "Unknown: Search Console is not connected and no Coverage export is imported. Sitemap inclusion is not indexing." };
     return {
         target: TARGET,
         progress: [
@@ -493,12 +704,13 @@ const overview = async () => {
             { key: "researched", label: "Researched content", value: Number(researched.n), note: "Pages written with cited sources, in any state." },
             { key: "approved", label: "Approved pages", value: (pageStatus.approved || 0) + (pageStatus.published || 0), note: "Passed every check, and reviewed where the topic needs it." },
             { key: "published", label: "Published pages", value: pageStatus.published || 0, note: "Public addresses, in the guides sitemap." },
-            { key: "indexed", label: "Confirmed indexed URLs", value: gsc.connected ? checkCount("gsc", "indexed") : null, note: gsc.connected ? "Google's URL Inspection verdict: indexed." : "Unknown: Search Console is not connected. Sitemap inclusion is not indexing." }
+            { key: "indexed", label: "Confirmed indexed URLs", value: indexedFigure.value, note: indexedFigure.note }
         ],
         pages: pageStatus,
         crawl: { ok: checkCount("crawl", "ok"), problems: checkCount("crawl", "problem") },
         links: { ok: checkCount("link", "ok"), blocked: checkCount("link", "blocked"), broken: checkCount("link", "broken") + checkCount("link", "unreachable") },
-        gsc: { ...gsc, inspected: checkCount("gsc"), indexed: checkCount("gsc", "indexed"), notIndexed: checkCount("gsc", "not_indexed") },
+        gsc: { ...gsc, property: gsc.property || String(process.env.GSC_PROPERTY || "").trim() || null, inspected: checkCount("gsc"), indexed: checkCount("gsc", "indexed"), notIndexed: checkCount("gsc", "not_indexed"),
+            coverage: covSummary ? { indexed: covSummary.indexed, notIndexed: covSummary.notIndexed, end: covSummary.end, reasons: covSummary.reasons } : null },
         indexnow: { configured: !!indexNowKey(), sent: checkCount("indexnow", "submitted"), removed: checkCount("indexnow", "removed"), last: await indexNowState() },
         topics: topicSummary,
         kb: await Kb.summary(),
@@ -511,4 +723,4 @@ const overview = async () => {
     };
 };
 
-module.exports = { AUTOMATIONS, enqueue, runDue, daily, HANDLERS, detectors, recordView, recordSignup, overview, publicUrls, istDay, resetCounterCache, citedSources, sitemapEntries, indexNowKey };
+module.exports = { AUTOMATIONS, enqueue, runDue, daily, HANDLERS, detectors, recordView, recordSignup, overview, publicUrls, istDay, resetCounterCache, citedSources, checkSource, sitemapEntries, indexNowKey };

@@ -67,7 +67,7 @@ const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.
   }
   const insertMs = Date.now() - t0;
   const time = async (label, fn, reps = 5) => {
-    const ts = []; let last;
+    console.error('step', label); const ts = []; let last;
     for (let r = 0; r < reps; r++) { const t = Date.now(); last = await fn(); ts.push(Date.now() - t); }
     return { label, ms: median(ts), ...(last && last.bytes !== undefined ? { bytes: last.bytes } : {}), ...(last && last.status ? { status: last.status } : {}) };
   };
@@ -76,14 +76,25 @@ const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.
   out.push(await time('guide page (a real guide)', page('/guides/slow-dating')));
   out.push(await time('guide page (synthetic)', page(`/guides/synthetic-${Math.floor(N / 2)}`)));
   out.push(await time('index /guides', page('/guides')));
-  out.push(await time('section /guides/dating', page('/guides/dating')));
-  out.push(await time('guides sitemap', page('/guides/sitemap.xml')));
+  out.push(await time('section /guides/dating (page 1)', page('/guides/dating')));
+  out.push(await time('section /guides/dating?page=5', page('/guides/dating?page=5')));
+  out.push(await time('guides sitemap part 1', page('/guides/sitemap.xml')));
+  if (N > 5000) out.push(await time('guides sitemap part 2', page('/guides/sitemap-2.xml')));
   out.push(await time('sitemap index', page('/sitemap.xml')));
   out.push(await time('counter POST /api/discovery/view', async () => { const res = await fetch(site + '/api/discovery/view', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: 'slow-dating', from: 'direct' }) }); await res.text(); return { status: res.status }; }));
-  out.push(await time('console list GET /admin/discovery/pages', async () => { const r = await api.call('GET', '/admin/discovery/pages', { token: boss.token }); return { status: r.status, bytes: Buffer.byteLength(JSON.stringify(r.data || {})) }; }, 3));
+  out.push(await time('console list GET /admin/discovery/pages (a page of 101)', async () => { const r = await api.call('GET', '/admin/discovery/pages?limit=101', { token: boss.token }); return { status: r.status, bytes: Buffer.byteLength(JSON.stringify(r.data || {})) }; }, 3));
+  out.push(await time('console list, page 50, with words', async () => { const r = await api.call('GET', '/admin/discovery/pages?limit=101&offset=5000&q=synthetic', { token: boss.token }); return { status: r.status }; }, 3));
   out.push(await time('console overview GET /admin/discovery', async () => { const r = await api.call('GET', '/admin/discovery', { token: boss.token }); return { status: r.status }; }, 3));
   const probe = synthetic(N + 7).content;
-  out.push(await time('content check against every page', async () => { const r = await api.call('POST', '/admin/discovery/check', { token: boss.token, body: { content: probe } }); return { status: r.status }; }, 1));
+  const Similarity = require(`${BACKEND}/services/discovery/similarity`);
+  out.push(await time('near-duplicate index: first build over every page', async () => { let r; do { r = await Similarity.sync({ budgetMs: 60000 }); } while (r.remaining); return {}; }, 1));
+  // The build above kept the event loop busy past the server's keep-alive time: the client's idle connection was closed.
+  try { await fetch(site + '/guides/sitemap.xml'); } catch { /* the next request opens a new connection */ }
+  out.push(await time('content check (through the index)', async () => { const r = await api.call('POST', '/admin/discovery/check', { token: boss.token, body: { content: probe } }); return { status: r.status, bytes: r.data && r.data.metrics ? r.data.metrics.compared : undefined }; }, 3));
+  const Quality = require(`${BACKEND}/services/discovery/quality`);
+  const { allRows } = require(`${BACKEND}/services/discovery/pages`);
+  const contents = (await allRows()).map((r) => r.content);
+  out.push(await time('content check comparing with every page (the old way)', async () => { Quality.check(probe, { others: contents.slice(0, Quality.EXACT_LIMIT) }); const t = Date.now(); const vecs = Quality.tfidf([Quality.pageText(probe), ...contents.map(Quality.pageText)]); const mine = Quality.shingles(Quality.pageText(probe)); contents.forEach((c, i) => { Quality.jaccard(mine, Quality.shingles(Quality.pageText(c))); Quality.cosine(vecs[0], vecs[i + 1]); }); return { bytes: Date.now() - t }; }, 1));
   const Engine = require(`${BACKEND}/services/discovery/engine`);
   out.push(await time('detect job', async () => { await Engine.HANDLERS.detect({}, {}); return {}; }, 1));
   out.push(await time('public address list (crawl input)', async () => { const u = await Engine.publicUrls(site); return { bytes: u.length }; }, 3));

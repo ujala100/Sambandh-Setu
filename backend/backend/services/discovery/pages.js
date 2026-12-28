@@ -80,7 +80,7 @@ const publishBlockers = async (page, { features } = {}) => {
 };
 
 /** Quality context: every page's content and the addresses that exist. */
-const qualityContext = (allContents, guideSlugs) => ({ others: allContents, knownPaths: KNOWN_PATHS, guideSlugs });
+const qualityContext = (allContents, guideSlugs, index = null) => ({ others: allContents, knownPaths: KNOWN_PATHS, guideSlugs, ...(index ? { index } : {}) });
 
 const allRows = async () => (await getDb().prepare("SELECT * FROM discovery_pages").all()).map(rowToPage);
 
@@ -114,6 +114,9 @@ const syncSeeds = async ({ force = false } = {}) => {
         for (const [k, r] of existing) if (!contents.has(k) && r.status !== "withdrawn") out.push(r.content);
         return out;
     };
+    // With many pages, one index over all of them serves every check (quality.js, "An index for many pages").
+    const corpus = [...contents.values(), ...[...existing].filter(([k, r]) => !contents.has(k) && r.status !== "withdrawn").map(([, r]) => r.content)];
+    const index = corpus.length > Quality.EXACT_LIMIT + 1 ? Quality.buildIndex(corpus) : null;
 
     // What stands between each page and publication, apart from its quality checks.
     const plan = new Map();
@@ -142,7 +145,7 @@ const syncSeeds = async ({ force = false } = {}) => {
     for (let round = 0; round < 8; round++) {
         const slugs = slugsOf(publicKeys);
         results.clear();
-        for (const [k, p] of plan) results.set(k, Quality.check(p.content, qualityContext(othersFor(k), slugs)));
+        for (const [k, p] of plan) results.set(k, Quality.check(p.content, index ? qualityContext([], slugs, index) : qualityContext(othersFor(k), slugs)));
         const next = new Set([...publicKeys].filter((k) => results.get(k).ok));
         if (next.size === publicKeys.size) break;
         publicKeys = next;
@@ -229,6 +232,60 @@ const sectionsWithGuides = async () => {
         .filter((s) => s.guides.length >= 2);
 };
 
+// ---------------- Lists that stay small however many pages there are ----------------
+// The index, the section pages and the sitemap read counts and pages of a fixed size from the database,
+// so their cost does not grow with the number of published guides (docs/phase-3/DISCOVERY.md section 11).
+
+/** Guides shown per section on /guides, and per page of a section. */
+const INDEX_PER_SECTION = 12;
+const SECTION_PAGE = 100;
+/** Addresses per part of the guides sitemap. The protocol allows 50,000; smaller parts are quicker to read and show in Search Console which part is not being indexed. */
+const sitemapPartSize = () => Math.max(10, Math.floor(Number(process.env.GUIDES_SITEMAP_PART) || 5000));
+
+/** Each section that has at least two published guides: how many, the newest date, and its introduction. */
+const sectionSummaries = async () => {
+    const db = getDb();
+    const counts = new Map((await db.prepare("SELECT hub, COUNT(*) AS n, MAX(modified_at) AS lastmod FROM discovery_pages WHERE status = 'published' AND lang = 'en' AND kind IN ('guide', 'tool') GROUP BY hub").all())
+        .map((r) => [r.hub, { count: Number(r.n), lastmod: r.lastmod }]));
+    const intros = new Map((await db.prepare(`SELECT ${META_COLS}, content FROM discovery_pages WHERE status = 'published' AND kind = 'hub' AND lang = 'en'`).all())
+        .map((r) => [r.slug, { ...r, content: parseJson(r.content, {}) }]));
+    return HUBS.map((hub) => ({ hub, count: (counts.get(hub.key) || {}).count || 0, lastmod: (counts.get(hub.key) || {}).lastmod || null, intro: intros.get(hub.key) || null }))
+        .filter((s) => s.count >= 2);
+};
+
+/** One page of a section's published guides, by title. */
+const sectionGuides = async (hubKey, { limit = SECTION_PAGE, offset = 0 } = {}) => getDb()
+    .prepare(`SELECT ${META_COLS} FROM discovery_pages WHERE status = 'published' AND lang = 'en' AND kind IN ('guide', 'tool') AND hub = ? ORDER BY title, slug LIMIT ${Math.max(1, Math.floor(limit))} OFFSET ${Math.max(0, Math.floor(offset))}`)
+    .all(hubKey);
+
+/** The newest modification date of any published page. */
+const latestModified = async () => (await getDb().prepare("SELECT MAX(modified_at) AS d FROM discovery_pages WHERE status = 'published'").get() || {}).d || null;
+
+/**
+ * The parts of the guides sitemap. Addresses are in the order the pages were first stored, so a new page
+ * joins the last part and the other parts keep their addresses and their dates. Part 1 also carries /guides
+ * and the section pages. Each part's date is the newest date of the pages in it.
+ */
+const sitemapParts = async () => {
+    const size = sitemapPartSize();
+    const rows = await getDb().prepare(`SELECT part, COUNT(*) AS n, MAX(modified_at) AS lastmod FROM (SELECT modified_at, (ROW_NUMBER() OVER (ORDER BY created_at, slug, lang) - 1) / ${size} AS part FROM discovery_pages WHERE status = 'published' AND kind <> 'hub') t GROUP BY part ORDER BY part`).all();
+    const parts = rows.map((r) => ({ part: Number(r.part) + 1, count: Number(r.n), lastmod: r.lastmod || null }));
+    return parts.length ? parts : [{ part: 1, count: 0, lastmod: null }];
+};
+
+/** The pages in one part of the guides sitemap, and the other languages of those that have them. */
+const sitemapPart = async (part) => {
+    const size = sitemapPartSize();
+    const db = getDb();
+    const pages = await db.prepare(`SELECT slug, lang, modified_at FROM discovery_pages WHERE status = 'published' AND kind <> 'hub' ORDER BY created_at, slug, lang LIMIT ${size} OFFSET ${(Math.max(1, Math.floor(part)) - 1) * size}`).all();
+    // Only pages published in more than one language have alternates: few, so they are read in one go.
+    const versions = new Map();
+    for (const r of await db.prepare("SELECT slug, lang FROM discovery_pages WHERE status = 'published' AND slug IN (SELECT slug FROM discovery_pages WHERE status = 'published' GROUP BY slug HAVING COUNT(*) > 1) ORDER BY slug, lang").all()) {
+        versions.set(r.slug, [...(versions.get(r.slug) || []), r.lang]);
+    }
+    return { pages, versions };
+};
+
 /** The related guides a page names (at most six), in its order, if they are published. */
 const relatedFor = async (page) => {
     const wanted = [...new Set((page.content.related || []).map(String))].slice(0, 6);
@@ -250,12 +307,27 @@ const audit = (actorId, action, refId, note = "") => getDb()
     .prepare("INSERT INTO admin_audit (id, actor_id, action, ref_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .run(generateId(), actorId, action, refId, String(note).slice(0, 500), nowIso());
 
-const recheck = async (page, content) => {
+/**
+ * Checks content against the other pages. Up to Quality.EXACT_LIMIT pages it reads them all and compares
+ * with each; past that it asks the database index (similarity.js) for the pages that could be close, so a
+ * save does not read every page. `exceptId` is the page being saved, which is not compared with itself.
+ */
+const checkAgainstOthers = async (content, { exceptId = null, exceptSlug = null } = {}) => {
+    const db = getDb();
+    if (await require("./similarity").pageCount() > Quality.EXACT_LIMIT + 1) {
+        const near = await require("./similarity").near(content);
+        if (near) {
+            const slugs = new Set((await db.prepare("SELECT slug FROM discovery_pages WHERE status = 'published'").all()).map((r) => r.slug));
+            return Quality.check(content, { knownPaths: KNOWN_PATHS, guideSlugs: slugs, near });
+        }
+    }
     const rows = await allRows();
-    const others = rows.filter((r) => r.id !== page.id && r.status !== "withdrawn").map((r) => r.content);
+    const others = rows.filter((r) => r.id !== exceptId && (exceptSlug === null || r.slug !== exceptSlug) && r.status !== "withdrawn").map((r) => r.content);
     const slugs = new Set(rows.filter((r) => r.status === "published").map((r) => r.slug));
     return Quality.check(content, qualityContext(others, slugs));
 };
+
+const recheck = async (page, content) => checkAgainstOthers(content, { exceptId: page.id });
 
 /** A team member edits a page's content (JSON). Saved as a new version; a published page stays published only if it still passes. */
 const savePage = async (id, content, actor, note = "") => {
@@ -329,5 +401,6 @@ const stalePages = async (at = nowIso()) => getDb()
 
 module.exports = {
     STATUSES, KNOWN_PATHS, HUB_BY_KEY, seeds, ensureSeeded, syncSeeds, resetSeedState, publishedPage, listPublished, listPublishedMeta, publishedVersions, sectionsWithGuides, relatedFor,
-    getPage, allRows, savePage, review, publish, withdraw, publishBlockers, stalePages, needsReview, hash
+    INDEX_PER_SECTION, SECTION_PAGE, sitemapPartSize, sectionSummaries, sectionGuides, latestModified, sitemapParts, sitemapPart,
+    getPage, allRows, checkAgainstOthers, savePage, review, publish, withdraw, publishBlockers, stalePages, needsReview, hash
 };

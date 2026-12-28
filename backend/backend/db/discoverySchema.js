@@ -20,13 +20,18 @@
  *   started from the page. No visitor is identified; nothing names a member.
  * - discovery_jobs: the work queue (imports, crawls, link checks, Search Console reads) with attempts,
  *   a retry time and a dead-letter state.
+ * - discovery_gsc_imports: Search Console exports a team member imported (performance or page indexing),
+ *   parsed, with a summary; kept so successive exports show a trend (services/discovery/gscExports.js).
+ * - discovery_sketches / discovery_terms: the near-duplicate index (services/discovery/similarity.js): per
+ *   page its phrase-signature bands, most distinctive words and search, and per word how many pages use
+ *   it. Derived from the pages; rebuilt from them at any time.
  * - work_units / work_roles / work_members / work_tasks / work_task_events: organisation structure and
  *   tasks (services/ops.js). A task created by a detector carries its fingerprint, so one open task
  *   exists per problem.
  */
 const DISCOVERY_TABLES = [
     "work_task_events", "work_tasks", "work_members", "work_roles", "work_units",
-    "discovery_jobs", "discovery_daily", "discovery_checks", "discovery_revisions", "discovery_pages",
+    "discovery_terms", "discovery_sketches", "discovery_gsc_imports", "discovery_jobs", "discovery_daily", "discovery_checks", "discovery_revisions", "discovery_pages",
     "discovery_topics", "kb_imports", "kb_sources", "kb_entities"
 ];
 
@@ -175,6 +180,36 @@ CREATE TABLE IF NOT EXISTS discovery_jobs (
 );
 CREATE INDEX IF NOT EXISTS idx_discovery_jobs_due ON discovery_jobs(status, run_after);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_discovery_jobs_dedupe ON discovery_jobs(dedupe_key);
+
+CREATE TABLE IF NOT EXISTS discovery_sketches (
+    page_id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL,
+    lang TEXT NOT NULL DEFAULT 'en',
+    content_hash TEXT NOT NULL,
+    bands TEXT NOT NULL DEFAULT '',
+    terms TEXT NOT NULL DEFAULT '',
+    query TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS discovery_terms (
+    term TEXT PRIMARY KEY,
+    df INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS discovery_gsc_imports (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    property TEXT,
+    start_date TEXT,
+    end_date TEXT,
+    filename TEXT NOT NULL DEFAULT '',
+    data TEXT NOT NULL DEFAULT '{}',
+    summary TEXT NOT NULL DEFAULT '{}',
+    content_hash TEXT NOT NULL UNIQUE,
+    imported_by TEXT,
+    imported_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_discovery_gsc_imports_kind ON discovery_gsc_imports(kind, end_date);
 
 CREATE TABLE IF NOT EXISTS work_units (
     key TEXT PRIMARY KEY,

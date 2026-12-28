@@ -27,7 +27,12 @@ const config = () => {
 
 const status = () => {
     const c = config();
-    if (!c) return { connected: false, reason: "Not connected: GSC_SERVICE_ACCOUNT and GSC_PROPERTY are not set." };
+    if (!c) {
+        const property = String(process.env.GSC_PROPERTY || "").trim();
+        return property
+            ? { connected: false, property, reason: `The app is not connected to ${property}: owning the property in Search Console does not connect the app. It needs a service account added as a user of the property, and its key in GSC_SERVICE_ACCOUNT.` }
+            : { connected: false, reason: "Not connected: GSC_SERVICE_ACCOUNT and GSC_PROPERTY are not set." };
+    }
     if (c.error) return { connected: false, reason: c.error };
     return { connected: true, property: c.property, account: c.email.replace(/^(.{3}).*(@.*)$/, "$1…$2") };
 };

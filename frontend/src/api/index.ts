@@ -870,7 +870,7 @@ export type DiscoverySource = {
 export type DiscoveryKb = {
   kinds: { kind: string; status: string; count: number }[]; total: number;
   imports: { file: string; total: number | null; done: number; status: string; lastError: string; updatedAt: string | null }[];
-  india: { states: number; districts: number; cities: number };
+  india: { states: number; districts: number; cities: number; subdistricts?: number; towns?: number; localities?: number; regions?: number };
   sources: DiscoverySource[];
   /** Measured by Postgres; null where the database is SQLite. */
   storage: { databaseBytes: number; kbBytes: number; topicsBytes: number } | null;
@@ -880,14 +880,17 @@ export type DiscoveryTopicSummary = {
   byHub: { hub: string; status: string; count: number }[];
   space: { space: number; counts: { modes: number; places: number; languages: number; occupations: number }; at: string } | null;
 };
-export type WorkTaskSummary = { byStatus: { status: string; source: string; count: number }[]; overdue: number; unowned: number };
+export type WorkTaskSummary = { byStatus: { status: string; source: string; count: number }[]; overdue: number; unowned: number; assigned?: number };
 export type DiscoveryOverview = {
   target: number;
   progress: DiscoveryProgress[];
   pages: Record<string, number>;
   crawl: { ok: number; problems: number };
   links: { ok: number; blocked: number; broken: number };
-  gsc: { connected: boolean; reason?: string; property?: string; account?: string; inspected: number; indexed: number; notIndexed: number };
+  gsc: {
+    connected: boolean; reason?: string; property?: string | null; account?: string; inspected: number; indexed: number; notIndexed: number;
+    coverage: { indexed: number | null; notIndexed: number | null; end: string | null; reasons: { reason: string; pages: number }[] } | null;
+  };
   indexnow: { configured: boolean; sent: number; removed: number; last: { at: string; sitemaps: number; sitemapsRead: number; listed: number; sent: number; removed: number; status: number | null } | null };
   topics: DiscoveryTopicSummary;
   kb: DiscoveryKb;
@@ -897,6 +900,21 @@ export type DiscoveryOverview = {
   automations: DiscoveryAutomation[];
   crawlers: { policy: string };
   tasks: WorkTaskSummary;
+};
+export type GscTotals = { clicks: number; impressions: number; ctr: number | null; position: number | null };
+export type GscRow = { clicks: number; impressions: number; ctr: number | null; position: number | null } & Record<string, any>;
+export type DiscoverySearchConsole = {
+  property: string | null; ownership: string | null; api: { connected: boolean; reason?: string; property?: string; account?: string };
+  brandTerms: string[];
+  performance: (GscTotals & {
+    importedAt: string; start: string | null; end: string | null; period: string | null; searchType: string | null; queriesListed: number;
+    branded: GscTotals; nonBranded: GscTotals; unlistedImpressions: number;
+    queries: (GscRow & { query: string; branded: boolean })[]; pages: (GscRow & { page: string })[]; countries: (GscRow & { country: string })[]; devices: (GscRow & { device: string })[];
+    trend: { recent: GscTotals & { days: number }; before: GscTotals & { days: number } };
+  }) | null;
+  coverage: { importedAt: string; start: string | null; end: string | null; indexed: number | null; notIndexed: number | null; reasons: { reason: string; pages: number; source: string; validation: string }[] } | null;
+  gaps: (GscRow & { query: string })[];
+  imports: { id: string; kind: string; start_date: string | null; end_date: string | null; filename: string; imported_at: string }[];
 };
 export type DiscoveryPageStatus = 'draft' | 'in_review' | 'approved' | 'published' | 'needs_update' | 'withdrawn';
 export type DiscoveryPageRow = {
@@ -923,7 +941,7 @@ export type KbEntity = { key: string; kind: string; name: string; parent_key: st
 
 export const DiscoveryAdminApi = {
   overview: () => api.get<DiscoveryOverview>('/admin/discovery'),
-  pages: (status?: DiscoveryPageStatus) => api.get<DiscoveryPageRow[]>(`/admin/discovery/pages${qs({ status })}`),
+  pages: (status?: DiscoveryPageStatus, o: { q?: string; limit?: number; offset?: number } = {}) => api.get<DiscoveryPageRow[]>(`/admin/discovery/pages${qs({ status, q: o.q || undefined, limit: o.limit, offset: o.offset || undefined })}`),
   page: (id: string) => api.get<DiscoveryPage>(`/admin/discovery/pages/${id}`),
   save: (id: string, content: string, note: string) => api.put<DiscoveryPage>(`/admin/discovery/pages/${id}`, { content, note }),
   check: (content: string) => api.post<DiscoveryQuality>('/admin/discovery/check', { content }),
@@ -935,6 +953,9 @@ export const DiscoveryAdminApi = {
   kb: () => api.get<DiscoveryKb>('/admin/discovery/kb'),
   entities: (q: { kind?: string; parent?: string; q?: string } = {}) => api.get<KbEntity[]>(`/admin/discovery/kb/entities${qs(q)}`),
   checks: (source: 'crawl' | 'link' | 'gsc' | 'gsc_perf') => api.get<DiscoveryCheck[]>(`/admin/discovery/checks${qs({ source })}`),
+  searchConsole: () => api.get<DiscoverySearchConsole>('/admin/discovery/search-console'),
+  /** A Search Console export (the zip file, base64). */
+  importSearchConsole: (filename: string, data: string) => request<{ id: string; kind: string; duplicate: boolean }>('POST', '/admin/discovery/search-console/import', { filename, data }, { timeoutMs: 45000 }),
   /** The day's checks now, inside the same time budget as the daily run (about 20 seconds). */
   run: () => request<{ ran: { kind: string; status: string; error?: string }[] }>('POST', '/admin/discovery/run', {}, { timeoutMs: 45000 }),
 };
@@ -955,11 +976,17 @@ export type WorkTask = {
   acceptance: string[]; evidence: Record<string, any>; source: 'manual' | 'detector'; fingerprint: string | null; version: number; created_at: string; updated_at: string; done_at: string | null;
 };
 export type WorkTaskDetail = WorkTask & { events: { id: string; version: number; kind: string; actor_id: string | null; note: string; data: any; created_at: string }[] };
+export type WorkQueues = {
+  units: { unit: string | null; name: string; open: number; unowned: number; needsPerson: number; worker: number; escalated: number; blocked: number; people: number }[];
+  unassigned: { id: string; ref: string; title: string; unit_key: string | null; priority: 'p0' | 'p1' | 'p2' | 'p3'; needsPerson: boolean; worker: string | null; waiting_on: string; escalation: number; created_at: string }[];
+  people: number; escalateAfterHours: Record<string, number>; workers: Record<string, string>;
+};
 export type StaffAccount = { id: string; display_name: string; username: string | null; role: string };
 
 export const WorkApi = {
   overview: () => api.get<{ structure: WorkStructure; tasks: WorkTaskSummary }>('/admin/work'),
   mine: () => api.get<{ placements: { unit_key: string; role_key: string; unit_name: string; role_name: string; workspace: string }[]; tasks: WorkTask[] }>('/admin/work/mine'),
+  queues: () => api.get<WorkQueues>('/admin/work/queues'),
   staff: (q: string) => api.get<StaffAccount[]>(`/admin/work/staff${qs({ q })}`),
   addUnit: (b: { key: string; parent: string; level: string; name: string; description?: string; temporary?: boolean; endsAt?: string }) => api.post<WorkStructure>('/admin/work/units', b),
   place: (b: { userId: string; unitKey: string; roleKey: string; allocation?: number }) => api.post<WorkStructure>('/admin/work/members', b),

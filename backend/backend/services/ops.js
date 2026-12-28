@@ -95,6 +95,10 @@ const ROUTES = {
     similar_pages: { unit: "content.editorial", role: "senior-editor" },
     missing_topic: { unit: "content.editorial", role: "editor" },
     low_ctr: { unit: "content.seo.analytics", role: "analyst" },
+    weak_links: { unit: "content.editorial", role: "editor" },
+    coverage_issue: { unit: "content.seo.technical", role: "seo-engineer" },
+    search_decline: { unit: "content.seo.analytics", role: "analyst" },
+    low_conversion: { unit: "content.seo.analytics", role: "analyst" },
     job_failed: { unit: "engineering.api", role: "engineer" }
 };
 const HUB_DESK = { marriage: "content.editorial.marriage", dating: "content.editorial.dating", "ways-to-meet": "content.editorial.dating", professions: "content.editorial.professions",
@@ -206,11 +210,38 @@ const event = (db, taskId, version, kind, actorId, note = "", data = {}) => db
     .prepare("INSERT INTO work_task_events (id, task_id, version, kind, actor_id, note, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
     .run(generateId(), taskId, version, kind, actorId || null, String(note).slice(0, 1000), JSON.stringify(data), nowIso());
 
-/** The member of a unit (or its sub-units) holding the role who has the fewest open tasks. */
-const suggestOwner = async (db, unitKey, roleKey) => {
-    const rows = await db.prepare(`SELECT m.user_id, (SELECT COUNT(*) FROM work_tasks t WHERE t.owner_id = m.user_id AND t.status IN ('open', 'in_progress', 'in_review', 'blocked')) AS open
-        FROM work_members m WHERE m.status = 'active' AND m.role_key = ? AND (m.unit_key = ? OR m.unit_key LIKE ?) ORDER BY open, m.created_at LIMIT 1`).all(roleKey, unitKey, `${unitKey}.%`);
-    return rows[0] ? rows[0].user_id : null;
+/** Everyone placed and available today: active, with a share of their time, not away, placement not ended. */
+const availablePeople = async (db, at = nowIso()) => {
+    const rows = await db.prepare(`SELECT m.user_id, m.unit_key, m.role_key, m.allocation, m.schedule, m.skills, m.ends_at, m.created_at, r.skills AS role_skills
+        FROM work_members m LEFT JOIN work_roles r ON r.key = m.role_key WHERE m.status = 'active'`).all();
+    return rows.map((m) => ({ ...m, schedule: parseJson(m.schedule, {}), skills: [...parseJson(m.skills, []), ...parseJson(m.role_skills, [])].map((s) => String(s).toLowerCase()) }))
+        .filter((m) => Number(m.allocation) > 0 && !(m.ends_at && m.ends_at < at) && !(m.schedule.awayUntil && m.schedule.awayUntil > at));
+};
+
+/**
+ * Who should own a task in a unit: among the people placed in the unit or its sub-units and available,
+ * those holding the task's role first (else the team lead), then the most matching skills, then the
+ * lightest load (open tasks for their share of time). Returns { userId, reason } or null.
+ */
+const suggestOwner = async (db, unitKey, roleKey, skills = []) => {
+    const people = (await availablePeople(db)).filter((m) => m.unit_key === unitKey || m.unit_key.startsWith(`${unitKey}.`));
+    if (!people.length) return null;
+    const role = roleKey ? people.filter((m) => m.role_key === roleKey) : [];
+    const pool = role.length ? role : people.filter((m) => m.role_key === "team-lead");
+    if (!pool.length) return null;
+    const loads = new Map((await db.prepare(`SELECT owner_id, COUNT(*) AS n FROM work_tasks WHERE owner_id IS NOT NULL AND status IN ('open', 'in_progress', 'in_review', 'blocked') GROUP BY owner_id`).all())
+        .map((r) => [r.owner_id, Number(r.n)]));
+    const want = (skills || []).map((s) => String(s).toLowerCase());
+    const scored = pool.map((m) => ({ m, hits: want.filter((s) => m.skills.includes(s)).length, load: (loads.get(m.user_id) || 0) / (Number(m.allocation) / 100) }))
+        .sort((a, b) => b.hits - a.hits || a.load - b.load || String(a.m.created_at).localeCompare(String(b.m.created_at)));
+    const best = scored[0];
+    const why = [role.length ? "holds the task's role" : "leads the team", best.hits ? `has ${best.hits} of the skills asked for` : "", "has the lightest load for their share of time"].filter(Boolean).join(", ");
+    return { userId: best.m.user_id, reason: `Assigned automatically: ${why}.` };
+};
+
+const parentOf = async (db, key) => {
+    const row = await db.prepare("SELECT parent_key FROM work_units WHERE key = ?").get(key);
+    return row ? row.parent_key : null;
 };
 
 const createTask = async (input, actor) => {
@@ -223,17 +254,18 @@ const createTask = async (input, actor) => {
     const unit = input.unitKey || null;
     const role = input.roleKey || null;
     let owner = input.ownerId || null;
-    let suggested = false;
-    if (!owner && unit && role) { owner = await suggestOwner(db, unit, role); suggested = !!owner; }
+    let suggested = null;
+    if (!owner && unit) { suggested = await suggestOwner(db, unit, role, input.skills || []); owner = suggested ? suggested.userId : null; }
+    const dependsOn = await resolveDependencies(db, input.dependsOn, null);
     // A reference number is unique; two tasks created at once retry with the next one.
     for (let attempt = 0; attempt < 5; attempt++) {
         const ref = await nextRef(db);
         try {
             await db.prepare(`INSERT INTO work_tasks (id, ref, title, objective, justification, unit_key, role_key, owner_id, reviewer_id, priority, severity, status, deadline_at, expected_minutes,
-                acceptance, skills, deliverables, evidence, source, fingerprint, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                depends_on, acceptance, skills, deliverables, evidence, source, fingerprint, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
                 .run(id, attempt ? `${ref}-${attempt}` : ref, title.slice(0, 200), String(input.objective || "").slice(0, 2000), String(input.justification || "").slice(0, 2000), unit, role, owner, input.reviewerId || null,
                     PRIORITIES.includes(input.priority) ? input.priority : "p2", ["low", "medium", "high", "critical"].includes(input.severity) ? input.severity : "medium",
-                    input.deadlineAt || null, Math.max(0, Number(input.expectedMinutes) || 0), JSON.stringify(input.acceptance || []), JSON.stringify(input.skills || []),
+                    input.deadlineAt || null, Math.max(0, Number(input.expectedMinutes) || 0), JSON.stringify(dependsOn), JSON.stringify(input.acceptance || []), JSON.stringify(input.skills || []),
                     JSON.stringify(input.deliverables || []), JSON.stringify(input.evidence || {}), input.source || "manual", input.fingerprint || null, actor ? actor.id : null, now, now);
             break;
         } catch (error) {
@@ -241,8 +273,34 @@ const createTask = async (input, actor) => {
         }
     }
     await event(db, id, 1, "created", actor ? actor.id : null, input.source === "detector" ? "Opened by an automatic check." : "");
-    if (suggested) await event(db, id, 1, "assigned", null, "Suggested owner: the person in this role with the fewest open tasks.", { owner });
+    if (suggested) await event(db, id, 1, "assigned", null, suggested.reason, { owner });
     return getTask(id);
+};
+
+/** Task ids from ids or references (T-00012); a task cannot wait on itself or on a task that waits on it. */
+const resolveDependencies = async (db, list, selfId) => {
+    if (!Array.isArray(list) || !list.length) return [];
+    const out = [];
+    for (const raw of list.slice(0, 20)) {
+        const v = String(raw || "").trim();
+        if (!v) continue;
+        const row = await db.prepare("SELECT id, depends_on FROM work_tasks WHERE id = ? OR ref = ?").get(v, v);
+        if (!row) throw ApiError.badRequest(`No task ${v}.`);
+        if (row.id === selfId) throw ApiError.badRequest("A task cannot wait on itself.");
+        if (selfId && parseJson(row.depends_on, []).includes(selfId)) throw ApiError.badRequest(`${v} already waits on this task.`);
+        if (!out.includes(row.id)) out.push(row.id);
+    }
+    return out;
+};
+
+/** The dependencies of a task that are not done yet: [{ id, ref, status }]. */
+const openDependencies = async (db, ids) => {
+    const out = [];
+    for (const id of ids || []) {
+        const row = await db.prepare("SELECT id, ref, status FROM work_tasks WHERE id = ?").get(id);
+        if (row && row.status !== "done" && row.status !== "cancelled") out.push(row);
+    }
+    return out;
 };
 
 const getTask = async (id) => {
@@ -282,6 +340,10 @@ const updateTask = async (id, input, actor) => {
         if (!STATUSES.includes(input.status) || !(TRANSITIONS[t.status] || []).includes(input.status)) throw ApiError.badRequest(`A ${t.status} task cannot become ${input.status}.`);
         if (input.status === "done" && t.reviewer_id && t.status !== "in_review" && t.reviewer_id !== actor.id) throw ApiError.badRequest("This task has a reviewer: send it for review first.");
         if (input.status === "done" && !String(input.verification || t.verification || "").trim()) throw ApiError.badRequest("Say how the result was checked (verification).");
+        if (["in_progress", "in_review", "done"].includes(input.status)) {
+            const waiting = await openDependencies(db, t.depends_on);
+            if (waiting.length) throw ApiError.badRequest(`This task waits on ${waiting.map((w) => `${w.ref} (${w.status.replace("_", " ")})`).join(", ")}.`);
+        }
         set.push("status = ?"); params.push(input.status);
         if (input.status === "done") { set.push("done_at = ?"); params.push(nowIso()); }
         if (t.status === "done" && input.status === "open") { set.push("rework = rework + 1, done_at = NULL"); }
@@ -290,6 +352,10 @@ const updateTask = async (id, input, actor) => {
     if (input.ownerId !== undefined && input.ownerId !== t.owner_id) {
         if (input.ownerId && !(await db.prepare("SELECT id FROM users WHERE id = ?").get(input.ownerId))) throw ApiError.badRequest("No account has this id.");
         set.push("owner_id = ?"); params.push(input.ownerId || null); changes.push(["assigned", input.ownerId ? "owner changed" : "owner removed"]);
+    }
+    if (input.dependsOn !== undefined) {
+        const ids = await resolveDependencies(db, input.dependsOn, id);
+        set.push("depends_on = ?"); params.push(JSON.stringify(ids)); changes.push(["dependencies", ids.length ? `waits on ${ids.length} task${ids.length === 1 ? "" : "s"}` : "no longer waits on other tasks"]);
     }
     if (input.reviewerId !== undefined && input.reviewerId !== t.reviewer_id) { set.push("reviewer_id = ?"); params.push(input.reviewerId || null); changes.push(["reviewer", "reviewer changed"]); }
     if (input.priority && input.priority !== t.priority && PRIORITIES.includes(input.priority)) { set.push("priority = ?"); params.push(input.priority); changes.push(["priority", input.priority]); }
@@ -317,7 +383,7 @@ const ensureDetectorTask = async ({ type, fingerprint, title, objective, evidenc
         return { task: existing, created: false };
     }
     const route = ROUTES[type] || { unit: "content", role: "team-lead" };
-    const unit = (type === "missing_topic" || type === "review_due") && hub && HUB_DESK[hub] ? HUB_DESK[hub] : route.unit;
+    const unit = (type === "missing_topic" || type === "review_due" || type === "weak_links") && hub && HUB_DESK[hub] ? HUB_DESK[hub] : route.unit;
     const task = await createTask({ title, objective, unitKey: unit, roleKey: route.role, priority, severity, evidence, source: "detector", fingerprint,
         acceptance: ["The check no longer finds this problem."] }, null);
     return { task, created: true };
@@ -338,12 +404,127 @@ const closeResolved = async (type, seenFingerprints) => {
     return closed;
 };
 
+// ---------------- Queues, escalation and automatic workers ----------------
+
+/** Detector tasks an approved automatic worker may try first (services/discovery/engine.js, task_workers). */
+const WORKER_TYPES = { broken_source: "Link worker: checks the source again as a browser would", crawl_problem: "Crawl worker: reads the guide again", job_failed: "Job worker: runs the failed job once more" };
+const typeOf = (t) => String(t.fingerprint || "").split(":")[0];
+const needsPerson = (t) => t.source !== "detector" || !WORKER_TYPES[typeOf(t)];
+
+/** How long an unowned open task waits in its unit before it goes up a level, by priority (hours). */
+const ESCALATE_AFTER_HOURS = { p0: 4, p1: 24, p2: 72, p3: 168 };
+
+/**
+ * Unowned open tasks that have waited too long in their unit: assigned to someone available there if
+ * anyone is now, otherwise moved to the parent unit's queue (recorded as an escalation) and assigned to
+ * its team lead or the person in the task's role placed directly in it. Tasks an automatic worker may
+ * handle are not escalated while the worker still has tries. Nobody is ever invented: with no one placed
+ * anywhere above, the task stays in the organisation's queue, saying so.
+ */
+const escalate = async ({ at = nowIso() } = {}) => {
+    const db = getDb();
+    await ensureStructure();
+    const tasks = (await db.prepare("SELECT * FROM work_tasks WHERE owner_id IS NULL AND status = 'open'").all()).map(taskRow);
+    const result = { assigned: 0, escalated: 0, waiting: 0 };
+    for (const t of tasks) {
+        if (!needsPerson(t) && Number((t.evidence || {}).workerRuns || 0) < 3) continue;
+        const since = (await db.prepare("SELECT MAX(created_at) AS at FROM work_task_events WHERE task_id = ? AND kind IN ('created', 'escalated')").get(t.id)).at || t.created_at;
+        const hours = (Date.parse(at) - Date.parse(since)) / 3600000;
+        if (hours < (ESCALATE_AFTER_HOURS[t.priority] || 72)) continue;
+        const here = t.unit_key ? await suggestOwner(db, t.unit_key, t.role_key, t.skills) : null;
+        if (here) {
+            await db.prepare("UPDATE work_tasks SET owner_id = ?, waiting_on = '', version = version + 1, updated_at = ? WHERE id = ?").run(here.userId, at, t.id);
+            await event(db, t.id, t.version + 1, "assigned", null, here.reason, { owner: here.userId });
+            result.assigned += 1;
+            continue;
+        }
+        // Up the structure: the first unit above with someone for the role (or a team lead) takes it; failing
+        // that, the first unit above with anyone placed in it gets it in its queue.
+        const everyone = await availablePeople(db);
+        let unit = t.unit_key;
+        let target = null;
+        for (let hops = 0; unit && !target && hops < 8; hops++) {
+            unit = await parentOf(db, unit);
+            if (!unit) break;
+            const owner = await suggestOwner(db, unit, t.role_key, t.skills);
+            if (owner) target = { unit, owner };
+            else if (everyone.some((m) => m.unit_key === unit || m.unit_key.startsWith(`${unit}.`))) target = { unit, owner: null };
+        }
+        if (target && target.unit !== t.unit_key) {
+            await db.prepare("UPDATE work_tasks SET unit_key = ?, owner_id = ?, escalation = escalation + 1, waiting_on = ?, version = version + 1, updated_at = ? WHERE id = ?")
+                .run(target.unit, target.owner ? target.owner.userId : null, target.owner ? "" : "Waiting for someone in this unit to take it.", at, t.id);
+            await event(db, t.id, t.version + 1, "escalated", null, `Moved from ${t.unit_key || "no unit"} to ${target.unit}: nobody available in ${t.unit_key || "its unit"} for ${Math.round(hours)} hours.`, { from: t.unit_key, to: target.unit });
+            if (target.owner) await event(db, t.id, t.version + 1, "assigned", null, target.owner.reason, { owner: target.owner.userId });
+            result.escalated += 1;
+            continue;
+        }
+        const note = "Nobody is placed in this unit or in any unit above it yet. A Super admin can place people under Teams and work.";
+        if (t.waiting_on !== note) {
+            await db.prepare("UPDATE work_tasks SET waiting_on = ?, version = version + 1, updated_at = ? WHERE id = ?").run(note, at, t.id);
+            await event(db, t.id, t.version + 1, "waiting", null, note);
+        }
+        result.waiting += 1;
+    }
+    return result;
+};
+
+/**
+ * The work queues: for every unit with open tasks, how many are owned and unowned, whether anyone is
+ * placed there (or below), how many need a person and how many an automatic worker may try first; and
+ * the organisation's unassigned queue.
+ */
+const queues = async () => {
+    const db = getDb();
+    await ensureStructure();
+    const units = await db.prepare("SELECT key, parent_key, level, name FROM work_units WHERE status = 'active'").all();
+    const people = await availablePeople(db);
+    const open = (await db.prepare(`SELECT * FROM work_tasks WHERE status IN (${OPEN.map(() => "?").join(", ")})`).all(...OPEN)).map(taskRow);
+    const byUnit = new Map();
+    for (const t of open) {
+        const k = t.unit_key || "";
+        const q = byUnit.get(k) || { open: 0, unowned: 0, needsPerson: 0, worker: 0, escalated: 0, blocked: 0 };
+        q.open += 1;
+        if (!t.owner_id) q.unowned += 1;
+        if (needsPerson(t)) q.needsPerson += 1; else q.worker += 1;
+        if (Number(t.escalation) > 0) q.escalated += 1;
+        if (t.status === "blocked") q.blocked += 1;
+        byUnit.set(k, q);
+    }
+    const name = new Map(units.map((u) => [u.key, u.name]));
+    const list = [...byUnit.entries()].map(([key, q]) => ({
+        unit: key || null, name: key ? name.get(key) || key : "No unit", ...q,
+        people: key ? people.filter((m) => m.unit_key === key || m.unit_key.startsWith(`${key}.`)).length : 0
+    })).sort((a, b) => b.unowned - a.unowned || b.open - a.open);
+    const unassigned = open.filter((t) => !t.owner_id).sort((a, b) => String(a.priority).localeCompare(String(b.priority)) || String(a.created_at).localeCompare(String(b.created_at)))
+        .slice(0, 200).map((t) => ({ id: t.id, ref: t.ref, title: t.title, unit_key: t.unit_key, priority: t.priority, needsPerson: needsPerson(t), worker: WORKER_TYPES[typeOf(t)] || null, waiting_on: t.waiting_on, escalation: Number(t.escalation) || 0, created_at: t.created_at }));
+    return { units: list, unassigned, people: people.length, escalateAfterHours: ESCALATE_AFTER_HOURS, workers: WORKER_TYPES };
+};
+
+/** An automatic worker's run on a task, recorded; with `verification` the task is closed as done. */
+const workerResult = async (taskId, { note, verification, data } = {}) => {
+    const db = getDb();
+    const t = taskRow(await db.prepare("SELECT * FROM work_tasks WHERE id = ?").get(taskId));
+    if (!t) return null;
+    const evidence = { ...(t.evidence || {}), workerRuns: Number((t.evidence || {}).workerRuns || 0) + 1, workerLastRun: nowIso() };
+    const version = t.version + 1;
+    if (verification) {
+        await db.prepare("UPDATE work_tasks SET status = 'done', done_at = ?, verification = ?, evidence = ?, version = ?, updated_at = ? WHERE id = ?")
+            .run(nowIso(), String(verification).slice(0, 2000), JSON.stringify(evidence), version, nowIso(), taskId);
+    } else {
+        await db.prepare("UPDATE work_tasks SET evidence = ?, waiting_on = ?, version = ?, updated_at = ? WHERE id = ?")
+            .run(JSON.stringify(evidence), evidence.workerRuns >= 3 ? "The automatic worker could not fix it: a person needs to look." : "An automatic worker is trying first.", version, nowIso(), taskId);
+    }
+    await event(db, taskId, version, verification ? "status" : "worker", null, String(note || verification || "").slice(0, 1000), data || {});
+    return { closed: !!verification, runs: evidence.workerRuns };
+};
+
 const taskSummary = async () => {
     const db = getDb();
     const rows = await db.prepare("SELECT status, source, COUNT(*) AS n FROM work_tasks GROUP BY status, source").all();
     const overdue = await db.prepare(`SELECT COUNT(*) AS n FROM work_tasks WHERE deadline_at IS NOT NULL AND deadline_at < ? AND status IN (${OPEN.map(() => "?").join(", ")})`).get(nowIso(), ...OPEN);
     const unowned = await db.prepare(`SELECT COUNT(*) AS n FROM work_tasks WHERE owner_id IS NULL AND status IN (${OPEN.map(() => "?").join(", ")})`).get(...OPEN);
-    return { byStatus: rows.map((r) => ({ status: r.status, source: r.source, count: Number(r.n) })), overdue: Number(overdue.n), unowned: Number(unowned.n) };
+    const assigned = await db.prepare(`SELECT COUNT(*) AS n FROM work_tasks WHERE owner_id IS NOT NULL AND status IN (${OPEN.map(() => "?").join(", ")})`).get(...OPEN);
+    return { byStatus: rows.map((r) => ({ status: r.status, source: r.source, count: Number(r.n) })), overdue: Number(overdue.n), unowned: Number(unowned.n), assigned: Number(assigned.n) };
 };
 
 /** A member's own work: their placements and open tasks. */
@@ -358,5 +539,6 @@ const myWork = async (userId) => {
 
 module.exports = {
     LEVELS, UNITS, ROLES, ROUTES, ensureStructure, resetStructureState, structure, addUnit, placeMember, removeMember,
-    createTask, getTask, listTasks, updateTask, ensureDetectorTask, closeResolved, taskSummary, myWork, STATUSES
+    createTask, getTask, listTasks, updateTask, ensureDetectorTask, closeResolved, taskSummary, myWork, STATUSES,
+    suggestOwner, escalate, queues, workerResult, needsPerson, WORKER_TYPES, ESCALATE_AFTER_HOURS
 };

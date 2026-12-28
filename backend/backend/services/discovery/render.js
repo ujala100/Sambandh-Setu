@@ -85,6 +85,8 @@ th{background:var(--surface);font-weight:600}
 .list li{padding:14px 0;border-bottom:1px solid var(--line)}
 .list a{font:600 19px/1.35 Georgia,"Times New Roman",serif;text-decoration:none;color:var(--ink)}
 .list a:hover{color:var(--rose-ink)}
+.pager{display:flex;flex-wrap:wrap;gap:18px;align-items:baseline;font-size:15px;color:var(--muted);margin:0 0 30px}
+.all{font-size:15.5px;margin:-12px 0 30px}
 .list p{margin:4px 0 0;color:var(--soft);font-size:15.5px}
 .hubs h2{font-size:24px;margin:30px 0 4px}
 .hubs>p{color:var(--soft);margin:0 0 6px}
@@ -218,36 +220,48 @@ ${rel}
     return layout({ title: c.metaTitle || `${c.title} | ${SITE}`, description: c.description, canonical, lang: page.lang || "en", alternates, ld, body, slug: page.slug });
 };
 
-/** A hub: its own introduction (hub pages are content pages too) and the published guides in it. */
-const hubPage = ({ req, hub, page, guides, otherHubs }) => {
+/**
+ * A hub: its own introduction (hub pages are content pages too) and the published guides in it, a page
+ * at a time when there are more than fit on one. Page 1 is /guides/<hub>; later pages are
+ * /guides/<hub>?page=N, each its own canonical address, linked from the pages next to it. The
+ * introduction is shown on page 1 only, so the later pages do not repeat it.
+ */
+const hubPage = ({ req, hub, page, guides, otherHubs, pageNo = 1, pages = 1, total = guides.length, perPage = guides.length }) => {
     const o = origin(req);
     const path = `/guides/${hub.key}`;
-    const canonical = `${o}${path}`;
-    const crumbs = [{ name: "Home", path: "/" }, { name: "Guides", path: "/guides" }, { name: hub.name, path }];
+    const here = pageNo > 1 ? `${path}?page=${pageNo}` : path;
+    const canonical = `${o}${here}`;
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Guides", path: "/guides" }, { name: hub.name, path }, ...(pageNo > 1 ? [{ name: `Page ${pageNo}`, path: here }] : [])];
     const c = page ? page.content : null;
-    const intro = c ? `<p class="lead">${inline(c.answer)}</p>${(c.sections || []).map(sectionHtml).join("\n")}` : `<p class="lead">${esc(hub.lead)}</p>`;
+    const name = c ? c.title : hub.name;
+    const intro = pageNo > 1 ? `<p class="lead">Guides ${(pageNo - 1) * perPage + 1} to ${(pageNo - 1) * perPage + guides.length} of ${total} in this section, by title.</p>`
+        : c ? `<p class="lead">${inline(c.answer)}</p>${(c.sections || []).map(sectionHtml).join("\n")}` : `<p class="lead">${esc(hub.lead)}</p>`;
+    const at = (n) => (n > 1 ? `${path}?page=${n}` : path);
+    const pager = pages > 1 ? `<nav class="pager" aria-label="Pages of this section">${pageNo > 1 ? `<a rel="prev" href="${esc(at(pageNo - 1))}">Previous page</a>` : ""}<span>Page ${pageNo} of ${pages}</span>${pageNo < pages ? `<a rel="next" href="${esc(at(pageNo + 1))}">Next page</a>` : ""}</nav>` : "";
     const body = `<main>${crumbsHtml(crumbs)}<article>
 <p class="kicker">Guides</p>
-<h1>${esc(c ? c.title : hub.name)}</h1>
+<h1>${esc(name)}${pageNo > 1 ? `, page ${pageNo}` : ""}</h1>
 ${intro}
 <h2 id="guides">Guides in this section</h2>
 <ul class="list">${guides.map((g) => `<li><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a><p>${esc(g.description)}</p></li>`).join("")}</ul>
+${pager}
 ${otherHubs.length ? `<h2 id="more">More guides</h2><ul>${otherHubs.map((h) => `<li><a href="/guides/${esc(h.key)}">${esc(h.name)}</a></li>`).join("")}</ul>` : ""}
 </article></main>`;
     const modified = [page && page.modified_at, ...guides.map((g) => g.modified_at)].filter(Boolean).sort().pop();
     const ld = {
         "@context": "https://schema.org",
         "@graph": [
-            { "@type": "CollectionPage", "@id": `${canonical}#page`, name: c ? c.title : hub.name, description: c ? c.description : hub.lead, url: canonical, inLanguage: "en-IN", dateModified: modified || undefined, publisher: { "@id": `${o}/#organization` },
-                mainEntity: { "@type": "ItemList", itemListElement: guides.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: `${o}/guides/${g.slug}`, name: g.title })) } },
+            { "@type": "CollectionPage", "@id": `${canonical}#page`, name: pageNo > 1 ? `${name}, page ${pageNo}` : name, description: c ? c.description : hub.lead, url: canonical, inLanguage: "en-IN", dateModified: modified || undefined, publisher: { "@id": `${o}/#organization` },
+                mainEntity: { "@type": "ItemList", numberOfItems: total, itemListElement: guides.map((g, i) => ({ "@type": "ListItem", position: (pageNo - 1) * perPage + i + 1, url: `${o}/guides/${g.slug}`, name: g.title })) } },
             crumbsLd(o, crumbs),
             publisher(o)
         ]
     };
-    return layout({ title: c ? (c.metaTitle || `${c.title} | ${SITE}`) : `${hub.name} | ${SITE} guides`, description: c ? c.description : hub.lead, canonical, ld, body });
+    const title = c ? (c.metaTitle || `${c.title} | ${SITE}`) : `${hub.name} | ${SITE} guides`;
+    return layout({ title: pageNo > 1 ? `${name}, page ${pageNo} | ${SITE}` : title, description: c ? c.description : hub.lead, canonical, ld, body });
 };
 
-/** /guides: every section that has published guides, with its guides. */
+/** /guides: every section that has published guides, with its first guides and a link to the rest. */
 const indexPage = ({ req, sections }) => {
     const o = origin(req);
     const canonical = `${o}/guides`;
@@ -257,7 +271,7 @@ const indexPage = ({ req, sections }) => {
 <h1>Guides to marriage, dating and relationships</h1>
 <p class="lead">Practical, sourced guides for people looking for a life partner, a relationship or new friends in India and abroad: how things work, what to ask, what to watch for, and what Sambandh can and cannot do for you.</p>
 <p class="byline">Written by ${SITE}'s editorial team. <a href="/guides/editorial-policy">How we write and check guides</a>.</p>
-${sections.map((s) => `<h2 id="${esc(s.hub.key)}"><a href="/guides/${esc(s.hub.key)}">${esc(s.hub.name)}</a></h2><p>${esc(s.hub.lead)}</p><ul class="list">${s.guides.map((g) => `<li><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a><p>${esc(g.description)}</p></li>`).join("")}</ul>`).join("\n")}
+${sections.map((s) => `<h2 id="${esc(s.hub.key)}"><a href="/guides/${esc(s.hub.key)}">${esc(s.hub.name)}</a></h2><p>${esc(s.hub.lead)}</p><ul class="list">${s.guides.map((g) => `<li><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a><p>${esc(g.description)}</p></li>`).join("")}</ul>${(s.count || 0) > s.guides.length ? `<p class="all"><a href="/guides/${esc(s.hub.key)}">All ${s.count} guides in ${esc(s.hub.name)}</a></p>` : ""}`).join("\n")}
 </article></main>`;
     const ld = { "@context": "https://schema.org", "@graph": [{ "@type": "CollectionPage", "@id": `${canonical}#page`, name: "Sambandh guides", url: canonical, inLanguage: "en-IN", publisher: { "@id": `${o}/#organization` } }, crumbsLd(o, crumbs), publisher(o)] };
     return layout({ title: `Guides to marriage, dating and relationships | ${SITE}`, description: "Practical, sourced guides to arranged marriage, dating, remarriage, kundali matching, careers and relationships, from Sambandh's editorial team.", canonical, ld, body });
