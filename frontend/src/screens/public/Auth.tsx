@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ApiError, Auth, MfaChallenge, SuspensionInfo, deviceTrust, errorMessage, needsSecondStep } from '../../api';
+import { ApiError, Auth, MfaChallenge, SuspensionInfo, deviceTrust, discoverySignupEvent, errorMessage, needsSecondStep } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { AUTH_APP_PALETTE, AuthLayout } from '../../layout/AuthLayout';
 import { colors, fonts, radius, space } from '../../theme';
@@ -304,7 +304,7 @@ const RULES = [
   { label: 'Include a special character (e.g., ! @ # $)', test: (p: string) => /[^A-Za-z0-9]/.test(p) },
 ];
 
-export function SignUp({ navigation }: any) {
+export function SignUp({ navigation, route }: any) {
   const { wide } = useLayout();
   const appTheme = !wide;
   const { startSession, config } = useAuth();
@@ -317,6 +317,10 @@ export function SignUp({ navigation }: any) {
   const set = (k: keyof typeof f) => (v: string) => { setF((s) => ({ ...s, [k]: v })); setErrors((e) => ({ ...e, [k]: '' })); };
   // Wakes the earlier service: signing up again with an account from there returns that account.
   useEffect(() => { Auth.prepare().catch(() => {}); }, []);
+  // Opened from a guide's "Create your profile" link (/signup?from=guide-<slug>): the guide and the
+  // step are counted, nothing about the person (services/discovery/engine.js).
+  const fromGuide = (/^guide-([a-z0-9-]{2,80})$/.exec(String(route?.params?.from || '')) || [])[1] || null;
+  useEffect(() => { if (fromGuide) discoverySignupEvent(fromGuide, 'signup_start'); }, [fromGuide]);
 
   const submit = async () => {
     const e: Record<string, string> = {};
@@ -332,6 +336,7 @@ export function SignUp({ navigation }: any) {
     setError(null);
     try {
       const r = await Auth.signup({ fullName: f.fullName.trim(), email: f.email.trim(), phone: f.phone ? f.phone.replace(/\D/g, '') : undefined, password: f.password, acceptTerms: true });
+      if (fromGuide) discoverySignupEvent(fromGuide, 'signup_done');
       await startSession(r.token, r.user);
     } catch (err: any) {
       if (err?.field) setErrors({ [err.field]: err.message });

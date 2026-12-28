@@ -40,6 +40,13 @@ const job = (name) => a(async (req, res) => {
 });
 
 router.get("/roles-expire", job("roles-expire"));
+// Global discovery (services/discovery/engine.js): the knowledge base import, topics, crawl and link
+// checks, Search Console when connected, and the detectors that open team tasks. About 20 seconds.
+router.get("/discovery", a(async (req, res) => {
+    const startedAt = new Date().toISOString();
+    const ran = await require("../services/discovery/engine").daily({ budgetMs: 20000 });
+    ok(res, { job: "discovery", startedAt, finishedAt: new Date().toISOString(), result: ran });
+}));
 router.get("/hiring-retention", job("hiring-retention"));
 // Job alert emails: sends nothing unless alert emails are switched on in hiring settings (services/hiring/alerts.js).
 router.get("/job-alerts", job("job-alerts"));

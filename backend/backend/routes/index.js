@@ -100,6 +100,10 @@ router.get("/photos/:id", a(servePhoto));
 router.get("/family/invitations/:token", feature("family_access"), a(family.invitation));
 router.post("/family/invitations/:token/accept", feature("family_access"), a(family.accept));
 router.post("/family/invitations/:token/decline", feature("family_access"), a(family.decline));
+// Guides' anonymous counters: a page and where the visit came from, nothing about the visitor.
+const discovery = require("../controllers/discoveryController");
+router.post("/discovery/view", a(discovery.view));
+router.post("/discovery/signup", a(discovery.signup));
 
 // ----- Team console (permission-based; the X-Admin-Key header acts as super admin) -----
 const P = admin.perm;
@@ -194,6 +198,34 @@ router.post("/admin/free-access/runs/:id/cancel", P("membership.manage"), a(free
 router.get("/admin/members/:userId/free-access", P("membership.manage"), a(freeAccess.member));
 router.post("/admin/members/:userId/feature-access", P("membership.manage"), a(freeAccess.openFeature));
 router.delete("/admin/feature-access/:id", P("membership.manage"), a(freeAccess.closeFeature));
+// Global Discovery Intelligence (controllers/discoveryController.js, services/discovery/*).
+const DV = P("discovery.view", "discovery.edit", "discovery.review");
+router.get("/admin/discovery", DV, a(discovery.overview));
+router.get("/admin/discovery/pages", DV, a(discovery.listPages));
+router.get("/admin/discovery/pages/:id", DV, a(discovery.getPage));
+router.put("/admin/discovery/pages/:id", P("discovery.edit"), a(discovery.savePage));
+router.post("/admin/discovery/check", P("discovery.edit"), a(discovery.checkContent));
+router.post("/admin/discovery/pages/:id/review", P("discovery.review"), a(discovery.reviewPage));
+router.post("/admin/discovery/pages/:id/publish", P("discovery.review"), a(discovery.publishPage));
+router.post("/admin/discovery/pages/:id/withdraw", P("discovery.review"), a(discovery.withdrawPage));
+router.get("/admin/discovery/topics", DV, a(discovery.listTopics));
+router.post("/admin/discovery/topics/decide", P("discovery.edit"), a(discovery.decideTopic));
+router.get("/admin/discovery/kb", DV, a(discovery.kbSummary));
+router.get("/admin/discovery/kb/entities", DV, a(discovery.kbEntities));
+router.get("/admin/discovery/checks", DV, a(discovery.listChecks));
+router.post("/admin/discovery/run", P("discovery.edit"), a(discovery.runNow));
+// Teams and work (services/ops.js).
+const W = P("ops.tasks", "ops.manage");
+router.get("/admin/work", W, a(discovery.workOverview));
+router.get("/admin/work/mine", P(), a(discovery.myWork));
+router.get("/admin/work/staff", P("ops.manage"), a(discovery.staff));
+router.post("/admin/work/units", P("ops.manage"), a(discovery.addUnit));
+router.post("/admin/work/members", P("ops.manage"), a(discovery.placeMember));
+router.delete("/admin/work/members/:id", P("ops.manage"), a(discovery.removeMember));
+router.get("/admin/work/tasks", W, a(discovery.listTasks));
+router.post("/admin/work/tasks", W, a(discovery.createTask));
+router.get("/admin/work/tasks/:id", W, a(discovery.getTask));
+router.patch("/admin/work/tasks/:id", W, a(discovery.updateTask));
 
 // ----- Careers, hiring console and scheduled jobs -----
 // Careers accounts and hiring staff do not use dating sessions, so these routers are mounted before

@@ -1,4 +1,4 @@
-import { api, qs, request } from './client';
+import { API_BASE, api, qs, request } from './client';
 import { deviceTrust } from './deviceTrust';
 import type { CreationOptionsJSON, CredentialJSON, RequestOptionsJSON } from '../passkeys/webAuthn';
 
@@ -855,6 +855,128 @@ export const AdminApi = {
   audit: () => api.get<{ items: { id: string; action: string; refId: string | null; target: string | null; note: string; actor: string; createdAt: string }[] }>('/admin/audit'),
   /** Problems reported by people's browsers over the last `days` days (1 to 30). */
   clientErrors: (days: number) => api.get<ClientErrorsReport>(`/admin/client-errors?days=${days}`),
+};
+
+// ---------- Team console: Global Discovery Intelligence ----------
+
+/** One of the five figures, kept apart on purpose: none of them is added to another. */
+export type DiscoveryProgress = { key: 'opportunities' | 'researched' | 'approved' | 'published' | 'indexed'; label: string; value: number | null; note: string };
+/** 0 off or manual; 1 detects and reports; 2 recommends (opens tasks); 3 acts within fixed limits. Nothing is at 4. */
+export type DiscoveryAutomation = { key: string; name: string; level: number; what: string; limits: string };
+export type DiscoverySource = {
+  id: string; url: string; title: string; publisher: string; licence: string; geography: string; used_for: string; confidence: string;
+  review_status: string; retrieved_at: string | null; notes: string;
+};
+export type DiscoveryKb = {
+  kinds: { kind: string; status: string; count: number }[]; total: number;
+  imports: { file: string; total: number | null; done: number; status: string; lastError: string; updatedAt: string | null }[];
+  india: { states: number; districts: number; cities: number };
+  sources: DiscoverySource[];
+  /** Measured by Postgres; null where the database is SQLite. */
+  storage: { databaseBytes: number; kbBytes: number; topicsBytes: number } | null;
+};
+export type DiscoveryTopicSummary = {
+  byStatus: Record<string, number>;
+  byHub: { hub: string; status: string; count: number }[];
+  space: { space: number; counts: { modes: number; places: number; languages: number; occupations: number }; at: string } | null;
+};
+export type WorkTaskSummary = { byStatus: { status: string; source: string; count: number }[]; overdue: number; unowned: number };
+export type DiscoveryOverview = {
+  target: number;
+  progress: DiscoveryProgress[];
+  pages: Record<string, number>;
+  crawl: { ok: number; problems: number };
+  links: { ok: number; blocked: number; broken: number };
+  gsc: { connected: boolean; reason?: string; property?: string; account?: string; inspected: number; indexed: number; notIndexed: number };
+  topics: DiscoveryTopicSummary;
+  kb: DiscoveryKb;
+  traffic: { since: string; rows: { metric: string; count: number }[] };
+  jobs: { kind: string; status: string; count: number; last: string }[];
+  lastRuns: { kind: string; status: string; result: any; error: string; at: string }[];
+  automations: DiscoveryAutomation[];
+  crawlers: { policy: string };
+  tasks: WorkTaskSummary;
+};
+export type DiscoveryPageStatus = 'draft' | 'in_review' | 'approved' | 'published' | 'needs_update' | 'withdrawn';
+export type DiscoveryPageRow = {
+  id: string; slug: string; lang: string; hub: string; kind: string; title: string; status: DiscoveryPageStatus; sensitivity: string; review_required: boolean;
+  quality: { ok: boolean; blocking: number; warnings: number; words: number | null };
+  published_at: string | null; modified_at: string | null; review_due_at: string | null; reviewed_at: string | null; edited_by_team: boolean; review_note: string; version: number;
+  views28: number; signups28: number;
+};
+export type DiscoveryCheckItem = { code: string; text: string; data?: any };
+export type DiscoveryQuality = { ok: boolean; blocking: DiscoveryCheckItem[]; warnings: DiscoveryCheckItem[]; metrics?: { words: number; sources: number; faq: number; links: number; nearest?: any } };
+export type DiscoveryPage = Omit<DiscoveryPageRow, 'quality' | 'views28' | 'signups28'> & {
+  content: Record<string, any>; content_hash: string; quality: DiscoveryQuality; path: string; reviewer_name: string; reviewer_role: string; withdrawn_reason: string;
+  revisions: { version: number; change_note: string; created_by: string | null; created_at: string }[];
+  blockers: string[];
+  links: { url: string; state: string; detail: any; checked_at: string }[];
+  checks: { url: string; source: string; state: string; detail: any; checked_at: string }[];
+};
+export type DiscoveryTopic = {
+  key: string; hub: string; title: string; entity_keys: string[]; intent: string; sensitivity: string; status: string; blocked_reason: string;
+  evidence: Record<string, any>; page_slug: string | null; priority: number; merged_into?: string | null; updated_at: string;
+};
+export type DiscoveryCheck = { url: string; source: string; state: string; detail: any; checked_at: string };
+export type KbEntity = { key: string; kind: string; name: string; parent_key: string | null; codes: Record<string, any>; names: any[]; attributes: Record<string, any>; sensitivity: string; status: string; source_id: string | null };
+
+export const DiscoveryAdminApi = {
+  overview: () => api.get<DiscoveryOverview>('/admin/discovery'),
+  pages: (status?: DiscoveryPageStatus) => api.get<DiscoveryPageRow[]>(`/admin/discovery/pages${qs({ status })}`),
+  page: (id: string) => api.get<DiscoveryPage>(`/admin/discovery/pages/${id}`),
+  save: (id: string, content: string, note: string) => api.put<DiscoveryPage>(`/admin/discovery/pages/${id}`, { content, note }),
+  check: (content: string) => api.post<DiscoveryQuality>('/admin/discovery/check', { content }),
+  review: (id: string, b: { decision: 'approve' | 'reject' | 'changes'; evidence: string; reviewerName?: string; reviewerRole?: string }) => api.post<DiscoveryPage>(`/admin/discovery/pages/${id}/review`, b),
+  publish: (id: string) => api.post<DiscoveryPage>(`/admin/discovery/pages/${id}/publish`),
+  withdraw: (id: string, reason: string) => api.post<DiscoveryPage>(`/admin/discovery/pages/${id}/withdraw`, { reason }),
+  topics: (q: { status?: string; hub?: string; q?: string; limit?: number; offset?: number } = {}) => api.get<{ summary: DiscoveryTopicSummary; topics: DiscoveryTopic[] }>(`/admin/discovery/topics${qs(q)}`),
+  decideTopic: (b: { key: string; decision: 'rejected' | 'merged' | 'candidate'; into?: string; note?: string }) => api.post<{ key: string; decision: string }>('/admin/discovery/topics/decide', b),
+  kb: () => api.get<DiscoveryKb>('/admin/discovery/kb'),
+  entities: (q: { kind?: string; parent?: string; q?: string } = {}) => api.get<KbEntity[]>(`/admin/discovery/kb/entities${qs(q)}`),
+  checks: (source: 'crawl' | 'link' | 'gsc' | 'gsc_perf') => api.get<DiscoveryCheck[]>(`/admin/discovery/checks${qs({ source })}`),
+  /** The day's checks now, inside the same time budget as the daily run (about 20 seconds). */
+  run: () => request<{ ran: { kind: string; status: string; error?: string }[] }>('POST', '/admin/discovery/run', {}, { timeoutMs: 45000 }),
+};
+
+// ---------- Team console: Teams and work ----------
+
+export type WorkUnit = {
+  key: string; parent_key: string | null; level: string; name: string; description: string; status: string; temporary: boolean; ends_at: string | null;
+  members: WorkPlacement[]; openTasks: number;
+};
+export type WorkPlacement = { id: string; user_id: string; unit_key: string; role_key: string; reports_to: string | null; allocation: number; status: string; display_name: string; username: string | null };
+export type WorkRole = { key: string; name: string; workspace: string; responsibilities: string[]; skills: string[] };
+export type WorkStructure = { levels: string[]; counts: Record<string, number>; roles: WorkRole[]; units: WorkUnit[]; staffed: number; people: number };
+export type WorkTaskStatus = 'open' | 'in_progress' | 'in_review' | 'blocked' | 'done' | 'cancelled';
+export type WorkTask = {
+  id: string; ref: string; title: string; objective: string; justification: string; unit_key: string | null; role_key: string | null; owner_id: string | null; reviewer_id: string | null;
+  priority: 'p0' | 'p1' | 'p2' | 'p3'; severity: string; status: WorkTaskStatus; deadline_at: string | null; verification: string | null; waiting_on: string | null; rework: number;
+  acceptance: string[]; evidence: Record<string, any>; source: 'manual' | 'detector'; fingerprint: string | null; version: number; created_at: string; updated_at: string; done_at: string | null;
+};
+export type WorkTaskDetail = WorkTask & { events: { id: string; version: number; kind: string; actor_id: string | null; note: string; data: any; created_at: string }[] };
+export type StaffAccount = { id: string; display_name: string; username: string | null; role: string };
+
+export const WorkApi = {
+  overview: () => api.get<{ structure: WorkStructure; tasks: WorkTaskSummary }>('/admin/work'),
+  mine: () => api.get<{ placements: { unit_key: string; role_key: string; unit_name: string; role_name: string; workspace: string }[]; tasks: WorkTask[] }>('/admin/work/mine'),
+  staff: (q: string) => api.get<StaffAccount[]>(`/admin/work/staff${qs({ q })}`),
+  addUnit: (b: { key: string; parent: string; level: string; name: string; description?: string; temporary?: boolean; endsAt?: string }) => api.post<WorkStructure>('/admin/work/units', b),
+  place: (b: { userId: string; unitKey: string; roleKey: string; allocation?: number }) => api.post<WorkStructure>('/admin/work/members', b),
+  endPlacement: (id: string) => api.del<WorkStructure>(`/admin/work/members/${id}`),
+  tasks: (q: { status?: string; unit?: string; owner?: string; source?: string; limit?: number } = {}) => api.get<WorkTask[]>(`/admin/work/tasks${qs(q)}`),
+  task: (id: string) => api.get<WorkTaskDetail>(`/admin/work/tasks/${id}`),
+  createTask: (b: { title: string; objective?: string; unitKey?: string; roleKey?: string; priority?: string; deadlineAt?: string }) => api.post<WorkTaskDetail>('/admin/work/tasks', b),
+  updateTask: (id: string, b: { status?: WorkTaskStatus; ownerId?: string | null; verification?: string; waitingOn?: string; note?: string; priority?: string }) => api.patch<WorkTaskDetail>(`/admin/work/tasks/${id}`, b),
+};
+
+/**
+ * Counts a sign-up that started from a guide's "Create your profile" link (signup_start), and its
+ * completion (signup_done): only the guide and the step, nothing about the person. Never fails.
+ */
+export const discoverySignupEvent = (slug: string, event: 'signup_start' | 'signup_done') => {
+  try {
+    fetch(`${API_BASE}/discovery/signup`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, event }) }).catch(() => {});
+  } catch { /* counting is never worth an error */ }
 };
 
 // ---------- Team console: trust and safety ----------

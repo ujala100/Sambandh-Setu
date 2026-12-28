@@ -1,8 +1,13 @@
 /**
  * Search engine files for the whole site: the sitemap index (/sitemap.xml), the public pages sitemap
  * (/pages-sitemap.xml) and the site-ownership files Google Search Console and Bing Webmaster Tools
- * ask for when the HTML-file method is chosen. The Pen sitemap (/pen/sitemap.xml) and the careers
- * sitemap (/careers/sitemap.xml) are listed in the index; robots.txt names the index.
+ * ask for when the HTML-file method is chosen. The guides sitemap (/guides/sitemap.xml), the Pen
+ * sitemap (/pen/sitemap.xml) and the careers sitemap (/careers/sitemap.xml) are listed in the index;
+ * robots.txt names them all.
+ *
+ * lastmod is given only where the real date is known (Google uses it only when it is accurate):
+ * the help and policy articles' "Last updated" dates and the guides' modification dates. There is no
+ * changefreq or priority: Google and Bing ignore them.
  *
  * Ownership files are served only when configured:
  *  - GOOGLE_SITE_VERIFICATION: the file name Search Console gives, such as google1a2b3c4d5e6f7a8b.html
@@ -10,15 +15,11 @@
  *  - INDEXNOW_KEY: an IndexNow key (8 to 128 letters, digits or dashes), served at /<key>.txt
  * Verifying with a DNS TXT record at the domain's DNS host needs none of these.
  */
-const SITE_PAGES = [
-    // Public pages of the web app, with how often they change.
-    // Pen's front page is in the Pen sitemap, which lists it only while it may be indexed (pen/pages.js).
-    ["/", "weekly", "1.0"], ["/careers", "daily", "0.9"], ["/careers/jobs", "daily", "0.9"],
-    ["/about", "monthly", "0.6"], ["/verification", "monthly", "0.5"], ["/safety", "monthly", "0.5"],
-    ["/safety/meeting-safely", "yearly", "0.4"], ["/safety/scams", "yearly", "0.4"], ["/safety/privacy", "yearly", "0.4"], ["/safety/helplines", "yearly", "0.4"],
-    ["/community-guidelines", "monthly", "0.5"], ["/help/matching", "monthly", "0.4"], ["/support", "monthly", "0.5"], ["/privacy", "monthly", "0.4"], ["/terms", "monthly", "0.4"],
-    ["/setu-guide/privacy", "yearly", "0.3"], ["/setu-guide/how-data-is-used", "yearly", "0.3"], ["/help/delete-account", "yearly", "0.3"]
-];
+const SiteArticles = require("./siteArticles");
+
+// Public pages of the web app: the home page, careers, and every help and policy article.
+// Pen's front page is in the Pen sitemap, which lists it only while it may be indexed (pen/pages.js).
+const SITE_PAGES = [["/", null], ["/careers", null], ["/careers/jobs", null], ...SiteArticles.PATHS.map((p) => [p, SiteArticles.BY_PATH.get(p).updated])];
 
 const origin = (req) => String(process.env.APP_URL || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
 const xesc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -28,12 +29,20 @@ const xml = (res, body) => {
     res.send(body);
 };
 
-const sitemapIndex = (req, res) => {
+const latestArticle = () => SITE_PAGES.map(([, d]) => d).filter(Boolean).sort().pop() || null;
+
+const sitemapIndex = async (req, res) => {
     const o = origin(req);
-    const now = new Date().toISOString().slice(0, 10);
+    let guides = null;
+    try {
+        await require("../db").ensureReady();
+        await require("./discovery/pages").ensureSeeded();
+        guides = (await require("./discovery/pages").listPublishedMeta()).map((p) => p.modified_at).filter(Boolean).sort().pop() || null;
+    } catch { guides = null; }
+    const files = [["/pages-sitemap.xml", latestArticle()], ["/guides/sitemap.xml", guides], ["/careers/sitemap.xml", null], ["/pen/sitemap.xml", null]];
     xml(res, `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${["/pages-sitemap.xml", "/careers/sitemap.xml", "/pen/sitemap.xml"].map((p) => `<sitemap><loc>${xesc(o + p)}</loc><lastmod>${now}</lastmod></sitemap>`).join("\n")}
+${files.map(([p, d]) => `<sitemap><loc>${xesc(o + p)}</loc>${d ? `<lastmod>${xesc(String(d).slice(0, 10))}</lastmod>` : ""}</sitemap>`).join("\n")}
 </sitemapindex>
 `);
 };
@@ -42,7 +51,7 @@ const pagesSitemap = (req, res) => {
     const o = origin(req);
     xml(res, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${SITE_PAGES.map(([p, freq, prio]) => `<url><loc>${xesc(o + p)}</loc><changefreq>${freq}</changefreq><priority>${prio}</priority></url>`).join("\n")}
+${SITE_PAGES.map(([p, d]) => `<url><loc>${xesc(o + p)}</loc>${d ? `<lastmod>${xesc(d)}</lastmod>` : ""}</url>`).join("\n")}
 </urlset>
 `);
 };

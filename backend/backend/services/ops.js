@@ -1,0 +1,362 @@
+/**
+ * Teams and work: the organisation's structure (work_units), roles (work_roles), the people placed in
+ * them (work_members) and tasks (work_tasks, with every change in work_task_events).
+ *
+ * The structure is the real one the platform's work needs, kept in the code (UNITS below) and synced
+ * into the database; more units can be added in the console up to any size (organisation → division →
+ * department → domain → subdomain → team). No person is ever created here: a member is an existing
+ * account a manager places in a unit, and a unit with nobody in it is shown as having nobody.
+ *
+ * Tasks come from people or from the automatic checks (source "detector"). A check's task carries a
+ * fingerprint of the problem, so one open task exists per problem; when the check stops finding the
+ * problem, the task is closed with that as its verification. Tasks are routed to a unit and a role; when
+ * people hold that role there, the one with the fewest open tasks is suggested as owner (and recorded as
+ * such). Nothing here hires, rates, penalises or removes anyone.
+ */
+const { getDb, nowIso, generateId } = require("../db");
+const { parseJson } = require("../utils/helpers");
+const ApiError = require("../utils/ApiError");
+
+const LEVELS = ["organisation", "division", "department", "domain", "subdomain", "team"];
+
+// [key, parent, level, name, description]
+const UNITS = [
+    ["sambandh", null, "organisation", "Sambandh", "The whole organisation."],
+    ["content", "sambandh", "division", "Content and discovery", "Public guides, research, search and languages."],
+    ["content.editorial", "content", "department", "Editorial", "Writes, edits and fact-checks guides."],
+    ["content.editorial.marriage", "content.editorial", "team", "Marriage and family desk", "Marriage, remarriage and family guides."],
+    ["content.editorial.dating", "content.editorial", "team", "Dating and friendship desk", "Dating, friendship and ways-to-meet guides."],
+    ["content.editorial.professions", "content.editorial", "team", "Work and careers desk", "Guides on careers and relationships."],
+    ["content.editorial.traditions", "content.editorial", "team", "Traditions desk", "Kundali, Porutham and traditional matching explainers."],
+    ["content.editorial.writing", "content.editorial", "team", "Writing desk", "Pen, letters and writing guides."],
+    ["content.editorial.events", "content.editorial", "team", "Events desk", "Events and occasions guides."],
+    ["content.review", "content", "department", "Editorial review", "Reviews sensitive pages before they are published."],
+    ["content.review.community", "content.review", "team", "Community and culture review", "People from the communities a page describes."],
+    ["content.review.legal", "content.review", "team", "Legal review", "Qualified review of pages about the law."],
+    ["content.review.wellbeing", "content.review", "team", "Wellbeing review", "Qualified review of pages about health and wellbeing."],
+    ["content.seo", "content", "department", "Search and discovery", "Technical search work, crawling, indexing and measurement."],
+    ["content.seo.technical", "content.seo", "team", "Technical search", "Sitemaps, canonical addresses, structured data, crawl problems."],
+    ["content.seo.analytics", "content.seo", "team", "Search analytics", "Search Console, queries, conversions."],
+    ["content.research", "content", "department", "Research and knowledge", "The knowledge base and its sources."],
+    ["content.research.geography", "content.research", "team", "Geography", "Places, divisions and their names."],
+    ["content.research.occupations", "content.research", "team", "Occupations", "Occupation classifications."],
+    ["content.research.sources", "content.research", "team", "Sources and licences", "The source register, licences and link checks."],
+    ["content.languages", "content", "department", "Languages", "Translation and language review."],
+    ["engineering", "sambandh", "division", "Engineering", "The app, the API, data and infrastructure."],
+    ["engineering.web", "engineering", "team", "Web and app", "The web app and its screens."],
+    ["engineering.api", "engineering", "team", "API and data", "The API, the database and jobs."],
+    ["engineering.reliability", "engineering", "team", "Reliability", "Deployments, monitoring and incidents."],
+    ["engineering.security", "engineering", "team", "Security", "Security reviews and fixes."],
+    ["engineering.quality", "engineering", "team", "Quality", "Tests and release checks."],
+    ["trust", "sambandh", "division", "Trust and safety", "Moderation, verification, appeals and safety policy."],
+    ["trust.moderation", "trust", "team", "Moderation", "Reports and content review."],
+    ["trust.verification", "trust", "team", "Verification", "Photo and identity checks."],
+    ["trust.appeals", "trust", "team", "Appeals", "Second looks at decisions."],
+    ["members", "sambandh", "division", "Member experience", "Support, accessibility and the Setu Guide."],
+    ["members.support", "members", "team", "Support", "Member questions and requests."],
+    ["data", "sambandh", "division", "Data and intelligence", "Analytics, model evaluation and data governance."],
+    ["data.analytics", "data", "team", "Analytics", "Measurement and reports."],
+    ["data.models", "data", "team", "Model evaluation", "Evaluating models before and after release."],
+    ["data.governance", "data", "team", "Data governance", "Consent, retention and data rights."],
+    ["people", "sambandh", "division", "People and hiring", "Hiring and the people who work here."],
+    ["legal", "sambandh", "division", "Legal and compliance", "Legal review, policies and statutory duties."]
+];
+
+// Hindi, Bengali... one language team per Eighth Schedule language, under content.languages.
+const LANGUAGE_TEAMS = [["hi", "Hindi"], ["bn", "Bengali"], ["mr", "Marathi"], ["te", "Telugu"], ["ta", "Tamil"], ["gu", "Gujarati"], ["ur", "Urdu"], ["kn", "Kannada"],
+    ["or", "Odia"], ["ml", "Malayalam"], ["pa", "Punjabi"], ["as", "Assamese"], ["mai", "Maithili"], ["sat", "Santali"], ["ks", "Kashmiri"], ["ne", "Nepali"],
+    ["sd", "Sindhi"], ["kok", "Konkani"], ["doi", "Dogri"], ["mni", "Manipuri"], ["brx", "Bodo"], ["sa", "Sanskrit"]];
+
+// [key, name, workspace, responsibilities, skills]
+const ROLES = [
+    ["editor", "Editor", "editorial", ["Write and update guides", "Cite sources for every fact", "Fix problems the checks find"], ["Writing", "Research"]],
+    ["senior-editor", "Senior editor", "review", ["Review guides before publication", "Record what was checked", "Publish and withdraw guides"], ["Editing", "Fact-checking"]],
+    ["fact-checker", "Fact checker", "review", ["Check each claim against its source", "Flag claims without a source"], ["Research"]],
+    ["community-reviewer", "Community reviewer", "review", ["Review pages about one's own community or tradition for accuracy and respect"], ["Lived knowledge of the community"]],
+    ["legal-reviewer", "Legal reviewer", "review", ["Review pages that describe the law"], ["Legal qualification"]],
+    ["language-reviewer", "Language reviewer", "review", ["Check a translation reads well and says the same thing"], ["Fluency in the language"]],
+    ["seo-engineer", "Search engineer", "seo", ["Fix crawl, canonical and sitemap problems", "Watch indexing"], ["Technical search"]],
+    ["analyst", "Analyst", "analytics", ["Read search and conversion figures", "Report what changed and why"], ["Analytics"]],
+    ["researcher", "Researcher", "research", ["Add and check knowledge-base sources", "Record licences"], ["Research"]],
+    ["moderator", "Moderator", "moderation", ["Review reports", "Apply the community guidelines"], ["Judgement"]],
+    ["support-agent", "Support agent", "support", ["Answer member questions"], ["Communication"]],
+    ["engineer", "Software engineer", "engineering", ["Build and fix the platform"], ["Software engineering"]],
+    ["qa-engineer", "Quality engineer", "engineering", ["Test releases"], ["Testing"]],
+    ["team-lead", "Team lead", "management", ["Plan the team's work", "Assign and review tasks"], ["Leadership"]]
+];
+
+/** Where each automatic check sends its tasks. */
+const ROUTES = {
+    broken_source: { unit: "content.research.sources", role: "researcher" },
+    crawl_problem: { unit: "content.seo.technical", role: "seo-engineer" },
+    not_indexed: { unit: "content.seo.technical", role: "seo-engineer" },
+    review_due: { unit: "content.editorial", role: "editor" },
+    awaiting_review: { unit: "content.review", role: "senior-editor" },
+    similar_pages: { unit: "content.editorial", role: "senior-editor" },
+    missing_topic: { unit: "content.editorial", role: "editor" },
+    low_ctr: { unit: "content.seo.analytics", role: "analyst" },
+    job_failed: { unit: "engineering.api", role: "engineer" }
+};
+const HUB_DESK = { marriage: "content.editorial.marriage", dating: "content.editorial.dating", "ways-to-meet": "content.editorial.dating", professions: "content.editorial.professions",
+    astrology: "content.editorial.traditions", writing: "content.editorial.writing", events: "content.editorial.events", interests: "content.editorial.dating",
+    communities: "content.review.community", regions: "content.editorial.marriage" };
+
+const allUnits = () => [...UNITS, ...LANGUAGE_TEAMS.map(([code, name]) => [`content.languages.${code}`, "content.languages", "team", `${name} language team`, `Translation and review in ${name}.`])];
+
+let synced = null;
+/** Syncs the structure and roles kept in the code (once per process). */
+const ensureStructure = () => {
+    if (!synced) synced = (async () => {
+        const db = getDb();
+        const now = nowIso();
+        for (const [key, parent, level, name, description] of allUnits()) {
+            await db.prepare(`INSERT INTO work_units (key, parent_key, level, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (key) DO UPDATE SET parent_key = excluded.parent_key, level = excluded.level, name = excluded.name, description = excluded.description, updated_at = excluded.updated_at`)
+                .run(key, parent, level, name, description, now, now);
+        }
+        for (const [key, name, workspace, resp, skills] of ROLES) {
+            await db.prepare(`INSERT INTO work_roles (key, name, workspace, responsibilities, skills, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (key) DO UPDATE SET name = excluded.name, workspace = excluded.workspace, responsibilities = excluded.responsibilities, skills = excluded.skills, updated_at = excluded.updated_at`)
+                .run(key, name, workspace, JSON.stringify(resp), JSON.stringify(skills), now, now);
+        }
+    })().catch((e) => { synced = null; throw e; });
+    return synced;
+};
+const resetStructureState = () => { synced = null; };
+
+const audit = (actorId, action, refId, note = "") => getDb()
+    .prepare("INSERT INTO admin_audit (id, actor_id, action, ref_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(generateId(), actorId, action, refId, String(note).slice(0, 500), nowIso());
+
+// ---------------- Structure ----------------
+
+const structure = async () => {
+    await ensureStructure();
+    const db = getDb();
+    const units = await db.prepare("SELECT * FROM work_units WHERE status = 'active' ORDER BY key").all();
+    const roles = (await db.prepare("SELECT * FROM work_roles WHERE status = 'active' ORDER BY name").all())
+        .map((r) => ({ ...r, responsibilities: parseJson(r.responsibilities, []), skills: parseJson(r.skills, []) }));
+    const members = await db.prepare(`SELECT m.id, m.user_id, m.unit_key, m.role_key, m.reports_to, m.allocation, m.status, u.display_name, u.username
+        FROM work_members m JOIN users u ON u.id = m.user_id WHERE m.status = 'active' ORDER BY u.display_name`).all();
+    const open = await db.prepare("SELECT unit_key, COUNT(*) AS n FROM work_tasks WHERE status IN ('open', 'in_progress', 'in_review', 'blocked') GROUP BY unit_key").all();
+    const openBy = new Map(open.map((o) => [o.unit_key, Number(o.n)]));
+    const counts = Object.fromEntries(LEVELS.map((l) => [l, units.filter((u) => u.level === l).length]));
+    return {
+        levels: LEVELS, counts, roles,
+        units: units.map((u) => ({ ...u, temporary: !!u.temporary, members: members.filter((m) => m.unit_key === u.key), openTasks: openBy.get(u.key) || 0 })),
+        staffed: new Set(members.map((m) => m.unit_key)).size,
+        people: new Set(members.map((m) => m.user_id)).size
+    };
+};
+
+const addUnit = async ({ key, parent, level, name, description, temporary, endsAt }, actor) => {
+    await ensureStructure();
+    if (!/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/.test(key || "") || key.length > 80) throw ApiError.badRequest("The key must be lowercase words joined by dots or hyphens.");
+    if (!LEVELS.includes(level) || level === "organisation") throw ApiError.badRequest(`level must be one of ${LEVELS.slice(1).join(", ")}`);
+    const db = getDb();
+    const p = await db.prepare("SELECT key, level FROM work_units WHERE key = ?").get(parent || "");
+    if (!p) throw ApiError.badRequest("The parent unit does not exist.");
+    if (LEVELS.indexOf(level) <= LEVELS.indexOf(p.level)) throw ApiError.badRequest("A unit sits below its parent's level.");
+    if (await db.prepare("SELECT key FROM work_units WHERE key = ?").get(key)) throw ApiError.conflict("A unit with this key exists.");
+    const now = nowIso();
+    await db.prepare("INSERT INTO work_units (key, parent_key, level, name, description, temporary, ends_at, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(key, parent, level, String(name || "").slice(0, 120) || key, String(description || "").slice(0, 300), temporary ? 1 : 0, endsAt || null, actor.id, now, now);
+    await audit(actor.id, "ops_unit_add", key, name);
+    return structure();
+};
+
+const placeMember = async ({ userId, unitKey, roleKey, reportsTo, allocation }, actor) => {
+    await ensureStructure();
+    const db = getDb();
+    const user = await db.prepare("SELECT id FROM users WHERE id = ?").get(userId || "");
+    if (!user) throw ApiError.badRequest("No account has this id.");
+    if (!(await db.prepare("SELECT key FROM work_units WHERE key = ?").get(unitKey || ""))) throw ApiError.badRequest("No such unit.");
+    if (!(await db.prepare("SELECT key FROM work_roles WHERE key = ?").get(roleKey || ""))) throw ApiError.badRequest("No such role.");
+    const now = nowIso();
+    const alloc = Math.max(1, Math.min(100, Number(allocation) || 100));
+    await db.prepare(`INSERT INTO work_members (id, user_id, unit_key, role_key, reports_to, allocation, status, starts_at, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?) ON CONFLICT (user_id, unit_key, role_key) DO UPDATE SET status = 'active', reports_to = excluded.reports_to, allocation = excluded.allocation, updated_at = excluded.updated_at`)
+        .run(generateId(), userId, unitKey, roleKey, reportsTo || null, alloc, now, actor.id, now, now);
+    await audit(actor.id, "ops_member_place", userId, `${unitKey} ${roleKey}`);
+    return structure();
+};
+
+const removeMember = async (id, actor) => {
+    const res = await getDb().prepare("UPDATE work_members SET status = 'ended', ends_at = ?, updated_at = ? WHERE id = ? AND status = 'active'").run(nowIso(), nowIso(), id);
+    if (!res.changes) throw ApiError.notFound("No such placement.");
+    await audit(actor.id, "ops_member_end", id);
+    return structure();
+};
+
+// ---------------- Tasks ----------------
+
+const OPEN = ["open", "in_progress", "in_review", "blocked"];
+const STATUSES = [...OPEN, "done", "cancelled"];
+const PRIORITIES = ["p0", "p1", "p2", "p3"];
+
+const taskRow = (t) => t && ({ ...t, contributors: parseJson(t.contributors, []), depends_on: parseJson(t.depends_on, []), acceptance: parseJson(t.acceptance, []), skills: parseJson(t.skills, []),
+    deliverables: parseJson(t.deliverables, []), evidence: parseJson(t.evidence, {}) });
+
+const nextRef = async (db) => {
+    const row = await db.prepare("SELECT COUNT(*) AS n FROM work_tasks").get();
+    return `T-${String(Number(row.n) + 1).padStart(5, "0")}`;
+};
+
+const event = (db, taskId, version, kind, actorId, note = "", data = {}) => db
+    .prepare("INSERT INTO work_task_events (id, task_id, version, kind, actor_id, note, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(generateId(), taskId, version, kind, actorId || null, String(note).slice(0, 1000), JSON.stringify(data), nowIso());
+
+/** The member of a unit (or its sub-units) holding the role who has the fewest open tasks. */
+const suggestOwner = async (db, unitKey, roleKey) => {
+    const rows = await db.prepare(`SELECT m.user_id, (SELECT COUNT(*) FROM work_tasks t WHERE t.owner_id = m.user_id AND t.status IN ('open', 'in_progress', 'in_review', 'blocked')) AS open
+        FROM work_members m WHERE m.status = 'active' AND m.role_key = ? AND (m.unit_key = ? OR m.unit_key LIKE ?) ORDER BY open, m.created_at LIMIT 1`).all(roleKey, unitKey, `${unitKey}.%`);
+    return rows[0] ? rows[0].user_id : null;
+};
+
+const createTask = async (input, actor) => {
+    const db = getDb();
+    await ensureStructure();
+    const title = String(input.title || "").trim();
+    if (title.length < 5) throw ApiError.badRequest("A task needs a title.");
+    const now = nowIso();
+    const id = generateId();
+    const unit = input.unitKey || null;
+    const role = input.roleKey || null;
+    let owner = input.ownerId || null;
+    let suggested = false;
+    if (!owner && unit && role) { owner = await suggestOwner(db, unit, role); suggested = !!owner; }
+    // A reference number is unique; two tasks created at once retry with the next one.
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const ref = await nextRef(db);
+        try {
+            await db.prepare(`INSERT INTO work_tasks (id, ref, title, objective, justification, unit_key, role_key, owner_id, reviewer_id, priority, severity, status, deadline_at, expected_minutes,
+                acceptance, skills, deliverables, evidence, source, fingerprint, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                .run(id, attempt ? `${ref}-${attempt}` : ref, title.slice(0, 200), String(input.objective || "").slice(0, 2000), String(input.justification || "").slice(0, 2000), unit, role, owner, input.reviewerId || null,
+                    PRIORITIES.includes(input.priority) ? input.priority : "p2", ["low", "medium", "high", "critical"].includes(input.severity) ? input.severity : "medium",
+                    input.deadlineAt || null, Math.max(0, Number(input.expectedMinutes) || 0), JSON.stringify(input.acceptance || []), JSON.stringify(input.skills || []),
+                    JSON.stringify(input.deliverables || []), JSON.stringify(input.evidence || {}), input.source || "manual", input.fingerprint || null, actor ? actor.id : null, now, now);
+            break;
+        } catch (error) {
+            if (attempt === 4 || !/unique|duplicate/i.test(String(error.message))) throw error;
+        }
+    }
+    await event(db, id, 1, "created", actor ? actor.id : null, input.source === "detector" ? "Opened by an automatic check." : "");
+    if (suggested) await event(db, id, 1, "assigned", null, "Suggested owner: the person in this role with the fewest open tasks.", { owner });
+    return getTask(id);
+};
+
+const getTask = async (id) => {
+    const db = getDb();
+    const t = taskRow(await db.prepare("SELECT * FROM work_tasks WHERE id = ?").get(id));
+    if (!t) throw ApiError.notFound("Task not found");
+    const events = (await db.prepare("SELECT * FROM work_task_events WHERE task_id = ? ORDER BY created_at, version").all(id)).map((e) => ({ ...e, data: parseJson(e.data, {}) }));
+    return { ...t, events };
+};
+
+const listTasks = async ({ status, unit, owner, source, limit = 100 } = {}) => {
+    const where = [];
+    const params = [];
+    const add = (sql, ...values) => { where.push(sql); params.push(...values); };
+    if (status === "open") add(`status IN (${OPEN.map(() => "?").join(", ")})`, ...OPEN);
+    else if (status) add("status = ?", status);
+    if (unit) add("(unit_key = ? OR unit_key LIKE ?)", unit, `${unit}.%`);
+    if (owner) add("owner_id = ?", owner);
+    if (source) add("source = ?", source);
+    const rows = await getDb().prepare(`SELECT * FROM work_tasks ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+        ORDER BY CASE status WHEN 'blocked' THEN 0 WHEN 'open' THEN 1 WHEN 'in_progress' THEN 2 WHEN 'in_review' THEN 3 ELSE 4 END, priority, created_at DESC LIMIT ?`)
+        .all(...params, Math.min(500, Number(limit) || 100));
+    return rows.map(taskRow);
+};
+
+const TRANSITIONS = { open: ["in_progress", "blocked", "cancelled", "done"], in_progress: ["in_review", "blocked", "open", "done", "cancelled"], in_review: ["done", "in_progress"],
+    blocked: ["open", "in_progress", "cancelled"], done: ["open"], cancelled: ["open"] };
+
+/** Status changes, assignment and evidence. Each change is recorded. */
+const updateTask = async (id, input, actor) => {
+    const db = getDb();
+    const t = await getTask(id);
+    const changes = [];
+    const set = [];
+    const params = [];
+    if (input.status && input.status !== t.status) {
+        if (!STATUSES.includes(input.status) || !(TRANSITIONS[t.status] || []).includes(input.status)) throw ApiError.badRequest(`A ${t.status} task cannot become ${input.status}.`);
+        if (input.status === "done" && t.reviewer_id && t.status !== "in_review" && t.reviewer_id !== actor.id) throw ApiError.badRequest("This task has a reviewer: send it for review first.");
+        if (input.status === "done" && !String(input.verification || t.verification || "").trim()) throw ApiError.badRequest("Say how the result was checked (verification).");
+        set.push("status = ?"); params.push(input.status);
+        if (input.status === "done") { set.push("done_at = ?"); params.push(nowIso()); }
+        if (t.status === "done" && input.status === "open") { set.push("rework = rework + 1, done_at = NULL"); }
+        changes.push(["status", `${t.status} → ${input.status}`]);
+    }
+    if (input.ownerId !== undefined && input.ownerId !== t.owner_id) {
+        if (input.ownerId && !(await db.prepare("SELECT id FROM users WHERE id = ?").get(input.ownerId))) throw ApiError.badRequest("No account has this id.");
+        set.push("owner_id = ?"); params.push(input.ownerId || null); changes.push(["assigned", input.ownerId ? "owner changed" : "owner removed"]);
+    }
+    if (input.reviewerId !== undefined && input.reviewerId !== t.reviewer_id) { set.push("reviewer_id = ?"); params.push(input.reviewerId || null); changes.push(["reviewer", "reviewer changed"]); }
+    if (input.priority && input.priority !== t.priority && PRIORITIES.includes(input.priority)) { set.push("priority = ?"); params.push(input.priority); changes.push(["priority", input.priority]); }
+    if (input.waitingOn !== undefined) { set.push("waiting_on = ?"); params.push(String(input.waitingOn).slice(0, 300)); changes.push(["waiting", String(input.waitingOn).slice(0, 80)]); }
+    if (input.verification !== undefined) { set.push("verification = ?"); params.push(String(input.verification).slice(0, 2000)); changes.push(["verification", "recorded"]); }
+    if (input.deadlineAt !== undefined) { set.push("deadline_at = ?"); params.push(input.deadlineAt || null); changes.push(["deadline", input.deadlineAt || "removed"]); }
+    if (!set.length && !input.note) return t;
+    const version = t.version + 1;
+    set.push("version = ?", "updated_at = ?"); params.push(version, nowIso());
+    await db.prepare(`UPDATE work_tasks SET ${set.join(", ")} WHERE id = ? AND version = ?`).run(...params, id, t.version);
+    for (const [kind, note] of changes) await event(db, id, version, kind, actor.id, note);
+    if (input.note) await event(db, id, version, "note", actor.id, input.note);
+    return getTask(id);
+};
+
+/**
+ * A check found a problem: opens a task for it, or refreshes the open one (same fingerprint).
+ * Returns { task, created }.
+ */
+const ensureDetectorTask = async ({ type, fingerprint, title, objective, evidence, priority, severity, hub }) => {
+    const db = getDb();
+    const existing = await db.prepare(`SELECT id, version FROM work_tasks WHERE fingerprint = ? AND status IN (${OPEN.map(() => "?").join(", ")}) LIMIT 1`).get(fingerprint, ...OPEN);
+    if (existing) {
+        await db.prepare("UPDATE work_tasks SET evidence = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(evidence || {}), nowIso(), existing.id);
+        return { task: existing, created: false };
+    }
+    const route = ROUTES[type] || { unit: "content", role: "team-lead" };
+    const unit = (type === "missing_topic" || type === "review_due") && hub && HUB_DESK[hub] ? HUB_DESK[hub] : route.unit;
+    const task = await createTask({ title, objective, unitKey: unit, roleKey: route.role, priority, severity, evidence, source: "detector", fingerprint,
+        acceptance: ["The check no longer finds this problem."] }, null);
+    return { task, created: true };
+};
+
+/** Closes the open tasks of one check type whose problem the check no longer finds. */
+const closeResolved = async (type, seenFingerprints) => {
+    const db = getDb();
+    const open = await db.prepare(`SELECT id, version, fingerprint FROM work_tasks WHERE source = 'detector' AND fingerprint LIKE ? AND status IN (${OPEN.map(() => "?").join(", ")})`).all(`${type}:%`, ...OPEN);
+    let closed = 0;
+    for (const t of open) {
+        if (seenFingerprints.has(t.fingerprint)) continue;
+        await db.prepare("UPDATE work_tasks SET status = 'done', done_at = ?, verification = ?, version = version + 1, updated_at = ? WHERE id = ?")
+            .run(nowIso(), "Closed automatically: the check that opened it no longer finds the problem.", nowIso(), t.id);
+        await event(db, t.id, t.version + 1, "status", null, "Closed automatically: the check no longer finds the problem.");
+        closed += 1;
+    }
+    return closed;
+};
+
+const taskSummary = async () => {
+    const db = getDb();
+    const rows = await db.prepare("SELECT status, source, COUNT(*) AS n FROM work_tasks GROUP BY status, source").all();
+    const overdue = await db.prepare(`SELECT COUNT(*) AS n FROM work_tasks WHERE deadline_at IS NOT NULL AND deadline_at < ? AND status IN (${OPEN.map(() => "?").join(", ")})`).get(nowIso(), ...OPEN);
+    const unowned = await db.prepare(`SELECT COUNT(*) AS n FROM work_tasks WHERE owner_id IS NULL AND status IN (${OPEN.map(() => "?").join(", ")})`).get(...OPEN);
+    return { byStatus: rows.map((r) => ({ status: r.status, source: r.source, count: Number(r.n) })), overdue: Number(overdue.n), unowned: Number(unowned.n) };
+};
+
+/** A member's own work: their placements and open tasks. */
+const myWork = async (userId) => {
+    const db = getDb();
+    await ensureStructure();
+    const placements = await db.prepare(`SELECT m.unit_key, m.role_key, u.name AS unit_name, r.name AS role_name, r.workspace FROM work_members m
+        JOIN work_units u ON u.key = m.unit_key JOIN work_roles r ON r.key = m.role_key WHERE m.user_id = ? AND m.status = 'active'`).all(userId);
+    const tasks = await listTasks({ status: "open", owner: userId });
+    return { placements, tasks };
+};
+
+module.exports = {
+    LEVELS, UNITS, ROLES, ROUTES, ensureStructure, resetStructureState, structure, addUnit, placeMember, removeMember,
+    createTask, getTask, listTasks, updateTask, ensureDetectorTask, closeResolved, taskSummary, myWork, STATUSES
+};

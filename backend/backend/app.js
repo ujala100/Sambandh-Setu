@@ -67,6 +67,8 @@ app.use("/api", apiRoutes);
 const penPages = require("./services/pen/pages");
 app.use("/pen", globalLimiter, require("./routes/penPages"));
 app.get("/robots.txt", penPages.robots);
+// Public guides (routes/discoveryPages.js): server-rendered, sourced pages and their sitemap.
+app.use("/guides", globalLimiter, require("./routes/discoveryPages"));
 // Sitemaps for search engines and the Search Console / Bing ownership files (services/seo.js).
 const Seo = require("./services/seo");
 app.get("/sitemap.xml", Seo.sitemapIndex);
@@ -97,6 +99,21 @@ app.get("/careers/roles/:slug", globalLimiter, careersPage(careersPages.rolePage
 app.get("/careers/departments/:key", globalLimiter, careersPage(careersPages.departmentPage));
 app.get("/careers/feed.xml", globalLimiter, careersPage(careersPages.rss));
 app.get("/careers/jobs.json", globalLimiter, careersPage(careersPages.jsonFeed));
+// The help and policy articles (/about, /terms, /privacy, /safety...) with their text in the page
+// (services/siteArticles.js); if anything fails, the plain app page is served instead.
+const SiteArticles = require("./services/siteArticles");
+app.get(SiteArticles.PATHS, globalLimiter, async (req, res, next) => {
+    try {
+        await ensureReady().catch(() => {});
+        await SiteArticles.page(req, res, next);
+    } catch (error) {
+        console.error("Article page failed: code=%s", error.code || error.name || "none");
+        if (res.headersSent) return;
+        const html = await careersPages.appShell().catch(() => "");
+        if (html) return res.status(200).set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).send(html);
+        next();
+    }
+});
 app.get(/^\/google[0-9a-f]{8,32}\.html$/, Seo.googleFile);
 app.get("/BingSiteAuth.xml", Seo.bingFile);
 app.get(/^\/indexnow\/([A-Za-z0-9-]{8,128})\.txt$/, Seo.indexNowKey);

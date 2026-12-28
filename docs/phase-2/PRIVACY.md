@@ -186,6 +186,20 @@ Nothing was tested or measured for this note, apart from one count, marked where
 
 **Account deletion**: passkeys, passkey_users and webauthn_challenges cascade.
 
+## 8. Public guides and their visit counts (Phase 3, docs/phase-3/DISCOVERY.md)
+
+**Collected**: for each view of a published guide (/guides/...), the page and the kind of place the visit came from (direct, internal, Google, Bing, DuckDuckGo, Yahoo, Yandex, ChatGPT, Perplexity, Copilot, Gemini or other). The kind is worked out in the visitor's browser from the referring site's host name by our own script (/guides/v.js); only the kind is sent. Sign-ups started from a guide's link (/signup?from=guide-<slug>) and finished are counted the same way, by page only (POST /api/discovery/signup, sent by the app after sign-up succeeds). discovery_daily holds counts per page, day (IST) and kind; nothing else. No cookie, identifier, IP address, device detail or account is stored with a count, and a count is never linked to the member who signs up. Browsers driven by a program (navigator.webdriver) are not counted. Like every request, these pass the rate limiter, which holds the address in memory for its 15-minute window only.
+
+**Why**: to see which guides people use and where they find them, without tracking anyone.
+
+**Who sees it**: team accounts with discovery.view (Team console > Global Discovery Intelligence): totals for the last 28 days, by page and by kind.
+
+**Kept**: no limit is set yet; the rows hold no personal data.
+
+**Member control, Download your data, account deletion**: not applicable: nothing in the counts belongs to a person.
+
+**Also in Phase 3**: the team's own work: work_members (a team account's placement in a unit and role, with reporting lines; deleted with the account, ON DELETE CASCADE) and work_tasks (owner, reviewer and approver are set to null when their account is deleted; the task and its recorded changes stay as the team's record). The knowledge base and topics hold no personal data: places, occupations, languages and the directive's lists, from named sources.
+
 ## Consent kinds and versions (services/consents.js)
 
 The consents table is append-only: each grant or withdrawal is a new row with the version label in force. Rows are listed in Download your data and deleted with the account. TERMS_VERSION and PRIVACY_POLICY_VERSION override the first two defaults; according to DEPLOYMENT_STATUS.md, production sets TERMS_VERSION to 2026-12-26.2 and leaves PRIVACY_POLICY_VERSION unset.
@@ -217,6 +231,7 @@ The file marks no item as closed. Items 31 to 35 were added to it in this releas
 - **Free access and limits**: 33, with 15 and 16.
 - **Push**: 26, and 11 (support replies and report outcomes are not essential, so a member who turns those kinds off may never see them).
 - **Passkeys**: 30.
+- **Public guides and their counts (Phase 3)**: 39, 40, 41.
 
 ## Found while writing this, not in LEGAL_REVIEW.md
 

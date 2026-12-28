@@ -7,7 +7,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 30,
-      "includeFiles": "{backend/backend/data/guide_kb.json,dist/index.html}"
+      "includeFiles": "{backend/backend/data/guide_kb.json,backend/backend/data/kb/*.json,backend/backend/data/site-articles.json,dist/index.html}"
     }
   },
   "redirects": [
@@ -48,6 +48,18 @@
     },
     {
       "source": "/(robots\\.txt|sitemap\\.xml|pages-sitemap\\.xml|careers/sitemap\\.xml|careers/feed\\.xml|careers/jobs\\.json|google[0-9a-f]+\\.html|BingSiteAuth\\.xml|indexnow/.*|\\.well-known/.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/guides",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/guides/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/(setu-guide/sensitive-topics/how-it-works|setu-guide/how-data-is-used|setu-guide/sensitive-topics|setu-guide/data-not-used|setu-guide/data-storage|safety/meeting-safely|setu-guide/commitment|community-guidelines|help/delete-account|setu-guide/controls|setu-guide/privacy|safety/helplines|safety/privacy|help/matching|safety/scams|verification|privacy|support|safety|about|terms)",
       "destination": "/api/index"
     },
     {
@@ -162,6 +174,10 @@
     {
       "path": "/api/cron/job-alerts",
       "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/cron/discovery",
+      "schedule": "0 5 * * *"
     }
   ]
 }

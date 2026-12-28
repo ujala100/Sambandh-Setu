@@ -20,8 +20,10 @@ import { MailAdmin } from './Mail';
 import { HandlesAdmin } from './Handles';
 import { FreeAccessAdmin } from './FreeAccess';
 import { IntelligenceAdmin } from './Intelligence';
+import { DiscoveryAdmin } from './Discovery';
+import { WorkAdmin } from './Work';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'freeaccess' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'intelligence' | 'audit' | 'health';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'freeaccess' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'intelligence' | 'discovery' | 'work' | 'audit' | 'health';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -41,6 +43,8 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'recommendations', label: 'Recommendations', icon: 'sparkles-outline', perms: ['recommendations.manage', 'analytics.view'] },
   { key: 'guide', label: 'Setu Guide', icon: 'chatbubble-ellipses-outline', perms: ['analytics.view'] },
   { key: 'intelligence', label: 'Intelligence', icon: 'bulb-outline', perms: ['analytics.view'] },
+  { key: 'discovery', label: 'Global Discovery Intelligence', icon: 'globe-outline', perms: ['discovery.view', 'discovery.edit', 'discovery.review'] },
+  { key: 'work', label: 'Teams and work', icon: 'git-network-outline', perms: ['ops.tasks', 'ops.manage'] },
   { key: 'audit', label: 'Audit log', icon: 'document-text-outline', perms: ['audit.view'] },
   { key: 'health', label: 'App health', icon: 'pulse-outline', perms: ['audit.view', 'analytics.view'] },
 ];
@@ -137,6 +141,8 @@ export default function Admin({ route, navigation }: any) {
     recommendations: <Recommendations canEdit={can('recommendations.manage')} />,
     guide: <GuideOverview />,
     intelligence: <IntelligenceAdmin />,
+    discovery: <DiscoveryAdmin canEdit={can('discovery.edit')} canReview={can('discovery.review')} />,
+    work: <WorkAdmin canManage={can('ops.manage')} canTasks={can('ops.tasks')} />,
     audit: <Audit />,
     health: <Health />,
   }[section];

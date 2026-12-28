@@ -56,7 +56,7 @@ const STANDALONE_STYLE = `body{margin:0;background:#fff;color:#1F1A1C;font:16px/
 #setu-shell{max-width:760px;margin:0 auto;padding:32px 20px}`;
 
 /** Puts the head tags and the body text into the app's page (or a standalone page). */
-const render = async ({ title, description, canonical, robots = "index, follow", ld = null, body, image }) => {
+const render = async ({ title, description, canonical, robots = "index, follow", ld = null, body, image, feed = true }) => {
     const head = [
         `<meta name="description" content="${esc(clip(description, 300))}">`,
         `<link rel="canonical" href="${esc(canonical)}">`,
@@ -70,7 +70,7 @@ const render = async ({ title, description, canonical, robots = "index, follow",
         `<meta name="twitter:card" content="summary">`,
         `<meta name="twitter:title" content="${esc(title)}">`,
         `<meta name="twitter:description" content="${esc(clip(description, 200))}">`,
-        `<link rel="alternate" type="application/rss+xml" title="Open roles at Sambandh" href="${esc(siteUrl())}/careers/feed.xml">`,
+        feed ? `<link rel="alternate" type="application/rss+xml" title="Open roles at Sambandh" href="${esc(siteUrl())}/careers/feed.xml">` : "",
         ld ? `<script type="application/ld+json" data-ssr="careers">${jsonLd(ld)}</script>` : ""
     ].filter(Boolean).join("\n    ");
     const shellBody = `<div id="setu-shell" class="setu-careers-ssr"><div class="setu-shell-inner setu-careers-inner">${body}</div></div>`;

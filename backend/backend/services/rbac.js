@@ -32,7 +32,12 @@ const PERMISSIONS = [
     { key: "hiring.admin", label: "Run the Careers hiring console as platform owner (every hiring permission, including candidate records)" },
     { key: "mail.use", label: "Read and answer mail in the team mailboxes they are given" },
     { key: "mail.manage", label: "Add team mailboxes, choose who uses them and see sending limits (opens every mailbox)" },
-    { key: "handles.manage", label: "Manage Pen handles: kept-back names, members' requests for them, and giving a protected name to its verified owner" }
+    { key: "handles.manage", label: "Manage Pen handles: kept-back names, members' requests for them, and giving a protected name to its verified owner" },
+    { key: "discovery.view", label: "See Global Discovery Intelligence: guide pages, topics, checks and the knowledge base" },
+    { key: "discovery.edit", label: "Edit guide pages, decide on topics and run the discovery checks" },
+    { key: "discovery.review", label: "Review sensitive guide pages, publish and withdraw guides" },
+    { key: "ops.tasks", label: "See teams and create, assign and update team tasks" },
+    { key: "ops.manage", label: "Change the team structure and place people in teams and roles" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 const ALL = "*";
@@ -42,7 +47,7 @@ const BUILT_IN = [
     { key: "support", name: "Support", description: "Answers support requests.", permissions: ["overview.view", "tickets.handle", "members.view", "mail.use"] },
     { key: "verifier", name: "Verifier", description: "Reviews verification documents.", permissions: ["overview.view", "verifications.review", "members.view"] },
     { key: "moderator", name: "Moderator", description: "Keeps the community safe: reports, verification, suspensions.", permissions: ["overview.view", "reports.review", "verifications.review", "tickets.handle", "members.view", "members.suspend"] },
-    { key: "analyst", name: "Analyst", description: "Reads analytics and recommendation metrics.", permissions: ["overview.view", "analytics.view"] },
+    { key: "analyst", name: "Analyst", description: "Reads analytics and recommendation metrics.", permissions: ["overview.view", "analytics.view", "discovery.view"] },
     // Members' own words (guide.samples.read) are read by Super admins, or by a role they add it to.
     { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles, the Careers hiring console and reading questions members shared to improve Setu Guide.", permissions: PERMISSION_KEYS.filter((p) => !["roles.manage", "hiring.admin", "guide.samples.read"].includes(p)) },
     { key: "super_admin", name: "Super admin", description: "Owner. Every permission, including roles.", permissions: [ALL] }
@@ -74,7 +79,8 @@ const LATE_DESCRIPTIONS = [
  */
 const LATE_GRANTS = [
     { id: "mail-2026-12-24", grants: { support: ["mail.use"], admin: ["mail.use", "mail.manage"] } },
-    { id: "handles-2026-12-26", grants: { admin: ["handles.manage"] } }
+    { id: "handles-2026-12-26", grants: { admin: ["handles.manage"] } },
+    { id: "discovery-2026-12-27", grants: { admin: ["discovery.view", "discovery.edit", "discovery.review", "ops.tasks", "ops.manage"], analyst: ["discovery.view"] } }
 ];
 const applyLateGrants = async (db, now) => {
     for (const g of LATE_GRANTS) {

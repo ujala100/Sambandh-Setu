@@ -1,0 +1,61 @@
+# Phase 3 status: discovery, the knowledge engine and teams
+
+The two directives of 27 Dec 2026 (`docs/master/DIRECTIVE_2026-12-27_DISCOVERY_INTELLIGENCE_TEAMS.md`, about 22:45 IST, and `docs/master/DIRECTIVE_2026-12-27_ONE_CRORE_DISCOVERY.md`, about 23:00 IST), item by item. How it works: `DISCOVERY.md`. Counts are what was measured; "unknown" means nothing measured it.
+
+Words used: **live** = on www.sambandh.online and checked there; **built** = in the code and tested, not yet on production; **partial** = some of the item exists, the rest is listed; **not started**; **owner** = waits for something only the owner can give.
+
+## The report the first directive asks for (§14), kept apart
+
+| Asked for | Today |
+|---|---|
+| Actual pages published | Public guide addresses: 23 guides, 6 section pages and the editorial policy (30) once this release is live; the 21 help and policy articles are now served with their text too. Production count in DEPLOYMENT_STATUS.md after the release |
+| Pages verified as indexed | Unknown. Search Console is not connected (EXTERNAL_DEPENDENCIES X-21); no indexing is inferred from the sitemap |
+| Implemented intelligence systems | Quality checks (blocking and warnings, near-duplicate and same-search detection), the topic (opportunity) engine, detectors that open tasks, task routing. Fixed rules and measured text similarity; no trained model |
+| Operational automation | One daily run (10:30 IST) and "Run the checks now": knowledge base import, topic rebuild, crawl check, source link check, detectors; Search Console reads when connected. Levels 0 to 3, none at 4 |
+| Team workspaces completed | Global Discovery Intelligence (Progress, Guides, Topics, Knowledge base, Checks, Automation) and Teams and work (My work, Tasks, Structure) in the Team console. No separate workspaces yet for AI engineers, data scientists or designers |
+| Models trained and independently evaluated | None. No model was trained: no consented training data exists, private chat training stays off, and no paid inference is used |
+| Existing functionality reused | The careers page renderer (help and policy pages), roles and permissions, the audit log, the rate limiter, the cron set-up, the app's own articles (copied by a script, checked by a test), the console's sections and UI kit |
+| Verified production deployments | DEPLOYMENT_STATUS.md, with the checks run on production |
+| Outstanding dependencies | X-21 Search Console service account, X-22 Local Government Directory data, X-23 the AI crawler decision, X-24 qualified reviewers for the two sensitive drafts and native speakers for any translation; X-9 Bing verification (EXTERNAL_DEPENDENCIES.md) |
+
+## Directive 1: discovery, intelligence and teams
+
+| § | Item | Status |
+|---|---|---|
+| P0, 1 | Dedicated public discovery pages, with real counts | Partial. 32 pages in the code (1 policy, 6 sections, 25 guides); 23 guides publish when they pass the checks, 2 wait for a qualified review. Accessible, crawlable and canonical counts come from the daily crawl check (console > Checks). Indexed, not indexed, impressions and organic visitors: unknown until Search Console is connected. Registrations from guides: counted from the guide's sign-up link (0 so far) |
+| 2 | Complete SEO taxonomy | Partial. 90,004 knowledge entities from named sources (places to cities of 15,000 people, occupations, languages, industries, the directive's lists). Communities and traditions are research subjects only (63 blocked topics); villages are not imported (X-22) |
+| 3 | Intelligent page generation | Partial. Topics are found and ranked into candidates; pages are written by people and checked by the code. No page is written by a model or a template |
+| 4 | SEO, GEO and AEO infrastructure | Built for guides: server-rendered pages, canonical addresses, Article, BreadcrumbList and Organization data, cited sources, visible questions and answers, a sitemap with real dates listed in the sitemap index and robots.txt, 404 noindex for anything unpublished, a strict CSP, edge caching. hreflang links are written only when a checked translation exists (none yet). Not built: an llms.txt file; separate robots rules for AI training crawlers (the owner's decision, X-23) |
+| P1, 5 | Automatic detection and decision engine | Partial. Detectors for broken sources, crawl problems, pages not indexed (when connected), review dates passed, pages awaiting review, similar pages and uncovered topics; each opens one task and closes it when the problem is gone. Decisions beyond these fixed rules are people's |
+| 6 | Decision governance | Built. Every automation has a level (0 to 3, none at 4), its limits are shown in the console, every team action is audited, sensitive pages need a recorded review, payments are level 0 |
+| P2, 7 | Multi-team operating system | Partial. Organisation → Division → Department → Domain → Subdomain → Team → Role → Individual: 61 units (1, 7, 5, none, none, 48), 14 roles, placement and reporting lines. 48 teams, not 500: more are added from the console when there is work and people for them. 0 people placed on production; none invented |
+| 8 | Role-specific workspaces | Partial. Content, SEO and research work in Global Discovery Intelligence; every team member's My work; trust and safety, support and hiring keep their existing console sections. Not built: workspaces for AI engineers, data scientists and designers |
+| 9 | Automatic work requirement detection | Built for discovery problems (section 5 above) |
+| 10 | Task and collaboration infrastructure | Built. Tasks with states, owners, reviewers and approvers, notes, a written verification to finish, every change recorded |
+| P3, 11 | Continuous model development | Not started. No consented data to train on; private chats and Pen writings are never used; no paid inference |
+| P4, 12 | System-wide intelligence dashboard | Partial. Global Discovery Intelligence for discovery; the existing Intelligence section for Setu Guide and safety |
+| 13 | Commercial and privacy overrides | Kept: payments off, no private data in discovery, no member is named in any count |
+| 14 | Engineering and execution | Tests: global-discovery.test.js 17/17; full suite 557/557 on SQLite and on PostgreSQL 17.6 (28 Dec). Browser checks 31/31 in Chromium (1440 and 390 wide) and WebKit (1440) |
+
+## Directive 2: the knowledge engine and the 1 crore target
+
+| § | Item | Status |
+|---|---|---|
+| 1 | Internet research | Partial. The sources in use were downloaded or read on 27 Dec (GeoNames, ESCO, the guides' cited sources, each checked to answer); the register keeps each one's licence and date |
+| 2 | Global geographical knowledge | Partial. 252 countries, 3,803 first-level and 47,804 second-level divisions, 34,313 cities of 15,000 people or more; India 36 states and union territories, 763 districts, 3,790 cities and towns. Not yet: subdistricts, municipalities, villages, neighbourhoods (X-22), metropolitan and cultural regions, diaspora centres |
+| 3 | Caste and community taxonomy | Not written. Research subjects only, blocked from topics, until qualified cultural researchers write and review them; nothing infers anyone's community |
+| 4 | Religious and spiritual taxonomy | Not written, as 3. One guide (interfaith conversations) waits for a qualified review |
+| 5 | Languages and regional content | Partial. Language codes; 22 language teams in the structure; no translation published (each needs a person who reads the language well) |
+| 6 | Relationship modes and subtypes | Partial. The directive's lists are in the knowledge base; guides cover arranged marriage, remarriage, later-life companionship, serious dating, slow dating, long distance, friendship, activity partners, meeting through writing |
+| 7 | Professions, industries and career levels | Partial. 2,942 ESCO occupations, 619 ISCO groups, ISIC sections, career levels; two guides (shift work, dual careers). Indian NCO titles not imported |
+| 8 | Astrology and traditional knowledge | Partial. Three guides (Guna Milan, Manglik, when horoscopes don't match), sourced, reviewed every 12 months |
+| 9 | Multi-dimensional search opportunities | Built as counting: 4,101,866 combinations counted, not stored; 4,511 combination topics need evidence of a real search before a page is written |
+| 10 | 1 crore expansion target | Stage 1 (10,000 eligible pages) not reached: 23 guides are eligible today. No stage is claimed. Benchmarked with 10,000 synthetic guides in throwaway local databases: guide pages stay at 1–8 ms; what must change before stage 1 is listed in DISCOVERY.md section 11 (paged index, section and console lists, an indexed content check, split sitemaps) |
+| 11 | Individual page quality | Built: the quality checks in DISCOVERY.md section 3 |
+| 12 | Automatic SEO and GEO decision engine | Partial, as directive 1 §5 |
+| 13 | Search and generative engine optimisation | Built for guides, as directive 1 §4. No ranking or AI citation is promised |
+| 14 | Ten-million-page architecture | Partial. Database-driven routes, on-demand server rendering, edge caching, a job queue with retries and a dead-letter state, content hashing, resumable checkpointed imports, separate tables for entities, topics, pages, versions, checks and performance. Guide pages read only themselves, their related guides and their translations. Not built: full-text search, vector similarity, partitioned storage, compressed or split sitemaps, paged lists. Measured with 10,000 synthetic guides on SQLite and PostgreSQL: DISCOVERY.md section 11. Ten-million readiness is not claimed |
+| 15 | Dedicated SEO administration | Built: the five figures on separate lines, never added together |
+| 16 | Multi-team content operations | Built, as directive 1 §7 and §10 |
+| 17 | Privacy and business overrides | Kept |
+| 18 | Execution | Release and production checks: DEPLOYMENT_STATUS.md |
