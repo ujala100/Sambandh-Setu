@@ -29,6 +29,11 @@ const SOURCES = [
         used_for: "Subdistricts (tehsils, taluks, mandals as GeoNames names them), localities and sections of cities, named regions and coasts, and towns with a GeoNames population under 15,000",
         confidence: "medium", review_status: "unreviewed", retrieved_at: "2026-12-28T00:00:00.000Z",
         notes: "Downloaded on 28 Dec 2026; built into data/kb/geo-in-places.json by scripts/build-kb-india.js. GeoNames is edited by its users: names, codes and populations are as it records them, not checked by us. Villages without a population are not imported (the Local Government Directory is the authority for villages, X-22)." },
+    { id: "src-glottolog", url: "https://doi.org/10.5281/zenodo.18840935", title: "Glottolog 5.4: languoid table (Hammarstr\u00f6m, Forkel, Haspelmath and Bank, 2026)",
+        publisher: "Max Planck Institute for Evolutionary Anthropology, Leipzig", licence: "CC BY 4.0", geography: "India",
+        used_for: "Languages Glottolog links to India, their dialects and their language families, with Glottolog's codes and the ISO 639-3 code where Glottolog gives one",
+        confidence: "high", review_status: "unreviewed", retrieved_at: "2026-12-28T00:00:00.000Z",
+        notes: "Glottolog 5.4 (released 10 Nov 2026), downloaded from Zenodo on 28 Dec 2026; built into data/kb/languages-glottolog-in.json by scripts/build-kb-languages.js. Bookkeeping entries are left out. Facts only: no topic or page is made from these kinds, and the ISO 639-3 codes are never offered as a download (SIL's terms for the code set)." },
     { id: "src-isco", url: "https://ec.europa.eu/esco/api", title: "ISCO-08 groups as published in the ESCO classification", publisher: "European Commission (ESCO); ISCO-08 by the International Labour Organization",
         licence: "European Commission reuse policy (Decision 2011/833/EU); ESCO's own licence page to confirm", geography: "Global", used_for: "Occupation groups (major, sub-major, minor and unit groups)", confidence: "high", review_status: "unreviewed" },
     { id: "src-esco", url: "https://esco.ec.europa.eu/en/classification/occupation_main", title: "ESCO occupations", publisher: "European Commission",
@@ -77,7 +82,12 @@ const FILES = [
         if (kind === "region") return { kind, key: `region:${gid}`, name, ascii, parent: inside, codes: { geonames: gid, feature }, source: "src-geonames-in" };
         return { kind, key: `place:${gid}`, name, ascii, parent: inside, codes: { geonames: gid, country: "IN", feature },
             attributes: population ? { population, populationSource: "GeoNames" } : {}, source: "src-geonames-in" };
-    } }
+    } },
+    // Languages Glottolog links to India, with their dialects and families (scripts/build-kb-languages.js). Facts only: these kinds are
+    // not "language", so services/discovery/topics.js makes no topic from them.
+    { file: "languages-glottolog-in.json", map: ([code, kind, name, parent, iso, lat, lon, onlyIndia]) => ({ kind, key: `glottolog:${code}`, name, parent: parent ? `glottolog:${parent}` : null,
+        codes: { glottocode: code, ...(iso ? { iso639_3: iso } : {}) },
+        attributes: { ...(lat !== null && lon !== null ? { lat, lon } : {}), ...(kind === "language_family" ? {} : { onlyIndia: onlyIndia === true }) }, source: "src-glottolog" }) }
 ];
 
 const BATCH = 200;
@@ -174,7 +184,10 @@ const summary = async () => {
         (SELECT COUNT(*) FROM kb_entities WHERE kind = 'admin3' AND key LIKE 'admin3:IN.%') AS subdistricts,
         (SELECT COUNT(*) FROM kb_entities WHERE kind = 'town') AS towns,
         (SELECT COUNT(*) FROM kb_entities WHERE kind = 'locality') AS localities,
-        (SELECT COUNT(*) FROM kb_entities WHERE kind = 'region') AS regions`).get();
+        (SELECT COUNT(*) FROM kb_entities WHERE kind = 'region') AS regions,
+        (SELECT COUNT(*) FROM kb_entities WHERE kind = 'languoid') AS languages,
+        (SELECT COUNT(*) FROM kb_entities WHERE kind = 'dialect') AS dialects,
+        (SELECT COUNT(*) FROM kb_entities WHERE kind = 'language_family') AS families`).get();
     const sources = await db.prepare("SELECT * FROM kb_sources ORDER BY id").all();
     return {
         kinds: kinds.map((k) => ({ kind: k.kind, status: k.status, count: Number(k.n) })),
@@ -183,7 +196,7 @@ const summary = async () => {
             const s = byFile.get(f.file);
             return { file: f.file, total: s ? Number(s.total) : null, done: s ? Number(s.done) : 0, status: s ? s.status : "pending", lastError: s ? s.last_error : "", updatedAt: s ? s.updated_at : null };
         }),
-        india: { states: Number(india.states), districts: Number(india.districts), cities: Number(india.cities), subdistricts: Number(india.subdistricts), towns: Number(india.towns), localities: Number(india.localities), regions: Number(india.regions) },
+        india: { states: Number(india.states), districts: Number(india.districts), cities: Number(india.cities), subdistricts: Number(india.subdistricts), towns: Number(india.towns), localities: Number(india.localities), regions: Number(india.regions), languages: Number(india.languages), dialects: Number(india.dialects), languageFamilies: Number(india.families) },
         sources,
         storage: await storage(db)
     };

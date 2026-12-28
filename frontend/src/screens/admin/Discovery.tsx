@@ -133,7 +133,8 @@ function Progress({ canEdit }: { canEdit: boolean }) {
         <Line label="Guide addresses with a crawl problem" value={n(d.crawl.problems)} />
         <Line label="Cited sources that answer" value={n(d.links.ok)} />
         <Line label="Cited sources that refuse automated checks" value={n(d.links.blocked)} note="Often a site's bot protection; the page itself may be fine." />
-        <Line label="Cited sources that stopped working" value={n(d.links.broken)} last />
+        <Line label="Cited sources that stopped working" value={n(d.links.broken)} />
+        <Line label="Cited sources that show an error page" value={n(d.links.errorPages || 0)} note="The site answers, but with an error page instead of the page cited, often while it is down for a while." last />
         {!d.gsc.connected ? (
           <InfoNote icon="information-circle" style={{ marginTop: space.md }}
             text={`${d.gsc.property ? `The property ${d.gsc.property} is already verified under the owner's Google account; it does not need verifying again. ` : ''}To connect the app (read-only): in Google Cloud, create a service account and enable the Search Console API; in Search Console → Settings → Users and permissions, add the service account's email (Restricted is enough); then set GSC_SERVICE_ACCOUNT (its JSON key) in the Vercel project${d.gsc.property ? '' : ', with GSC_PROPERTY (sc-domain:sambandh.online)'}. Until then, import Search Console's exports under Search. Bing Webmaster Tools has no connection yet.`} />
@@ -318,7 +319,7 @@ function PageBody({ id, onChanged, canEdit, canReview }: { id: string; onChanged
             return (
               <Pressable key={s.url} onPress={() => open(s.url)} accessibilityRole="link" style={{ marginTop: 4 }}>
                 <Text style={styles.body}>{s.title}</Text>
-                <Text style={styles.small}>{l ? `${l.state === 'ok' ? 'Answers' : l.state === 'blocked' ? 'Refuses automated checks' : l.state === 'broken' ? `Broken (${l.detail?.status})` : 'Could not be reached'} · checked ${timeAgo(l.checked_at)}` : 'Not checked yet'}</Text>
+                <Text style={styles.small}>{l ? `${l.state === 'ok' ? 'Answers' : l.state === 'blocked' ? 'Refuses automated checks' : l.state === 'broken' ? `Broken (${l.detail?.status})` : l.state === 'soft_error' ? `Shows an error page: ${l.detail?.shown}` : 'Could not be reached'} · checked ${timeAgo(l.checked_at)}` : 'Not checked yet'}</Text>
               </Pressable>
             );
           })}
@@ -467,6 +468,7 @@ function Topics({ canEdit }: { canEdit: boolean }) {
 const KIND: Record<string, string> = {
   country: 'Countries', admin1: 'States and first-level divisions', admin2: 'Districts and second-level divisions', city: 'Cities (15,000 people or more)', continent: 'Continents',
   admin3: 'Subdistricts in India (tehsils, taluks, mandals)', town: 'Towns in India (under 15,000 people, by GeoNames)', locality: 'Localities and parts of cities in India', region: 'Named regions and coasts in India',
+  languoid: 'Languages linked to India (Glottolog)', dialect: 'Dialects of those languages (Glottolog)', language_family: 'Language families (Glottolog)',
   isco_group: 'ISCO-08 occupation groups', occupation: 'ESCO occupations', relationship_mode: 'Relationship modes', discovery_method: 'Ways of meeting', astrology_concept: 'Astrology concepts',
   tradition: 'Religious traditions (research subjects)', community: 'Communities (research subjects)', language: 'Languages', interest: 'Interests', pen_topic: 'Pen topics',
   event_type: 'Event types', career_level: 'Career levels', industry: 'Industries', profession_focus: 'Professions in focus',
@@ -514,7 +516,8 @@ function Knowledge() {
         {d.india.towns ? <Line label="Towns under 15,000 people with a GeoNames population" value={n(d.india.towns)} /> : null}
         {d.india.localities ? <Line label="Localities and parts of cities" value={n(d.india.localities)} /> : null}
         {d.india.regions ? <Line label="Named regions and coasts" value={n(d.india.regions)} /> : null}
-        <Line label="Villages and localities" value="Not imported" note="They need the Local Government Directory (data.gov.in key or bulk download), which the owner arranges." last />
+        {d.india.languages ? <Line label="Languages Glottolog links to India" value={n(d.india.languages)} note={`${n(d.india.dialects || 0)} dialects under them, in ${n(d.india.languageFamilies || 0)} families. Facts only; no topic is made from them.`} /> : null}
+        <Line label="Villages" value="Not imported" note="They need the Local Government Directory (a data.gov.in key, or a bulk download), which the owner arranges." last />
       </Card>
       {d.storage ? (
         <Card>
@@ -575,7 +578,7 @@ function Checks() {
   const describe = (c: DiscoveryCheck) => {
     const d = c.detail || {};
     if (c.source === 'crawl') return c.state === 'ok' ? 'Read correctly' : (d.issues || []).join('; ');
-    if (c.source === 'link') return `${c.state === 'ok' ? 'Answers' : c.state === 'blocked' ? 'Refuses automated checks' : c.state === 'broken' ? 'Broken' : 'Could not be reached'}${d.status ? ` (${d.status})` : ''}${d.fails ? `, failed ${d.fails} times in a row` : ''} · cited on ${(d.pages || []).join(', ')}`;
+    if (c.source === 'link') return `${c.state === 'ok' ? 'Answers' : c.state === 'blocked' ? 'Refuses automated checks' : c.state === 'broken' ? 'Broken' : c.state === 'soft_error' ? `Shows an error page, "${d.shown}"` : 'Could not be reached'}${d.status ? ` (${d.status})` : ''}${d.fails ? `, failed ${d.fails} times in a row` : ''} · cited on ${(d.pages || []).join(', ')}`;
     if (c.source === 'gsc') return `${c.state === 'indexed' ? 'Indexed' : c.state === 'not_indexed' ? 'Not indexed' : c.state}${d.coverageState ? `: ${d.coverageState}` : ''}`;
     return `${d.impressions ?? 0} impressions · ${d.clicks ?? 0} clicks · position ${d.position ? Number(d.position).toFixed(1) : '—'}`;
   };

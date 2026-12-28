@@ -870,7 +870,7 @@ export type DiscoverySource = {
 export type DiscoveryKb = {
   kinds: { kind: string; status: string; count: number }[]; total: number;
   imports: { file: string; total: number | null; done: number; status: string; lastError: string; updatedAt: string | null }[];
-  india: { states: number; districts: number; cities: number; subdistricts?: number; towns?: number; localities?: number; regions?: number };
+  india: { states: number; districts: number; cities: number; subdistricts?: number; towns?: number; localities?: number; regions?: number; languages?: number; dialects?: number; languageFamilies?: number };
   sources: DiscoverySource[];
   /** Measured by Postgres; null where the database is SQLite. */
   storage: { databaseBytes: number; kbBytes: number; topicsBytes: number } | null;
@@ -886,7 +886,7 @@ export type DiscoveryOverview = {
   progress: DiscoveryProgress[];
   pages: Record<string, number>;
   crawl: { ok: number; problems: number };
-  links: { ok: number; blocked: number; broken: number };
+  links: { ok: number; blocked: number; broken: number; errorPages?: number };
   gsc: {
     connected: boolean; reason?: string; property?: string | null; account?: string; inspected: number; indexed: number; notIndexed: number;
     coverage: { indexed: number | null; notIndexed: number | null; end: string | null; reasons: { reason: string; pages: number }[] } | null;

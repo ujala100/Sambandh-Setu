@@ -787,3 +787,57 @@ test("link check: a DOI whose publisher refuses robots is checked with Crossref;
     const plain = await Engine.checkSource("https://example.org/missing", fake);
     assert.deepEqual(plain, { status: 404, state: "broken" });
 });
+
+test("link check: a page that answers 200 with an error page counts as failing; a robot check counts as blocked", async () => {
+    const Engine = require("../services/discovery/engine");
+    const html = (title) => new Response(`<!doctype html><html><head><title>${title}</title></head><body>text</body></html>`, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    const methods = [];
+    const fake = async (url, opts) => {
+        methods.push(opts.method);
+        if (url.includes("offline")) return html("Temporarily Offline");
+        if (url.includes("challenge")) return html("Just a moment...");
+        if (url.endsWith(".pdf")) return new Response("%PDF-1.7", { status: 200, headers: { "content-type": "application/pdf" } });
+        return html("How dual-career couples make it work");
+    };
+    assert.deepEqual(await Engine.checkSource("https://example.org/offline", fake), { status: 200, state: "soft_error", shown: "Temporarily Offline" });
+    assert.deepEqual(methods, ["HEAD", "GET"], "a web page is read as far as its title");
+    assert.equal((await Engine.checkSource("https://example.org/challenge", fake)).state, "blocked");
+    assert.deepEqual(await Engine.checkSource("https://example.org/article", fake), { status: 200, state: "ok" });
+    methods.length = 0;
+    assert.deepEqual(await Engine.checkSource("https://example.org/report.pdf", fake), { status: 200, state: "ok" });
+    assert.deepEqual(methods, ["HEAD"], "a PDF that answers HEAD is not downloaded");
+    // Twice in a row opens a task that says what the page shows.
+    const target = (await Engine.citedSources())[0].url;
+    const runFake = async (url) => (url === target ? html("Temporarily Offline") : new Response("ok", { status: 200 }));
+    try {
+        await Engine.HANDLERS.link_check({}, { budgetMs: 15000, fetchImpl: runFake });
+        await Engine.HANDLERS.link_check({}, { budgetMs: 15000, fetchImpl: runFake });
+        const found = (await Engine.detectors.broken_source()).find((t) => t.fingerprint === `broken_source:${target}`);
+        assert.ok(found, "a task is proposed after two checks in a row");
+        assert.match(found.title, /shows an error page/);
+        assert.equal(found.evidence.shown, "Temporarily Offline");
+        const overview = await Engine.overview();
+        assert.equal(overview.links.errorPages, 1);
+    } finally {
+        await Engine.HANDLERS.link_check({}, { budgetMs: 15000, fetchImpl: async () => new Response("ok", { status: 200 }) });
+    }
+});
+
+test("knowledge base: Glottolog's languages for India, with dialects under their language and languages under their family", async () => {
+    const Kb = require("../services/discovery/kb");
+    const file = Kb.FILES.find((f) => f.file === "languages-glottolog-in.json");
+    const records = require("../data/kb/languages-glottolog-in.json");
+    const rows = records.map(file.map);
+    const keys = new Set(rows.map((r) => r.key));
+    assert.ok(rows.every((r) => !r.parent || keys.has(r.parent)), "every parent is in the file");
+    assert.ok(rows.every((r) => ["language_family", "languoid", "dialect"].includes(r.kind) && r.source === "src-glottolog"));
+    const hindi = rows.find((r) => r.name === "Hindi" && r.kind === "languoid");
+    assert.equal(hindi.codes.glottocode, "hind1269");
+    assert.equal(hindi.codes.iso639_3, "hin");
+    assert.equal(rows.find((r) => r.key === hindi.parent).name, "Indo-European");
+    const dialect = rows.find((r) => r.kind === "dialect");
+    assert.ok(["languoid", "dialect"].includes(rows.find((r) => r.key === dialect.parent).kind));
+    assert.ok(Kb.SOURCES.find((s) => s.id === "src-glottolog").licence === "CC BY 4.0");
+    const topicsSource = require("node:fs").readFileSync(require.resolve("../services/discovery/topics"), "utf8");
+    assert.ok(!/languoid|dialect|language_family/.test(topicsSource), "no topic is made from these kinds");
+});

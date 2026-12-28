@@ -8,5 +8,11 @@ module.exports = [
     ...require("./dating"),
     ...require("./more"),
     ...require("./astrology"),
-    ...require("./review")
+    ...require("./review"),
+    ...require("./relationship-modes"),
+    ...require("./professions-tech-research"),
+    ...require("./professions-business"),
+    ...require("./professions-creative-public"),
+    ...require("./career-stages"),
+    ...require("./interests-events")
 ];

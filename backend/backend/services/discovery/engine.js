@@ -205,14 +205,49 @@ const LINK_UA = "SambandhLinkCheck/1.0 (+https://www.sambandh.online/guides/edit
  * 503 with a robot check, 28 Dec) is checked with Crossref, the registry of DOIs: the source counts as
  * working when Crossref has the DOI's record, and the detail says so (via: "crossref") with the
  * publisher's own answer.
+ *
+ * A web page that answers 200 is read as far as its title (64 KB at most): a site can answer 200 with
+ * an error page instead of the article (hbr.org showed "Temporarily Offline" on every address, 28 Dec),
+ * which counts as "soft_error" with the title shown (`shown`), and a robot check answered with 200
+ * counts as "blocked".
  */
+const SOFT_ERROR_TITLE = /temporarily (offline|unavailable)|page (not found|cannot be found|could not be found|does not exist|doesn't exist)|^\s*(404|not found|error 404)\b|404 not found|under maintenance|service unavailable|no item found/i;
+const CHALLENGE_TITLE = /^\s*(just a moment|attention required|are you a robot|access denied|verify you are human)/i;
+const isHtml = (res) => /text\/html|application\/xhtml/i.test((res.headers && typeof res.headers.get === "function" && res.headers.get("content-type")) || "");
+/** The <title> of a page being received, read from the first 64 KB at most; the rest is not fetched. */
+const pageTitle = async (res) => {
+    const reader = res.body && typeof res.body.getReader === "function" ? res.body.getReader() : null;
+    if (!reader) return "";
+    const dec = new TextDecoder("utf-8");
+    let text = "";
+    let bytes = 0;
+    try {
+        while (bytes < 65536) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bytes += value.length;
+            text += dec.decode(value, { stream: true });
+            if (/<\/title>/i.test(text)) break;
+        }
+    } catch { /* judged on what arrived */ }
+    reader.cancel().catch(() => {});
+    const m = text.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    return m ? unxml(m[1]).replace(/\s+/g, " ").trim().slice(0, 200) : "";
+};
 const checkSource = async (url, fetchImpl, { browser = false } = {}) => {
     const headers = browser
         ? { "user-agent": `Mozilla/5.0 (compatible; ${LINK_UA})`, accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8", "accept-language": "en-IN,en;q=0.9" }
         : { "user-agent": LINK_UA };
     let res = browser ? null : await fetchImpl(url, { method: "HEAD", redirect: "follow", headers, signal: AbortSignal.timeout(8000) });
+    if (res && res.status < 400 && isHtml(res)) {
+        if (res.body && typeof res.body.cancel === "function") res.body.cancel().catch(() => {});
+        res = null;
+    }
     if (!res || res.status >= 400) res = await fetchImpl(url, { method: "GET", redirect: "follow", headers, signal: AbortSignal.timeout(10000) });
+    const shown = res.status < 400 && isHtml(res) ? await pageTitle(res) : "";
     if (res.body && typeof res.body.cancel === "function") res.body.cancel().catch(() => {});
+    if (shown && CHALLENGE_TITLE.test(shown)) return { status: res.status, state: "blocked", shown };
+    if (shown && SOFT_ERROR_TITLE.test(shown)) return { status: res.status, state: "soft_error", shown };
     const state = res.status < 400 ? "ok" : [401, 403, 429].includes(res.status) ? "blocked" : "broken";
     const doi = (String(url).match(/^https:\/\/(?:dx\.)?doi\.org\/(10\.\d{4,9}\/[^\s?#]+)$/i) || [])[1];
     if (state !== "ok" && doi && [403, 429, 500, 502, 503].includes(res.status)) {
@@ -225,6 +260,9 @@ const checkSource = async (url, fetchImpl, { browser = false } = {}) => {
     }
     return { status: res.status, state };
 };
+
+/** Link states that count as failing: twice in a row opens a task (detectors.broken_source). */
+const FAILING_LINK = ["broken", "unreachable", "soft_error"];
 
 HANDLERS.link_check = async (payload, { budgetMs, fetchImpl }) => {
     const started = Date.now();
@@ -240,15 +278,16 @@ HANDLERS.link_check = async (payload, { budgetMs, fetchImpl }) => {
         let error = "";
         let via = null;
         let registered = null;
+        let shown = "";
         try {
-            ({ status, state, via = null, registered = null } = await checkSource(s.url, fetchImpl));
+            ({ status, state, via = null, registered = null, shown = "" } = await checkSource(s.url, fetchImpl));
         } catch (e) {
             state = "unreachable";
             error = String(e.message || e).slice(0, 200);
         }
         const prev = parseJson((last.get(s.url) || {}).detail, {});
-        const fails = state === "broken" || state === "unreachable" ? (Number(prev.fails) || 0) + 1 : 0;
-        await setCheck(s.url, "link", state, { status, error, fails, pages: s.pages, title: s.title, ...(via ? { via, registered } : {}) });
+        const fails = FAILING_LINK.includes(state) ? (Number(prev.fails) || 0) + 1 : 0;
+        await setCheck(s.url, "link", state, { status, error, fails, pages: s.pages, title: s.title, ...(via ? { via, registered } : {}), ...(shown ? { shown } : {}) });
         checked += 1;
     }
     return { checked, of: sources.length, more: false };
@@ -373,7 +412,9 @@ HANDLERS.task_workers = async (payload, { budgetMs, origin, fetchImpl }) => {
                     : `it answered ${r.status}. The earlier failure did not repeat`;
                 await Ops.workerResult(t.id, { verification: `The link worker fetched the source again on ${istDay()} as a browser would: ${how}.`, data: { status: r.status, via: r.via || null } });
                 out.fixed += 1;
-            } else await Ops.workerResult(t.id, { note: `The link worker fetched the source again as a browser would: it answered ${r.status || "nothing"}.`, data: { status: r.status } });
+            } else await Ops.workerResult(t.id, { note: r.state === "soft_error"
+                ? `The link worker fetched the source again as a browser would: it answered ${r.status} but still shows an error page ("${r.shown}").`
+                : `The link worker fetched the source again as a browser would: it answered ${r.status || "nothing"}.`, data: { status: r.status, ...(r.shown ? { shown: r.shown } : {}) } });
         } else if (type === "crawl_problem") {
             ctx = ctx || await crawlContext(siteOrigin(origin), fetchImpl);
             const issues = await crawlOne(target, ctx, fetchImpl);
@@ -440,13 +481,18 @@ HANDLERS.gsc_performance = async (payload, { fetchImpl }) => {
 
 const detectors = {
     async broken_source() {
-        const rows = await getDb().prepare("SELECT url, state, detail FROM discovery_checks WHERE source = 'link' AND state IN ('broken', 'unreachable')").all();
+        const rows = await getDb().prepare(`SELECT url, state, detail FROM discovery_checks WHERE source = 'link' AND state IN (${FAILING_LINK.map((s) => `'${s}'`).join(", ")})`).all();
         const out = [];
         for (const r of rows) {
             const d = parseJson(r.detail, {});
             if ((Number(d.fails) || 0) < 2) continue;
-            out.push({ fingerprint: `broken_source:${r.url}`, title: `A cited source stopped working: ${String(d.title || r.url).slice(0, 90)}`, objective: `Replace or remove the source ${r.url} on ${(d.pages || []).map((s) => `/guides/${s}`).join(", ")}.`,
-                evidence: { url: r.url, state: r.state, status: d.status, error: d.error, fails: d.fails }, priority: "p2", severity: "medium" });
+            const on = (d.pages || []).map((s) => `/guides/${s}`).join(", ");
+            out.push(r.state === "soft_error"
+                ? { fingerprint: `broken_source:${r.url}`, title: `A cited source shows an error page: ${String(d.title || r.url).slice(0, 90)}`,
+                    objective: `The source ${r.url} answers ${d.status} but shows "${d.shown}" instead of the page cited on ${on}. If the site is only down for a while, wait for the link worker's next check; if it stays, replace or remove the source.`,
+                    evidence: { url: r.url, state: r.state, status: d.status, shown: d.shown, fails: d.fails }, priority: "p2", severity: "medium" }
+                : { fingerprint: `broken_source:${r.url}`, title: `A cited source stopped working: ${String(d.title || r.url).slice(0, 90)}`, objective: `Replace or remove the source ${r.url} on ${on}.`,
+                    evidence: { url: r.url, state: r.state, status: d.status, error: d.error, fails: d.fails }, priority: "p2", severity: "medium" });
         }
         return out;
     },
@@ -708,7 +754,7 @@ const overview = async () => {
         ],
         pages: pageStatus,
         crawl: { ok: checkCount("crawl", "ok"), problems: checkCount("crawl", "problem") },
-        links: { ok: checkCount("link", "ok"), blocked: checkCount("link", "blocked"), broken: checkCount("link", "broken") + checkCount("link", "unreachable") },
+        links: { ok: checkCount("link", "ok"), blocked: checkCount("link", "blocked"), broken: checkCount("link", "broken") + checkCount("link", "unreachable"), errorPages: checkCount("link", "soft_error") },
         gsc: { ...gsc, property: gsc.property || String(process.env.GSC_PROPERTY || "").trim() || null, inspected: checkCount("gsc"), indexed: checkCount("gsc", "indexed"), notIndexed: checkCount("gsc", "not_indexed"),
             coverage: covSummary ? { indexed: covSummary.indexed, notIndexed: covSummary.notIndexed, end: covSummary.end, reasons: covSummary.reasons } : null },
         indexnow: { configured: !!indexNowKey(), sent: checkCount("indexnow", "submitted"), removed: checkCount("indexnow", "removed"), last: await indexNowState() },
