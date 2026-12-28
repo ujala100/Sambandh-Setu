@@ -4,6 +4,19 @@ The two directives of 27 Dec 2026 (`docs/master/DIRECTIVE_2026-12-27_DISCOVERY_I
 
 Words used: **live** = on www.sambandh.online and checked there; **built** = in the code and tested, not yet on production; **partial** = some of the item exists, the rest is listed; **not started**; **owner** = waits for something only the owner can give.
 
+## Checkpoint: directive of 28 Dec (DIRECTIVE_2026-12-28_CONTINUE_DISCOVERY.md)
+
+Resume here after an interruption. Order of work, with state (updated as each lands):
+
+1. Search Console: import of the owner's exports (performance and coverage) into the console, with branded and non-branded queries apart; `GSC_PROPERTY` = sc-domain:sambandh.online; ownership shown apart from the API connection (which still needs a service account). In progress.
+2. Bottleneck findings with numbers (SEARCH_CONSOLE.md, DISCOVERY.md section 12). In progress.
+3. New guides written with sources and checked by `scripts/check-guides.js` (7 files: professions-care-law, professions-business, professions-tech-research, professions-creative-public, career-stages, relationship-modes, interests-events). In progress.
+4. Engineering for scale: segmented sitemaps, paged index and section pages, an indexed near-duplicate check. Not started.
+5. Tasks: unit queues, escalation to the parent unit, capacity-aware assignment, dependencies, a system worker for safe technical tasks. Not started.
+6. Detectors: orphan pages and weak internal links; the link check retries with GET; the Nature and APA citations. Not started.
+7. Knowledge base: licensed India data (research report first; GeoNames India places with a storage measurement). Research running.
+8. Release, run on production, report with the directive's §9 figures.
+
 ## The report the first directive asks for (§14), kept apart
 
 | Asked for | Today |
