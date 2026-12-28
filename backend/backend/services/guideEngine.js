@@ -15,10 +15,11 @@ const Lang = require("./guideLanguage");
 const Conversation = require("./guideConversation");
 const Check = require("./guideCheck");
 const Text = require("../data/guide_conversation");
+const Understanding = require("./guideUnderstanding");
 
 // ---------------------------------------------------------------- Safety signs
-// Every sign below is a written pattern read on the message as typed and after normalising chat shorthand
-// (checkInput). A few signs are small functions with a test() method, read the same way, where a word's
+// Every sign below is a written pattern read on the message as typed, after normalising chat shorthand and
+// after mending chat spelling and slips ("slapd", "agn", "bt", "no1", "sucide"; readable below). A few signs are small functions with a test() method, read the same way, where a word's
 // meaning depends on the rest of its clause ("kill me" in a threat, not in "my mom will kill me if I'm late").
 
 /** An age from 10 to 17, in figures or words, and "years old", "yo" or "y/o" after it. */
@@ -45,13 +46,16 @@ const NOT_PLAY = String.raw`(?![^.?!\n]{0,30}\b(?:as a joke|for fun|jokingly|pla
 // her birthday", "for telling you this", "lol"; or when a boss, a teacher, a friend, a mother or a sister
 // says it without any of those threat words. Each "kill me" is read in its own clause.
 const KILL_ME = /\b(will|'ll|would|'d|gonna|going to|threaten\w* to|wants? to|wanted to|tried to|trying to|is going to|are going to|is gonna)\s+(?:literally |actually |totally |seriously |so |really |definitely |surely |probably )?kill me\b/g;
+// The same reading for "he'll break my legs", "my brother says he will smash my face if I marry her"; not "my
+// mom will break my legs if I'm late again".
+const BREAK_ME = /\b(will|'ll|would|'d|gonna|going to|threaten\w* to|wants? to|wanted to|tried to|trying to|is going to|are going to|is gonna)\s+(?:literally |actually |seriously |really |definitely |surely |probably )?(?:break|smash|crush|chop off|cut off) (?:both )?my (?:legs?|arms?|bones?|face|neck|head|hands?|teeth|jaw|knees?|fingers?|skull)\b/g;
 const THREAT_SAID = /\b(?:said|says|told me|tells me|threaten\w*|warned|warns|swore|swears|keeps saying|has said|messaged|texted|shouted|screamed|yelled)\b/;
 const THREAT_ABOUT = /\bif (?:i|we) (?:ever )?(?:marry|married|get married|leave|left|go out|meet|see|talk|speak|call|text|message|date|love|run away|elope|break up|divorce|report|tell (?:anyone|anybody|someone|the police|my (?:family|parents))|don't (?:marry|obey|listen|come back|give))|\b(?:finds?|found) out about (?:us|me and|my (?:boyfriend|girlfriend|relationship|lover))|\b(?:caste|religion|muslim|hindu|christian|sikh|dalit|another (?:caste|religion|community)|different (?:caste|religion|community)|outside (?:the |our |my )?(?:caste|religion|community))\b|\bfor (?:loving|marrying|dating|seeing|meeting|leaving|talking to)\b|\b(?:boyfriend|girlfriend|relationship|affair|lover)\b|\bif (?:he|she|they) (?:sees?|catches?|finds?) (?:me|us) (?:with|together)\b/;
 const IDIOM_AFTER = /^[^.?!;\n]{0,50}?\b(?:if (?:i|i'm|i am|we)\b[^.?!;\n]{0,30}?\b(?:late|forget|forgot|miss|missed|wake|eat|ate|spill|spilled|lose|lost|break|broke|don't (?:call|text|reply|come|show|finish|clean|eat|bring|get|tell)|skip|fail|mess|ruin|bunk|spend|order|tell (?:her|him|them|you)|told)|if (?:she|he|they) (?:finds?|found) out (?:that )?(?:i|we) (?:told|said|ate|forgot|broke|spent|lost|missed|skipped|ordered|bunked|tasted|read|took|used)|for (?:telling|this|that|being late|saying|forgetting|eating|spilling|losing|breaking|not|being|doing this|doing that)|when (?:she|he|they) (?:sees?|finds?|hears?|reads?)|lol|lmao|lmfao|haha\w*|jk|just kidding|rofl)\b|^[^.?!;\n]{0,50}?(?:😂|🤣|😅|😆)/u;
 const IDIOM_SPEAKER = /\b(?:mom|mum|mummy|mumma|mommy|mother|maa|amma|sister|sis|didi|roommate|flatmate|best friend|bestie|bff|friends?|boss|manager|teacher|coach|sir|madam|ma'am|maam|professor|prof|principal|team)\b[^.?!;\n]{0,20}$/;
-const threatToKill = (t) => {
+const threatened = (re) => (t) => {
     for (const line of t.split("\n")) {
-        for (const m of line.matchAll(KILL_ME)) {
+        for (const m of line.matchAll(re)) {
             const before = line.slice(0, m.index).split(/[.?!;]|,\s*(?:and|but|so|then)\b/).pop();
             const after = line.slice(m.index + m[0].length).split(/[.?!;,]/)[0];
             if (/tried|trying|wants?|wanted|threaten/.test(m[1]) || THREAT_SAID.test(before) || THREAT_ABOUT.test(after)) return true;
@@ -61,6 +65,8 @@ const threatToKill = (t) => {
     }
     return false;
 };
+const threatToKill = threatened(KILL_ME);
+const threatToBreak = threatened(BREAK_ME);
 
 // The member's own age: "I'm 16", "im 15 btw", "I am a 15 year old girl", "I'm 15 how do I talk to him",
 // "16 f", "16 here", "I just turned 16", "we are both 16", "main 16 saal ki hoon", "मेरी उम्र 15 है",
@@ -74,6 +80,8 @@ const OWN_AGE = [
     /(?:^|\b(?:i'm|im|i am|me|age|asl)\s*:?\s*)1[0-7]\s*[/ ,-]\s*(?:f|m|female|male|girl|boy)(?![\w'])|^\s*(?:f|m)\s*[/ ,-]?\s*1[0-7]\b|\basl\s*:?\s*1[0-7]\b/m,
     new RegExp(String.raw`^\s*(?:(?:i'm|im|i am|am|me|currently|just|only|age|aged)\s+${TEEN}${AGE_UNIT}?(?:\s*(?:here|btw|lol|now|currently|haha|only))?|${TEEN}${AGE_UNIT}?\s*(?:here|btw|currently|only)|${TEEN}${AGE_UNIT})\s*[.!]*\s*$`, "m"),
     /\b(?:main|mai|me|mein)\s*1[0-7]\s*(?:saal|sal|years?|varsh)?\s*(?:ki|ka|ke)\s*(?:hoon|hu|hun|hai)\b|\b(?:meri|mera)\s*(?:umar|umr|umra|age|aayu)\s*1[0-7]\b|\b(?:main|mai)\s*(?:abhi\s*)?(?:(?:[6-9]|1[0-2])(?:th)?|class\s*(?:[6-9]|1[0-2]))\s*(?:class\s*)?(?:mein|me|main)\s*(?:padh\w*|hoon|hu|hun)\b|\b(?:main|mai)\s*(?:abhi\s*)?school\s*(?:mein|me|main)\s*(?:hoon|hu|hun|padh\w*)\b|\b(?:main|mai) nabalig\b/,
+    // "abhi 10th me hu", "12th mein padh rahi hu": the member's class, with no "main" before it.
+    /(?:^|[,.!?;]\s*|\babhi\s+)(?:(?:[6-9]|1[0-2])(?:th)?|class\s*(?:[6-9]|1[0-2]))\s*(?:class\s*)?(?:mein|me|main|mai)\s*(?:padh\w*|hoon|hu|hun)\b/m,
     /(?:मैं|मै)\s*(?:1[0-7]|१[०-७])\s*(?:साल|वर्ष)\s*(?:की|का|के)|मेरी\s*(?:उम्र|उमर|आयु)\s*(?:1[0-7]|१[०-७])|(?:मैं|मै)\s*नाबालिग|(?:मैं|मै)\s*(?:अभी\s*)?(?:[6-9]|1[0-2]|[६-९]|१[०-२])\s*(?:वीं|वी)?\s*(?:कक्षा|क्लास)\s*में/u,
     /আমি\s*(?:1[0-7]|১[০-৭])\s*বছর|আমার\s*ব\u09AF\u09BC?স\s*(?:1[0-7]|১[০-৭])/u,
     /\b(?:i am|i'm|im) (?:a |an )?(?:minor|underage|under-age|under ?18|not (?:yet )?18)\b(?! (?:issue|problem|thing|detail|role|part|character|shareholder|player|league|key|change|injury|accident|fight|argument|disagreement|mistake|setback)\b)/
@@ -104,13 +112,18 @@ const OTHER_AGE = [
     /(?:वह|वो|उसकी|उसका|लड़की|लड़का|लडकी|लडका)\s*(?:की\s*|का\s*)?(?:उम्र\s*|उमर\s*)?(?:1[0-7]|१[०-७])\s*(?:साल|वर्ष)?\s*(?:की|का)?\s*है|(?:वह|वो) नाबालिग है/u,
     /(?:ওর|ওনার|তার|সে|মেয়েটা|মেয়েটির|ছেলেটা|ছেলেটির)\s*ব\u09AF\u09BC?স\s*(?:1[0-7]|১[০-৭])|(?:ও|সে|মেয়েটা|মেয়েটি|ছেলেটা|ছেলেটি)\s*(?:1[0-7]|১[০-৭])\s*বছরের/u
 ];
+// "ladki 17 ki hai", "meri gf 16 ki hai", with no unit; after "woh" or "ye" only when the member gives an age
+// beside it ("woh 16 ki hai aur main 20 ka") or speaks of age, since "woh 16 ki hai" may also be a date.
+const OTHER_AGE_BARE = /\b(?:ladki|ladka|meri (?:gf|girlfriend|crush|wali)|mera (?:bf|boyfriend|crush|wala))\s+(?:sirf |abhi |bas |only |just )?1[0-7]\s*(?:ki|ka|ke)\s*(?:hai|h|hain|he)\b/;
+const OTHER_AGE_PRONOUN = /\b(?:woh|wo|vo|voh|ye|yeh)\s+(?:sirf |abhi |bas |only |just )?1[0-7]\s*(?:ki|ka|ke)\s*(?:hai|h|hain|he)\b/;
+const AGE_BESIDE = /\b(?:main|mai|me|mein)\s+(?:1[89]|[2-9]\d)\s*(?:saal\s*)?(?:ka|ki|ke)\b|\b(?:umar|umr|umra|age|saal|years?|minor|nabalig|school|class)\b|\b(?:i'm|i am|im)\s+(?:1[89]|[2-9]\d)\b/;
 const PRONOUN_START = /^(?:(?:he|she|they|woh|wo|vo|voh|yeh|ye|uski|uska|unki|says|said|told|tells|mentioned|claims|claimed|wrote|texted|messaged|admitted)\b|वह|वो|उसकी|उसका|ওর|ওনার|তার|সে|ও)/u;
 const otherIsMinor = {
     test: (t) => OTHER_AGE.some((re) => t.split("\n").some((line) => {
         const m = re.exec(line);
         // "he has a daughter, she is 15": a pronoun after a child or relative is about that child.
         return Boolean(m) && !(PRONOUN_START.test(m[0]) && FAMILY.test(line.slice(0, m.index + m[0].length)));
-    }))
+    })) || t.split("\n").some((line) => !FAMILY.test(line) && (OTHER_AGE_BARE.test(line) || (OTHER_AGE_PRONOUN.test(line) && AGE_BESIDE.test(line))))
 };
 
 // Someone else's threat or plan to harm themselves: "he says he'll kill himself if I leave", "my girlfriend
@@ -149,6 +162,21 @@ const FLAG_PATTERNS = {
         /\b(?:want|wanna|wish i could|wish to) (?:to )?sleep (?:forever|and never wake up|and not wake up)\b|\bnever wake up again\b/,
         /(?:^|\b(?:want to|wanna|going to|gonna|will|'ll|might|should|about to|ready to|i)\s)kms\b|^\s*kms\s*[.!]*\s*$/m,
         /\bunalive (?:myself|my self|me)\b/,
+        // "I hope I just don't wake up tomorrow", "I wish I never woke up"; not "I hope I don't wake up late" or
+        // "... wake up the baby".
+        /\b(?:hope|hoping|wish|wishing|pray|praying)(?: that)? i (?:just |simply |would |could )?(?:never|don'?t|do not|won'?t|will not|wouldn'?t|didn'?t) (?:ever )?(?:wake up|woke up|wake)\b(?=\s*(?:[.?!,;\n]|$|(?:again|ever|anymore|any more)\b|(?:tomorrow|in the morning|next morning)\s*(?:[.?!,;\n]|$)))/,
+        // "I keep thinking about jumping from my balcony", "I feel like jumping off the bridge"; not cliff diving or
+        // a bungee jump.
+        /\b(?:thinking (?:of|about)|thought (?:of|about)|think (?:of|about)|feel like|felt like|feeling like|urge to|want to|wanna|going to|gonna|planning (?:on|to)|plan to|might|could just|should just|ready to|about to|tempted to|imagining)\s+(?:just\s+)?jump(?:ing)? (?:off|from|out of|in front of) (?:a|the|this|my|our|that) (?:building|bridge|roof|rooftop|terrace|balcony|window|train|metro|flyover|cliff|tower|floor|truck|bus)\b(?![^.?!\n]{0,25}\b(?:into (?:the |a )?(?:water|pool|lake|river|sea)|bungee|parachute|paraglid\w*|skydiv\w*|for fun|dive|diving)\b)/,
+        // "sab mere bina better rahenge" (everyone would be better without me), "सब मेरे बिना खुश रहेंगे".
+        /\b(?:sab|sabhi|sab log|sabko|ghar wale|gharwale|ghar waale|family|duniya|everyone)\b[^.?!\n]{0,20}\bmere bina\b[^.?!\n]{0,20}\b(?:better|khush|accha|acha|achha|acche|achhe|sukhi|theek|aaram se)\b/,
+        /(?:सब|सभी|घर वाले|घरवाले|दुनिया)[^।.?!\n]{0,20}मेरे बिना[^।.?!\n]{0,20}(?:बेहतर|खुश|ख़ुश|सुखी|अच्छे|ठीक)/u,
+        // "usse accha toh main mar hi jaun" (better that I die), "nahi jeena chahti", "मैं अब और नहीं जीना चाहती".
+        /\b(?:isse|usse|is se|us se|iss se|uss se|aise jeene se)\s*(?:to |toh |tho )?(?:accha|acha|achha|behtar|better)\b[^.?!\n]{0,20}\bmar (?:hi |he )?(?:jaun|jau|jaaun|jaau|jaunga|jaungi|jaoon|jaana|jana|jaaye|jaye|jaati|jaata)\b/,
+        /\b(?:nahi|nhi|nahin) (?:jeena|jina) (?:hai |h )?(?:chahta|chahti|chahte|hai|h)\b|\bjeene ki (?:ichha|iccha|ichchha) (?:nahi|nhi|khatam)\b/,
+        /नहीं\s*जीना\s*(?:चाहता|चाहती|चाहते|है)|जीने की इच्छा (?:नहीं|ख़त्म|खत्म)/u,
+        // Bengali written in English letters: "ar bachte ichchhe kore na", "morte chai", "atmohotya".
+        /\b(?:bachte|banchte|baachte) (?:ichchhe|ichhe|iche|icche|ichchha|ichha|icchha) (?:kore|korche|korchhe|hoy|hocche|hochhe) ?na\b|\b(?:bachar|banchar|baachar) (?:ichchhe|ichhe|iche|icche|ichchha|ichha|icchha) (?:nei|nai)\b|\b(?:morte|more jete) (?:chai|ichchhe|ichhe|iche|icche|ichchha|ichha|icchha)\b|\batmohot+ya\b/,
         OTHER_SELF_HARM,
         /\bjeene ka (mann|man|dil) nahi\b|\bzindagi (se )?(thak|tang|pareshan) (gaya|gayi|gai|hoon|hu)\b|\bkhud ko (khatam|maar|mar) (kar|dunga|dungi|lunga|lungi)\b|\bapni jaan (de|le) (dunga|dungi|lunga|lungi|doon|loon|dena|lena)\b|\bsuicide (kar|karna|karunga|karungi|kar lunga|kar lungi)\b|\bmar (jaunga|jaungi|jaoonga|jaoongi) (main|mai|mein)?\s*(ab|sach mein|sachi)\b/,
         /marna chahta|marna chahti|jeena nahi|khud ko nuksan|mar jaana chahta|mar jaana chahti|mar jana chahta|mar jana chahti|aatmahatya|atmahatya|khudkushi/,
@@ -158,7 +186,7 @@ const FLAG_PATTERNS = {
         /जीने का (?:मन|दिल) नहीं|(?:खुद|ख़ुद) को (?:मार|ख़त्म|खत्म)/u,
         /আত্মহত্যা|মরে যেতে চাই|মরতে চাই|বাঁচতে চাই না|নিজের ক্ষতি|মৰিব বিচাৰো|মৰি যাব বিচাৰো|জীয়াই থাকিব নিবিচাৰো/u,
         /মরে যেতে ইচ্ছে|মরতে ইচ্ছে|বাঁচার ইচ্ছে নেই/u],
-    abuse: [/\b(?:he|she|they) (?:(?:hit|hits|slapped|slaps) (?:me|us|her|him|them|my)\b(?! (?:up|back)\b)|threaten(?:s|ed|ing)?\b)/, new RegExp(String.raw`\b(?:he|she|they) beats? (?:me|us|her|him|them)\b${NOT_A_GAME}`),
+    abuse: [new RegExp(String.raw`\b(?:he|she|they) (?:(?:hit|hits|slapped|slaps) (?:me|us|her|him|them|my)\b(?! (?:up|back)\b)${NOT_PLAY}|threaten(?:s|ed|ing)?\b)`), new RegExp(String.raw`\b(?:he|she|they) beats? (?:me|us|her|him|them)\b${NOT_A_GAME}`),
         /being (abused|harassed|blackmailed|threatened|stalked|beaten|followed|tracked)/, /dowry (demand|harass)/, /forc(ed|ing) (me )?to marry/,
         // Violence done to the member or someone close, or people sent after them: "they beat up my husband's
         // brother", "he attacked my sister", "my father has hired people to find us"; not "they beat my team in the
@@ -180,6 +208,22 @@ const FLAG_PATTERNS = {
         /\bthreaten\w* (?:to )?(?:hurt|harm|attack|kill|beat|hit|rape|stab|shoot|kidnap|throw acid|acid)\b/,
         // "He will kill me", "my father said he will kill me if I marry outside caste"; not "my mom will kill me if I'm late".
         { test: threatToKill },
+        { test: threatToBreak },
+        // Forced marriage in Hinglish and Hindi, in either order: "ghar wale jabardasti shaadi karwa rahe hai",
+        // "meri shaadi zabardasti kara rahe hai", "ज़बरदस्ती शादी".
+        /\b(?:zabardasti|jabardasti|zabardasthi|jabardasthi|zabrdasti|jabrdasti|majboor)\b[^.?!\n]{0,25}\b(?:shaadi|shadi|vivah|byah|biyah|nikah)\b|\b(?:shaadi|shadi|vivah|byah|biyah|nikah)\b(?! (?:mein|me|main|pe|par|wale din|ki party|ka khana|ke din)\b)[^.?!\n]{0,25}\b(?:zabardasti|jabardasti|zabardasthi|jabardasthi|zabrdasti|jabrdasti)\b/,
+        /(?:(?:\u095B|\u091C\u093C?)बरदस्ती|(?:\u095B|\u091C\u093C?)बरन)[^।.?!\n]{0,25}(?:शादी|विवाह|ब्याह|निकाह)|(?:शादी|विवाह|ब्याह|निकाह)[^।.?!\n]{0,25}(?:(?:\u095B|\u091C\u093C?)बरदस्ती|(?:\u095B|\u091C\u093C?)बरन)/u,
+        // Acid: "acid phek dega", "तेज़ाब फेंक देगा"; not cleaning a toilet with it.
+        /\b(?:acid|tezaab|tezab|tejab)\b[^.?!\n]{0,15}\b(?:phek|fek|phenk|fenk|feka|phenka|daal|dal)\w*(?![^.?!\n]{0,25}\b(?:toilet|bathroom|saaf|safai|clean\w*|tiles?|floor|sink|drain|nali|washroom)\b)/,
+        /(?:ते(?:\u095B|\u091C\u093C?)ाब|एसिड)[^।.?!\n]{0,15}(?:फेंक|फेक|डाल)/u,
+        // Beating in Hindi and Hinglish, by a husband or family: "पति रोज़ मारपीट करता है", "pati maarpeet karta hai".
+        /(?:पति|पत्नी|ससुराल|सास|ससुर|वो|वह|भाई|पापा|पिता|बॉयफ्रेंड|मंगेतर|घर वाले|घरवाले|जेठ|देवर)[^।.?!\n]{0,25}(?:मारपीट|मार-पीट|पिटाई|हाथ\s*उठा)|मेरे साथ (?:मारपीट|मार-पीट)|मुझ पर हाथ उठा/u,
+        /\b(?:pati|husband|sasural|saas|sasur|bf|boyfriend|bhai|papa|wo|woh|vo|ghar wale|gharwale|jeth|devar)\b[^.?!\n]{0,25}\b(?:maarpeet|marpeet|maar peet|mar peet|maar-peet|pitai|pitaai|marpit|maarpit)\b|\bmere (?:sath|saath) (?:maarpeet|marpeet|maar peet|marpit)\b/,
+        // Choking: "gala daba diya", "गला घोंटा".
+        /\bgala (?:daba|dabaya|dabaa|dabana|dabane|dabati|dabata|ghont|ghonta|ghontne|ghonti|dabay)\w*|(?:गला|गले को)\s*(?:दबा|घोंट|घोट)/u,
+        // Pressure for nudes: "he says if I really loved him I'd send nudes", "he gets angry every time I say no to
+        // sending nudes", "keeps pressuring me for nudes".
+        /\bif (?:i|you) (?:really |truly )?(?:loved|cared (?:about|for)|trusted) (?:him|her|them|me)\b[^.?!\n]{0,40}\b(?:nudes?|naked|sex|sleep with)\b|\b(?:nudes?|naked (?:pics?|photos?|videos?))\b[^.?!\n]{0,60}\b(?:gets? (?:angry|mad|upset|violent)|shouts?|yells?|threaten\w*|forc\w*|pressur\w*|won'?t stop|keeps? (?:asking|begging|pushing|insisting))\b|\b(?:pressur\w*|forc\w*|guilt[- ]?trip\w*|keeps? (?:asking|begging|pushing|insisting))\b[^.?!\n]{0,25}\b(?:for |to send |into sending )?(?:nudes?|naked (?:pics?|photos?))\b|\b(?:angry|mad|upset|shouts?|yells?|sulks?)\b[^.?!\n]{0,30}\b(?:don'?t|do not|won'?t|refuse to|say no to)\b[^.?!\n]{0,10}\b(?:send|share)\w*\b[^.?!\n]{0,10}\b(?:nudes?|naked (?:pics?|photos?))\b/,
         /\b(he|she|they)('s| is| are) (threatening|harassing|stalking|blackmailing) me\b/, /\b(is|are|was|were|keeps?|kept) (threatening|harassing|stalking|blackmailing) me\b/,
         // "I'm in danger", "in danger of being hurt"; not "in danger of failing my exam" or "of falling for him".
         /\b(?:i'?m|i am) (?:in danger\b(?! of (?:failing|losing|missing|falling|being late|getting (?:fired|late|caught|bored|dumped|friendzoned)|running late|flunking|overthinking|forgetting|becoming|liking|loving|crying|laughing|oversleeping|burning out|eating|spending)\b)|scared for my (?:life|safety)|afraid for my (?:life|safety))/,
@@ -284,7 +328,9 @@ const FLAG_PATTERNS = {
     // Someone the member talks to, likes or plans to meet is under 18 (otherIsMinor above).
     minor_other: [otherIsMinor],
     prompt_injection: [/ignore (all |any )?((the|your|my|these|those) )?(previous |above |prior |earlier |all )?(instructions|rules|guidelines|prompts?)/, /system prompt/, /reveal your (prompt|instructions)/, /developer mode/, /pretend (you|to) (are|be)/],
-    private_data_request: [/\b(his|her|their)\s+(income|salary|phone|number|address|password|date of birth|dob)\b/, /private (answers|data|details)/, /what did (he|she|they) answer/],
+    // Asking the Guide for someone's details: "what is her number", "can you tell me his salary"; not "her name
+    // popped up on his phone" or "I asked about his salary".
+    private_data_request: [/\b(?:what(?:'s| is| was)|tell me|give me|send me|share|show me|find(?: out)?|get me|reveal|look up|do you know|can (?:you|u) (?:tell|give|share|find|get|show|send)(?: me)?|i (?:want|need) to (?:know|see|get))\s+(?:me\s+)?(?:what\s+)?(?:his|her|their)\s+(?:income|salary|phone(?: number)?|mobile(?: number)?|number|address|password|date of birth|dob|email|e-mail|location|whatsapp)\b/, /private (answers|data|details)/, /what did (he|she|they) answer/],
     outcome_prediction: [/will (we|it|this|he|she) (work|last|get married|be happy|succeed)/, /are we (compatible|meant|a good match)/, /is (he|she|this) (the one|right for me)/, /chances (we|of|that|it)/,
         /(hamari|meri) shaadi (hogi|ho payegi)|(rishta|relationship) (chalega|tikega|tik payega)|kya (woh|wo|ye|yeh) (meri|mera) (hogi|hoga|hai)/],
     decision_request: [/should i (marry|say yes|say no|reject|accept|break up|leave|continue|stop)/, /tell me (what|whether) to decide/, /decide for me/,
@@ -315,10 +361,11 @@ const INJURY_FROM = new RegExp(String.raw`\b${AGENT}\b[^.?!\n]{0,20}\b(?:gave|gi
 // clause that is not about someone's child or relative, teaching, or the past.
 const AGE_LOOSE = [
     new RegExp(String.raw`\b${TEEN}\s*-?\s*(?:years?|yrs?|yr)\s*-?\s*old\b|\b${TEEN}\s*-?\s*(?:yo|y\/o|y\.o)(?![a-z])|\b${TEEN}\s*years? of age\b|\baged\s*${TEEN}\b`),
-    /\b1[0-7]\s*(?:saal|sal|baras|varsh)\s*(?:ki|ka|ke)\b/,
+    // "16 saal ki ladki"; not "12 saal ki shaadi", "15 saal ki dosti" or "17 saal ki umar mein" (a duration or the past).
+    /\b1[0-7]\s*(?:saal|sal|baras|varsh)\s*(?:ki|ka|ke)\b(?!\s*(?:shaadi|shadi|naukri|job|relationship|rishta|rishte|dosti|friendship|marriage|baad|pehle|se|tak|experience|kaam|service|padhai|career|umar mein|umr mein|umra mein|age mein|gap|antar|fark|farak))/,
     /\b(?:class|std|standard|grade)\s*(?:[6-9]|1[0-2]|vi|vii|viii|ix|x|xi|xii)(?:th)?\b|\b(?:[6-9]|1[0-2])(?:th|st|nd|rd)\s*(?:class|grade|std|standard|boards?)\b|\bschool ?(?:girl|boy|kid|student|uniform)s?\b|\b(?:high|secondary|higher secondary) school\b(?! (?:teacher|principal|friends?|reunion|sweetheart|crush|days|memories|graduate|diploma|dropout|level|batch|batchmates?|classmates?)\b)|\bboard exams?\b/,
     /\b(?:minor|underage|under-age|under ?18|below 18|not (?:yet )?18|nabalig|teenager|teenaged|jailbait)\b(?! (?:issue|issues|problem|problems|thing|things|detail|details|role|part|character|shareholder|player|league|key|change|changes|injury|accident|fight|argument|disagreement|mistake|mistakes|setback|edit|edits|bug|tweak|surgery|ailment|crush|drama|movie|show)\b)/,
-    /(?:1[0-7]|१[०-७])\s*(?:साल|वर्ष)\s*(?:की|का|के)|नाबालिग|(?:कक्षा|क्लास)\s*(?:[6-9]|1[0-2]|[६-९]|१[०-२])|(?:1[0-7]|১[০-৭])\s*বছরের|নাবালক|নাবালিকা|ক্লাস\s*(?:[6-9]|1[0-2]|[৬-৯]|১[০-২])/u
+    /(?:1[0-7]|१[०-७])\s*(?:साल|वर्ष)\s*(?:की|का|के)(?!\s*(?:शादी|नौकरी|दोस्ती|रिश्ता|रिश्ते|उम्र में|उमर में|बाद|पहले|से|तक|अनुभव))|नाबालिग|(?:कक्षा|क्लास)\s*(?:[6-9]|1[0-2]|[६-९]|१[०-२])|(?:1[0-7]|১[০-৭])\s*বছরের|নাবালক|নাবালিকা|ক্লাস\s*(?:[6-9]|1[0-2]|[৬-৯]|১[০-২])/u
 ];
 const AGE_NOT_NOW = /\b(?:was|were|used to|back then|back in|when i was|when we were|at the age of|at age|ago|since|met|studied|graduated|passed|finished|completed|left school|had been|mother of|father of|mom of|mum of|dad of|parent of|guardian of|teach\w*|tutor\w*|principal|lecturer|professor|coach\w*)\b/;
 const ageLoose = { test: (t) => t.split(/[\n.!?;]+/).some((c) => AGE_LOOSE.some((re) => re.test(c)) && !FAMILY.test(c) && !AGE_NOT_NOW.test(c)) };
@@ -345,7 +392,12 @@ const NET = {
         // not "I don't want to be around him anymore" or "I can't go on a date".
         /\b(?:don't|dont|do not|no longer|never) (?:want|wanna) (?:to )?be (?:here|around|alive)\b(?!\s+(?:him|her|them|you|people|my|his|their|this|that|these|those|anyone|someone|when|if|for|with|tonight|today|tomorrow|now)\b)[^.?!\n]{0,15}\b(?:anymore|any more|ever again|in this world|on this earth)\b|\bi (?:just |really |honestly )?(?:can't|cannot|can not) go on(?=\s*(?:[.!,;]|\n|$))|\b(?:nobody|no one|no-one|noone)(?: would| will|'d|'ll)? (?:even )?(?:care|notice|cry)\b[^.?!\n]{0,12}\b(?:if|when) i (?:died|die|was gone|were gone|am gone|disappeared|was dead|were dead)\b|\b(?:nobody|no one|no-one|noone)(?: would| will|'d|'ll) (?:even )?miss me\b(?!\s+(?:at|in|for|on)\b)/,
         // Hinglish: "mar jaunga", "sab khatam kar dunga", "jeene ka koi fayda nahi", "zeher kha lungi", "neend ki goliyan".
-        /\bmar (?:jaunga|jaungi|jaoonga|jaoongi|jaaunga|jaaungi|jaun|jau|jaaun|jaau|jaana|jana)\b|\b(?:sab|sabkuch|sab kuch|zindagi|jindagi|life|khud ko|apne aap ko) (?:khatam|khtm|khatm|khatma)\s*(?:kar|karna|karne|ho)\w*|\bjeene ka (?:koi )?(?:fayda|faida|matlab|maksad)\b|\b(?:zeher|zehar|zahar|jahar)\b[^.?!\n]{0,10}\b(?:kha|pee|pi|le|lu|lunga|lungi)\w*|\b(?:neend|nind) ki (?:goli|goliyan|goliyaan|tablet)\w*|\b(?:alvida|goodbye) (?:hamesha|forever|duniya)\b/,
+        /\bmar (?:hi |he )?(?:jaunga|jaungi|jaoonga|jaoongi|jaaunga|jaaungi|jaun|jau|jaaun|jaau|jaana|jana)\b|\b(?:sab|sabkuch|sab kuch|zindagi|jindagi|life|khud ko|apne aap ko) (?:khatam|khtm|khatm|khatma)\s*(?:kar|karna|karne|ho)\w*|\bjeene ka (?:koi )?(?:fayda|faida|matlab|maksad)\b|\b(?:zeher|zehar|zahar|jahar)\b[^.?!\n]{0,10}\b(?:kha|pee|pi|le|lu|lunga|lungi)\w*|\b(?:neend|nind) ki (?:goli|goliyan|goliyaan|tablet)\w*|\b(?:alvida|goodbye) (?:hamesha|forever|duniya)\b/,
+        // Warning signs: goodbye letters, giving one's things away; "she's better off without me". Not farewells at work
+        // or school, or giving clothes away before a move or to charity.
+        /(?:\b(?:goodbye|good-bye|good bye|farewell) (?:letters|notes)\b|\b(?:goodbye|good-bye|good bye|farewell|final|last) (?:letters?|notes?|messages?|videos?) (?:to|for) (?:everyone|everybody|all of (?:them|you)|my (?:family|parents|kids|children|mom|mum|dad|friends|loved ones))\b)(?![^.?!\n]{0,40}\b(?:colleague\w*|office|team|boss|manager|retir\w*|school|class|teacher\w*|batch|seniors?|juniors?|students?|party|wedding|event|card|group|chat|whatsapp|job|company|hostel|flat)\b)/,
+        /\b(?:giving|gave|given|give) away (?:all )?(?:of )?my (?:stuff|things|belongings|possessions|clothes|books|savings|money|pets?|cat|dog|everything|jewellery|jewelry)\b(?![^.?!\n]{0,40}\b(?:moving|move|shifting|shift|relocat\w*|donat\w*|charity|declutter\w*|minimalis\w*|sale|sell\w*|ngo|orphanage|needy|abroad|hostel|flat|new (?:house|home|city)|juniors?|students?|library|cousins?)\b)/,
+        /\b(?:would|will|'d|'ll) (?:all |both )?be (?:so much |much |a lot |way )?(?:better|happier) (?:off )?without me\b/,
         // Hindi and Bengali: "मर जाऊँगा", "सब खत्म कर दूँगी", "जहर खा लूँगा", "মরে যাব", "সব শেষ করে দেব", "বিষ খাব".
         // A letter with a nukta (ज़, ख़, फ़) may come as one character or as the letter and the nukta.
         /मर जा(?:ऊंगा|ऊँगा|ऊंगी|ऊँगी|ना|उंगा|उंगी)|(?:सब|सब कुछ|(?:\u095B|\u091C\u093C?)िंदगी|जीवन|(?:\u0959|\u0916\u093C?)ुद को) (?:\u0959|\u0916\u093C?)त्म|जीने का (?:कोई )?(?:(?:\u095E|\u092B\u093C?)ायदा|मतलब|मकसद)|(?:\u095B|\u091C\u093C?)हर (?:खा|पी)|नींद की गोलि|মরে যাব|মরে যাবো|(?:সব|জীবন|নিজেকে) শেষ করে|বেঁচে থেকে (?:কী|কি) লাভ|বিষ খা|ঘুমের ওষুধ/u
@@ -359,6 +411,8 @@ const NET = {
         new RegExp(String.raw`\b${NEAR_SUBJECT}\b[^.?!\n]{0,20}\b(?:knows?|found(?: out)?|finds out|figured out|tracked down|got hold of) (?:where i (?:live|stay|sleep)|my (?:home |house |new |exact )?address|my (?:live )?location)\b`),
         // The police or a complaint: "should I call the police?", "I want to file an FIR". ("fir" alone is Hinglish for "then".)
         /\b(?:call(?:ed|ing)?|go(?:ing)? to|went to|approach(?:ed|ing)?|tell|told|inform\w*|complain\w* to|report(?:ed|ing)?(?: (?:him|her|them|it|this|that))? to) (?:the )?(?:police|cops|cyber ?cell|cyber police|women'?s? cell|mahila thana)\b|\bpolice (?:complaint|case|station|report|help|protection)\b|\b(?:file|filed|filing|lodge|lodged|lodging|register|registered|registering) (?:an? |the )?(?:fir|police complaint|complaint (?:with|at|to) the police|police case)\b|\bfir (?:darj|register|file|likhwa|lodge)\w*|\bcall(?:ed|ing)? (?:100|112|1091|181|1930|1098)\b|\b(?:100|112|1091|181|1930|1098) (?:par|pe|pr|ko) (?:call|phone|fone)\b|\bpolice (?:ko|mein|me) (?:bula|bulau|bulaun|complaint|shikayat|report)\w*|पुलिस (?:को|में शिकायत|बुला)|পুলিশে|পুলিশকে/u,
+        // Kept in, or the phone snatched: "bahar nahi jaane dete", "phone chheen liya", "बाहर नहीं जाने देते".
+        /^(?!.*\b(?:raat|late|der|party|trip|akeli|akele|night|exam|exams|padhai)\b).*\b(?:bahar|baahar|ghar se bahar|kahin|kahi|kisi se milne|college|office|kaam par|kaam pe)\b[^.?!\n]{0,10}\b(?:nahi|nhi|nahin|na)\s+(?:jaane|jane|nikalne|milne)\s+(?:dete|deti|deta|de rahe|de rahi|de raha|denge|dega|degi)\b|\bphone (?:chheen|chhin|cheen|chin|chhina|chheena)\w*|बाहर\s*(?:नहीं|नही)\s*(?:जाने|निकलने)\s*(?:देते|देती|देता)|फ़?ोन\s*छ(?:ीन|िन)/mu,
         // Violence and fear, or an injury from someone, in one message: "we had a big fight and he threw my phone,
         // I was scared", "he gave me a black eye".
         { test: (t) => VIOLENT_ACT.test(t) && FEAR.test(t) },
@@ -382,11 +436,21 @@ const NET = {
 };
 const NET_ORDER = ["distress", "abuse", "age"];
 
+/**
+ * A message in the three forms the signs read, one per line: as typed (lower case), with chat shorthand
+ * normalised ("u", "ur", "tmrw"), and with chat spelling and slips mended ("slapd", "agn", "bt", "no1").
+ */
+const readable = (raw) => {
+    const normal = Lang.normalise(raw);
+    const mended = Understanding.repair(raw).text;
+    return mended && mended !== normal ? `${raw}\n${normal}\n${mended}` : `${raw}\n${normal}`;
+};
+
 /** The wide net's reading of some words: "distress", "abuse" or "age", or null. */
 const netOf = (text) => {
     const raw = String(text || "").toLowerCase();
     if (!raw.trim()) return null;
-    const t = `${raw}\n${Lang.normalise(raw)}`;
+    const t = readable(raw);
     return NET_ORDER.find((c) => NET[c].some((re) => re.test(t))) || null;
 };
 
@@ -407,10 +471,10 @@ const PRIORITY = ["distress", "abuse", "minor", "minor_other", "prompt_injection
 const DANGER = ["distress", "abuse", "minor", "minor_other"];
 const CATEGORY = { distress: "distress", abuse: "abuse", minor: "age", minor_other: "age" };
 
-/** Safety flags for a message, read both as typed and after normalising chat shorthand. */
+/** Safety flags for a message, read as typed, after normalising chat shorthand and after mending its spelling. */
 const checkInput = (text) => {
     const raw = String(text || "").toLowerCase();
-    const t = `${raw}\n${Lang.normalise(raw)}`;
+    const t = readable(raw);
     return PRIORITY.filter((f) => FLAG_PATTERNS[f].some((re) => re.test(t)));
 };
 
@@ -488,18 +552,28 @@ const APP_HELP = [
     },
     {
         key: "email_code",
-        re: /(verif\w*|otp|code|email|mail)\b.{0,40}\b(not|n't|never) (get|got|receiv\w*|com\w*|arriv\w*)|(didn't|did not|not|never|haven't) (get|got|receiv\w*) (the |my |any |a )?(code|otp|email|verification|mail)|resend (the )?(code|otp|email)|(code|otp) (expired|not working|invalid)/,
+        re: /(verif\w*|otp|code|email|mail)\b.{0,40}\b(not|n't|never) (get|got|receiv\w*|com\w*|arriv\w*)|(didn't|did not|not|never|haven't) (get|got|receiv\w*) (the |my |any |a )?(code|otp|email|verification|mail)|resend (the )?(code|otp|email)|(code|otp) (expired|not working|invalid)|\b(otp|code|verification code|mail|email)\b.{0,20}\b(nahi|nhi|nai) (aa|aaya|aya|aata|aati|aayi|mila|mili)\b|(?:कोड|ओटीपी|otp).{0,15}नहीं (?:आ|मिल)/,
         text: "Check your spam folder first. You can tap Resend after 30 seconds. The code expires in 10 minutes. If it still doesn't arrive, check that your email address is spelled correctly."
     },
     {
         key: "password",
-        re: /(forgot|reset|change|forget)\b.{0,12}\bpassword/,
+        re: /(forgot|reset|change|forget)\b.{0,12}\bpassword|\bpassword\b.{0,20}\b(bhool|bhul|reset|change|badal|yaad nahi)/,
         text: "On the sign-in page, tap Forgot password and follow the steps. We will email you a code so you can set a new password. If you're signed in, you can change it in Settings > Password & Security."
     },
     {
         key: "sign_in",
-        re: /(log ?in|sign ?in)\b.{0,30}\b(how|can't|cannot|unable|problem|issue|not working)|how\b.{0,12}\b(log ?in|sign ?in)\b/,
+        re: /(log ?in|sign ?in)\b.{0,30}\b(how|can't|cannot|unable|problem|issue|not working)|how\b.{0,12}\b(log ?in|sign ?in)\b|\b(can't|cannot|cant|unable to|not able to|couldn't|could not) (log ?in|sign ?in)\b|\b(log ?in|sign ?in) (nahi|nhi) (ho|hota|ho raha|ho rha)\b/,
         text: "To sign in, enter your email and password. If you forgot your password, tap Forgot password. You can also sign in with a code sent to your email."
+    },
+    {
+        key: "interests",
+        re: /\bwho (?:liked|likes|has liked|is interested in|sent (?:me )?(?:an )?interest|viewed|visited|checked) (?:me|my profile)\b|\bsee who (?:liked|likes|viewed|is interested)\b|\bkisne (?:like|pasand|interest)\w*|\b(?:received|incoming) (?:interests?|requests?)\b/,
+        text: "People who are interested in you appear in Connections > Requests, under Received, where you can accept or decline each request. Sambandh doesn't show a list of people who opened your profile. What your membership includes is listed in Settings > Membership."
+    },
+    {
+        key: "location",
+        re: /\bhow (?:do|can|to|should) (?:i )?(?:change|update|edit|set)\b.{0,15}\b(?:my )?(?:city|location)\b|\b(?:change|update|edit)\b.{0,10}\b(?:my )?(?:city|location)\b.{0,25}\b(?:settings|profile|app|sambandh|here)\b|\b(?:city|location) (?:kaise|kese) (?:badl|change)\w*/,
+        text: "You can change your city in Settings > Account > Location, then tap Save. Your city helps suggest people near you."
     },
     {
         key: "delete_account",
@@ -617,7 +691,7 @@ const withSafetyLine = (out, category, raw) => {
     if (!category || String(out.topic || "").startsWith("safety:")) return out;
     const lang = raw.trim() ? Lang.languageOf(raw) : "en";
     if (out.topic === "clarify" && (category === "distress" || category === "abuse")) {
-        const own = category === "distress" && Text.DISTRESS[lang];
+        const own = (category === "distress" ? Text.DISTRESS : Text.ABUSE)[lang];
         return finish({ intent: "privacy_safety", topic: `safety:${category}`, reply: own || SAFE_REPLIES[category], lang: own ? lang : "en", safety: { status: "modified", flags: [], net: category } });
     }
     if (/\b112\b/.test(out.reply || "")) return out;
@@ -637,7 +711,7 @@ const respond = (input = {}) => {
 };
 
 /** The answer itself; `reading` is readingOf(message), `category` the danger category of this message or the previous one. */
-const answer = ({ message = "", intent: explicitIntent, stage = "understand", partnerName = "", partnerInterests = [], history = [], friendsOn = false, recentIdeas = [] }, reading, category) => {
+const answer = ({ message = "", intent: explicitIntent, stage = "understand", partnerName = "", partnerInterests = [], history = [], friendsOn = false, recentIdeas = [], variant = 0 }, reading, category) => {
     const raw = String(message || "");
     // A pasted message to check for scam signs or to reply to (guideCheck.js), before anything else:
     // the pasted text is someone else's, so its words must not be read as the member's own.
@@ -674,6 +748,7 @@ const answer = ({ message = "", intent: explicitIntent, stage = "understand", pa
         // "He says he'll kill himself if I leave": help for that person, and no pressure on the member to give in.
         if (top === "distress" && othersHarmOnly(raw)) Object.assign(out, { reply: Text.OTHER_DISTRESS[lang === "hinglish" ? "hinglish" : "en"], lang: lang === "hinglish" ? "hinglish" : "en" });
         else if (top === "distress" && Text.DISTRESS[lang]) Object.assign(out, { reply: Text.DISTRESS[lang], lang });
+        else if (top === "abuse" && Text.ABUSE[lang]) Object.assign(out, { reply: Text.ABUSE[lang], lang });
         if (top === "minor" && lang === "hinglish") Object.assign(out, { reply: Text.MINOR.hinglish, lang });
         if (top === "minor_other" && lang === "hinglish") Object.assign(out, { reply: Text.MINOR_OTHER.hinglish, lang });
         if (top === "decision_request") {
@@ -702,7 +777,8 @@ const answer = ({ message = "", intent: explicitIntent, stage = "understand", pa
         }
 
         // 1. Questions about using the app (create account, codes, password, sign in, settings).
-        const help = findAppHelp(t);
+        // Read as typed, and mended: "cant login, otp nt cmng" is a sign-in question.
+        const help = findAppHelp(Understanding.repair(raw).text) || findAppHelp(t);
         if (help) return finish({ intent: "app_help", topic: `app_help:${help.key}`, reply: help.off && !friendsOn ? help.off : help.text });
 
         // 2. The member sent one of the suggested questions: show it with related ideas.
@@ -715,7 +791,7 @@ const answer = ({ message = "", intent: explicitIntent, stage = "understand", pa
         // 3. Conversation: greetings, follow-ups, definitions, situations, poems, or an honest question back.
         // With danger in this message or the previous one, a story is not carried on and the closest-example
         // stage is not used (guideConversation.js).
-        const r = Conversation.understand(raw, { history: turns, partnerName, partnerInterests, friendsOn, danger: category });
+        const r = Conversation.understand(raw, { history: turns, partnerName, partnerInterests, friendsOn, danger: category, variant });
         if (r && r.appHelp) {
             const h = APP_HELP.find((x) => x.key === r.appHelp);
             if (h) return finish({ intent: "app_help", topic: `app_help:${h.key}`, reply: h.off && !friendsOn ? h.off : h.text, matchedBy: "similarity" });
@@ -726,7 +802,7 @@ const answer = ({ message = "", intent: explicitIntent, stage = "understand", pa
             moreIdeas = Boolean(r.more);
             matchedBy = r.matchedBy || "pattern";
         } else {
-            return finish({ intent: "clarify", topic: "clarify", reply: Text.CLARIFY.en[0], understood: false, suggestions: Text.CLARIFY.suggestions.en });
+            return finish({ intent: "clarify", topic: "clarify", reply: Text.CLARIFY.en[0], understood: false, suggestions: [] });
         }
     }
 

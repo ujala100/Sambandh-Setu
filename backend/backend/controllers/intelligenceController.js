@@ -14,6 +14,27 @@ const { getDb, generateId, nowIso } = require("../db");
 const H = require("../utils/helpers");
 
 let evalCache = null;
+let convCache = null;
+
+/**
+ * The conversation benchmarks (eval/guide/run.js) on the engine this server runs: the development set,
+ * written alongside the understanding layer and tuned on (an upper bound), and the held-out set, written
+ * without the code in view and never tuned on. Run when the team asks (a few seconds: every conversation
+ * goes through the engine), then kept until the server restarts.
+ */
+const conversations = () => {
+    if (convCache) return convCache;
+    const B = require("../eval/guide/run");
+    const engine = require.resolve("../services/guideEngine");
+    const started = Date.now();
+    const sets = {};
+    for (const set of ["dev", "heldout"]) {
+        try { sets[set] = B.summarise(B.runCases(engine, B.load(set))); } catch { sets[set] = null; }
+    }
+    convCache = { ...sets, ranAt: nowIso(), tookMs: Date.now() - started,
+        caveat: "Topic labels and simple checks, not a judgement of each reply: people read the replies themselves (node eval/guide/run.js --json). The development set was tuned on and is an upper bound." };
+    return convCache;
+};
 
 const audit = (req, action, note = "") => getDb()
     .prepare("INSERT INTO admin_audit (id, actor_id, action, ref_id, note, created_at) VALUES (?, ?, ?, ?, ?, ?)")
@@ -39,6 +60,7 @@ const overview = async (req, res) => {
         evalCache = { ...require("../eval/run").evaluate(), ranAt: nowIso(), tookMs: Date.now() - started };
     }
     const samples = await require("../services/guideSamples").forTeam(1);
+    const feedback = await require("../services/guideFeedback").summary(30);
     // The service answers only while its address is set; replies counted before it was removed do not count.
     const connected = serviceConfigured && serviceReplies > 0;
     H.ok(res, {
@@ -54,7 +76,10 @@ const overview = async (req, res) => {
                     ? "No model service address is set now, so the built-in rules answer every question. Replies from a model service were counted in the last 30 days, before the address was removed."
                     : "No model service is connected. The built-in rules answer every question, and no paid inference is used."
         },
+        providers: require("../services/guideProviders").describe(serviceReplies),
         usage: { days: usage.days, total: usage.total, notUnderstood: usage.notUnderstood, topics: usage.topics.slice(0, 15) },
+        feedback: { ...feedback, topics: feedback.topics.slice(0, 15) },
+        conversations: convCache,
         evaluation: { ...evalCache, caveat: "Synthetic messages written alongside the rules they test: an upper bound, not a measure of real conversations." },
         improvement: { ...membersCount(await helping()), questionsKept: samples.total, keepDays: samples.keepDays, trainsModels: false, readsMemberChats: false }
     });
@@ -67,9 +92,19 @@ const samples = async (req, res) => {
     H.ok(res, out);
 };
 
+/** GET /admin/intelligence/conversations: runs the conversation benchmarks (see conversations). */
+const runConversations = async (req, res) => H.ok(res, conversations());
+
+/** GET /admin/intelligence/notes: what members wrote would have helped, without who wrote it. Audited. */
+const notes = async (req, res) => {
+    const out = await require("../services/guideFeedback").forTeam(Number(req.query.limit) || 50);
+    await audit(req, "guide_notes_read", `${out.items.length} notes on Setu Guide replies`);
+    H.ok(res, out);
+};
+
 /** { membersHelping, membersHelpingFewerThan }: the exact count, or null and FEWEST_SHOWN when from 1 to 4. */
 const membersCount = (n) => (n > 0 && n < FEWEST_SHOWN
     ? { membersHelping: null, membersHelpingFewerThan: FEWEST_SHOWN }
     : { membersHelping: n, membersHelpingFewerThan: null });
 
-module.exports = { overview, samples, helping, FEWEST_SHOWN };
+module.exports = { overview, samples, notes, runConversations, helping, FEWEST_SHOWN };

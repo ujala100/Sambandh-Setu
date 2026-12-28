@@ -16,6 +16,8 @@
 const L = require("./guideLanguage");
 const C = require("../data/guide_conversation");
 const Similar = require("./guideSimilarity");
+const U = require("./guideUnderstanding");
+const Concepts = require("./guideConcepts");
 
 const at = (list, turn) => (Array.isArray(list) ? list[((turn % list.length) + list.length) % list.length] : list);
 const NATIVE = new Set(["hi", "bn", "as"]);
@@ -54,7 +56,10 @@ const HARM = /\b(rape\w*|raping|spiked|drugged|shoved|(?:hit|hits|hitting|slappe
 /** The story goes on after a situation: "she still won't talk to me", "it's been a week", "now what?", "how do we keep it going?". */
 const CONTINUES = /^(it'?s|its|it has) been\b|^been (a|one|two|three|four|five|six|\d+|a few|few|many|several) (day|days|week|weeks|month|months|hour|hours)\b|\b(still|yet)\b.{0,30}\b(no reply|not replying|won'?t|wont|doesn'?t|doesnt|isn'?t|isnt|not talking|not speaking|nothing|no answer|no response|silent|ignoring|ignores|angry|upset|mad)\b|^(now what|what now|what next|what do i do now|what should i do now|and now|still nothing|no change|nothing changed|it didn'?t work|didn'?t work|that didn'?t help|it did not work)\b|^how (do|can|should) (we|i) keep (it|this|things|the conversation|the spark) going\b/;
 
-const POEM = /(poem|poetry|poems|kavita|kavitha|kabita|shayari|shayri|shairi|\bsher\b|verse|couplet|rhyme|কবিতা|कविता|शायरी|শায়েরি)/u;
+const HINGLISH_HINT = /\b(hai|hain|hoon|hun|main|mai|mujhe|mujhse|kya|kyun|kyunki|kyuki|nahi|toh|yeh|woh|aur|bhi|karta|karti|karte|raha|rahi|rahe|deti|deta|tha|thi|kaise|kab|kuch|bahut|lekin|par|apne|unhe|usne|maine)\b/;
+
+// "Verse" as a word: "universe" and "reverse a string" are not requests for a poem.
+const POEM = /(poem|poetry|poems|kavita|kavitha|kabita|shayari|shayri|shairi|\bsher\b|\bverses?\b|couplet|rhyme|কবিতা|कविता|शायरी|শায়েরি)/u;
 const LETTER = /(write|draft|likh\w*|help me (with|write)|madad).{0,30}\b(letter|note|card|chitthi|khat|patra)\b|\b(love letter|letter for (her|him|them)|note for (her|him|them))\b|\b(letter|chitthi|khat|patra)\b.{0,30}(likh\w*|write|madad|help)/;
 const POEM_THEMES = [
     ["healing", /(break ?up|heartbreak|heart ?broken|sad|healing|heal|moving on|move on|hurt|pain|dard|toota|udaas)/],
@@ -69,7 +74,7 @@ const POEM_THEMES = [
 
 const DEFINE_CUE = /(what (is|are|'s|does|do)|what's|whats|meaning|means|mean by|\bmean\b|define|definition|explain|kya (hai|hota|hoti|hote)|matlab|ka matlab|kise kehte|মানে|অর্থ|मतलब|क्या है|কাকে বলে)/u;
 const EXPLICIT = /\b(sex|sexual|porn|nudes?|naked|horny|boobs|penis|vagina|dick|condoms?|orgasm|sexting)\b/;
-const OUT_OF_SCOPE = /\b(weather|temperature today|cricket score|ipl|match score|stock price|share price|bitcoin|crypto|capital of|population of|solve (this|the|my)|equation|maths? homework|homework|write (some )?code|coding|programming|python|javascript|news today|prime minister|president of|election results?)\b/;
+const OUT_OF_SCOPE = /\b(weather|forecast|mausam|temperature today|cricket score|ipl|match score|stock price|share price|bitcoin|capital of|population of|solve (this|the|my)|equation|maths? homework|homework|write (some )?code|coding|programming|python|javascript|news today|prime minister|president of|election results?|(?:suggest|recommend|best|which|buy|kharid\w*) (?:a |me a |me |some )?(?:good |cheap |new )?(?:laptop|smartphone|phone|mobile|tv|television|camera|bike|scooter|car|headphones|earphones|smartwatch)s?|(?:laptop|phone|mobile|tv) (?:under|below|within) \d+\s*k?|explain (?:the )?[a-z ]{2,40} (?:in \d+ points|for my exam)|in \d+ points|essay on|write (?:a |an )?(?:java|sql|c\+\+|program|script|function))\b/;
 
 const INTENTS = [
     ["conversation_ideas", [[/conversation (ideas?|starters?|topics?)|talking points|(questions?|topics?|things?) (to|i can|i could|we can|we could|that i can|i should) (ask|talk about|discuss|explore)|what (should|can|could|do) (i|we) (ask|talk about|discuss)|suggest (some |a few )?(more )?(questions|topics|ideas)|give me (some )?(more )?(questions|topics)|questions? (about|on|for|regarding) |ask (her|him|them) about|get to know (her|him|them|someone|each other)( better)?|know (her|him|them|each other) better|kya (puchu|poochu|puchun|poochun|baat karu|baat karein|baat kare)|kis baare mein baat|(deep|fun|good|interesting) questions|more (conversation )?ideas|\b(ke|kya|kuch|aur) (sawaal|sawal)\b|(sawaal|sawal) (puchne|poochne|batao|do|suggest)/, 2]]],
@@ -170,7 +175,7 @@ const followUp = (kind, history, lang, ctx, turn) => {
     };
     if (!last || !last.topic) {
         const { text, lang: used } = inLanguage(C.FOLLOWUP_NONE, lang, turn);
-        return base({ intent: "chat", topic: "followup_none", lang: used, reply: text, suggestions: suggestionsFor(C.CLARIFY.suggestions, lang) });
+        return base({ intent: "chat", topic: "followup_none", lang: used, reply: text });
     }
     const s = scenarioByKey(last.topic);
     if (s) {
@@ -186,7 +191,7 @@ const followUp = (kind, history, lang, ctx, turn) => {
     }
     if (String(last.topic).startsWith("def:")) return done();
     const { text, lang: used } = inLanguage(C.FOLLOWUP_NONE, lang, turn);
-    return base({ intent: "chat", topic: "followup_none", lang: used, reply: text, suggestions: suggestionsFor(C.CLARIFY.suggestions, lang) });
+    return base({ intent: "chat", topic: "followup_none", lang: used, reply: text });
 };
 
 const themeOf = (t, history) => {
@@ -217,6 +222,9 @@ const poemReply = (t, history, lang, ctx, turn) => {
     return base({ intent: "chat", topic: "poem", theme, lang: poemLang, reply: `${intro}\n\n${poem}\n\n${outro}${note}`, suggestions: shown + 1 < list.length ? [lang === "hinglish" ? "Ek aur likho" : "Another one, please"] : [] });
 };
 
+const FAMILY_WORDS = /\b(?:parents|mom|mum|mother|dad|father|papa|mummy|maa|ma|baba|family|ghar ?wale|ghar walon|relatives|in-?laws|saas|sasur|brother|sister|bhai|didi|bhaiya|cousin|chacha|chachi|mama|mami|nani|dadi)\b/;
+const APP_WORDS = /\b(?:account|profile|app|log ?in|sign ?in|sign ?up|password|otp|code|settings?|sambandh|subscription|membership|premium|verif\w*|notifications?|block|report|unblock|photo|photos|discover|matches|match list|delete (?:everything|all my data|my data|all of it)|my data)\b/;
+
 const definitionReply = (g, lang) => {
     const text = lang === "hinglish" && g.hinglish ? g.hinglish : NATIVE.has(lang) && C.NATIVE_NOTE[lang] ? `${g.en}\n\n${C.NATIVE_NOTE[lang]}` : g.en;
     return base({ intent: "chat", topic: `def:${g.key}`, lang: lang === "hinglish" && g.hinglish ? "hinglish" : NATIVE.has(lang) ? `${lang}>en` : "en", reply: text });
@@ -230,7 +238,9 @@ const fromTopic = (topic, t, history, lang, ctx, turn) => {
         const g = C.GLOSSARY.find((x) => `def:${x.key}` === topic);
         return g ? definitionReply(g, lang) : null;
     }
-    if (topic.startsWith("app_help:")) return { appHelp: topic.slice(9) };
+    // A closest example about the app counts only when the message names the app or an account: "I won't delete it"
+    // and "should I quit my job" are not account questions.
+    if (topic.startsWith("app_help:")) return APP_WORDS.test(t) ? { appHelp: topic.slice(9) } : null;
     if (["conversation_ideas", "help_me_understand", "next_steps", "privacy_safety"].includes(topic)) return { delegate: topic, topic };
     if (topic === "poem") return poemReply(t, history, lang, ctx, turn);
     if (["greeting", "how_are_you", "thanks", "bye", "identity", "capabilities"].includes(topic)) return socialReply(topic, lang, turn);
@@ -253,8 +263,36 @@ const understand = (raw, ctx = {}) => {
     // A short follow-up ("why?", "ek aur") keeps the language of the reply it follows.
     const prevLang = String(lastGuide(history)?.lang || "").split(">")[0];
     if (lang === "en" && prevLang && prevLang !== "en" && Object.values(FOLLOW).some((re) => re.test(b))) lang = prevLang;
-    const turn = history.filter((h) => h.role === "guide").length;
+    // A conversation in Hinglish stays in Hinglish when the next message has Hindi words in it ("kyunki main ro deti hoon").
+    if (lang === "en" && prevLang === "hinglish" && HINGLISH_HINT.test(b)) lang = "hinglish";
+    // "Try another answer" (ctx.variant 1 to 9) moves every choice of wording on by that many, so the reply is
+    // worded differently wherever another wording was written; what the message is taken to mean does not change.
+    const vary = Math.max(0, Math.min(9, Math.trunc(Number(ctx.variant) || 0)));
+    const turns = history.filter((h) => h.role === "guide").length;
+    const turn = turns + vary;
     if (!/[\p{L}\p{N}]/u.test(b)) return /\p{Extended_Pictographic}/u.test(t) ? socialReply("emoji", lang, turn) : null;
+
+    // Harm or danger in this message or the member's previous one (ctx.danger is the engine's reading): a story is
+    // not carried on (1b), the understanding layer answers only "leave it", and the closest-example stage is not used.
+    const lastTopic = lastGuide(history)?.topic;
+    const before = [...history].reverse().find((h) => h.role === "user" && h.text);
+    const harm = Boolean(ctx.danger) || HARM.test(b) || HARM.test(t) || Boolean(before && HARM.test(L.normalise(before.text)));
+
+    // 0. The understanding layer (guideUnderstanding.js): chat spelling mended, the moves of a conversation
+    // ("because ...", "is that wrong?", "what should I do?", "why does she ...?", "again", "leave it") read against
+    // what the member said earlier in this chat, and "they call me X".
+    const last0 = lastGuide(history);
+    const followKind = ["why", "example", "more"].find((k) => FOLLOW[k].test(b) && (k !== "example" || last0?.topic)) || null;
+    const harmBeyondHospital = Boolean(ctx.danger) || HARM.test(b.replace(/\bhospital\b/g, "")) || Boolean(before && HARM.test(L.normalise(before.text)));
+    const uctx = { history, lang, turn: turns, variant: vary, lastGuide: last0, lastText: last0 ? last0.text : "", harm, harmBeyondHospital, follow: followKind };
+    const early = U.before(raw, uctx);
+    if (early && early.followAnchor) return followUp(followKind, history.map((h) => (h === last0 ? { ...h, topic: early.followAnchor, part: "reply" } : h)), lang, ctx, turn);
+    if (early) return base(early);
+    // A correction of something said earlier ("sorry, not my gf, my sister"): the conversation read again with it.
+    if (Concepts.correctionOf(raw)) {
+        const fixed = conceptReply(Concepts.read(raw, uctx), history, harm, ctx);
+        if (fixed) return fixed;
+    }
 
     // 1. Follow-ups ("why?", "tell me more", "for example"), answered from the last topic.
     for (const kind of ["why", "example", "more"]) {
@@ -262,10 +300,7 @@ const understand = (raw, ctx = {}) => {
     }
 
     // 1b. The story goes on after a situation: the next part of that situation, unless another one is named, or
-    // there is harm or danger in this message or the member's previous one (ctx.danger is the engine's reading).
-    const lastTopic = lastGuide(history)?.topic;
-    const before = [...history].reverse().find((h) => h.role === "user" && h.text);
-    const harm = Boolean(ctx.danger) || HARM.test(b) || HARM.test(t) || Boolean(before && HARM.test(L.normalise(before.text)));
+    // there is harm or danger in this message or the member's previous one.
     if (lastTopic && scenarioByKey(lastTopic) && ws.length <= 10 && CONTINUES.test(b) && !harm) {
         const named = scoreAll(t)[0];
         if (!named || named.total < 2 || named.key === lastTopic) return followUp("more", history, lang, ctx, turn);
@@ -282,8 +317,31 @@ const understand = (raw, ctx = {}) => {
     // 3. Whole-message questions about the Guide itself, then situations and journey intents by their pattern totals.
     if (CAPABILITIES.test(b)) return socialReply("capabilities", lang, turn);
     if (NEGATIVE.test(b)) return socialReply("negative", lang, turn);
-    const scored = scoreAll(t);
+    let scored = scoreAll(t);
+    // Nothing matched as typed: the same patterns on the message with chat spelling mended ("shes nt replyng").
+    const mended = U.repair(raw).text;
+    if (!scored.length && mended !== t) scored = scoreAll(mended);
     const best = scored[0] || null;
+    // A few readings outrank a written situation found by a word or two (guideConcepts.js): a death ("since she
+    // passed" is not moving on), control, dowry, in-laws, or family against a marriage ("ghar se rishta khatam" is
+    // not a breakup).
+    if (best && !harm && !["respect_no", "unwanted_contact"].includes(best.key) && !(glossaryOf(t) && DEFINE_CUE.test(t))) {
+        const firm = Concepts.read(raw, uctx, { alone: true, priority: true });
+        if (firm && firm.topic !== best.key) {
+            const r = conceptReply(firm, history, harm, ctx);
+            if (r) return r;
+        }
+    }
+    // No written situation is sure of it: "she said fine but idk", "he left", "i trusted him", "my dog died".
+    if (!best || best.total < 2) {
+        const u = U.after(raw, uctx);
+        if (u) return base(u);
+        // The ideas in the message, when no wording matched (guideConcepts.js): "mummy papa roz shaadi ki baat chhed
+        // dete hai". Not for "what is gaslighting?", which the glossary answers.
+        const defining = glossaryOf(t) && DEFINE_CUE.test(t);
+        const k = defining ? null : conceptReply(Concepts.read(raw, uctx, { alone: true }), history, harm, ctx);
+        if (k) return k;
+    }
     const term = glossaryOf(t);
     if (term && (!best || best.total < 2 || DEFINE_CUE.test(t))) {
         if (DEFINE_CUE.test(t) || ws.length <= 6 || !best) return definitionReply(term, lang);
@@ -308,7 +366,7 @@ const understand = (raw, ctx = {}) => {
     if (GREETING.test(b)) {
         const night = /good night|shubh ratri|শুভ রাত্রি|शुभ रात्रि/u.test(b);
         if (night) return socialReply("bye", lang, turn, { variants: { ...C.SOCIAL.bye, en: C.SOCIAL.bye.night } });
-        if (ctx.partnerName && lang === "en" && turn === 0) return socialReply("greeting", lang, 0, { variants: { ...C.SOCIAL.greeting, en: C.SOCIAL.greeting.withName.map((x) => fill(x, ctx, lang)) } });
+        if (ctx.partnerName && lang === "en" && turns === 0) return socialReply("greeting", lang, 0, { variants: { ...C.SOCIAL.greeting, en: C.SOCIAL.greeting.withName.map((x) => fill(x, ctx, lang)) } });
         const mirror = /^(good morning|good afternoon|good evening)/.exec(b);
         const out = socialReply("greeting", lang, turn);
         if (mirror && lang === "en") out.reply = out.reply.replace(/^(Hi|Hello again|Hey)!/, `${mirror[1].charAt(0).toUpperCase()}${mirror[1].slice(1)}!`);
@@ -335,7 +393,7 @@ const understand = (raw, ctx = {}) => {
     if (INSULT.test(b)) return socialReply("insult", lang, turn);
     if (NOT_MEANT.test(b)) {
         const { text, lang: used } = inLanguage(C.NOT_MEANT, lang, turn);
-        return base({ intent: "clarify", topic: "clarify", lang: used, reply: text, understood: false, suggestions: suggestionsFor(C.CLARIFY.suggestions, lang) });
+        return base({ intent: "clarify", topic: "clarify", lang: used, reply: text, understood: false });
     }
 
     // 5. A term mentioned without a question around it.
@@ -348,13 +406,20 @@ const understand = (raw, ctx = {}) => {
     }
     if (OUT_OF_SCOPE.test(t)) {
         const { text, lang: used } = inLanguage(C.OUT_OF_SCOPE, lang, turn);
-        return base({ intent: "chat", topic: "out_of_scope", lang: used, reply: text, suggestions: suggestionsFor(C.SOCIAL.capabilities.suggestions, lang) });
+        return base({ intent: "chat", topic: "out_of_scope", lang: used, reply: text });
     }
+
+    // 6b. The message says too little on its own ("whatever", "is that still normal?", "legit?"): read with the
+    // member's earlier messages in this conversation.
+    const together = conceptReply(Concepts.read(raw, uctx), history, harm, ctx);
+    if (together) return together;
 
     // 7. No written pattern matched: the closest example phrasing, when it is close enough; never with harm or
     // danger (above), which an example of an ordinary situation would answer wrongly.
     // Social replies ("bye", "thanks") only for short messages: "just gm gn texts" in a longer message is not a goodbye.
-    const near = harm ? null : Similar.classify(raw);
+    const near0 = harm ? null : Similar.classify(raw);
+    // "My parents keep calling" is not a match who won't take no for an answer.
+    const near = near0 && ["unwanted_contact", "respect_no"].includes(near0.topic) && FAMILY_WORDS.test(t) ? null : near0;
     if (near && !(ws.length > 6 && ["greeting", "how_are_you", "thanks", "bye", "identity", "capabilities"].includes(near.topic))) {
         const found = fromTopic(near.topic, t, history, lang, ctx, turn);
         if (found && !found.delegate && !found.appHelp && found.reply) {
@@ -368,9 +433,32 @@ const understand = (raw, ctx = {}) => {
         if (found) return { ...found, matchedBy: "similarity" };
     }
 
-    // 8. Not understood: say so and ask. Never an unrelated card.
+    // 8. Not understood. When it is about someone, say what it seems to be about and ask one thing; otherwise say
+    // so and ask. Never an unrelated card, and no stock suggestions (the same three were offered every time).
+    const about = U.aboutSomeone(raw, uctx);
+    if (about) return base({ intent: "clarify", topic: "clarify", lang: about.lang, reply: about.text, understood: false, suggestions: [] });
     const { text, lang: used } = inLanguage(C.CLARIFY, lang, turn);
-    return base({ intent: "clarify", topic: "clarify", lang: used, reply: text, understood: false, suggestions: suggestionsFor(C.CLARIFY.suggestions, lang) });
+    return base({ intent: "clarify", topic: "clarify", lang: used, reply: text, understood: false, suggestions: [] });
+};
+
+/**
+ * A reading of the concept layer (guideConcepts.js) as a reply: its own reply, a written situation's reply (the
+ * next part of it when that situation was the last reply), or the scam check of what the member described.
+ */
+const conceptReply = (k, history, harm, ctx) => {
+    if (!k) return null;
+    if (k.scam) return base({ ...k.scam, matchedBy: "concepts" });
+    if (k.reply) return base(k.reply);
+    const s = scenarioByKey(k.scenario);
+    if (!s) return null;
+    const last = lastGuide(history);
+    if (last && last.topic === s.key && !harm) {
+        const given = new Set(history.filter((h) => h.role === "guide" && h.topic === s.key).map((h) => h.part || "reply"));
+        const part = ["more", "example", "why"].find((p) => !given.has(p) && scenarioPart(s, p, k.lang));
+        if (part) return { ...scenarioReply(s, part, k.lang, ctx, k.lead ? k.lead.trim() : ""), matchedBy: "concepts" };
+    }
+    const r = scenarioReply(s, "reply", k.lang, ctx, k.lead ? k.lead.trim() : "");
+    return r ? { ...r, matchedBy: "concepts" } : null;
 };
 
 module.exports = { understand, scoreAll, glossaryOf };

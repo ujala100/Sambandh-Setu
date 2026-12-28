@@ -14,8 +14,15 @@
  *   One row per member: the account and the time of their latest such message. No text, no category and
  *   no conversation. Written only while a Setu Guide limit applies to the member; deleted when their next
  *   message uses it, by the retention sweep once it is 24 hours old, and with the account.
+ * - guide_feedback: how members rated replies (helpful, not helpful, asked for another answer), one row
+ *   per UTC day, engine, topic and verdict, with a count (services/guideFeedback.js). No member, no
+ *   conversation and no text. Deleted after 400 days.
+ * - guide_notes: what would have helped, written by a member under a reply they marked not helpful and
+ *   sent by them to the team (optional). Emails, payment IDs, links, numbers and @handles are removed
+ *   first. The team reads them without who wrote them; each read is audited. Deleted after 90 days and
+ *   with the account, and included in the member's data download.
  */
-const GUIDE_TABLES = ["guide_danger_notes", "guide_samples", "guide_metrics"];
+const GUIDE_TABLES = ["guide_notes", "guide_feedback", "guide_danger_notes", "guide_samples", "guide_metrics"];
 
 const GUIDE_DDL = `
 CREATE TABLE IF NOT EXISTS guide_metrics (
@@ -45,6 +52,27 @@ CREATE TABLE IF NOT EXISTS guide_danger_notes (
     noted_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_guide_danger_notes_time ON guide_danger_notes(noted_at);
+
+CREATE TABLE IF NOT EXISTS guide_feedback (
+    day TEXT NOT NULL,
+    engine TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, engine, topic, verdict)
+);
+CREATE INDEX IF NOT EXISTS idx_guide_feedback_day ON guide_feedback(day);
+
+CREATE TABLE IF NOT EXISTS guide_notes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    topic TEXT NOT NULL DEFAULT '',
+    lang TEXT NOT NULL DEFAULT 'en',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_guide_notes_created ON guide_notes(created_at);
+CREATE INDEX IF NOT EXISTS idx_guide_notes_user ON guide_notes(user_id);
 `;
 
 module.exports = { GUIDE_TABLES, GUIDE_DDL };

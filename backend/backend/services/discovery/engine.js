@@ -27,7 +27,7 @@ const AUTOMATIONS = [
     { key: "kb_import", name: "Knowledge base import", level: 3, what: "Imports the bundled GeoNames and ESCO files in batches and resumes where it stopped.", limits: "Only named sources; communities and traditions stay research subjects." },
     { key: "topic_engine", name: "Opportunity engine", level: 2, what: "Finds candidate topics and opens tasks for the most useful uncovered ones.", limits: "Never writes or publishes a page. Combinations need evidence of searches first." },
     { key: "link_checks", name: "Source link checks", level: 2, what: "Checks every cited source address and opens a task when one stops working.", limits: "Reads public pages only." },
-    { key: "detectors", name: "Problem detectors", level: 2, what: "Every day: failing sources, crawl problems, pages Google has not indexed, Google's reasons from the latest Page indexing export, review dates passed, pages waiting for review, overlapping pages, guides to write, guides with few links to or from them, falls in search visits, guides read often without sign-ups, sign-ups that never finish, failing jobs. Each problem becomes one task, closed when the check no longer finds it.", limits: "Opens and closes tasks only. Never edits a page." },
+    { key: "detectors", name: "Problem detectors", level: 2, what: "Every day: failing sources, crawl problems, pages Google has not indexed, Google's reasons from the latest Page indexing export, review dates passed, pages waiting for review, overlapping pages, guides to write, guides with few links to or from them, falls in search visits, guides read often without sign-ups, sign-ups that never finish, failing jobs, and Setu Guide replies members keep finding unhelpful or it keeps not understanding (counts only). Each problem becomes one task, closed when the check no longer finds it.", limits: "Opens and closes tasks only. Never edits a page or a Setu Guide reply." },
     { key: "crawl_checks", name: "Crawl checks", level: 2, what: "Fetches every published guide as a search engine would: status, canonical address, robots rules, sitemap.", limits: "Reads our own public pages only." },
     { key: "search_console", name: "Search Console", level: 1, what: "Reads Google's indexing verdict and search performance; until the app is connected, reads the exports a team member imports.", limits: "Read-only. Nothing is ever sent to Google." },
     { key: "task_routing", name: "Task routing", level: 3, what: "Sends each problem to the team and role that fixes it and assigns it to someone available there: the task's role first (else the team lead), matching skills, then the lightest load for their share of time. Closes tasks the checks no longer find.", limits: "Never rates, penalises or removes anyone. Nobody is invented: with no one placed, a task waits in its unit's queue." },
@@ -696,6 +696,31 @@ const detectors = {
     async job_failed() {
         const rows = await getDb().prepare("SELECT kind, last_error, COUNT(*) AS n FROM discovery_jobs WHERE status = 'dead' GROUP BY kind, last_error").all();
         return rows.map((r) => ({ fingerprint: `job_failed:${r.kind}`, title: `A discovery job keeps failing: ${r.kind}`, objective: String(r.last_error || "").slice(0, 500), evidence: { kind: r.kind, count: Number(r.n) }, priority: "p1", severity: "high" }));
+    },
+    /**
+     * Where Setu Guide keeps failing members (owner directive of 28 Dec 2026, section 10), from counts only
+     * (guide_metrics and guide_feedback, last 28 days; no member and no words): it said it did not understand
+     * 15% or more of at least 200 replies; or a topic was marked not helpful, or another answer was asked
+     * for, 5 times or more and on at least half of its ratings (at most 10 topics, the worst first).
+     */
+    async guide_quality() {
+        const out = [];
+        const m = await require("../guideMetrics").summary(28);
+        if (m.total >= 200 && m.notUnderstood / m.total >= 0.15) {
+            out.push({ fingerprint: "guide_quality:not_understood", title: `Setu Guide said it did not understand ${Math.round((m.notUnderstood / m.total) * 100)}% of messages in 28 days`,
+                objective: `${m.notUnderstood} of ${m.total} replies said it did not understand. Read the questions members chose to share (Team console, Intelligence), write the understanding and replies that are missing, add the cases to eval/guide/dev.js, and check that the held-out benchmark does not get worse before release.`,
+                evidence: { days: 28, total: m.total, notUnderstood: m.notUnderstood }, priority: "p2", severity: "medium" });
+        }
+        const f = await require("../guideFeedback").summary(28);
+        for (const t of f.topics) {
+            const bad = t.unhelpful + t.retry;
+            if (bad < 5 || bad / (bad + t.helpful) < 0.5) continue;
+            out.push({ fingerprint: `guide_quality:${t.topic}`, title: `Members found Setu Guide's replies on "${t.topic}" unhelpful`,
+                objective: `${t.unhelpful} marked not helpful and ${t.retry} asked for another answer, against ${t.helpful} marked helpful, in 28 days. Read the notes members sent (Team console, Intelligence), rewrite the reply, add test conversations for it, and check the benchmarks before release.`,
+                evidence: { days: 28, topic: t.topic, helpful: t.helpful, unhelpful: t.unhelpful, retry: t.retry }, priority: "p3", severity: "low" });
+            if (out.length >= 11) break;
+        }
+        return out;
     }
 };
 

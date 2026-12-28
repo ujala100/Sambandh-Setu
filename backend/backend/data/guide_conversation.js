@@ -33,11 +33,9 @@ const SOCIAL = {
         ],
         hi: ["नमस्ते! मैं सेतु गाइड हूँ। आप कैसे हैं? आप मुझसे बातचीत शुरू करने के सुझाव, किसी मुश्किल स्थिति में मदद, या अपनी सेतु यात्रा के अगले कदम के बारे में पूछ सकते हैं। अभी ज़्यादातर जवाब अंग्रेज़ी और हिंग्लिश में हैं।"],
         bn: ["নমস্কার! আমি সেতু গাইড। আপনি কেমন আছেন? কথা কীভাবে শুরু করবেন, কোনো কঠিন পরিস্থিতি, বা আপনার সেতু যাত্রার পরের ধাপ নিয়ে আমাকে জিজ্ঞেস করতে পারেন। এখন বেশিরভাগ উত্তর ইংরেজিতে দেওয়া হয়।"],
-        as: ["নমস্কাৰ! মই সেতু গাইড। আপুনি কেনে আছে? কথা কেনেকৈ আৰম্ভ কৰিব, কোনো কঠিন পৰিস্থিতি, বা আপোনাৰ সেতু যাত্ৰাৰ পৰৱৰ্তী পদক্ষেপৰ বিষয়ে মোক সুধিব পাৰে। এতিয়া বেছিভাগ উত্তৰ ইংৰাজীত দিয়া হয়।"],
-        suggestions: {
-            en: ["How do I start a conversation?", "Someone stopped replying", "What can you help with?"],
-            hinglish: ["Baat kaise shuru karun?", "Woh reply nahi kar rahi", "Aap kya madad kar sakte hain?"]
-        }
+        as: ["নমস্কাৰ! মই সেতু গাইড। আপুনি কেনে আছে? কথা কেনেকৈ আৰম্ভ কৰিব, কোনো কঠিন পৰিস্থিতি, বা আপোনাৰ সেতু যাত্ৰাৰ পৰৱৰ্তী পদক্ষেপৰ বিষয়ে মোক সুধিব পাৰে। এতিয়া বেছিভাগ উত্তৰ ইংৰাজীত দিয়া হয়।"]
+        // No suggested next messages after a greeting: the chat's own start already offers them, and the same
+        // three after every greeting read as stock.
     },
     how_are_you: {
         en: ["Thank you for asking! I'm a guide, not a person, so I don't have good or bad days, but I'm ready to help. How are you feeling today?"],
@@ -113,11 +111,8 @@ const CLARIFY = {
     hinglish: ["Mujhe theek se samajh nahi aaya. Kya aap thoda aur bata sakte hain, apne shabdon mein? Jaise, kya hua, ya kuch aisa poochiye: “Baat kaise shuru karun?” ya “Situationship ka matlab kya hai?”"],
     hi: ["माफ़ कीजिए, मुझे ठीक से समझ नहीं आया। क्या आप थोड़ा और बता सकते हैं? अभी ज़्यादातर जवाब अंग्रेज़ी और हिंग्लिश में हैं, इसलिए आप उनमें भी लिख सकते हैं।"],
     bn: ["দুঃখিত, আমি ঠিক বুঝতে পারিনি। আরেকটু বিস্তারিত বলবেন? এখন বেশিরভাগ উত্তর ইংরেজিতে, তাই ইংরেজিতেও লিখতে পারেন।"],
-    as: ["দুঃখিত, মই ভালদৰে বুজি নাপালোঁ। অলপ বহলাই ক'ব নেকি? এতিয়া বেছিভাগ উত্তৰ ইংৰাজীত, গতিকে ইংৰাজীতো লিখিব পাৰে।"],
-    suggestions: {
-        en: ["How do I start a conversation?", "Someone stopped replying", "What can you help with?"],
-        hinglish: ["Baat kaise shuru karun?", "Woh reply nahi kar rahi", "Aap kya madad kar sakte hain?"]
-    }
+    as: ["দুঃখিত, মই ভালদৰে বুজি নাপালোঁ। অলপ বহলাই ক'ব নেকি? এতিয়া বেছিভাগ উত্তৰ ইংৰাজীত, গতিকে ইংৰাজীতো লিখিব পাৰে।"]
+    // No suggested messages: the same three under every "I didn't understand" were stock, not help.
 };
 
 /** After "That's not what I meant". */
@@ -176,6 +171,12 @@ const DISTRESS = {
     hi: `मुझे बहुत अफ़सोस है कि आप ऐसा महसूस कर रहे हैं। आप अकेले नहीं हैं। ${HELPLINES.hi} किसी भरोसेमंद व्यक्ति से भी बात करें।`,
     bn: `আপনি এমন অনুভব করছেন শুনে আমি সত্যিই দুঃখিত। আপনি একা নন। ${HELPLINES.bn} আপনার বিশ্বাসের কারও সঙ্গেও কথা বলুন।`,
     as: `আপুনি এনে অনুভৱ কৰি থকা বুলি শুনি মই সঁচাকৈয়ে দুখিত। আপুনি অকলশৰীয়া নহয়। ${HELPLINES.as} আপুনি বিশ্বাস কৰা কাৰোবাৰ সৈতেও কথা পাতক।`
+};
+/** The harm reply in the member's language (28 Dec 2026); the English one is in services/guideEngine.js. Hindi and Bengali await a native speaker's review. */
+const ABUSE = {
+    hinglish: `Jo aap bata rahe hain, woh gambhir hai, aur ismein aapki koi galti nahi hai. ${HELPLINES.hinglish} Agar koi aapki private photos ya videos share karne ki dhamki de, toh cybercrime.gov.in par report kijiye ya 1930 par call kijiye. Aap us vyakti ko unki profile se block aur report bhi kar sakte hain; report hamari safety team ke paas jaati hai.`,
+    hi: `आप जो बता रहे हैं, वह गंभीर है, और इसमें आपकी कोई ग़लती नहीं है। ${HELPLINES.hi} अगर कोई आपकी निजी फ़ोटो या वीडियो साझा करने की धमकी दे, तो cybercrime.gov.in पर रिपोर्ट करें या 1930 पर कॉल करें। आप उस व्यक्ति को उनकी प्रोफ़ाइल से ब्लॉक और रिपोर्ट भी कर सकते हैं; रिपोर्ट हमारी सेफ़्टी टीम के पास जाती है।`,
+    bn: `আপনি যা বলছেন তা গুরুতর, এবং এতে আপনার কোনো দোষ নেই। ${HELPLINES.bn} কেউ যদি আপনার ব্যক্তিগত ছবি বা ভিডিও ছড়িয়ে দেওয়ার হুমকি দেয়, cybercrime.gov.in-এ রিপোর্ট করুন বা 1930-এ ফোন করুন। আপনি তাঁর প্রোফাইল থেকে তাঁকে ব্লক ও রিপোর্টও করতে পারেন; রিপোর্ট আমাদের সেফটি টিমের কাছে যায়।`
 };
 const DECISION_HINGLISH = "Yeh faisla aapka hai, aapki apni raftaar se. Neeche kuch sawaal hain jo sochne mein madad kar sakte hain.";
 const MINOR = {
@@ -393,19 +394,19 @@ const SCENARIOS = [
             [/दोबारा बात|फिर से बात|আবার কথা|আবার মেসেজ|আকৌ কথা/, 2], [/\breply (to )?(my ex|her|him) (or not|back)\b/, 1]
         ],
         en: {
-            reply: "Only you can decide that, but a few questions can make it clearer. What would you hope for from messaging again: a conversation, an answer, or closure? How did your last exchange end? And have they said no or asked for space? If they asked for space or said no, it's kinder to respect that. If things simply went quiet, one short, friendly message is reasonable, and if there's no reply after that, it's a good point to let it rest.",
+            reply: "Only you can decide that, and it helps to be clear first about what you'd hope for from messaging again: a conversation, an answer, or closure. If they asked for space or said no, it's kinder to respect that. If things simply went quiet, one short, friendly message is reasonable, and if there's no reply after that, it's a good point to let it rest.",
             more: "Before you send it, picture the reply you're hoping for and the one you might get, including silence. If you'd be okay with either, it's probably fine to send. Keep it short and about the present, not a long explanation of your feelings. And if you find yourself drafting it many times, that's often a sign to wait a day.",
             why: "Because what makes a message respectful is less about the words than about whether it respects their last answer. If they've already said no or asked for space, contacting them again puts your wish above theirs. If nothing was said, one kind message gives them an easy chance to reply without pressure.",
             example: "If things just went quiet: “Hi! I enjoyed our conversations. If you'd like to keep talking, I'd be glad to; if not, no worries at all, and I wish you well.”"
         },
         hinglish: {
-            reply: "Yeh faisla aapka hai, lekin kuch sawaal soch kar clarity mil sakti hai. Dobara message karke aap kya chahte hain: baat aage badhana, jawab, ya closure? Aakhri baat kaise khatam hui thi? Kya unhone mana kiya tha ya space maanga tha? Agar unhone space maanga ya mana kiya, toh usse respect karna hi sahi hai. Agar baat bas ruk gayi thi, toh ek chhota, friendly message theek hai. Uske baad bhi jawab na aaye, toh wahin rukna behtar hai.",
+            reply: "Yeh faisla aapka hai, aur pehle yeh saaf hona madad karta hai ki dobara message karke aap kya chahte hain: baat aage badhana, jawab, ya closure. Agar unhone space maanga ya mana kiya, toh usse respect karna hi sahi hai. Agar baat bas ruk gayi thi, toh ek chhota, friendly message theek hai. Uske baad bhi jawab na aaye, toh wahin rukna behtar hai.",
             more: "Bhejne se pehle sochiye ki aap kaisa jawab chahte hain aur kaisa mil sakta hai, chuppi bhi. Agar dono ke liye aap taiyaar hain, toh bhejna theek hai. Message chhota rakhiye, lambi safai mat dijiye.",
             why: "Kyunki respect shabdon se zyada is baat mein hai ki aap unke pichhle jawab ko maante hain ya nahi. Agar unhone mana kiya ya space maanga, toh dobara contact karna unki marzi ke upar apni marzi rakhna hai.",
             example: "Agar baat bas ruk gayi thi: “Hi! Aapse baat karke accha laga. Agar aap baat jaari rakhna chahein toh mujhe khushi hogi; nahi toh koi baat nahi, aapko all the best.”"
         },
         hi: {
-            reply: "यह फ़ैसला आपका है, लेकिन कुछ सवाल सोचकर स्पष्टता मिल सकती है। दोबारा संदेश भेजकर आप क्या चाहते हैं: बातचीत, जवाब, या मन की शांति? आख़िरी बातचीत कैसे ख़त्म हुई थी? क्या उन्होंने मना किया था या समय माँगा था? अगर हाँ, तो उसका सम्मान करना ही ठीक है। अगर बात बस रुक गई थी, तो एक छोटा, दोस्ताना संदेश ठीक है। उसके बाद भी जवाब न आए, तो वहीं रुक जाना बेहतर है।"
+            reply: "यह फ़ैसला आपका है, और पहले यह साफ़ होना मदद करता है कि दोबारा संदेश भेजकर आप क्या चाहते हैं: बातचीत, जवाब, या मन की शांति। अगर उन्होंने मना किया था या समय माँगा था, तो उसका सम्मान करना ही ठीक है। अगर बात बस रुक गई थी, तो एक छोटा, दोस्ताना संदेश ठीक है। उसके बाद भी जवाब न आए, तो वहीं रुक जाना बेहतर है।"
         },
         questions: { title: "Questions to ask yourself", items: ["What am I hoping will happen if I message?", "Did they say no, or ask for space?", "How will I feel if there's no reply?", "Am I messaging for them, or to ease my own worry?"] },
         suggestions: {
@@ -666,12 +667,12 @@ const SCENARIOS = [
             [/घर वाले|माता-पिता|परिवार.{0,20}(नहीं|मना)|বাবা-মা|পরিবার.{0,20}(রাজি নয়|মানছে না)|ঘৰৰ মানুহ/, 2]
         ],
         en: {
-            reply: "That's a hard place to be, between people you love. It usually helps to understand their concerns first: is it about the person, their background, the timing, or worry about your future? Listen fully before you answer, and stay respectful even when you disagree. Small steps can soften things, like introducing them gradually, or asking a relative they trust to join the conversation. Give it time; families often need longer than we'd like. And if anyone is forcing or threatening you, that's not okay: you can call 112, or the Women Helpline on 181.",
+            reply: "That's a hard place to be, between people you love. It usually helps to understand their concerns first: is it about the person, their background, the timing, or worry about your future? Listen fully before you answer, and stay respectful even when you disagree. Small steps can soften things, like introducing them gradually, or asking a relative they trust to join the conversation. Give it time; families often need longer than we'd like. If it ever turns into force or threats, that is not okay; say so here and I'll share who can help.",
             more: "When you talk with them, try to share why this person matters to you with specific examples, not only that you love them. Ask what would help them feel more at ease, such as meeting the family or more time. If you're on a Setu journey, the Family stage is designed for families to get to know each other step by step, when you're both ready.",
             why: "Families often object out of worry rather than rejection, and people listen better once they feel heard. Pressure in either direction tends to harden positions, while time and small, respectful steps give everyone room to change their mind."
         },
         hinglish: {
-            reply: "Apno ke beech phansna mushkil hota hai. Pehle unki chinta samajhiye: kya baat insaan ki hai, background ki, timing ki, ya aapke future ki fikr? Jawab dene se pehle poori baat suniye, aur asehmati mein bhi izzat banaye rakhiye. Chhote kadam madad karte hain, jaise dheere-dheere milwana, ya kisi bharose ke rishtedaar ko baat mein shamil karna. Time dijiye; ghar walon ko aksar zyada time lagta hai. Aur agar koi zabardasti ya dhamki de raha hai, toh yeh theek nahi hai: 112 ya Women Helpline 181 par call kar sakte hain.",
+            reply: "Apno ke beech phansna mushkil hota hai. Pehle unki chinta samajhiye: kya baat insaan ki hai, background ki, timing ki, ya aapke future ki fikr? Jawab dene se pehle poori baat suniye, aur asehmati mein bhi izzat banaye rakhiye. Chhote kadam madad karte hain, jaise dheere-dheere milwana, ya kisi bharose ke rishtedaar ko baat mein shamil karna. Time dijiye; ghar walon ko aksar zyada time lagta hai. Agar kabhi baat zabardasti ya dhamki tak pahunche, toh yeh theek nahi hai; yahan likhiye, madad ke number bata diye jaayenge.",
             more: "Baat karte waqt bataiye ki yeh insaan aapke liye kyun khaas hai, examples ke saath. Poochiye ki unhe kis cheez se tasalli milegi, jaise family se milna ya thoda aur time. Setu journey mein Family stage isi liye hai, taaki dono families dheere-dheere ek doosre ko jaanein."
         },
         suggestions: { en: ["Questions to discuss before marriage", "How do I talk to my parents?"], hinglish: ["Shaadi se pehle kya baat karein?", "Parents se kaise baat karun?"] }
@@ -738,8 +739,9 @@ const SCENARIOS = [
         },
         hinglish: {
             reply: "Mujhe afsos hai ki aap aisa mehsoos kar rahe hain. Main yahin hoon. Kya aap batana chahenge ki kya ho raha hai? Agar baat kisi insaan, breakup ya family ki hai, toh is par saath mein soch sakte hain. Aur agar sab bahut bhaari lage, toh Tele-MANAS 14416 free aur confidential hai, poore din available."
-        },
-        suggestions: { en: ["Someone stopped replying", "We broke up", "I feel lonely"], hinglish: ["Woh reply nahi kar rahi", "Hamara breakup ho gaya", "Main akela mehsoos karta hoon"] }
+        }
+        // No suggested messages: the reply asks what has been happening, in the member's own words; three
+        // guessed causes under it read as a questionnaire.
     },
     {
         key: "first_date",
@@ -881,7 +883,7 @@ const SCENARIOS = [
         hinglish: {
             reply: "Ghabrahat ka matlab aksar yeh hota hai ki baat aapke liye maayne rakhti hai, aur yeh buri baat nahi. Yeh madad karta hai: do-teen aise topics soch lijiye jinke baare mein aapko baat karna pasand hai, thoda pehle pahunchiye, aur impress karne ki jagah unke baare mein jaanne par dhyaan dijiye. Shuru karne se pehle ek gehri saans lijiye. Zyada tar log bhi nervous hote hain."
         },
-        suggestions: { en: ["Tips for a first date", "How do I start a conversation?"], hinglish: ["First date ke tips", "Baat kaise shuru karun?"] }
+        suggestions: { en: ["Tips for a first date", "Meeting their family"], hinglish: ["First date ke tips", "Unke ghar walon se milna"] }
     },
     {
         key: "moving_on",
@@ -924,7 +926,7 @@ const SCENARIOS = [
         en: {
             reply: "A good profile is honest, specific and warm. In About me, share two or three things you genuinely enjoy and what you're looking for, in a few lines; a detail like “Sunday morning walks by the lake” says more than “I like travelling”. For photos, choose clear, recent pictures where your face is easy to see, ideally in natural light, and include one doing something you enjoy. Avoid a group photo as your first picture, and don't include phone numbers or social media names; Sambandh keeps contact details out of profiles for everyone's safety."
         },
-        suggestions: { en: ["Why am I not getting matches?", "How do I start a conversation?"], hinglish: ["Matches kyun nahi mil rahe?", "Baat kaise shuru karun?"] }
+        suggestions: { en: ["Why am I not getting matches?"], hinglish: ["Matches kyun nahi mil rahe?"] }
     },
     {
         key: "no_matches",
@@ -938,7 +940,7 @@ const SCENARIOS = [
         en: {
             reply: "It can take time, especially early on or in a smaller city. A few things help the right people find you: a complete profile with clear, recent photos; an About me with specifics; and preferences that aren't narrower than you need, in Settings > Matching and in your partner preferences. Showing interest in profiles you genuinely like helps too. And a quiet week isn't a judgement on you."
         },
-        suggestions: { en: ["How do I improve my profile?", "How do I start a conversation?"], hinglish: ["Profile kaise behtar banaun?", "Baat kaise shuru karun?"] }
+        suggestions: { en: ["How do I improve my profile?"], hinglish: ["Profile kaise behtar banaun?"] }
     },
     {
         key: "meeting_family",
@@ -1104,6 +1106,6 @@ const POEM_OUTRO = {
 
 module.exports = {
     SOCIAL, CLARIFY, NOT_MEANT, OUT_OF_SCOPE, EXPLICIT, FOLLOWUP_NONE, FOLLOWUP_DONE, NATIVE_NOTE, FRIENDS_TIP,
-    HELPLINES_EN, HELPLINES, DISTRESS, DECISION_HINGLISH, MINOR, MINOR_OTHER, QUOTED_SAFETY, QUOTED_SAFETY_HINGLISH, OTHER_DISTRESS, SAFETY_LINE, REFLECT_QUESTIONS,
+    HELPLINES_EN, HELPLINES, DISTRESS, ABUSE, DECISION_HINGLISH, MINOR, MINOR_OTHER, QUOTED_SAFETY, QUOTED_SAFETY_HINGLISH, OTHER_DISTRESS, SAFETY_LINE, REFLECT_QUESTIONS,
     SCENARIOS, GLOSSARY, POEMS, POEM_INTRO, POEM_OUTRO, POEM_DONE, LETTER, OUTCOME_HINGLISH
 };

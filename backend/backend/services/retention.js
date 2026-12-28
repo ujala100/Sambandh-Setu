@@ -33,6 +33,9 @@
  * The note that a Setu Guide message was about danger (services/guideDangerNotes.js), kept only for the
  * member's next message: deleted when that message uses it, and in each sweep once it is 24 hours old.
  *
+ * Setu Guide ratings (services/guideFeedback.js, counts only): deleted after 400 days. Notes a member sent
+ * on what would have helped: deleted after 90 days.
+ *
  * Sweeps: server.js runs sweep() every RETENTION_SWEEP_MS (default 6 hours). Serverless deployments
  * have no timers, so sweepWhenDue (mounted for signed-in API calls) starts a sweep in the
  * background at most once per interval per instance. Every step is idempotent.
@@ -170,6 +173,9 @@ const sweep = () => {
         // Questions kept to improve Setu Guide: older than 90 days, or no longer covered by their owner's consent.
         out.guideSamples = 0;
         try { out.guideSamples = await require("./guideSamples").purge(); } catch (error) { console.error("Retention sweep failed: part=guide_samples code=%s", error.code || "none"); }
+        // Setu Guide ratings after 400 days and the notes members sent with them after 90 (services/guideFeedback.js).
+        out.guideFeedback = 0;
+        try { out.guideFeedback = await require("./guideFeedback").purge(); } catch (error) { console.error("Retention sweep failed: part=guide_feedback code=%s", error.code || "none"); }
         // Notes of a Setu Guide message about danger (services/guideDangerNotes.js), 24 hours old.
         out.guideDangerNotes = 0;
         try { out.guideDangerNotes = await require("./guideDangerNotes").purgeOld(); } catch (error) { console.error("Retention sweep failed: part=guide_danger_notes code=%s", error.code || "none"); }

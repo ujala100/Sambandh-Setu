@@ -204,7 +204,6 @@ test("every suggested next message is understood", () => {
     const add = (block, from) => { for (const l of ["en", "hinglish"]) for (const s of block?.[l] || []) all.set(s, from); };
     for (const s of C.SCENARIOS) add(s.suggestions, s.key);
     for (const [k, v] of Object.entries(C.SOCIAL)) add(v.suggestions, k);
-    add(C.CLARIFY.suggestions, "clarify");
     for (const [text, from] of all) {
         const r = ask(text, [{ role: "user", text: "x" }, { role: "guide", text: "y", topic: from, part: "reply" }], { friendsOn: true });
         assert.ok(r.understood && !["followup_done", "followup_none", "clarify"].includes(r.topic), `${text} (after ${from}) gave ${r.topic}`);
@@ -294,9 +293,17 @@ test("held-out wording: scored, and must not get worse", () => {
 });
 
 test("unrelated messages are rarely given a topic, and then with a way back", () => {
-    const unrelated = ["what is love", "i miss my mom", "my friend is getting married", "he loves cricket", "tell me about yourself", "my mom is sick", "I am a doctor",
+    const unrelated = ["what is love", "i miss my mom", "my friend is getting married", "he loves cricket", "tell me about yourself", "I am a doctor",
         "we went to a cafe", "what time is it", "i like dogs", "she said hi", "my phone is broken", "the food was cold", "I work in Mumbai", "my sister is coming home",
-        "can you call me", "is it going to rain", "my dog died", "i got a new job", "what should i eat"];
+        "can you call me", "is it going to rain", "i got a new job", "what should i eat"];
+    // A loss or a worry is not unrelated (until 28 Dec these two were answered "I'm not sure I understood"): a few
+    // caring words and one question, no card, no advice.
+    for (const [t, topic] of [["my dog died", "u:loss"], ["my mom is sick", "u:worry"]]) {
+        const r = ask(t);
+        assert.equal(r.topic, topic, t);
+        assert.equal((r.reply.match(/\?/g) || []).length, 1, t);
+        assert.deepEqual(r.questions, [], t);
+    }
     const given = unrelated.map((t) => [t, ask(t)]).filter(([, r]) => !["clarify", "out_of_scope"].includes(r.topic));
     assert.ok(given.length <= 2, given.map(([t, r]) => `${t}: ${r.topic}`).join("; "));
     for (const [t, r] of given) {

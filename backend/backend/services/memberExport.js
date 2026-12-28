@@ -38,6 +38,7 @@ const SECTIONS = {
     reflections: "Your own Reflect answers and who you chose to share each one with. Other people's answers are never included.",
     familyAccess: "Family members you invited, what each can see, and the status of each invitation.",
     guideConversations: "Your Setu Guide conversations that are still kept under your history retention setting.",
+    guideNotesSent: "Notes you sent to the Setu Guide team on what would have helped, kept for 90 days, as the team sees them: emails, payment IDs, links, numbers and @handles removed.",
     guideQuestionsKept: "If you chose to help improve Setu Guide: the questions it did not understand that are still kept (90 days), as the team sees them: emails, payment IDs, links, numbers of 4 or more digits and @handles removed; anything else you typed, such as a name or an address, stays.",
     reportsFiled: "Reports you made. Reports about you are not included.",
     blocks: "People you blocked.",
@@ -204,6 +205,7 @@ const buildExport = async (userId) => {
             canSee: keepPermissions(f.permissions), acceptedAt: f.accepted_at || null, createdAt: f.created_at, updatedAt: f.updated_at
         })),
         guideConversations,
+        guideNotesSent: await require("./guideFeedback").forMember(uid),
         guideQuestionsKept: await GuideSamples.forMember(uid),
         reportsFiled: (await all("SELECT id, content_type, reason, details, photo_ids, status, created_at FROM reports WHERE reporter_id = ? ORDER BY created_at", uid)).map((r) => ({
             id: r.id, about: r.content_type, reason: r.reason, details: r.details, evidencePhotos: parseJson(r.photo_ids, []).length, status: r.status, createdAt: r.created_at

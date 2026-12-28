@@ -1,19 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { Connections, Guide, GuideReply, GuideTurn, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLayout } from '../../hooks/useLayout';
-import { colors, fonts, radius, shadow, space } from '../../theme';
-import { Card, InfoNote, ListRow, Screen, Sheet, useToast } from '../../ui';
+import { colors, fonts, radius, shadow } from '../../theme';
+import { Card, ConfirmDialog, InfoNote, ListRow, Screen, Sheet, useToast } from '../../ui';
 import { formatTime } from '../../utils/format';
 import { GUIDE_AI_NOTE } from '../settings/GuideSettings';
 
 /** How many earlier turns go with each message, so follow-ups such as "why?" can be answered. */
 const HISTORY_TURNS = 12;
 
-type Msg = { id: string; role: 'user' | 'guide'; text: string; at: string; reply?: GuideReply; welcome?: boolean; retry?: { message?: string; intent?: string } };
+type Msg = { id: string; role: 'user' | 'guide'; text: string; at: string; reply?: GuideReply; welcome?: boolean; retry?: { message?: string; intent?: string }; intent?: string; variant?: number };
+/** What the member said about a reply: a rating, then (after "Not helpful") the note box, and done. */
+type Rated = 'helpful' | 'unhelpful' | 'noted';
 const CHIPS = [
   { label: 'Conversation ideas', intent: 'conversation_ideas', icon: 'chatbubble-ellipses-outline' },
   { label: 'Help me understand', intent: 'help_me_understand', icon: 'book-outline' },
@@ -39,6 +41,12 @@ export default function GuideChat({ route, navigation }: any) {
   const [conversationId, setConversationId] = useState<string | null>(route.params?.conversationId || null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState(false);
+  // Temporary chat: nothing saved to history and nothing kept to improve Setu Guide, whatever the settings say.
+  const [temporary, setTemporary] = useState(false);
+  const [rated, setRated] = useState<Record<string, Rated>>({});
+  const [noteFor, setNoteFor] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const scroller = useRef<any>(null);
   const input = useRef<any>(null);
   const started = useRef(false);
@@ -85,10 +93,10 @@ export default function GuideChat({ route, navigation }: any) {
     const label = body || CHIPS.find((c) => c.intent === intent)?.label || '';
     const history = historyOf(messages);
     if (!message) setText('');
-    setMessages((m) => [...m, { id: `u${Date.now()}`, role: 'user', text: label, at: new Date().toISOString() }]);
+    setMessages((m) => [...m, { id: `u${Date.now()}`, role: 'user', text: label, at: new Date().toISOString(), intent: body ? undefined : intent }]);
     setBusy(true);
     try {
-      const r = await Guide.chat({ message: body || undefined, intent: body ? undefined : intent, connectionId, conversationId, history });
+      const r = await Guide.chat({ message: body || undefined, intent: body ? undefined : intent, connectionId, conversationId, history, temporary });
       if (mine !== seq.current) return;
       if (r.conversationId) setConversationId(r.conversationId);
       setMessages((m) => [...m, { id: `g${Date.now()}`, role: 'guide', text: r.reply, at: new Date().toISOString(), reply: r }]);
@@ -98,6 +106,58 @@ export default function GuideChat({ route, navigation }: any) {
     } finally {
       if (mine === seq.current) { inFlight.current = false; setBusy(false); }
     }
+  };
+
+  /** Counts a rating of one reply (no name, no words); "Not helpful" then offers the optional note. */
+  const rate = async (m: Msg, verdict: 'helpful' | 'unhelpful') => {
+    setRated((r) => ({ ...r, [m.id]: verdict }));
+    if (verdict === 'unhelpful') { setNoteFor(m.id); setNote(''); }
+    try { await Guide.feedback({ verdict, topic: m.reply?.topic, engine: m.reply?.engine, lang: m.reply?.lang, temporary }); } catch { /* a lost count is not worth interrupting the chat */ }
+  };
+
+  /** Sends the note of what would have helped, if one was written. */
+  const sendNote = async (m: Msg) => {
+    const body = note.trim();
+    setNoteFor(null);
+    setRated((r) => ({ ...r, [m.id]: 'noted' }));
+    if (!body) return;
+    try {
+      const r = await Guide.feedback({ verdict: 'unhelpful', topic: m.reply?.topic, engine: m.reply?.engine, lang: m.reply?.lang, note: body, temporary });
+      toast.show(r.noteKept ? 'Sent to the Setu Guide team. Thank you.' : 'Thank you. Nothing was left to keep after removing contact details.', 'success');
+    } catch (e) { toast.show(errorMessage(e, 'The note could not be sent.'), 'error'); }
+    setNote('');
+  };
+
+  /**
+   * "Try another answer": the same question again, with the turns before it, asking for another wording.
+   * The new reply takes the old one's place; when no other wording is written, the old one stays.
+   */
+  const another = async (m: Msg) => {
+    const i = messages.findIndex((x) => x.id === m.id);
+    const asked = i > 0 && messages[i - 1].role === 'user' ? messages[i - 1] : null;
+    if (!asked || inFlight.current) return;
+    const variant = Math.min(9, (m.variant || 0) + 1);
+    inFlight.current = true;
+    const mine = ++seq.current;
+    setBusy(true);
+    Guide.feedback({ verdict: 'retry', topic: m.reply?.topic, engine: m.reply?.engine, lang: m.reply?.lang, temporary }).catch(() => {});
+    try {
+      const r = await Guide.chat({ message: asked.intent ? undefined : asked.text, intent: asked.intent, connectionId, conversationId, history: historyOf(messages.slice(0, i - 1)), variant, temporary });
+      if (mine !== seq.current) return;
+      if (r.reply === m.text) { toast.show('This is the only wording written for this answer so far.', 'info'); setMessages((list) => list.map((x) => (x.id === m.id ? { ...x, variant } : x))); return; }
+      setMessages((list) => list.map((x) => (x.id === m.id ? { id: `g${Date.now()}`, role: 'guide', text: r.reply, at: new Date().toISOString(), reply: r, variant } : x)));
+    } catch (e) {
+      if (mine === seq.current) toast.show(errorMessage(e, 'Setu Guide could not answer right now. Please try again.'), 'error');
+    } finally {
+      if (mine === seq.current) { inFlight.current = false; setBusy(false); }
+    }
+  };
+
+  /** Deletes the saved copy of this conversation and starts a new one. */
+  const deleteThis = async () => {
+    setConfirmDelete(false);
+    if (!conversationId) return;
+    try { await Guide.deleteConversation(conversationId); restart(); toast.show('Conversation deleted', 'success'); } catch (e) { toast.show(errorMessage(e, 'The conversation could not be deleted.'), 'error'); }
   };
 
   /** Stop waiting for the reply on its way (it is dropped when it arrives). */
@@ -116,8 +176,9 @@ export default function GuideChat({ route, navigation }: any) {
     setBusy(false);
     setConversationId(null);
     setExpanded({});
+    setRated({});
+    setNoteFor(null);
     setMessages((m) => m.filter((x) => x.welcome).slice(0, 1));
-    toast.show('New conversation', 'info');
   };
 
   /** Put the start of a request in the message box, for the member to paste a message after it. */
@@ -136,8 +197,13 @@ export default function GuideChat({ route, navigation }: any) {
     { icon: 'book-outline', title: 'Help me understand', subtitle: 'What your current journey stage is about.', run: () => send(undefined, 'help_me_understand') },
     { icon: 'sparkles-outline', title: 'Tips for next steps', subtitle: 'Gentle next steps for where you are now.', run: () => send(undefined, 'next_steps') },
     { icon: 'lock-closed-outline', title: 'Privacy & safety', subtitle: 'How your information is protected.', run: () => send(undefined, 'privacy_safety') },
-    { icon: 'add-circle-outline', title: 'Start a new conversation', subtitle: 'Clear this chat and begin again.', run: restart },
+    { icon: 'add-circle-outline', title: 'Start a new conversation', subtitle: 'Clear this chat and begin again.', run: () => { restart(); toast.show('New conversation', 'info'); } },
+    temporary
+      ? { icon: 'eye-outline', title: 'End temporary chat', subtitle: 'Start a new conversation that follows your history settings again.', run: () => { setTemporary(false); restart(); toast.show('Temporary chat ended', 'info'); } }
+      : { icon: 'eye-off-outline', title: 'Start a temporary chat', subtitle: 'A new conversation that is not saved, and nothing from it is kept to improve Setu Guide.', run: () => { setTemporary(true); restart(); toast.show('Temporary chat: nothing is saved', 'info'); } },
+    ...(conversationId ? [{ icon: 'trash-outline', title: 'Delete this conversation', subtitle: 'Remove its saved copy and start again.', run: () => setConfirmDelete(true) }] : []),
     { icon: 'time-outline', title: 'Conversation history', subtitle: 'Your earlier conversations, if you keep history.', run: () => navigation.navigate('GuideHistory') },
+    { icon: 'settings-outline', title: 'What Setu Guide keeps', subtitle: 'History, what it can read, and helping improve it.', run: () => navigation.navigate('GuideSettings') },
   ];
   const pick = (run: () => void) => { setMenu(false); setTimeout(run, 50); };
 
@@ -179,6 +245,7 @@ export default function GuideChat({ route, navigation }: any) {
 >
         {wide ? <View style={styles.wideHead}><Text style={styles.title}>Chat with Setu Guide</Text><View style={styles.onlinePill}><View style={styles.dot} /><Text style={styles.onlineText}>Online</Text></View></View> : null}
         {disabled ? <InfoNote tone="amber" icon="power" title="Setu Guide is turned off" text="Turn it on in Settings > Setu Guide to chat." style={{ margin: 16 }} /> : null}
+        {temporary ? <Text style={styles.temporary} accessibilityLiveRegion="polite">Temporary chat. Nothing here is saved to your history or kept to improve Setu Guide; it is gone when you leave.</Text> : null}
         <ScrollView
   ref={scroller}
   style={{ flex: 1, minHeight: 0 }}
@@ -223,6 +290,36 @@ export default function GuideChat({ route, navigation }: any) {
                 {m.retry && m.id === lastGuideId ? (
                   <Pressable onPress={() => send(m.retry!.message, m.retry!.intent)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}><Text style={styles.link}>Try again</Text></Pressable>
                 ) : null}
+                {m.reply && m.id === lastGuideId && !busy ? (
+                  <View style={styles.rateRow}>
+                    {rated[m.id] ? (
+                      <Text style={styles.rateDone}>{rated[m.id] === 'helpful' ? 'Thanks for telling us.' : 'Thanks. This helps the team see where Setu Guide falls short.'}</Text>
+                    ) : (
+                      <>
+                        <Pressable onPress={() => rate(m, 'helpful')} accessibilityRole="button" accessibilityLabel="This reply was helpful" hitSlop={6}><Text style={styles.rate}>Helpful</Text></Pressable>
+                        <Pressable onPress={() => rate(m, 'unhelpful')} accessibilityRole="button" accessibilityLabel="This reply was not helpful" hitSlop={6}><Text style={styles.rate}>Not helpful</Text></Pressable>
+                      </>
+                    )}
+                    <Pressable onPress={() => another(m)} disabled={busy || !!disabled} accessibilityRole="button" accessibilityLabel="Try another answer to the same message" hitSlop={6}><Text style={styles.rate}>Try another answer</Text></Pressable>
+                  </View>
+                ) : null}
+                {noteFor === m.id ? (
+                  <View style={styles.noteBox}>
+                    {temporary ? (
+                      <Text style={styles.small}>In a temporary chat nothing you write is kept, so there is no note to send.</Text>
+                    ) : (
+                      <>
+                        <Text style={styles.noteLabel}>What would have helped? (optional)</Text>
+                        <TextInput value={note} onChangeText={setNote} multiline maxLength={300} placeholder="For example, what you meant, or what you hoped to hear" placeholderTextColor={colors.faint} style={[styles.noteInput, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]} accessibilityLabel="What would have helped" />
+                        <Text style={styles.small}>Sent to the Setu Guide team without your name. Emails, links and numbers are removed; the note is kept for 90 days.</Text>
+                      </>
+                    )}
+                    <View style={{ flexDirection: 'row', gap: 18, marginTop: 8 }}>
+                      {!temporary ? <Pressable onPress={() => sendNote(m)} disabled={!note.trim()} accessibilityRole="button" accessibilityLabel="Send the note to the Setu Guide team"><Text style={[styles.link, !note.trim() && { color: colors.faint }]}>Send</Text></Pressable> : null}
+                      <Pressable onPress={() => { setNoteFor(null); setNote(''); }} accessibilityRole="button" accessibilityLabel="Close without sending"><Text style={styles.link}>{temporary ? 'Close' : 'Not now'}</Text></Pressable>
+                    </View>
+                  </View>
+                ) : null}
                 {m.reply?.suggestions?.length && m.id === lastGuideId ? (
                   <View style={styles.next} accessibilityLabel="You could ask next">
                     <Text style={styles.nextLabel}>You could ask</Text>
@@ -247,6 +344,7 @@ export default function GuideChat({ route, navigation }: any) {
         {!wide ? <Text style={styles.aiNote}>Automated suggestions, not facts. Setu Guide never decides or sends anything for you.</Text> : null}
         {composer}
       </View>
+      <ConfirmDialog visible={confirmDelete} destructive icon="trash-outline" title="Delete this conversation?" message="Its saved copy will be permanently deleted, and a new conversation starts." confirmLabel="Delete" onCancel={() => setConfirmDelete(false)} onConfirm={deleteThis} />
       <Sheet visible={menu} onClose={() => setMenu(false)} title="How can Setu Guide help?" focusTitle>
         <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
           {MENU.map((a, i) => <ListRow key={a.title} icon={a.icon} title={a.title} subtitle={a.subtitle} onPress={() => pick(a.run)} last={i === MENU.length - 1} />)}
@@ -293,6 +391,14 @@ const styles = StyleSheet.create({
   nextLabel: { fontFamily: fonts.medium, fontSize: 11.5, color: colors.muted, marginBottom: 2 },
   nextRow: { paddingVertical: 6, paddingHorizontal: 2, borderRadius: radius.sm },
   nextText: { fontFamily: fonts.medium, fontSize: 13.5, color: colors.primary, textDecorationLine: 'underline' },
+  rateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 18, paddingLeft: 2 },
+  rate: { fontFamily: fonts.medium, fontSize: 12.5, color: colors.muted, textDecorationLine: 'underline', paddingVertical: 4 },
+  rateDone: { fontFamily: fonts.regular, fontSize: 12.5, color: colors.muted, paddingVertical: 4 },
+  noteBox: { alignSelf: 'stretch', maxWidth: 520, borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: 12, paddingVertical: 4, gap: 6 },
+  noteLabel: { fontFamily: fonts.semibold, fontSize: 13, color: colors.text },
+  noteInput: { fontFamily: fonts.regular, fontSize: 14, color: colors.text, minHeight: 64, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, padding: 10, textAlignVertical: 'top', backgroundColor: '#fff' },
+  small: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: colors.muted },
+  temporary: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 18, color: colors.textSoft, backgroundColor: colors.bgTint, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
   composer: {
   flexDirection: 'row',
   alignItems: 'center',

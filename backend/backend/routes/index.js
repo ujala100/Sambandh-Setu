@@ -157,6 +157,8 @@ router.get("/admin/guide", P("analytics.view"), a(admin.guideOverview));
 router.get("/admin/intelligence", P("analytics.view"), a(intelligence.overview));
 // Questions members wrote: their own permission, not analytics.view (Super admins unless added to a role).
 router.get("/admin/intelligence/samples", P("guide.samples.read"), a(intelligence.samples));
+router.get("/admin/intelligence/notes", P("guide.samples.read"), a(intelligence.notes));
+router.get("/admin/intelligence/conversations", P("analytics.view"), a(intelligence.runConversations));
 router.get("/admin/handles/rules", P("handles.manage"), a(admin.listHandleRules));
 router.post("/admin/handles/rules", P("handles.manage"), a(admin.addHandleRule));
 router.delete("/admin/handles/rules/:id", P("handles.manage"), a(admin.removeHandleRule));
@@ -250,7 +252,7 @@ router.use(require("../services/retention").sweepWhenDue);
 // of birth that makes the member 18 or over (middleware/requireMember.js). Add new dating routes
 // here. Account, settings, notifications, export, deletion, verification, safety, Guide history and
 // onboarding routes are left out so a member can always manage or leave their account.
-const DATING_PATHS = ["/home", "/discover", "/bookmarks", "/skips", "/people", "/requests", "/connections", "/chats", "/family/invites", "/guide/chat", "/me/matching/casual", "/me/availability"];
+const DATING_PATHS = ["/home", "/discover", "/bookmarks", "/skips", "/people", "/requests", "/connections", "/chats", "/family/invites", "/guide/chat", "/guide/feedback", "/me/matching/casual", "/me/availability"];
 router.use(DATING_PATHS, requireMember);
 
 router.post("/auth/verify-email", ...otp, a(auth.verifyEmail));
@@ -388,6 +390,7 @@ router.delete("/verification/:id", a(verification.withdraw));
 
 // The Setu Guide limit is checked in guide.chat: safety questions are never limited.
 router.post("/guide/chat", feature("setu_guide"), guideLimiter, a(guide.chat));
+router.post("/guide/feedback", feature("setu_guide"), guideLimiter, a(guide.feedback));
 router.get("/guide/conversations", a(guide.listConversations));
 router.delete("/guide/conversations", a(guide.clearConversations));
 router.get("/guide/conversations/:conversationId", a(guide.getConversation));

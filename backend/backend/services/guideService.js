@@ -1,14 +1,16 @@
 /**
- * Bridge to the Python Setu Guide service (setu_ai/). Returns null when the service is not configured
- * or does not answer in time, so the caller can fall back to the built-in responder.
+ * Bridge to a Setu Guide model service that speaks the setu_ai contract (POST /v1/guide/chat, the
+ * payload below, a reply with `reply`, `intent`, `topic` and `safety`). Returns null when the service is
+ * not configured or does not answer in time, so the caller can fall back to the built-in responder.
+ * callService is the Python service in setu_ai/ (GUIDE_SERVICE_URL); services/guideProviders.js decides
+ * which service, if any, is asked.
  */
-const callService = async (payload) => {
-    const base = process.env.GUIDE_SERVICE_URL;
+const callHttp = async (base, key, payload) => {
     if (!base) return null;
     try {
         const res = await fetch(`${base.replace(/\/+$/, "")}/v1/guide/chat`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", ...(process.env.GUIDE_SERVICE_KEY ? { "X-Guide-Key": process.env.GUIDE_SERVICE_KEY } : {}) },
+            headers: { "Content-Type": "application/json", ...(key ? { "X-Guide-Key": key } : {}) },
             body: JSON.stringify(payload),
             signal: AbortSignal.timeout(Number(process.env.GUIDE_TIMEOUT_MS || 12000))
         });
@@ -24,4 +26,6 @@ const callService = async (payload) => {
     }
 };
 
-module.exports = { callService };
+const callService = (payload) => callHttp(process.env.GUIDE_SERVICE_URL, process.env.GUIDE_SERVICE_KEY, payload);
+
+module.exports = { callService, callHttp };

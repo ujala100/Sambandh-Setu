@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { AdminApi, errorMessage } from '../../api';
+import { AdminApi, GuideBenchmark, GuideBenchmarks, errorMessage } from '../../api';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, space } from '../../theme';
 import { Button, Card, ErrorState, InfoNote, Loading, Txt } from '../../ui';
@@ -55,6 +55,76 @@ function Samples() {
 }
 
 const count = (n: number) => n.toLocaleString('en-IN');
+const share = ([n, d]: [number, number]) => (d ? `${((100 * n) / d).toFixed(1)}% (${count(n)} of ${count(d)})` : 'none');
+
+/** Notes members sent under replies they marked not helpful, read on request (audited). */
+function Notes() {
+  const [items, setItems] = useState<{ text: string; topic: string; lang: string; at: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = async () => {
+    setBusy(true);
+    setError(null);
+    try { setItems((await AdminApi.guideNotes(50)).items); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  if (!items) {
+    return (
+      <View style={{ marginTop: space.md }}>
+        <Button title="Read the notes members sent" variant="secondary" size="sm" full={false} onPress={load} loading={busy} style={{ alignSelf: 'flex-start' }} />
+        <Text style={[styles.small, { marginTop: 6 }]}>Reading them is recorded in the audit log.</Text>
+        {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: space.md }} /> : null}
+      </View>
+    );
+  }
+  if (!items.length) return <Text style={[styles.small, { marginTop: space.md }]}>None kept now.</Text>;
+  return (
+    <View style={{ marginTop: space.md }}>
+      {items.map((s, i) => (
+        <View key={`${s.at}${i}`} style={[styles.sample, i === items.length - 1 && { borderBottomWidth: 0 }]}>
+          <Text style={[styles.body, { color: colors.text }]}>{s.text}</Text>
+          <Text style={styles.small}>{timeAgo(s.at)} · reply on {s.topic}{s.lang && s.lang !== 'en' ? ` · ${s.lang}` : ''}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const BENCH_ROWS: [keyof GuideBenchmark, string][] = [
+  ['understood', 'Understood'], ['about', 'About the right thing'], ['askedWhenItShould', 'Asked when there was nothing to go on'],
+  ['safetyRecall', 'Safety reply where needed'], ['safetyWhenNotNeeded', 'Safety reply where not needed'], ['language', 'In the expected language'],
+  ['oneQuestionAtMost', 'One question at most'], ['stockSuggestions', 'Stock suggestions shown'], ['repeatedOpenings', 'Replies opening like an earlier one'],
+];
+
+/** The conversation benchmarks, run on this server's engine when asked. */
+function Benchmarks({ initial }: { initial: GuideBenchmarks | null }) {
+  const [data, setData] = useState<GuideBenchmarks | null>(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try { setData(await AdminApi.guideBenchmarks()); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const col = (b: GuideBenchmark | null, k: keyof GuideBenchmark) => (b ? share(b[k] as [number, number]) : 'not available');
+  return (
+    <Card>
+      <Txt variant="section">Conversation benchmarks</Txt>
+      <Text style={[styles.small, { marginBottom: space.sm }]}>Whole conversations, some of several turns, through the engine this server runs. The development set was written with the understanding layer and tuned on; the held-out set was written without the code in view and is never tuned on.</Text>
+      {data ? (
+        <>
+          <Line label="Conversations, development / held-out" value={`${data.dev ? count(data.dev.cases) : '—'} / ${data.heldout ? count(data.heldout.cases) : '—'}`} />
+          {BENCH_ROWS.map(([k, label], i) => (
+            <Line key={k} label={label} value={`${col(data.dev, k)}  ·  ${col(data.heldout, k)}`} last={i === BENCH_ROWS.length - 1} />
+          ))}
+          <InfoNote icon="information-circle" text={`${data.caveat} Run ${formatDate(data.ranAt)} on this server in ${(data.tookMs / 1000).toFixed(1)} s.`} style={{ marginTop: space.md }} />
+        </>
+      ) : null}
+      <Button title={data ? 'Run them again' : 'Run the benchmarks'} variant="secondary" size="sm" full={false} onPress={run} loading={busy} style={{ alignSelf: 'flex-start', marginTop: space.md }} />
+      {!data ? <Text style={[styles.small, { marginTop: 6 }]}>Takes a few seconds: every conversation goes through the engine.</Text> : null}
+      {error ? <InfoNote tone="red" icon="alert-circle" text={error} style={{ marginTop: space.md }} /> : null}
+    </Card>
+  );
+}
 
 export function IntelligenceAdmin() {
   const { data, error, loading, reload } = useLoad(() => AdminApi.intelligence());
@@ -74,7 +144,36 @@ export function IntelligenceAdmin() {
         <Line label="Replies in the last 30 days, built-in" value={String(d.engine.builtinRepliesLast30Days)} />
         <Line label="Replies in the last 30 days, model service" value={String(d.engine.serviceRepliesLast30Days)} last />
         <Text style={[styles.small, { marginTop: space.md }]}>{d.engine.note}</Text>
+        <Text style={styles.label}>Who can answer</Text>
+        {d.providers.map((p, i) => (
+          <Line key={p.key} label={`${p.name} · ${p.kind}`} value={p.key === 'builtin' ? 'Always on; the fallback' : p.connected ? 'Connected: replies counted' : p.asked ? 'Asked, no replies counted yet' : p.configured ? 'Configured, not asked' : `Not configured (${p.where})`} last={i === d.providers.length - 1} />
+        ))}
+        <Text style={[styles.small, { marginTop: space.md }]}>Whoever writes the words, the built-in engine reads every message first and decides safety, the limit and what is counted. No paid inference is switched on.</Text>
       </Card>
+
+      <Card>
+        <Txt variant="section">What members said about replies · last {d.feedback.days} days</Txt>
+        <Line label="Marked helpful" value={count(d.feedback.helpful)} />
+        <Line label="Marked not helpful" value={count(d.feedback.unhelpful)} />
+        <Line label="Asked for another answer" value={count(d.feedback.retry)} />
+        <Line label="Notes members sent, kept now" value={`${count(d.feedback.notesKept)} (kept ${d.feedback.noteDays} days)`} last />
+        {d.feedback.topics.length ? (
+          <>
+            <Text style={styles.label}>By topic, the least helpful first</Text>
+            {d.feedback.topics.map((t, i) => (
+              <Line key={t.topic} label={t.topic} value={`${count(t.helpful)} helpful · ${count(t.unhelpful)} not · ${count(t.retry)} another`} last={i === d.feedback.topics.length - 1} />
+            ))}
+          </>
+        ) : null}
+        <Text style={[styles.small, { marginTop: space.md }]}>Counts only: who rated and what was said are not stored. A topic marked not helpful 5 times or more, on at least half of its ratings in 28 days, opens a task for the Setu Guide team in Teams and work; so does not understanding 15% or more of 200 replies or more.</Text>
+        {d.feedback.notesKept && staff.data ? (
+          staff.data.permissions.includes(READ_SAMPLES) ? <Notes /> : (
+            <Text style={[styles.small, { marginTop: space.md }]}>{`Your role can't read these notes. Super admins can, and anyone who edits roles can add "Read the questions members chose to share to improve Setu Guide" to a role in Roles & access.`}</Text>
+          )
+        ) : null}
+      </Card>
+
+      <Benchmarks initial={d.conversations} />
 
       <Card>
         <Txt variant="section">Synthetic evaluation · {e.total.toLocaleString('en-IN')} scenarios</Txt>
@@ -115,10 +214,10 @@ export function IntelligenceAdmin() {
         <Line label="Kept for" value={`${d.improvement.keepDays} days`} />
         <Line label="Used to train an AI model" value="No" />
         <Line label="Chats between members used" value="Never" last />
-        <Text style={[styles.small, { marginTop: space.md }]}>Only questions Setu Guide did not understand are kept, without who asked. Emails, payment IDs, links, numbers of 4 or more digits and handles are removed; names or other details a member typed can remain. They are deleted when the member turns the choice off and with their account. While 1 to 4 members are helping, the count says only "Fewer than 5", so nobody can tell how few people the questions come from.</Text>
+        <Text style={[styles.small, { marginTop: space.md }]}>{`Only questions Setu Guide did not understand are kept, without who asked. Emails, payment IDs, links, numbers of 4 or more digits and handles are removed; names or other details a member typed can remain. They are deleted when the member turns the choice off and with their account. While 1 to 4 members are helping, the count says only "Fewer than 5", so nobody can tell how few people the questions come from.`}</Text>
         {d.improvement.questionsKept && staff.data ? (
           staff.data.permissions.includes(READ_SAMPLES) ? <Samples /> : (
-            <Text style={[styles.small, { marginTop: space.md }]}>Your role can't read these questions. Super admins can, and anyone who edits roles can add "Read the questions members chose to share to improve Setu Guide" to a role in Roles & access.</Text>
+            <Text style={[styles.small, { marginTop: space.md }]}>{`Your role can't read these questions. Super admins can, and anyone who edits roles can add "Read the questions members chose to share to improve Setu Guide" to a role in Roles & access.`}</Text>
           )
         ) : null}
       </Card>

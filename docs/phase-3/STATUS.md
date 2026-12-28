@@ -17,7 +17,11 @@ Resume here after an interruption. Order of work, with state (updated as each la
 7. Knowledge base: licensed India data. Live in code since 6331848: GeoNames IN.zip (subdistricts, smaller towns, localities, regions) and Glottolog 5.4's languages for India (CC BY 4.0; 1,705 records). Not yet imported on production: the day's run had already happened when 6331848 went live, and the daily jobs ran only once a day. Fixed in 3681216 (the day's jobs run again after each release), which goes out with the next release.
 8. Release, run on production, report with the directive's §9 figures. Release of 6331848 done (checks in DEPLOYMENT_STATUS.md); the next release carries 3681216 and the items above.
 
-The Setu Guide directive of 28 Dec, about 11:30 IST (DIRECTIVE_2026-12-28_SETU_GUIDE_INTELLIGENCE.md), follows; its progress is in SETU_GUIDE_INTELLIGENCE.md.
+The Setu Guide directive of 28 Dec, about 11:30 IST (DIRECTIVE_2026-12-28_SETU_GUIDE_INTELLIGENCE.md), follows; its report is SETU_GUIDE_INTELLIGENCE.md. Checkpoint, 28 Dec evening:
+
+9. Setu Guide rebuilt as written rules that read much better (spelling, Hinglish, Hindi, Bengali, meaning across several messages, corrections), wider safety reading, feedback, notes, temporary chat, another answer, the provider registry (EVS registered, not connected; no model service set in production). Built and tested: 101 Guide tests, full suite 594/594 on SQLite and on Postgres 17. In the release after 3681216, with the five guides.
+10. Production verification of the Guide after that release, read-only: in SETU_GUIDE_INTELLIGENCE.md section 8.
+11. The independent second test set (v2): waits for the agent limit to reset on 2 Jan 2027, 11:30 IST; then written, checked against v1, run once on frozen code, and reported as it comes out.
 
 ## The report the first directive asks for (§14), kept apart
 

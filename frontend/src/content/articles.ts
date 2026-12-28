@@ -33,23 +33,25 @@ const ARTICLE_LIST = {
   'ai-data-usage': {
     title: 'Data Usage & Privacy',
     subtitle: 'How Setu Guide and Sambandh use your information.',
-    icon: 'shield-checkmark-outline', tint: 'blue', updated: '2026-12-27',
+    icon: 'shield-checkmark-outline', tint: 'blue', updated: '2026-12-28',
     sections: [
       { body: 'Setu Guide is an automated guide. It helps with conversation ideas, everyday relationship questions, understanding each stage of the journey and next steps. Its replies come from guidance prepared by the Sambandh team; they are suggestions, not facts or advice, and it never makes decisions or sends messages for you.' },
-      { heading: 'In short', bullets: ['Setu Guide uses your profile information (interests, values and languages) and your partner preferences only if you turn each one on in Settings > Setu Guide > What Setu Guide can access. Both are off until you do.', 'When you ask about a connection, it uses the stage your journey is at, the other person\'s name as you see it in the app (only an initial if they keep their name to themselves) and the interests on their profile.', 'It never uses your chats, Reflect answers (yours or anyone else\'s), photos, verification documents, contact details, family details, religion, caste, health or income.', 'Replies are written by the guide built into Sambandh. What you type is not sent to an outside AI service. See How Your Data Is Used.', 'You can delete Setu Guide history at any time.', 'Help improve Setu Guide is off until you turn it on. With it on, only questions it did not understand are kept, for 90 days, and our team may read them without seeing who asked. Emails, payment IDs, links, numbers of 4 or more digits and @handles are removed; anything else you typed, such as a name or an address, stays. Nothing is used to train an AI model.', 'We don\'t show ads and we don\'t sell your data.'] },
+      { heading: 'In short', bullets: ['Setu Guide uses your profile information (interests, values and languages) and your partner preferences only if you turn each one on in Settings > Setu Guide > What Setu Guide can access. Both are off until you do.', 'When you ask about a connection, it uses the stage your journey is at, the other person\'s name as you see it in the app (only an initial if they keep their name to themselves) and the interests on their profile.', 'It never uses your chats, Reflect answers (yours or anyone else\'s), photos, verification documents, contact details, family details, religion, caste, health or income.', 'Replies are written by the guide built into Sambandh. What you type is not sent to an outside AI service. See How Your Data Is Used.', 'You can delete Setu Guide history at any time.', 'Help improve Setu Guide is off until you turn it on. With it on, only questions it did not understand are kept, for 90 days, and our team may read them without seeing who asked. Emails, payment IDs, links, numbers of 4 or more digits and @handles are removed; anything else you typed, such as a name or an address, stays. Nothing is used to train an AI model.', 'Helpful and Not helpful under a reply, and Try another answer, are counted by the kind of reply only: who rated it and what was said are not stored. If you write what would have helped and send it, that note is kept for 90 days for our team to read without seeing who wrote it, with emails, payment IDs, links, numbers and @handles removed, and it is in Download my data.', 'A temporary chat (in the + menu) is never saved to your history, and nothing from it is kept to improve Setu Guide.', 'We don\'t show ads and we don\'t sell your data.'] },
     ],
     related: ['ai-how-used', 'ai-not-used', 'privacy-policy'],
   },
   'ai-how-used': {
     title: 'How Your Data Is Used',
     subtitle: 'What Setu Guide uses to give you helpful suggestions.',
-    icon: 'git-network-outline', tint: 'purple', updated: '2026-12-27',
+    icon: 'git-network-outline', tint: 'purple', updated: '2026-12-28',
     sections: [
       { heading: 'What you type', body: 'Your message to Setu Guide is used to answer you. It is checked first for signs that someone may be in danger or distress, so that helpline numbers can be shown.' },
       { heading: 'Where replies come from', body: 'Replies are written by the guide built into Sambandh, from guidance prepared by the Sambandh team, and are labelled "Automated suggestion". Your message, and only the information you allow below, is used by Sambandh to choose a reply; it is not sent to an outside AI service. If an outside AI service is ever connected, its replies are labelled "AI suggestion" instead.' },
       { heading: 'Your journey stage', body: 'When you ask about a connection, Setu Guide uses the current stage of that journey (for example "Understand") so suggestions fit where you are.' },
       { heading: 'Information you allow', bullets: ['Profile information: interests, values and languages, only if "Profile information" is on.', 'Partner preferences: only if "Partner preferences" is on.', 'About the other person: only their name as you see it in the app (just an initial if they keep their name to themselves) and the interests already shown on their profile.'] },
-      { heading: 'History', body: 'If "Save conversation history" is on, your conversations are kept so you can read them again. In Settings > AI & Privacy > History retention you choose whether they are kept until you delete them, or for 30 or 90 days, after which older messages are deleted automatically. You can delete one conversation or all of them at any time from Settings > Setu Guide > Setu Guide history.' },
+      { heading: 'History', body: 'If "Save conversation history" is on, your conversations are kept so you can read them again. In Settings > AI & Privacy > History retention you choose whether they are kept until you delete them, or for 30 or 90 days, after which older messages are deleted automatically. You can delete one conversation or all of them at any time from Settings > Setu Guide > Setu Guide history, or the open one from the + menu in the chat. A temporary chat is not saved at all.' },
+      { heading: 'Within one conversation', body: 'Setu Guide reads the earlier messages of the conversation you have open, so a reply such as "because I trust everyone" is understood as part of what you said before. From one conversation to the next it remembers only which conversation ideas it showed you lately, so it does not repeat them, and only if you keep history. It does not guess things about you that you have not said.' },
+      { heading: 'Ratings and notes', body: 'Helpful, Not helpful and Try another answer are counted by the kind of reply, without you or your words, so the team can see which replies fail and rewrite them. A note you choose to send is kept for 90 days without your name. Nothing you send trains an AI model: people read the counts and notes and write better replies.' },
     ],
     related: ['ai-not-used', 'ai-controls'],
   },
@@ -276,7 +278,7 @@ const ARTICLE_LIST = {
   'privacy-policy': {
     title: 'Privacy Policy',
     subtitle: 'What we collect, why, who can see it and the choices you have.',
-    icon: 'document-text-outline', tint: 'slate', updated: '2026-12-27',
+    icon: 'document-text-outline', tint: 'slate', updated: '2026-12-28',
     sections: [
       { body: 'This policy explains how Sambandh handles your information on the website and in the Android and iOS apps.' },
       { heading: 'What we collect', bullets: [
@@ -287,7 +289,8 @@ const ARTICLE_LIST = {
         'Reports, support requests and requests for review that you send us.',
         'Verification documents, if you choose to submit them, and the domain and a masked copy of a work email address you confirm.',
         'Membership payments: the duration, amount and status of each payment and the payment provider\'s reference for it. Card, UPI and bank details are entered with Razorpay, our payment provider, and never reach Sambandh.',
-        'Setu Guide conversations, if you keep history on.',
+        'Setu Guide conversations, if you keep history on (a temporary chat is never kept).',
+        'A note you choose to send under a Setu Guide reply you marked not helpful, on what would have helped, with email addresses, payment IDs, links, numbers and @handles removed. Marking a reply helpful or not helpful, or asking for another answer, is counted by the kind of reply only, without your name or your words.',
         'If you turn on Help improve Setu Guide (it is off until you do): the questions Setu Guide did not understand, with email addresses, payment IDs, links, numbers of 4 or more digits and @handles removed. Anything else you typed in them, such as a name or an address, stays (each question is kept to its first 300 characters).',
         'Free access: when yours started and ends, extensions our team gave you, whether you asked for more time or joined the list of members who would like a membership (nothing is sent to you for it), and, only while limits apply to you, how often you used each limited feature each day.',
         'Records of what you agreed to and when: these terms and this policy at sign-up, and later choices such as Family Access sharing, verification review, Friends, what Setu Guide may use and helping improve it.',
@@ -324,6 +327,7 @@ const ARTICLE_LIST = {
         'Most information is kept while your account exists.',
         'Setu Guide history is kept until you delete it, or for 30 or 90 days if you choose that in Settings > AI & Privacy.',
         'Questions kept to improve Setu Guide are deleted after 90 days, as soon as you turn the choice off, or with your account.',
+        'Notes you send on Setu Guide replies are deleted after 90 days, or with your account.',
         'Verification document photos are deleted once a decision is made, and at the latest 30 days after upload. See About verification for what is kept.',
         'You can delete Setu Guide history, photos and verification requests that are not yet verified at any time.',
         'One-time codes expire after 10 minutes.',

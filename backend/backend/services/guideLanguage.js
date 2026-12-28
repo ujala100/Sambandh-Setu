@@ -73,10 +73,17 @@ const HINGLISH = new Map(Object.entries({
     tum: 1, aap: 1, apna: 1, apni: 1, apne: 1, woh: 1, wo: 0.5, yeh: 1, ye: 0.5, wala: 1, wali: 1, kar: 0.5, ho: 0.5, milna: 1, milne: 1,
     kaun: 1, kisko: 1, kaha: 0.5, bol: 0.5, bolu: 1, likhu: 1, puchu: 1, poochu: 1, shukriya: 1, dhanyavaad: 1, dhanyawad: 1,
     namaste: 0.5, haal: 1, ladki: 1, ladka: 1, chhod: 1, chod: 0.5, diya: 1, diye: 1, liya: 1, sakta: 1, sakti: 1, sakte: 1, hota: 1, hoti: 1,
-    likho: 1, likhiye: 1, likhna: 1, likhdo: 1, shayari: 1, sunao: 1, sunaiye: 1, dijiye: 1, karo: 1, kijiye: 1, mein: 1, aur: 0.5, ek: 0.5, par: 0.5
+    likho: 1, likhiye: 1, likhna: 1, likhdo: 1, shayari: 1, sunao: 1, sunaiye: 1, dijiye: 1, karo: 1, kijiye: 1, mein: 1, aur: 0.5, ek: 0.5, par: 0.5,
+    // Everyday words the 28 Dec review found missing ("kal delhi me mausam kaisa rahega", "usne cheat kiya").
+    usne: 1, uske: 1, unhone: 1, unke: 1, iske: 1, kiya: 1, kiye: 1, kal: 0.5, mausam: 1, rahega: 1, rahegi: 1, rahenge: 1, bhai: 0.5, ka: 0.5, ke: 0.5,
+    na: 0.5, kara: 0.5, dusri: 1, dusra: 1, mili: 1, mila: 1, kitne: 1, din: 0.5, gaye: 1, hafte: 1, raat: 1, sabse: 1, zyada: 1, jyada: 1, lagta: 1,
+    lagti: 1, dekhti: 1, dekhta: 1, rehti: 1, rehta: 1, koi: 1, bola: 1, boli: 1, bhool: 1, bhul: 1, kisi: 1, humara: 1, hamara: 1, humari: 1, hamari: 1,
+    saal: 1, pata: 0.5, bataya: 1, manaye: 1, manaaye: 1, dono: 1, kyunki: 1, isliye: 1, sirf: 1, bas: 0.5, waise: 1, ab: 0.5, jab: 1, tab: 0.5
 }));
 const BENGALI_LATIN = new Set(["ami", "tumi", "apni", "kemon", "acho", "achen", "achis", "bhalo", "valo", "bhalobashi", "bhalobasha", "korbo",
-    "korchi", "korche", "korbe", "amar", "tomar", "apnar", "kotha", "bolbo", "keno", "hoyeche", "hobe", "dhonnobad", "ache", "naki", "kintu", "khub", "ekta", "amake", "tomake"]);
+    "korchi", "korche", "korbe", "amar", "tomar", "apnar", "kotha", "bolbo", "keno", "hoyeche", "hobe", "dhonnobad", "ache", "naki", "kintu", "khub", "ekta", "amake", "tomake",
+    "kore", "bhulbo", "okey", "oke", "ekhon", "onyo", "sathe", "bujhchi", "bujhte", "parchi", "parbo", "lagche", "hoye", "gelo", "chilo", "theke", "jonno",
+    "kichu", "keu", "bolche", "dicche", "korte", "korechi", "hocche", "amra", "tomra", "ora", "eta", "ota", "biye", "chele", "meye", "baba", "bhoy"]);
 const ASSAMESE_LATIN = new Set(["kenekua", "kene", "asa", "aso", "moi", "mur", "tumar", "apunar", "bhal", "kiba", "kot", "dhanyabad", "kobo", "kori", "asu", "mok", "tumak"]);
 
 const hinglishScore = (ws) => ws.reduce((s, w) => s + (HINGLISH.get(w) || 0), 0);

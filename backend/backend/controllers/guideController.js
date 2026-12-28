@@ -25,14 +25,22 @@
  *
  * History is saved only while "save history" is on, can be deleted per conversation or all at
  * once, and follows the member's history retention setting (services/retention.js), which is
- * applied whenever history is read.
+ * applied whenever history is read. A chat in temporary mode (`temporary: true`) is never saved, and
+ * no question from it is kept to improve Setu Guide, whatever the settings say.
+ *
+ * "Try another answer" sends the same message and history again with `variant` 1 to 9: the engine
+ * words the reply differently where it has another wording, and a saved conversation has its latest
+ * reply replaced rather than the question stored twice. A rating (POST /guide/feedback) is a count of
+ * helpful, not helpful or another answer asked for, by topic; a note of what would have helped is kept
+ * only when the member writes one and sends it (services/guideFeedback.js).
  */
 const { getDb, generateId, nowIso } = require("../db");
 const Users = require("../models/users");
 const Settings = require("../models/settings");
 const Engine = require("../services/guideEngine");
 const Retention = require("../services/retention");
-const { callService } = require("../services/guideService");
+const Providers = require("../services/guideProviders");
+const Feedback = require("../services/guideFeedback");
 const Matching = require("../services/matching");
 const Metrics = require("../services/guideMetrics");
 const Entitlements = require("../services/entitlements");
@@ -136,6 +144,9 @@ const chat = async (req, res) => {
         throw ApiError.badRequest("history must be a short list of earlier turns", [{ field: "history" }]);
     }
     const history = Engine.cleanHistory(rawHistory);
+    // "Try another answer": 1 to 9 asks for another wording of the same reply. Temporary mode: nothing saved or kept.
+    const variant = Math.max(0, Math.min(9, Math.trunc(Number(req.body?.variant) || 0)));
+    const temporary = req.body?.temporary === true;
 
     let stage = "understand";
     let partnerName = "";
@@ -207,7 +218,7 @@ const chat = async (req, res) => {
     // The built-in reading always: its label decides what is refused and what is counted, also when the AI
     // service answers.
     const friendsOn = (await Matching.flagsFor(req.user)).friends;
-    const builtin = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings) });
+    const builtin = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings), variant });
     // Over the limit only coaching is refused; everything else gets the built-in answer.
     if (limited && isCoaching(builtin.topic || builtin.intent)) throw limited;
     // The AI service only for a message that took a use, has no safety flag at all and does not follow a
@@ -215,7 +226,7 @@ const chat = async (req, res) => {
     // the limit, never about danger or just after it, a scam check or the privacy and safety topic.
     let result = null;
     if (use && !reading.previous && !Engine.checkInput(message).length) {
-        result = await callService({
+        result = await Providers.call({
             user_id: req.user.id, match_id: connectionId || "none", stage, intent, message: message || undefined,
             context: { viewer, match }
         });
@@ -231,18 +242,29 @@ const chat = async (req, res) => {
     if (use && use.counted && !counts(builtin, result, engine)) await use.release();
     await Metrics.record({ engine, topic: result.topic || result.intent, lang: result.lang || "en", understood: result.understood });
     // Only with "Help improve Setu Guide" on (off by default): a question it did not understand, without names attached.
-    if (settings.ai.improveGuide && result.understood === false && message) {
+    if (settings.ai.improveGuide && result.understood === false && message && !temporary) {
         await require("../services/guideSamples").record({ userId: req.user.id, text: message, topic: result.topic || result.intent, lang: result.lang || "en" }).catch(() => {});
     }
 
     let conversationId = null;
-    if (settings.guide.saveHistory) {
+    if (settings.guide.saveHistory && !temporary) {
         const db = getDb();
         const now = nowIso();
         conversationId = req.body?.conversationId ? H.id(req.body.conversationId, "conversationId") : null;
         if (conversationId) {
             const conv = await db.prepare("SELECT id FROM guide_conversations WHERE id = ? AND user_id = ?").get(conversationId, req.user.id);
             if (!conv) conversationId = null;
+        }
+        const payload = JSON.stringify({ title: result.title, questions: result.questions, intent: result.intent, topic: result.topic, part: result.part, engine });
+        // Another answer to the question just asked: the saved reply is replaced, the question is not stored again.
+        const replaced = variant && conversationId
+            ? await db.prepare("SELECT id FROM guide_messages WHERE conversation_id = ? AND role = 'guide' ORDER BY created_at DESC LIMIT 1").get(conversationId)
+            : null;
+        if (replaced) {
+            await db.prepare("UPDATE guide_messages SET text = ?, payload = ? WHERE id = ?").run(result.reply, payload, replaced.id);
+            await db.prepare("UPDATE guide_conversations SET updated_at = ? WHERE id = ?").run(now, conversationId);
+            H.ok(res, { ...result, conversationId, stage, label: labelFor(engine), notice: NOTICE, historySaved: true, temporary });
+            return;
         }
         if (!conversationId) {
             conversationId = generateId();
@@ -253,10 +275,27 @@ const chat = async (req, res) => {
         await db.prepare("INSERT INTO guide_messages (id, conversation_id, role, text, payload, created_at) VALUES (?, ?, 'user', ?, '{}', ?)")
             .run(generateId(), conversationId, message || `[${intent}]`, now);
         await db.prepare("INSERT INTO guide_messages (id, conversation_id, role, text, payload, created_at) VALUES (?, ?, 'guide', ?, ?, ?)")
-            .run(generateId(), conversationId, result.reply, JSON.stringify({ title: result.title, questions: result.questions, intent: result.intent, topic: result.topic, part: result.part, engine }), new Date(Date.now() + 1).toISOString());
+            .run(generateId(), conversationId, result.reply, payload, new Date(Date.now() + 1).toISOString());
         await db.prepare("UPDATE guide_conversations SET updated_at = ? WHERE id = ?").run(now, conversationId);
     }
-    H.ok(res, { ...result, conversationId, stage, label: labelFor(engine), notice: NOTICE, historySaved: Boolean(conversationId) });
+    H.ok(res, { ...result, conversationId, stage, label: labelFor(engine), notice: NOTICE, historySaved: Boolean(conversationId), temporary });
+};
+
+/**
+ * POST /guide/feedback: { verdict: "helpful" | "unhelpful" | "retry", topic, engine, lang?, note? }.
+ * The rating is counted without the member (services/guideFeedback.js). A note is kept only when the
+ * member wrote one under a reply they marked not helpful, and never from a temporary chat.
+ */
+const feedback = async (req, res) => {
+    const verdict = H.oneOf(req.body?.verdict, "verdict", Feedback.VERDICTS);
+    const topic = H.str(req.body?.topic, "topic", { max: 80, optional: true }) || "unknown";
+    const engine = req.body?.engine === "service" ? "service" : "builtin";
+    const lang = H.str(req.body?.lang, "lang", { max: 12, optional: true }) || "en";
+    const note = H.str(req.body?.note, "note", { max: 500, optional: true }) || "";
+    if (note && verdict !== "unhelpful") throw ApiError.badRequest("A note goes with a reply marked not helpful", [{ field: "note" }]);
+    await Feedback.rate({ engine, topic, verdict });
+    const noteKept = note && req.body?.temporary !== true ? await Feedback.note({ userId: req.user.id, text: note, topic, lang }) : false;
+    H.ok(res, { counted: true, noteKept });
 };
 
 const listConversations = async (req, res) => {
@@ -291,4 +330,4 @@ const clearConversations = async (req, res) => {
     H.ok(res, { deleted: true });
 };
 
-module.exports = { chat, listConversations, getConversation, deleteConversation, clearConversations };
+module.exports = { chat, feedback, listConversations, getConversation, deleteConversation, clearConversations };

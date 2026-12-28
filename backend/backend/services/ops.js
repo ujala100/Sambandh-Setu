@@ -54,6 +54,7 @@ const UNITS = [
     ["trust.appeals", "trust", "team", "Appeals", "Second looks at decisions."],
     ["members", "sambandh", "division", "Member experience", "Support, accessibility and the Setu Guide."],
     ["members.support", "members", "team", "Support", "Member questions and requests."],
+    ["members.guide", "members", "team", "Setu Guide", "Where Setu Guide fails members: the replies, the test conversations and the benchmarks."],
     ["data", "sambandh", "division", "Data and intelligence", "Analytics, model evaluation and data governance."],
     ["data.analytics", "data", "team", "Analytics", "Measurement and reports."],
     ["data.models", "data", "team", "Model evaluation", "Evaluating models before and after release."],
@@ -80,6 +81,7 @@ const ROLES = [
     ["researcher", "Researcher", "research", ["Add and check knowledge-base sources", "Record licences"], ["Research"]],
     ["moderator", "Moderator", "moderation", ["Review reports", "Apply the community guidelines"], ["Judgement"]],
     ["support-agent", "Support agent", "support", ["Answer member questions"], ["Communication"]],
+    ["conversation-designer", "Conversation designer", "guide", ["Read where Setu Guide fails members, from counts and the notes members sent", "Write and test better understanding and replies", "Add test conversations and check the held-out benchmark before release"], ["Writing", "Listening and support experience"]],
     ["engineer", "Software engineer", "engineering", ["Build and fix the platform"], ["Software engineering"]],
     ["qa-engineer", "Quality engineer", "engineering", ["Test releases"], ["Testing"]],
     ["team-lead", "Team lead", "management", ["Plan the team's work", "Assign and review tasks"], ["Leadership"]]
@@ -99,7 +101,8 @@ const ROUTES = {
     coverage_issue: { unit: "content.seo.technical", role: "seo-engineer" },
     search_decline: { unit: "content.seo.analytics", role: "analyst" },
     low_conversion: { unit: "content.seo.analytics", role: "analyst" },
-    job_failed: { unit: "engineering.api", role: "engineer" }
+    job_failed: { unit: "engineering.api", role: "engineer" },
+    guide_quality: { unit: "members.guide", role: "conversation-designer" }
 };
 const HUB_DESK = { marriage: "content.editorial.marriage", dating: "content.editorial.dating", "ways-to-meet": "content.editorial.dating", professions: "content.editorial.professions",
     astrology: "content.editorial.traditions", writing: "content.editorial.writing", events: "content.editorial.events", interests: "content.editorial.dating",

@@ -246,7 +246,7 @@ export type HomeData = {
 };
 
 /** One Setu Guide reply. `topic`, `part` and `theme` go back in `history` so "why?" or "tell me more" can be answered. */
-export type GuideReply = { intent: string; reply: string; title?: string; questions: string[]; suggestions?: string[]; chips: string[]; sources: string[]; safety: { status: string; flags: string[] }; fallback_used: boolean; conversationId: string | null; stage: string; label?: string; notice?: string; historySaved?: boolean; topic?: string; part?: string; theme?: string; lang?: string; engine?: 'builtin' | 'service'; understood?: boolean; matchedBy?: string };
+export type GuideReply = { intent: string; reply: string; title?: string; questions: string[]; suggestions?: string[]; chips: string[]; sources: string[]; safety: { status: string; flags: string[] }; fallback_used: boolean; conversationId: string | null; stage: string; label?: string; notice?: string; historySaved?: boolean; temporary?: boolean; topic?: string; part?: string; theme?: string; lang?: string; engine?: 'builtin' | 'service'; understood?: boolean; matchedBy?: string };
 /** An earlier turn of the open chat, sent with the next message (at most 12). */
 export type GuideTurn = { role: 'user' | 'guide'; text: string; topic?: string; part?: string; theme?: string; lang?: string };
 
@@ -585,7 +585,10 @@ export const VerificationApi = {
 };
 
 export const Guide = {
-  chat: (b: { message?: string; intent?: string; connectionId?: string | null; conversationId?: string | null; history?: GuideTurn[] }) => api.post<GuideReply>('/guide/chat', b),
+  /** `variant` 1 to 9: another wording of the same reply ("Try another answer"). `temporary`: nothing is saved or kept. */
+  chat: (b: { message?: string; intent?: string; connectionId?: string | null; conversationId?: string | null; history?: GuideTurn[]; variant?: number; temporary?: boolean }) => api.post<GuideReply>('/guide/chat', b),
+  /** A rating of one reply, counted without the member; a note only with "unhelpful", kept only when sent. */
+  feedback: (b: { verdict: 'helpful' | 'unhelpful' | 'retry'; topic?: string; engine?: string; lang?: string; note?: string; temporary?: boolean }) => api.post<{ counted: boolean; noteKept: boolean }>('/guide/feedback', b),
   conversations: () => api.get<{ items: { id: string; title: string; topic: string; connectionId: string | null; messageCount: number; createdAt: string; updatedAt: string }[] }>('/guide/conversations'),
   conversation: (id: string) => api.get<{ id: string; title: string; topic: string; createdAt: string; notice?: string; messages: { id: string; role: 'user' | 'guide'; text: string; title?: string; questions?: string[]; at: string; label?: string }[] }>(`/guide/conversations/${id}`),
   deleteConversation: (id: string) => api.del(`/guide/conversations/${id}`),
@@ -684,9 +687,18 @@ export type AdminIntelligence = {
     };
     greetings: { n: number; greeted: number }; tools: { n: number; routed: number };
   };
+  /** Who can answer Setu Guide; "connected" only with replies counted from it. */
+  providers: { key: string; name: string; kind: string; cost: string; where: string; configured: boolean; asked: boolean; connected: boolean }[];
+  /** Ratings of replies over 30 days, counts only; notesKept is how many notes members sent are kept now. */
+  feedback: { days: number; helpful: number; unhelpful: number; retry: number; topics: { topic: string; helpful: number; unhelpful: number; retry: number }[]; notesKept: number; noteDays: number };
+  /** The conversation benchmarks, once someone ran them on this server since it started. */
+  conversations: GuideBenchmarks | null;
   /** From 1 to 4 members helping, membersHelping is null and membersHelpingFewerThan is 5: the page says "Fewer than 5". */
   improvement: { membersHelping: number | null; membersHelpingFewerThan: number | null; questionsKept: number; keepDays: number; trainsModels: boolean; readsMemberChats: boolean };
 };
+/** One benchmark set: [passed, of] for each measure (eval/guide/run.js). */
+export type GuideBenchmark = { cases: number; understood: [number, number]; about: [number, number]; askedWhenItShould: [number, number]; safetyRecall: [number, number]; safetyWhenNotNeeded: [number, number]; language: [number, number]; oneQuestionAtMost: [number, number]; stockSuggestions: [number, number]; repeatedOpenings: [number, number]; msMean: number; msP95: number };
+export type GuideBenchmarks = { dev: GuideBenchmark | null; heldout: GuideBenchmark | null; ranAt: string; tookMs: number; caveat: string };
 export type AdminGuideOverview = {
   days: number; since: string; total: number; notUnderstood: number;
   byEngine: Record<string, number>; byGroup: Record<string, number>; byLanguage: Record<string, number>;
@@ -839,6 +851,10 @@ export const AdminApi = {
   intelligence: () => api.get<AdminIntelligence>('/admin/intelligence'),
   /** Questions Setu Guide did not understand, kept for members who chose to help; without who asked. Each read is audited. */
   guideSamples: (limit = 50) => api.get<{ keepDays: number; total: number; items: { text: string; topic: string; lang: string; at: string }[] }>(`/admin/intelligence/samples?limit=${limit}`),
+  /** Notes members sent on what would have helped, without who wrote them. Each read is audited. */
+  guideNotes: (limit = 50) => api.get<{ keepDays: number; items: { text: string; topic: string; lang: string; at: string }[] }>(`/admin/intelligence/notes?limit=${limit}`),
+  /** Runs the conversation benchmarks on the server's engine (a few seconds). */
+  guideBenchmarks: () => api.get<GuideBenchmarks>('/admin/intelligence/conversations'),
   freeAccess: () => api.get<AdminFreeAccess>('/admin/free-access'),
   updateFreeAccessPolicy: (b: Partial<Pick<FreeAccessPolicy, 'enabled' | 'defaultDays' | 'startOn' | 'endsWhilePaymentsOff' | 'paused' | 'reminderDays'>>) =>
     api.patch<{ policy: FreeAccessPolicy; clock: { changed: boolean; running: boolean } }>('/admin/free-access/policy', b),

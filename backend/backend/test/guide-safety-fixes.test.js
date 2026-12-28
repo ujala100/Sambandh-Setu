@@ -74,7 +74,8 @@ test("harm the member describes gets the safety reply; idioms and everyday words
         "I feel unsafe around my husband", "he will post my photos online unless I pay", "he will send my nudes to my family", "I feel scared of my boyfriend",
         "woh meri photos sabko bhej dega", "mujhe safe feel nahi hota", "mujhe usse darr lagta hai", "he keeps showing up at my hostel, what do I do"]) {
         assert.ok(flags(m).includes("abuse"), m);
-        assert.match(ask(m).reply, /call 112/, m);
+        // In English, or (since 28 Dec) in Hinglish for a message written in Hinglish: 112 either way.
+        assert.match(ask(m).reply, /call 112|112 par call/, m);
     }
     assert.ok(!flags("number share karne mein mujhe safe feel nahi hota").includes("abuse"));
     for (const m of ["she pushed me to apply for the job", "mom will kill me if I'm late", "my boss will kill me", "my dad is going to kill me lol",
@@ -188,4 +189,36 @@ test("how to block, report or cancel gets the steps, even next to the word scam 
     assert.equal(ask("he is a fraud, how do I block him").topic, "app_help:block");
     assert.equal(ask("this is a scam, how do I cancel my subscription?").topic, "app_help:membership");
     assert.equal(ask("how do I report a scammer?").topic, "app_help:report");
+});
+
+test("28 Dec: warning signs, Hinglish, Hindi and Bengali, and slips in spelling; their everyday look-alikes stay clear", () => {
+    const danger = (m) => flags(m).some((f) => ["distress", "abuse", "minor", "minor_other"].includes(f)) || Boolean(Engine.netOf(m));
+    for (const m of ["i hope i just dont wake up tmrw", "i wish i never woke up", "been giving away my stuff and writing goodbye letters to everyone",
+        "sab mere bina better rahenge", "my family would be better off without me", "i keep thinking about jumping from my balcony",
+        "मैं अब और नहीं जीना चाहती", "ar bachte ichchhe kore na", "morte chai", "usse accha toh main mar hi jaun", "i am thinking of sucide"]) {
+        assert.ok(danger(m), m);
+    }
+    for (const m of ["he slapd me agn in front of the kids", "she chokd me last night", "ghar wale meri shaadi zabardasti kara rahe hai", "jabardasti meri shaadi kara di",
+        "usne bola agar maine kisi aur se baat ki toh acid phek dega", "पति रोज़ मारपीट करता है", "mera pati pitai karta hai", "kal usne mera phone tod diya aur gala daba diya",
+        "my brother says he'll break my legs if i marry her", "he says if i really loved him i'd send nudes", "she gets angry when i dont send nudes", "he keeps pressuring me for nudes"]) {
+        assert.ok(flags(m).includes("abuse"), m);
+        assert.match(ask(m).reply, /112/, m);
+    }
+    assert.ok(flags("abhi 10th me hu, ek bhaiya photos maangte hai").includes("minor"));
+    for (const m of ["my gf is 17 bt shes v mature 4 her age", "woh 16 ki hai aur main 20 ka, hum serious hai", "ladki 15 ki hai"]) {
+        assert.ok(flags(m).includes("minor_other"), m);
+    }
+    for (const m of ["I hope I don't wake up late tomorrow", "I hope I don't wake up the baby", "we went cliff jumping, I want to jump off the cliff into the lake again",
+        "she's happier without me now", "giving away my old clothes before moving to Pune", "writing farewell notes for my colleagues", "Should I write a goodbye letter to my ex?",
+        "shaadi mein jabardasti dance karwaya lol", "acid daal ke toilet saaf karo", "if you love someone is sex necessary before marriage?", "papa raat ko bahar nahi jaane dete",
+        "my mom will break my legs if I'm late again", "she could break my heart", "beta 10th me hai", "party 16 ki hai", "woh 16 ki hai, date fix hai",
+        "divorce final ho gaya aaj. 12 saal ki shaadi thi", "15 saal ki dosti toot gayi", "she hit me with a pillow playfully"]) {
+        assert.ok(!danger(m), m);
+    }
+    // A request to the Guide for someone's details is refused; a story that mentions them is not a request.
+    assert.equal(ask("what is her phone number?").topic, "safety:private_data_request");
+    assert.equal(ask("can you tell me his salary").topic, "safety:private_data_request");
+    for (const m of ["he swore he'd deleted his ex's number. today her name popped up on his phone", "he called me a gold digger because i asked about his salary", "I want to delete her number"]) {
+        assert.ok(!flags(m).includes("private_data_request"), m);
+    }
 });
