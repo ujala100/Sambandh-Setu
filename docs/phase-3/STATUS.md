@@ -8,14 +8,14 @@ Words used: **live** = on www.sambandh.online and checked there; **built** = in 
 
 | Asked for | Today |
 |---|---|
-| Actual pages published | Public guide addresses: 23 guides, 6 section pages and the editorial policy (30) once this release is live; the 21 help and policy articles are now served with their text too. Production count in DEPLOYMENT_STATUS.md after the release |
+| Actual pages published | On www.sambandh.online since 28 Dec, 07:33 IST (checked there): 30 guide pages, that is 23 guides, 6 section pages and the editorial policy; /guides/sitemap.xml lists 31 addresses (with the /guides index). The 21 help and policy articles are now served with their text too. 2 guides wait for a qualified review and are not public |
 | Pages verified as indexed | Unknown. Search Console is not connected (EXTERNAL_DEPENDENCIES X-21); no indexing is inferred from the sitemap |
 | Implemented intelligence systems | Quality checks (blocking and warnings, near-duplicate and same-search detection), the topic (opportunity) engine, detectors that open tasks, task routing. Fixed rules and measured text similarity; no trained model |
 | Operational automation | One daily run (10:30 IST) and "Run the checks now": knowledge base import, topic rebuild, crawl check, source link check, detectors; Search Console reads when connected. Levels 0 to 3, none at 4 |
 | Team workspaces completed | Global Discovery Intelligence (Progress, Guides, Topics, Knowledge base, Checks, Automation) and Teams and work (My work, Tasks, Structure) in the Team console. No separate workspaces yet for AI engineers, data scientists or designers |
 | Models trained and independently evaluated | None. No model was trained: no consented training data exists, private chat training stays off, and no paid inference is used |
 | Existing functionality reused | The careers page renderer (help and policy pages), roles and permissions, the audit log, the rate limiter, the cron set-up, the app's own articles (copied by a script, checked by a test), the console's sections and UI kit |
-| Verified production deployments | DEPLOYMENT_STATUS.md, with the checks run on production |
+| Verified production deployments | setu-bl5dpgydv (4cf0fc4), promoted 28 Dec 07:33 IST: every release check through the deployment and on www, guides and articles 31/31 and 32/32, the owner's account read-only 13/13 (DEPLOYMENT_STATUS.md). The knowledge base is imported on production by the daily run from 10:30 IST; until then the console shows 0 opportunities and "Not started" |
 | Outstanding dependencies | X-21 Search Console service account, X-22 Local Government Directory data, X-23 the AI crawler decision, X-24 qualified reviewers for the two sensitive drafts and native speakers for any translation; X-9 Bing verification (EXTERNAL_DEPENDENCIES.md) |
 
 ## Directive 1: discovery, intelligence and teams
