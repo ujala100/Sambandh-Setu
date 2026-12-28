@@ -87,9 +87,18 @@ const runDue = async ({ budgetMs = 20000, origin = null, fetchImpl = fetch } = {
     return ran;
 };
 
-/** The day's standard jobs (one of each per day), then as much of the queue as the budget allows. */
+/**
+ * The deployment serving this request (Vercel sets VERCEL_DEPLOYMENT_ID, and VERCEL_URL, the deployment's own
+ * address, on every deployment), or "" locally. A release brings new guides, knowledge files and checks, so the
+ * day's jobs run once more after each release instead of waiting for the next day: new guides are crawled,
+ * checked and sent to IndexNow the same day.
+ */
+const releaseKey = () => String(process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL || "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 100);
+
+/** The day's standard jobs (one of each per day, and once more after a release that day), then as much of the queue as the budget allows. */
 const daily = async ({ budgetMs = 20000, origin = null, fetchImpl = fetch } = {}) => {
-    const day = istDay();
+    const release = releaseKey();
+    const day = `${istDay()}${release ? `:${release}` : ""}`;
     await enqueue("kb_import", {}, { dedupeKey: `kb_import:${day}` });
     await enqueue("topics_refresh", {}, { dedupeKey: `topics_refresh:${day}` });
     await enqueue("similarity", {}, { dedupeKey: `similarity:${day}` });

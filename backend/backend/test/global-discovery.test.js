@@ -841,3 +841,28 @@ test("knowledge base: Glottolog's languages for India, with dialects under their
     const topicsSource = require("node:fs").readFileSync(require.resolve("../services/discovery/topics"), "utf8");
     assert.ok(!/languoid|dialect|language_family/.test(topicsSource), "no topic is made from these kinds");
 });
+
+test("daily run: the standard jobs once a day, and once more after a release that day", async () => {
+    const Engine = require("../services/discovery/engine");
+    const db = getDb();
+    const saved = { id: process.env.VERCEL_DEPLOYMENT_ID, url: process.env.VERCEL_URL };
+    const day = Engine.istDay();
+    const count = async () => Number((await db.prepare("SELECT COUNT(*) AS n FROM discovery_jobs WHERE dedupe_key LIKE ?").get(`kb_import:${day}%`)).n);
+    try {
+        delete process.env.VERCEL_DEPLOYMENT_ID;
+        process.env.VERCEL_URL = "setu-first-release.vercel.app";
+        const before = await count();
+        await Engine.daily({ budgetMs: 0 });
+        await Engine.daily({ budgetMs: 0 });
+        assert.equal(await count(), before + 1, "one kb_import for the day and the release");
+        process.env.VERCEL_URL = "setu-second-release.vercel.app";
+        await Engine.daily({ budgetMs: 0 });
+        assert.equal(await count(), before + 2, "a new release runs the day's jobs once more");
+        const keys = (await db.prepare("SELECT dedupe_key FROM discovery_jobs WHERE dedupe_key LIKE ?").all(`%:${day}:setu-second-release.vercel.app`)).map((r) => r.dedupe_key.split(":")[0]).sort();
+        assert.deepEqual(keys, ["crawl", "detect", "escalate", "kb_import", "link_check", "similarity", "task_workers", "topics_refresh"], "every standard job (IndexNow and Search Console only when set up)");
+    } finally {
+        await db.prepare("DELETE FROM discovery_jobs WHERE dedupe_key LIKE ? OR dedupe_key LIKE ?").run(`%:${day}:setu-first-release.vercel.app`, `%:${day}:setu-second-release.vercel.app`);
+        if (saved.id === undefined) delete process.env.VERCEL_DEPLOYMENT_ID; else process.env.VERCEL_DEPLOYMENT_ID = saved.id;
+        if (saved.url === undefined) delete process.env.VERCEL_URL; else process.env.VERCEL_URL = saved.url;
+    }
+});
