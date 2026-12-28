@@ -17,6 +17,7 @@ const Kb = require("./kb");
 const Topics = require("./topics");
 const Gsc = require("./searchConsole");
 const Quality = require("./quality");
+const TlsChain = require("./tlsChain");
 const Ops = require("../ops");
 
 const AUTOMATIONS = [
@@ -141,13 +142,24 @@ const fetchText = async (url, fetchImpl, { method = "GET", timeout = 8000 } = {}
     return { res, text };
 };
 
-/** What the crawl needs once per run: the guide addresses our sitemaps list, and whether robots.txt shuts /guides. */
+/**
+ * What the crawl needs once per run: the guide addresses our sitemaps list, and whether robots.txt shuts /guides.
+ * When the sitemap index or one of its sitemaps cannot be read (a timeout under load), no page is called
+ * missing from the sitemaps; the /guides page carries the one problem instead (`unread`).
+ */
 const crawlContext = async (o, fetchImpl) => {
     let listed = new Set();
+    let unread = [];
     let robots = "";
-    try { listed = new Set((await sitemapEntries(o, fetchImpl)).entries.keys()); } catch { listed = new Set(); }
+    try {
+        const { maps, read, entries } = await sitemapEntries(o, fetchImpl);
+        listed = new Set(entries.keys());
+        unread = maps.filter((m) => !read.has(m));
+    } catch (e) {
+        unread = [`${o}/sitemap.xml (${String(e.message || e).slice(0, 80)})`];
+    }
     try { robots = (await fetchText(`${o}/robots.txt`, fetchImpl)).text; } catch { robots = ""; }
-    return { o, listed, disallowed: robots.split(/\r?\n/).some((l) => /^disallow:\s*\/guides\b/i.test(l.trim())) };
+    return { o, listed, unread, disallowed: robots.split(/\r?\n/).some((l) => /^disallow:\s*\/guides\b/i.test(l.trim())) };
 };
 
 /** Reads one guide address as a crawler would and records what is wrong with it, if anything. */
@@ -164,7 +176,8 @@ const crawlOne = async (url, ctx, fetchImpl) => {
         if (/noindex/i.test(robotsMeta) || /noindex/i.test(res.headers.get("x-robots-tag") || "")) issues.push("Marked noindex");
         if (!/<title>[^<]{5,}<\/title>/.test(text)) issues.push("No title");
         if (!/<h1[\s>]/.test(text)) issues.push("No main heading");
-        if (url !== `${ctx.o}/guides` && !ctx.listed.has(url)) issues.push("Not in a sitemap");
+        if (url === `${ctx.o}/guides` && ctx.unread.length) issues.push(`A sitemap could not be read: ${ctx.unread.slice(0, 3).join(", ")}`);
+        if (url !== `${ctx.o}/guides` && !ctx.unread.length && !ctx.listed.has(url)) issues.push("Not in a sitemap");
         if (ctx.disallowed) issues.push("robots.txt disallows /guides");
     } catch (error) {
         issues.push(`Could not be fetched: ${String(error.message || error).slice(0, 120)}`);
@@ -243,11 +256,26 @@ const pageTitle = async (res) => {
     const m = text.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     return m ? unxml(m[1]).replace(/\s+/g, " ").trim().slice(0, 200) : "";
 };
-const checkSource = async (url, fetchImpl, { browser = false } = {}) => {
+/**
+ * fetchImpl, and when a site's certificate chain is incomplete (a fetch error Node gives and browsers do not),
+ * the same request with the chain completed the way browsers complete it (tlsChain.js).
+ */
+const withChain = (fetchImpl) => async (url, opts = {}) => {
+    try {
+        return await fetchImpl(url, opts);
+    } catch (e) {
+        if (!TlsChain.isChainError(e)) throw e;
+        return TlsChain.chainFetch(url, { method: opts.method || "GET", headers: opts.headers || {}, timeoutMs: 10000, fetchImpl });
+    }
+};
+const checkSource = async (url, rawFetch, { browser = false } = {}) => {
+    const fetchImpl = withChain(rawFetch);
     const headers = browser
         ? { "user-agent": `Mozilla/5.0 (compatible; ${LINK_UA})`, accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8", "accept-language": "en-IN,en;q=0.9" }
         : { "user-agent": LINK_UA };
-    let res = browser ? null : await fetchImpl(url, { method: "HEAD", redirect: "follow", headers, signal: AbortSignal.timeout(8000) });
+    // Some servers drop the connection on HEAD (the RBI awareness site, 28 Dec 2026) but answer GET: a HEAD
+    // that fails is not the verdict, the GET below is.
+    let res = browser ? null : await fetchImpl(url, { method: "HEAD", redirect: "follow", headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
     if (res && res.status < 400 && isHtml(res)) {
         if (res.body && typeof res.body.cancel === "function") res.body.cancel().catch(() => {});
         res = null;

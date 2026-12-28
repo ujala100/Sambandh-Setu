@@ -7,7 +7,7 @@ const WHO_2025 = { title: "Social connection linked to improved health and reduc
 const NIOSH = { title: "Long work hours and shift work: introduction (NIOSH training for nurses)", url: "https://www.cdc.gov/niosh/work-hour-training-for-nurses/longhours/mod1/01.html", publisher: "US National Institute for Occupational Safety and Health" };
 const NIOSH_FATIGUE = { title: "Working hours and fatigue: meeting the needs of American workers and employers (2023)", url: "https://www.cdc.gov/niosh/bulletin/2023/fatigue.html", publisher: "US National Institute for Occupational Safety and Health" };
 const HBR = { title: "How Dual-Career Couples Make It Work (Harvard Business Review, September 2019)", url: "https://hbr.org/2019/09/how-dual-career-couples-make-it-work", publisher: "Jennifer Petriglieri" };
-const APA_BALANCE = { title: "Work-life balance", url: "https://www.apa.org/topics/healthy-workplaces/work-life-balance", publisher: "American Psychological Association" };
+const WORKFORCE_PETRIGLIERI = { title: "Q&A with Jennifer Petriglieri: the key to thriving in love and in work (6 January 2020)", url: "https://www.workforce.com/news/qa-with-jennifer-petriglieri-the-key-to-thriving-in-love-and-in-work", publisher: "Workforce" };
 const TELEMANAS = { title: "Tele-MANAS: national tele-mental health programme", url: "https://telemanas.mohfw.gov.in/", publisher: "Ministry of Health and Family Welfare, Government of India", note: "Free, 24 hours: 14416 or 1-800-891-4416" };
 const REKHTA = { title: "Ghazals", url: "https://www.rekhta.org/ghazals", publisher: "Rekhta Foundation" };
 const WIKI_GHAZAL = { title: "Ghazal", url: "https://en.wikipedia.org/wiki/Ghazal", publisher: "Wikipedia" };
@@ -185,7 +185,7 @@ module.exports = [
             },
             {
                 heading: "Before marriage",
-                body: ["Ask early how the other person sees their career over the next ten years, and how flexible their field is. The American Psychological Association's work-life balance resources stress that people cope better when work and home demands are talked about and planned rather than absorbed in silence. Our guide to [conversations before saying yes](/guides/conversations-before-saying-yes) lists the other subjects to cover."]
+                body: ["Ask early how the other person sees their career over the next ten years, and how flexible their field is. Petriglieri, who followed more than 100 couples over five years, found couples with the same arrangement where some made it work and others did not: what made the difference was how they went about making their choices. So talk about how you will decide, not only what you would choose. Our guide to [conversations before saying yes](/guides/conversations-before-saying-yes) lists the other subjects to cover."]
             }
         ],
         services: [
@@ -195,7 +195,7 @@ module.exports = [
             { q: "Is it unfair if one career leads?", a: "Not if both of you chose it and agreed when you would review it. What causes trouble is a lead that was never discussed and never ends." },
             { q: "How do we decide about a transfer?", a: "Go back to your agreement: does the move fit what you both value and the limits you set? List what each of you would gain and lose, and decide together, with a review date." }
         ],
-        sources: [HBR, APA_BALANCE],
+        sources: [HBR, WORKFORCE_PETRIGLIERI],
         related: ["relationships-and-shift-work", "conversations-before-saying-yes", "long-distance-relationships"]
     },
     {

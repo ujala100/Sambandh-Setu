@@ -51,15 +51,17 @@ The source register (`kb_sources`) holds each source's address, retrieval date, 
 | Source | Licence | Used for |
 |---|---|---|
 | GeoNames (countryInfo, admin1, admin2, cities of 15,000 people or more, alternate names for India), downloaded 27 Dec 2026 | CC BY 4.0 (credit GeoNames wherever its data is shown publicly) | Countries, states, districts, cities |
+| GeoNames IN.zip (every feature recorded for India), downloaded 28 Dec 2026, built by `scripts/build-kb-india.js` | CC BY 4.0 | India's subdistricts, localities and parts of cities, named regions and coasts, towns under 15,000 people that have a GeoNames population (13,054 records). Facts only, no topics |
+| Glottolog 5.4 languoid table (Zenodo, released 10 Nov 2026), downloaded 28 Dec 2026, built by `scripts/build-kb-languages.js` | CC BY 4.0 (cite Hammarström, Forkel, Haspelmath and Bank 2026) | The 492 languages Glottolog links to India (its bookkeeping entries left out), their 1,199 dialects and 14 families, with glottocodes and the ISO 639-3 code where Glottolog gives one (never offered as a download: SIL's terms). Facts only, no topics |
 | ESCO occupations and the ISCO-08 groups it publishes | European Commission reuse policy (to confirm on ESCO's licence page) | Occupations and occupation groups |
 | ISO 639 language codes, ISIC Rev. 4 sections | Code lists | Languages, industries |
 | The owner's directives | Internal | The lists of relationship modes, ways of meeting, interests, Pen topics, events, career levels, and the research subjects |
 | Local Government Directory (villages, blocks) | To confirm | Not imported: needs a data.gov.in key or a bulk download (owner) |
 | National Classification of Occupations 2015 | To confirm | Not imported |
 
-The files are bundled with the code (`backend/backend/data/kb/`, about 6 MB) and imported in batches of 200 rows that resume where they stopped (`kb_imports` keeps each file's position and a hash of its content; a changed file is imported again from the start). The daily run gives the import at most 8 seconds a turn.
+The files are bundled with the code (`backend/backend/data/kb/`, about 7 MB) and imported in batches of 200 rows that resume where they stopped (`kb_imports` keeps each file's position and a hash of its content; a changed file is imported again from the start). The daily run gives the import at most 8 seconds a turn.
 
-A full import: 90,004 entities (country 252, first-level divisions 3,803, second-level 47,804, cities 34,313, occupations 2,942, occupation groups 619, plus the taxonomy). For India: 36 states and union territories, 763 districts, 3,790 cities and towns of 15,000 people or more. Villages and localities: none.
+A full import: 104,763 entities (country 252, first-level divisions 3,803, second-level 47,804, cities 34,313, occupations 2,942, occupation groups 619, the taxonomy, and for India 13,054 places below the districts and 1,705 languages, dialects and families). For India: 36 states and union territories, 763 districts, 3,790 cities and towns of 15,000 people or more, 6,890 subdistricts, 3,539 smaller towns, 2,592 localities, 33 named regions. Villages: none (the Local Government Directory is the authority, X-22). The research report of 28 Dec on the other India sources (the Local Government Directory on data.gov.in, Census 2011 tables, India Post's PIN code directory, OpenStreetMap, NCO-2015), with their licences and what each needs from the owner, is summarised in STATUS.md.
 
 ## 5. Topics
 
@@ -69,14 +71,14 @@ A full build gives 4,754 topics: 146 candidates, 4,511 needing evidence, 3 draft
 
 ## 6. The checks and the automation
 
-`services/discovery/engine.js` runs jobs from a queue (`discovery_jobs`) with attempts, retry times (2, 4, 8 … minutes) and a dead-letter state after five failures; a job left running by a process that died is taken up again after ten minutes. The daily cron (`/api/cron/discovery`, 05:00 UTC = 10:30 IST, Vercel) and the console's "Run the checks now" enqueue one of each job per day and run them inside a 20-second budget:
+`services/discovery/engine.js` runs jobs from a queue (`discovery_jobs`) with attempts, retry times (2, 4, 8 … minutes) and a dead-letter state after five failures; a job left running by a process that died is taken up again after ten minutes. The daily cron (`/api/cron/discovery`, 05:00 UTC = 10:30 IST, Vercel) and the console's "Run the checks now" enqueue one of each job per day, and once more after each release that day (the key carries the deployment, so new guides are crawled, checked and sent to IndexNow the day they go live), and run them inside a 20-second budget:
 
 | Job | What it does |
 |---|---|
 | `kb_import` | The next batches of the knowledge base |
 | `topics_refresh` | Rebuilds the topics from the knowledge base |
 | `crawl` | Fetches every public guide address as a search engine would: status, canonical address, robots rules, sitemap entry |
-| `link_check` | Checks every cited source; a source failing twice in a row opens a task; sites that refuse automated checks (403, 429) are listed apart, not as broken |
+| `link_check` | Checks every cited source; a source failing twice in a row opens a task; sites that refuse automated checks (403, 429, or a robot check answered with 200) are listed apart, not as broken. A HEAD answer of 400 or more is tried again with GET; a DOI whose publisher refuses robots is checked with Crossref; a web page is read as far as its title, so an error page answered with 200 ("Temporarily Offline", "Page not found") counts as failing too. A HEAD that fails outright (some servers drop HEAD and answer GET) is tried again with GET. A site that sends its certificate without the intermediate one (Tele-MANAS, Sahitya Akademi and the sports ministry, 28 Dec) is checked the way browsers do it: the missing certificates are fetched from the address the site's certificate names, each is checked against the one below it, and the request is made again with full verification (`services/discovery/tlsChain.js`) |
 | `gsc_performance`, `gsc_inspect` | Search Console reads, only when connected (section 7) |
 | `detect` | Detectors turn problems into tasks: broken source, crawl problem, not indexed, review date passed, awaiting review, similar pages, a missing topic with no guide. One open task per problem (a fingerprint); a task closes only when the detector no longer finds the problem and says so |
 
@@ -137,16 +139,52 @@ Measured on 28 Dec 2026 on this machine, not on production:
 | The detectors | 71 ms | 103 ms | |
 
   A guide page reads only itself, the related guides it names and its own translations (a test fails if a page request reads every page's content). With 1,000 guides every figure is about a tenth of the above, and the content check 0.55 s.
-- What has to change before about 10,000 guides (directive stage 1), by these measurements: the index and section pages need pages of their own (a section with thousands of guides is too long for people and crawlers); the console's guide list needs paging from the server; the content check needs an index of phrase signatures (MinHash with locality-sensitive hashing) instead of comparing with every page, or saving a page approaches the function's 30-second limit around 30,000 to 40,000 pages; the guides sitemap must be split into files of at most 50,000 addresses under the sitemap index.
+- What had to change before about 10,000 guides (directive stage 1), by these measurements: the index and section pages needed pages of their own; the console's guide list needed paging from the server; the content check needed an index of phrase signatures instead of comparing with every page (saving a page would approach the function's 30-second limit around 30,000 to 40,000 pages); the guides sitemap had to be split. **All four were built on 28 Dec** (directive of 28 Dec):
+  - **The sitemap in parts.** `/guides/sitemap.xml` is part 1 (with /guides, the section pages and their later pages), `/guides/sitemap-2.xml` onwards the rest, 5,000 addresses a part (`GUIDES_SITEMAP_PART`; the protocol allows 50,000). Addresses are in the order pages were first stored, so a new guide joins the last part and the other parts keep their addresses and dates. `/sitemap.xml` lists every part with the newest date of the pages in it. The crawl check and IndexNow read every part.
+  - **/guides** shows 12 guides per section and links to the rest; **a section** shows 100 guides a page, each later page at its own canonical address (`/guides/<section>?page=N`, linked with rel prev and next, the introduction on page 1 only). Lists are read from the database a page at a time.
+  - **The console's guide list** comes 100 at a time, with a search by title or address.
+  - **The near-duplicate index.** Up to 300 other pages, every page is still compared with every other. Past that, a one-permutation MinHash signature of each page's five-word phrases (128 bins in bands of 2), its twelve most distinctive words (TF-IDF) and its search narrow the comparison to the pages that could be close, and the same checks run on those only. A page sharing 35% of its phrases with another (the blocking threshold) is found with a probability above 99.9%, 20% (the warning) about 93%. The signatures live in the database (`discovery_sketches`, `discovery_terms`, `services/discovery/similarity.js`), brought up to date by the daily `similarity` job and before each check; until the index has caught up with every page, a check compares with every page as before. Seeding many pages builds one index in memory for all of them.
+- The same benchmark after those changes, 10,000 synthetic guides, 28 Dec (before: SQLite; after: SQLite and PostgreSQL 17.6, both local):
+
+| With 10,000 guides | Before (SQLite) | After, SQLite | After, PostgreSQL |
+|---|---|---|---|
+| /guides | 85 ms, 2.6 MB | 21 ms, 29 KB | 27 ms |
+| A section page | 69 ms, 716 KB | 18 ms, 51 KB (page 5: 23 ms) | 15 ms (page 5: 20 ms) |
+| The guides sitemap | 121 ms, 962 KB, one file | 97 ms and 61 ms for the two parts of 5,000, 490 KB each | 93 ms and 61 ms |
+| The sitemap index | | 26 ms | 23 ms |
+| Console: the guides list | 119 ms, 5.2 MB | 7 ms, 52 KB a page (page 50 with a search: 22 ms) | 11 ms (43 ms) |
+| One content check | 5.2 s | 86 ms through the index (5.3 s comparing with every page, measured again) | 64 ms (6.7 s comparing with every page) |
+| Building the index from nothing | | 11.2 s once for 10,000 pages, then only the pages that change | 19.7 s |
+| A guide page, the view counter | 1–8 ms, 1 ms | 1–8 ms, 1 ms | 3–6 ms, 2 ms |
+| The detectors | 71 ms | 597 ms | 646 ms (they now read every published guide's links once a day) |
+
+  Measured directly (no HTTP), the index answers a check against 10,000 pages in 47–65 ms and against 2,000 in 8–9 ms, and finds the same near-copies as the full comparison (copies with 3%, 6%, 10% and 15% of words changed: blocking duplicate, blocking duplicate, blocking duplicate, warning, in both).
 - Storage: the 25 guides average 3.7 KB of content. Ten million pages would hold about 37 GB of content before versions and indexes: beyond what this database plan has been checked for, and a cost decision for the owner (X-12) long before it.
 
-So: ten-million-page readiness is not claimed. What exists is the workflow, the checks, the knowledge base that topics come from, and guide pages whose cost does not grow with the number of pages; the lists, the console and the content check are measured up to 10,000 synthetic guides and their limits are listed above.
+So: ten-million-page readiness is not claimed. What exists is the workflow, the checks, the knowledge base that topics come from, and public pages, sitemaps, console lists and content checks whose cost does not grow with the number of pages, measured with 10,000 synthetic guides. Not yet measured: 100,000 pages and more. Known next limits: the detectors and the source link check read every published page's content once a day (fine at 10,000, to be batched past about 50,000); the near-duplicate index keeps its bands in the function's memory (a few hundred bytes a page, so about 100,000 pages before it moves into an indexed table); storage (section 11 above, X-12).
 
-## 12. Files
+## 12. The publishing bottleneck, measured (28 Dec)
 
-- Schema: `backend/backend/db/discoverySchema.js` (14 tables, RLS like every table).
-- Services: `services/discovery/{kb,topics,pages,quality,render,engine,searchConsole}.js`, `services/ops.js`, `services/siteArticles.js`.
+On production on 28 Dec: 90,004 knowledge entities → 4,754 topics → 30 public guide pages (23 guides, 6 section pages, the editorial policy). Where the pages stop, with the number at each step:
+
+| Step | Count | Why it stops there |
+|---|---|---|
+| Knowledge entities | 90,004 | Places to cities of 15,000 people, occupations, languages, industries, the directive's lists. An entity is a fact, not a page |
+| Topics | 4,754 | topics.js makes topics from 12 entity kinds and from India's states and cities; the rest of the 90,004 (other countries' divisions, most occupations) are kept as facts, because a page per entity would be the keyword-swapped pages the directive forbids |
+| Blocked | 63 | Communities and some traditions: research subjects only, until qualified cultural researchers write and review them |
+| Need evidence | 4,511 | Combinations (a profession in a city, a mode in a state...). Each needs 50 or more non-branded impressions in 28 days for matching searches before a page is written. Search Console's export shows one non-branded query with 2 impressions, so none qualifies today (SEARCH_CONSOLE.md) |
+| Candidates | 146 | Single subjects with a distinct question. The detectors open ten tasks at a time for the most useful; people write them |
+| Drafted, covered | 3, 31 | Pages exist; 2 sensitive guides wait for a qualified review |
+
+So the binding limits are not engineering ones. They are: (1) **no page is written by a program**, on purpose: Google treats pages made at scale mainly to rank as spam (its "scaled content abuse" and "doorway" policies), which would harm the whole site, the guides and the dating product with it; (2) **search evidence**: the export shows that people search for Sambandh by name only so far, so combination pages have no evidence of demand; (3) **review capacity** for sensitive subjects (X-24); (4) **people**: nobody is placed in the teams on production yet, so detector tasks wait unowned (the queues and escalation of 28 Dec route them as soon as someone is).
+
+What was done about the parts that are engineering: the lists, sitemaps and checks above; the Search Console exports are imported, so real queries reach the topic engine; 37 new guides written with sources and checked by the same gates, all 37 passing (directive of 28 Dec, item 3: 32 released on 28 Dec morning, then five on doctors, lawyers, chartered accountants, pilots and cabin crew and the armed forces); every one of the 184 sources they and the older guides cite was checked from here on 28 Dec: 180 answered, one refuses robots (a DOI, confirmed with Crossref), one shows an error page (Harvard Business Review, 'Temporarily Offline'), and two dead addresses were replaced (the MEA booklet's old host and a university repository copy, now cited by DOI); detectors for weak internal links, Google's indexing reasons, falls in search visits and guides read without sign-ups.
+
+## 13. Files
+
+- Schema: `backend/backend/db/discoverySchema.js` (17 tables, RLS like every table).
+- Services: `services/discovery/{kb,topics,pages,quality,similarity,render,engine,searchConsole,gscExports}.js`, `services/ops.js`, `services/siteArticles.js`.
 - Routes: `routes/discoveryPages.js` (public), `controllers/discoveryController.js` (console and counters), `routes/cron.js` (`/discovery`).
 - Data: `data/guides/*.js`, `data/kb/*`, `data/site-articles.json`.
-- Console: `frontend/src/screens/admin/Discovery.tsx` (Global Discovery Intelligence: Progress, Guides, Topics, Knowledge base, Checks, Automation) and `Work.tsx` (Teams and work: My work, Tasks, Structure).
-- Tests: `backend/backend/test/global-discovery.test.js` (17 tests). Not to be confused with `test/discovery.test.js`, the dating Discover suite. Benchmark: `scripts/discovery-scale-bench.js`.
+- Console: `frontend/src/screens/admin/Discovery.tsx` (Global Discovery Intelligence: Progress, Guides, Topics, Knowledge base, Checks, Search, Automation) and `Work.tsx` (Teams and work: My work, Tasks, Queues, Structure).
+- Tests: `backend/backend/test/global-discovery.test.js` (26 tests) and `test/tls-chain.test.js` (3: a test site that sends only its own certificate, with test-only certificates in `test/fixtures/tls-chain`). `scripts/check-guides.js` runs the quality checks on the guides in the code. Not to be confused with `test/discovery.test.js`, the dating Discover suite. Benchmark: `scripts/discovery-scale-bench.js`.

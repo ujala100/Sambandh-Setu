@@ -8,14 +8,16 @@ Words used: **live** = on www.sambandh.online and checked there; **built** = in 
 
 Resume here after an interruption. Order of work, with state (updated as each lands):
 
-1. Search Console: import of the owner's exports (performance and coverage) into the console, with branded and non-branded queries apart; `GSC_PROPERTY` = sc-domain:sambandh.online; ownership shown apart from the API connection (which still needs a service account). In progress.
-2. Bottleneck findings with numbers (SEARCH_CONSOLE.md, DISCOVERY.md section 12). In progress.
-3. New guides written with sources and checked by `scripts/check-guides.js` (7 files: professions-care-law, professions-business, professions-tech-research, professions-creative-public, career-stages, relationship-modes, interests-events). In progress.
-4. Engineering for scale: segmented sitemaps, paged index and section pages, an indexed near-duplicate check. Not started.
-5. Tasks: unit queues, escalation to the parent unit, capacity-aware assignment, dependencies, a system worker for safe technical tasks. Not started.
-6. Detectors: orphan pages and weak internal links; the link check retries with GET; the Nature and APA citations. Not started.
-7. Knowledge base: licensed India data (research report first; GeoNames India places with a storage measurement). Research running.
-8. Release, run on production, report with the directive's §9 figures.
+1. Search Console: import of the owner's exports (performance and coverage) into the console, with branded and non-branded queries apart; `GSC_PROPERTY` = sc-domain:sambandh.online; ownership shown apart from the API connection (which still needs a service account). Done in code (gscExports.js, console > Search, test passes); production import after the release.
+2. Bottleneck findings with numbers (SEARCH_CONSOLE.md, DISCOVERY.md section 12). Done: the exports on production (11:09 IST) show 1 page confirmed indexed by Google for the whole site (Coverage export, data to 25 Dec); the guides were 23 before 28 Dec.
+3. New guides written with sources and checked by `scripts/check-guides.js`. 37 written: 32 live since 10:57 IST (setu-218ns4usw, 6331848), five more (professions-care-law: doctors, lawyers, chartered accountants, pilots and cabin crew, armed forces) in the next release. 69/69 guides pass. Every cited source checked from here: 184, of which 180 answer.
+4. Engineering for scale: segmented sitemaps, paged index and section pages, an indexed near-duplicate check. Live in 6331848: sitemap parts of 5,000 (GUIDES_SITEMAP_PART) listed in /sitemap.xml with their own dates; /guides 12 per section; sections 100 a page (?page=N); console list paged with search; near-duplicate index (quality.js in memory, similarity.js in the database, daily `similarity` job). Benchmark at 10,000 on SQLite: content check 5.3 s to 86 ms, /guides 2.6 MB to 29 KB, console list 5.2 MB to 52 KB.
+5. Tasks: unit queues, escalation to the parent unit, capacity-aware assignment, dependencies, a system worker for safe technical tasks. Live (ops.js, console > Teams and work > Queues).
+6. Detectors and the link check. Live: weak_links, coverage_issue, search_decline, low_conversion; the GET retry; error pages answered with 200 count as failing. In the next release: a HEAD that fails is tried with GET (the RBI awareness site); incomplete certificate chains completed as browsers do (three government sites). The Nature citation is a DOI whose publisher answers robots with 503: Crossref confirms it, so it counts as working. The APA page that failed (an Incapsula block) was replaced by Petriglieri's interview in Workforce; the four other APA pages answer.
+7. Knowledge base: licensed India data. Live in code since 6331848: GeoNames IN.zip (subdistricts, smaller towns, localities, regions) and Glottolog 5.4's languages for India (CC BY 4.0; 1,705 records). Not yet imported on production: the day's run had already happened when 6331848 went live, and the daily jobs ran only once a day. Fixed in 3681216 (the day's jobs run again after each release), which goes out with the next release.
+8. Release, run on production, report with the directive's §9 figures. Release of 6331848 done (checks in DEPLOYMENT_STATUS.md); the next release carries 3681216 and the items above.
+
+The Setu Guide directive of 28 Dec, about 11:30 IST (DIRECTIVE_2026-12-28_SETU_GUIDE_INTELLIGENCE.md), follows; its progress is in SETU_GUIDE_INTELLIGENCE.md.
 
 ## The report the first directive asks for (§14), kept apart
 

@@ -279,6 +279,13 @@ test("engine: crawl and link checks, retries, the dead-letter state and detector
     const crawl = await Engine.HANDLERS.crawl({}, { budgetMs: 15000, origin: site, fetchImpl: fakeFetch });
     assert.equal(crawl.problems, 0, JSON.stringify(await db.prepare("SELECT url, detail FROM discovery_checks WHERE source = 'crawl' AND state = 'problem'").all()));
     assert.ok(crawl.ok >= 20);
+    // A sitemap that cannot be read is one problem on /guides, not every guide "not in a sitemap".
+    const noMaps = async (url, opts) => (/sitemap[^/]*\.xml/.test(String(url)) && String(url) !== `${site}/sitemap.xml` ? Promise.reject(new Error("The operation was aborted due to timeout")) : fakeFetch(url, opts));
+    const partial = await Engine.HANDLERS.crawl({}, { budgetMs: 15000, origin: site, fetchImpl: noMaps });
+    assert.equal(partial.problems, 1);
+    const guidesRow = await db.prepare("SELECT detail FROM discovery_checks WHERE source = 'crawl' AND url = ?").get(`${site}/guides`);
+    assert.match(JSON.parse(guidesRow.detail).issues[0], /A sitemap could not be read/);
+    await Engine.HANDLERS.crawl({}, { budgetMs: 15000, origin: site, fetchImpl: fakeFetch });
     // A job without a handler is retried, then dead.
     await Engine.enqueue("no_such_job", {}, { dedupeKey: "t:dead", maxAttempts: 1 });
     const ran = await Engine.runDue({ budgetMs: 3000, origin: site, fetchImpl: fakeFetch });
@@ -806,6 +813,12 @@ test("link check: a page that answers 200 with an error page counts as failing; 
     methods.length = 0;
     assert.deepEqual(await Engine.checkSource("https://example.org/report.pdf", fake), { status: 200, state: "ok" });
     assert.deepEqual(methods, ["HEAD"], "a PDF that answers HEAD is not downloaded");
+    // A server that drops the connection on HEAD but answers GET is working; one that fails both is not.
+    methods.length = 0;
+    const dropsHead = async (url, opts) => { if (opts.method === "HEAD") { methods.push("HEAD"); throw new TypeError("fetch failed"); } return fake(url, opts); };
+    assert.deepEqual(await Engine.checkSource("https://example.org/article", dropsHead), { status: 200, state: "ok" });
+    assert.deepEqual(methods, ["HEAD", "GET"]);
+    await assert.rejects(Engine.checkSource("https://example.org/article", async () => { throw new TypeError("fetch failed"); }), /fetch failed/);
     // Twice in a row opens a task that says what the page shows.
     const target = (await Engine.citedSources())[0].url;
     const runFake = async (url) => (url === target ? html("Temporarily Offline") : new Response("ok", { status: 200 }));

@@ -14,5 +14,6 @@ module.exports = [
     ...require("./professions-business"),
     ...require("./professions-creative-public"),
     ...require("./career-stages"),
-    ...require("./interests-events")
+    ...require("./interests-events"),
+    ...require("./professions-care-law")
 ];

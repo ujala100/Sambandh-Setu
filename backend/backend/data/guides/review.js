@@ -6,7 +6,7 @@
  */
 const GOTTMAN_STARTUP = { title: "Softening Startup", url: "https://www.gottman.com/blog/softening-startup/", publisher: "The Gottman Institute" };
 const PEW = { title: "Religion in India: Tolerance and Segregation (29 June 2021)", url: "https://www.pewresearch.org/religion/2021/06/29/religion-in-india-tolerance-and-segregation/", publisher: "Pew Research Center" };
-const MEA_BOOKLET = { title: "Marriages to Overseas Indians: a guidance booklet (April 2019)", url: "https://fsi.mea.gov.in/images/pdf/marriages-to-overseas-indians-booklet.pdf", publisher: "Ministry of External Affairs, Government of India", note: "The booklet says it is a guide, not a legal document" };
+const MEA_BOOKLET = { title: "Marriages to Overseas Indians: a guidance booklet (April 2019)", url: "https://www.mea.gov.in/images/pdf/marriages-to-overseas-indians-booklet.pdf", publisher: "Ministry of External Affairs, Government of India", note: "The booklet says it is a guide, not a legal document" };
 const MEA_FAQ = { title: "Frequently asked questions", url: "https://www.mea.gov.in/faq.htm", publisher: "Ministry of External Affairs, Government of India" };
 const NCW = { title: "National Commission for Women", url: "https://www.ncw.gov.in/", publisher: "Government of India", note: "24-hour helpline 14490" };
 
