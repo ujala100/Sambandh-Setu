@@ -117,6 +117,8 @@ app.get(SiteArticles.PATHS, globalLimiter, async (req, res, next) => {
 app.get(/^\/google[0-9a-f]{8,32}\.html$/, Seo.googleFile);
 app.get("/BingSiteAuth.xml", Seo.bingFile);
 app.get(/^\/indexnow\/([A-Za-z0-9-]{8,128})\.txt$/, Seo.indexNowKey);
+// The IndexNow key at the site's root: a key file in a folder covers only that folder's addresses.
+app.get(/^\/([A-Za-z0-9-]{8,128})\.txt$/, Seo.indexNowKey);
 app.get("/.well-known/assetlinks.json", penPages.assetLinks);
 app.get("/.well-known/apple-app-site-association", penPages.appleAssociation);
 

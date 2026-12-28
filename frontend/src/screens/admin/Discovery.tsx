@@ -35,6 +35,11 @@ const FROM: Record<string, string> = {
   google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', yahoo: 'Yahoo', yandex: 'Yandex', chatgpt: 'ChatGPT', perplexity: 'Perplexity', copilot: 'Copilot', gemini: 'Gemini',
   internal: 'From Sambandh itself', direct: 'Direct, or the browser did not say', other: 'Other sites',
 };
+// IndexNow's documented answers (indexnow.org/documentation).
+const INDEXNOW_ANSWER: Record<number, string> = {
+  200: 'received', 202: 'received; the key is still being checked', 400: 'the request was malformed', 403: 'the key file was not found or did not match',
+  422: 'an address was not on this site', 429: 'too many requests; sent again with the next run',
+};
 const LEVEL = ['Off or manual', 'Detects and reports', 'Recommends: opens tasks', 'Acts within fixed limits, and records what it did', 'Acts on its own'];
 const SENSITIVITY: Record<string, string> = {
   none: '', cultural: 'Culture and communities', religious: 'Religion', legal: 'Law', health: 'Health', adult: 'Adult', tradition: 'Traditional practice', wellbeing: 'Wellbeing',
@@ -119,6 +124,10 @@ function Progress({ canEdit }: { canEdit: boolean }) {
         <Line label="Addresses Google inspected" value={d.gsc.connected ? n(d.gsc.inspected) : 'Unknown'} />
         <Line label="Indexed, by Google's own verdict" value={d.gsc.connected ? n(d.gsc.indexed) : 'Unknown'} />
         <Line label="Not indexed, by Google's own verdict" value={d.gsc.connected ? n(d.gsc.notIndexed) : 'Unknown'} />
+        <Line label="IndexNow (Bing, Yandex, Seznam, Naver, Yep)" value={d.indexnow.configured ? 'Key set' : 'Not set'}
+          note={d.indexnow.last ? `Last run ${new Date(d.indexnow.last.at).toLocaleString('en-IN')}: ${n(d.indexnow.last.sent)} sent${d.indexnow.last.status ? `, answer ${d.indexnow.last.status}${INDEXNOW_ANSWER[d.indexnow.last.status] ? ` (${INDEXNOW_ANSWER[d.indexnow.last.status]})` : ''}` : ', nothing new'}` : 'Not run yet.'} />
+        <Line label="Addresses IndexNow received" value={n(d.indexnow.sent)} note="Received is not indexed: each engine decides for itself, and IndexNow reports nothing back." />
+        <Line label="Removed addresses IndexNow was told about" value={n(d.indexnow.removed)} />
         <Line label="Guide addresses our crawl check read correctly" value={n(d.crawl.ok)} />
         <Line label="Guide addresses with a crawl problem" value={n(d.crawl.problems)} />
         <Line label="Cited sources that answer" value={n(d.links.ok)} />

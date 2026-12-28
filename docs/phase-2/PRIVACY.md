@@ -198,7 +198,7 @@ Nothing was tested or measured for this note, apart from one count, marked where
 
 **Member control, Download your data, account deletion**: not applicable: nothing in the counts belongs to a person.
 
-**Also in Phase 3**: the team's own work: work_members (a team account's placement in a unit and role, with reporting lines; deleted with the account, ON DELETE CASCADE) and work_tasks (owner, reviewer and approver are set to null when their account is deleted; the task and its recorded changes stay as the team's record). The knowledge base and topics hold no personal data: places, occupations, languages and the directive's lists, from named sources.
+**Also in Phase 3**: the team's own work: work_members (a team account's placement in a unit and role, with reporting lines; deleted with the account, ON DELETE CASCADE) and work_tasks (owner, reviewer and approver are set to null when their account is deleted; the task and its recorded changes stay as the team's record). The knowledge base and topics hold no personal data: places, occupations, languages and the directive's lists, from named sources. IndexNow (Bing, Yandex, Seznam, Naver, Yep) receives addresses only, the same ones the public sitemaps already list, Pen writings and author pages that members made public included; nothing else about anyone is sent.
 
 ## Consent kinds and versions (services/consents.js)
 

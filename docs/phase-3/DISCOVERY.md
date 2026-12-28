@@ -10,7 +10,7 @@ The directive's 1 crore (10,000,000) pages is a capacity the system is built tow
 - Five figures are kept apart and never added together: topics that may deserve a page (taxonomy opportunities), researched content, approved pages, published pages, and addresses a search engine confirms as indexed. The console shows them on separate lines.
 - Indexing is never inferred from the sitemap. Until Google Search Console is connected, the console says "Unknown".
 - Communities and traditions are research subjects only. Nothing infers anyone's community from a name, a photo, a place or behaviour, and no population or member figure is invented.
-- No machine translation is published, no paid service is used, IndexNow is off, payments stay off.
+- No machine translation is published, no paid service is used, payments stay off. IndexNow is told only about addresses our own public sitemaps list, and "received" is never counted as indexed.
 
 ## 2. Public pages
 
@@ -80,11 +80,21 @@ A full build gives 4,754 topics: 146 candidates, 4,511 needing evidence, 3 draft
 | `gsc_performance`, `gsc_inspect` | Search Console reads, only when connected (section 7) |
 | `detect` | Detectors turn problems into tasks: broken source, crawl problem, not indexed, review date passed, awaiting review, similar pages, a missing topic with no guide. One open task per problem (a fingerprint); a task closes only when the detector no longer finds the problem and says so |
 
-Automation levels shown in the console (0 off or manual; 1 detects and reports; 2 recommends, that is opens tasks; 3 acts within fixed limits and records what it did; 4 acts on its own, and nothing is at 4): quality checks 3; publishing guides written with the code 3 (sensitive pages wait for a person); knowledge base import 3; task routing 3 (sends a problem to the team and role that fixes it and closes tasks the checks no longer find); opportunity engine 2 (finds topics and opens tasks, never writes or publishes a page); link checks 2; crawl checks 2; Search Console 1 (off until connected); IndexNow 0; machine translation 0; payments 0.
+Automation levels shown in the console (0 off or manual; 1 detects and reports; 2 recommends, that is opens tasks; 3 acts within fixed limits and records what it did; 4 acts on its own, and nothing is at 4): quality checks 3; publishing guides written with the code 3 (sensitive pages wait for a person); knowledge base import 3; task routing 3 (sends a problem to the team and role that fixes it and closes tasks the checks no longer find); opportunity engine 2 (finds topics and opens tasks, never writes or publishes a page); link checks 2; crawl checks 2; Search Console 1 (off until connected); IndexNow 3 (sends the addresses our sitemaps list for the first time, list with a new date, or no longer list, each once per change); machine translation 0; payments 0.
 
 ## 7. Search engines
 
-Google Search Console connects read-only when the Vercel project has `GSC_SERVICE_ACCOUNT` (a service account's JSON key, with the Search Console API enabled) and `GSC_PROPERTY` (for example `sc-domain:sambandh.online`), and that service account is added as a user of the property in Search Console. Then the engine reads URL Inspection verdicts (the only source of "Confirmed indexed URLs") and search performance. Not connected on production today, so indexing is "Unknown". Bing Webmaster Tools has no connection yet. IndexNow is not used.
+Google Search Console connects read-only when the Vercel project has `GSC_SERVICE_ACCOUNT` (a service account's JSON key, with the Search Console API enabled) and `GSC_PROPERTY` (for example `sc-domain:sambandh.online`), and that service account is added as a user of the property in Search Console. Then the engine reads URL Inspection verdicts (the only source of "Confirmed indexed URLs") and search performance. Not connected on production today, so indexing is "Unknown". Bing Webmaster Tools has no connection yet.
+
+IndexNow (indexnow.org) is how Bing, Yandex, Seznam, Naver and Yep hear about new and changed addresses; what one of them receives is shared with the others. Google does not take part. With `INDEXNOW_KEY` set (8 to 128 letters, digits or dashes; set on production 28 Dec), the key file is served at the site's root, `/<key>.txt` (a key file in a folder would cover only that folder's addresses), and at `/indexnow/<key>.txt`. The daily run's `indexnow` job (`services/discovery/engine.js`):
+
+- first reads the key file back from the site and stops if it does not answer with the key;
+- reads the sitemap index and each sitemap on our own host (pages, guides, careers, Pen), with their `lastmod` dates;
+- sends, in one request of at most 10,000 addresses, those never sent, those whose date changed, and those sent before that a sitemap it could read no longer lists (removed pages should be sent too, so the engines drop them);
+- records each address it sent (Team console > Checks, source `indexnow`, and the Search engines card), only when IndexNow answers 200 or 202;
+- on 429 (too many requests) waits for the next day's run; on 400, 403 or 422 the job fails, is retried once, and then shows as a failed job, which opens a task.
+
+IndexNow's answer says the request was received, not that anything was or will be indexed; IndexNow reports nothing back. No member data is sent: only addresses that the public sitemaps already list.
 
 robots.txt has one rule for every crawler (`User-agent: *`) and lists the guides sitemap. Whether AI training crawlers (GPTBot, Google-Extended and others) should be refused is the owner's decision; the console says so.
 

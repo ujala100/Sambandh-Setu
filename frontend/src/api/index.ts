@@ -888,6 +888,7 @@ export type DiscoveryOverview = {
   crawl: { ok: number; problems: number };
   links: { ok: number; blocked: number; broken: number };
   gsc: { connected: boolean; reason?: string; property?: string; account?: string; inspected: number; indexed: number; notIndexed: number };
+  indexnow: { configured: boolean; sent: number; removed: number; last: { at: string; sitemaps: number; sitemapsRead: number; listed: number; sent: number; removed: number; status: number | null } | null };
   topics: DiscoveryTopicSummary;
   kb: DiscoveryKb;
   traffic: { since: string; rows: { metric: string; count: number }[] };

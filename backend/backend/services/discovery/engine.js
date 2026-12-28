@@ -27,7 +27,7 @@ const AUTOMATIONS = [
     { key: "crawl_checks", name: "Crawl checks", level: 2, what: "Fetches every published guide as a search engine would: status, canonical address, robots rules, sitemap.", limits: "Reads our own public pages only." },
     { key: "search_console", name: "Search Console", level: 1, what: "Reads Google's indexing verdict and search performance.", limits: "Read-only. Off until the owner connects it." },
     { key: "task_routing", name: "Task routing", level: 3, what: "Sends each problem to the team and role that fixes it, suggests the person with the fewest open tasks, closes tasks the checks no longer find.", limits: "Never rates, penalises or removes anyone." },
-    { key: "indexnow", name: "IndexNow submissions", level: 0, what: "Not used.", limits: "Off." },
+    { key: "indexnow", name: "IndexNow submissions", level: 3, what: "Tells the IndexNow search engines (Bing, Yandex, Seznam, Naver, Yep; they share what one receives) about addresses our sitemaps list for the first time, list with a new date, or no longer list.", limits: "Only our own public addresses, each sent once per change; nothing while the key is not set (INDEXNOW_KEY). Received is not indexed: the engines decide. Google does not take part in IndexNow." },
     { key: "translations", name: "Machine translation", level: 0, what: "No machine translation is published.", limits: "A translation is indexed only after a person who reads the language checks it." },
     { key: "payments", name: "Payments", level: 0, what: "Payments are switched off.", limits: "Only the Super admin's switch turns them on; no automation can." }
 ];
@@ -89,6 +89,7 @@ const daily = async ({ budgetMs = 20000, origin = null, fetchImpl = fetch } = {}
     await enqueue("topics_refresh", {}, { dedupeKey: `topics_refresh:${day}` });
     await enqueue("crawl", {}, { dedupeKey: `crawl:${day}` });
     await enqueue("link_check", {}, { dedupeKey: `link_check:${day}` });
+    if (indexNowKey()) await enqueue("indexnow", {}, { dedupeKey: `indexnow:${day}`, maxAttempts: 2 });
     if (Gsc.status().connected) {
         await enqueue("gsc_performance", {}, { dedupeKey: `gsc_performance:${day}` });
         await enqueue("gsc_inspect", {}, { dedupeKey: `gsc_inspect:${day}` });
@@ -202,6 +203,95 @@ HANDLERS.link_check = async (payload, { budgetMs, fetchImpl }) => {
         checked += 1;
     }
     return { checked, of: sources.length, more: false };
+};
+
+// ---------------- IndexNow ----------------
+
+const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
+const INDEXNOW_STATE = "discovery.indexnow";
+/** The IndexNow key from INDEXNOW_KEY (8 to 128 letters, digits or dashes), or null. */
+const indexNowKey = () => {
+    const key = String(process.env.INDEXNOW_KEY || "").trim();
+    return /^[A-Za-z0-9-]{8,128}$/.test(key) ? key : null;
+};
+const unxml = (s) => String(s).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+
+/**
+ * Every address our own sitemaps list (the sitemap index, then each sitemap on our host), with its
+ * last-modified date where one is given, and which sitemaps could be read: an address is taken as
+ * removed only when the sitemap that listed it was read and no longer lists it.
+ */
+const sitemapEntries = async (o, fetchImpl) => {
+    const index = await fetchText(`${o}/sitemap.xml`, fetchImpl);
+    if (index.res.status !== 200) throw new Error(`The sitemap index answered ${index.res.status}`);
+    const maps = [...index.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => unxml(m[1].trim())).filter((u) => u.startsWith(`${o}/`));
+    const read = new Set();
+    const entries = new Map();
+    for (const map of maps) {
+        let text = "";
+        try {
+            const r = await fetchText(map, fetchImpl);
+            if (r.res.status !== 200) continue;
+            text = r.text;
+        } catch {
+            continue;
+        }
+        read.add(map);
+        for (const u of text.matchAll(/<url>([\s\S]*?)<\/url>/g)) {
+            const loc = (u[1].match(/<loc>([^<]+)<\/loc>/) || [])[1];
+            if (!loc) continue;
+            const url = unxml(loc.trim());
+            if (url.startsWith(`${o}/`) && !entries.has(url)) entries.set(url, { lastmod: ((u[1].match(/<lastmod>([^<]+)<\/lastmod>/) || [])[1] || "").trim(), sitemap: map });
+        }
+    }
+    return { maps, read, entries };
+};
+
+/**
+ * Sends IndexNow the addresses that are new, carry a new date, or were removed since they were last sent,
+ * in one request (at most 10,000 addresses). The key file must answer at the site's root first.
+ */
+HANDLERS.indexnow = async (payload, { origin, fetchImpl }) => {
+    const key = indexNowKey();
+    if (!key) return { skipped: "INDEXNOW_KEY is not set" };
+    const db = getDb();
+    const o = siteOrigin(origin);
+    const host = new URL(o).host;
+    const keyLocation = `${o}/${key}.txt`;
+    const file = await fetchText(keyLocation, fetchImpl);
+    if (file.res.status !== 200 || file.text.trim() !== key) throw new Error(`The IndexNow key file is not served at ${keyLocation} (${file.res.status})`);
+    const { maps, read, entries } = await sitemapEntries(o, fetchImpl);
+    const prev = new Map((await db.prepare("SELECT url, state, detail FROM discovery_checks WHERE source = 'indexnow'").all()).map((r) => [r.url, { state: r.state, detail: parseJson(r.detail, {}) }]));
+    const send = [];
+    for (const [url, e] of entries) {
+        const p = prev.get(url);
+        if (!p || p.state !== "submitted" || (p.detail.lastmod || "") !== e.lastmod) send.push({ url, ...e, removed: false });
+    }
+    for (const [url, p] of prev) if (p.state === "submitted" && !entries.has(url) && read.has(p.detail.sitemap)) send.push({ url, lastmod: "", sitemap: p.detail.sitemap, removed: true });
+    const batch = send.slice(0, 10000);
+    const summary = { at: nowIso(), sitemaps: maps.length, sitemapsRead: read.size, listed: entries.size, sent: batch.length, removed: batch.filter((x) => x.removed).length, status: null };
+    if (batch.length) {
+        const res = await fetchImpl(INDEXNOW_ENDPOINT, {
+            method: "POST",
+            headers: { "content-type": "application/json; charset=utf-8" },
+            body: JSON.stringify({ host, key, keyLocation, urlList: batch.map((x) => x.url) }),
+            signal: AbortSignal.timeout(15000)
+        });
+        summary.status = res.status;
+        if (res.status === 200 || res.status === 202) {
+            for (const x of batch) await setCheck(x.url, "indexnow", x.removed ? "removed" : "submitted", { lastmod: x.lastmod, sitemap: x.sitemap, status: res.status, sentAt: summary.at });
+        }
+    }
+    await db.prepare(`INSERT INTO app_config (key, value, updated_by, updated_at) VALUES ('${INDEXNOW_STATE}', ?, 'system', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`)
+        .run(JSON.stringify(summary), summary.at);
+    // 429 means "slow down": the addresses stay unsent and go with the next daily run. Anything else is a fault to fix.
+    if (summary.status !== null && ![200, 202, 429].includes(summary.status)) throw new Error(`IndexNow refused the submission (${summary.status})`);
+    return { ...summary, more: send.length > batch.length };
+};
+
+const indexNowState = async () => {
+    const row = await getDb().prepare(`SELECT value FROM app_config WHERE key = '${INDEXNOW_STATE}'`).get();
+    return row ? parseJson(row.value, null) : null;
 };
 
 HANDLERS.kb_import = async (payload, { budgetMs }) => {
@@ -409,6 +499,7 @@ const overview = async () => {
         crawl: { ok: checkCount("crawl", "ok"), problems: checkCount("crawl", "problem") },
         links: { ok: checkCount("link", "ok"), blocked: checkCount("link", "blocked"), broken: checkCount("link", "broken") + checkCount("link", "unreachable") },
         gsc: { ...gsc, inspected: checkCount("gsc"), indexed: checkCount("gsc", "indexed"), notIndexed: checkCount("gsc", "not_indexed") },
+        indexnow: { configured: !!indexNowKey(), sent: checkCount("indexnow", "submitted"), removed: checkCount("indexnow", "removed"), last: await indexNowState() },
         topics: topicSummary,
         kb: await Kb.summary(),
         traffic: { since, rows: traffic },
@@ -420,4 +511,4 @@ const overview = async () => {
     };
 };
 
-module.exports = { AUTOMATIONS, enqueue, runDue, daily, HANDLERS, detectors, recordView, recordSignup, overview, publicUrls, istDay, resetCounterCache, citedSources };
+module.exports = { AUTOMATIONS, enqueue, runDue, daily, HANDLERS, detectors, recordView, recordSignup, overview, publicUrls, istDay, resetCounterCache, citedSources, sitemapEntries, indexNowKey };

@@ -12,7 +12,9 @@
  * Ownership files are served only when configured:
  *  - GOOGLE_SITE_VERIFICATION: the file name Search Console gives, such as google1a2b3c4d5e6f7a8b.html
  *  - BING_SITE_AUTH: the code inside the BingSiteAuth.xml file Bing gives
- *  - INDEXNOW_KEY: an IndexNow key (8 to 128 letters, digits or dashes), served at /<key>.txt
+ *  - INDEXNOW_KEY: an IndexNow key (8 to 128 letters, digits or dashes), served at /<key>.txt (the root,
+ *    so it covers every address; IndexNow limits a key in a folder to that folder) and /indexnow/<key>.txt.
+ *    The discovery engine sends IndexNow new, changed and removed addresses (services/discovery/engine.js).
  * Verifying with a DNS TXT record at the domain's DNS host needs none of these.
  */
 const SiteArticles = require("./siteArticles");

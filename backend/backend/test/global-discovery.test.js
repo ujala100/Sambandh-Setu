@@ -362,3 +362,89 @@ test("checks run on a new database seed the guides first", async () => {
     assert.ok(urls.length >= 25, `urls: ${urls.length}`);
     assert.ok((await Engine.citedSources()).length >= 20);
 });
+
+test("indexnow: the key at the site's root; new, changed and removed addresses are each sent once", async () => {
+    const Engine = require("../services/discovery/engine");
+    const db = getDb();
+    const before_ = process.env.INDEXNOW_KEY;
+    delete process.env.INDEXNOW_KEY;
+    try {
+        assert.equal((await Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: fetch })).skipped, "INDEXNOW_KEY is not set", "no key, nothing sent");
+        const key = crypto.randomBytes(16).toString("hex");
+        assert.equal((await get(`/${key}.txt`)).status, 404, "no key file without a key");
+        process.env.INDEXNOW_KEY = key;
+        const file = await get(`/${key}.txt`);
+        assert.equal(file.status, 200);
+        assert.equal(file.text, key);
+        assert.equal((await get(`/${"0".repeat(32)}.txt`)).status, 404, "only the real key is served");
+        const sent = [];
+        let answer = 200;
+        const fakeFetch = async (url, opts) => {
+            if (String(url).startsWith(site)) return fetch(url, opts);
+            if (url === "https://api.indexnow.org/indexnow") {
+                assert.equal(opts.method, "POST");
+                assert.match(opts.headers["content-type"], /application\/json; charset=utf-8/);
+                sent.push(JSON.parse(opts.body));
+                return new Response("", { status: answer });
+            }
+            throw new Error(`Nothing else is fetched: ${url}`);
+        };
+        const first = await Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: fakeFetch });
+        assert.equal(first.status, 200);
+        assert.equal(sent.length, 1);
+        const body = sent[0];
+        assert.equal(body.host, new URL(site).host);
+        assert.equal(body.key, key);
+        assert.equal(body.keyLocation, `${site}/${key}.txt`, "the key file at the root covers every address");
+        assert.ok(body.urlList.includes(`${site}/guides`));
+        assert.ok(body.urlList.includes(`${site}/privacy`), "the site's own sitemaps, not only the guides");
+        assert.ok(body.urlList.every((u) => u.startsWith(`${site}/`)), "only our own addresses");
+        assert.equal(new Set(body.urlList).size, body.urlList.length, "each address once");
+        assert.equal(first.sent, body.urlList.length);
+        // Nothing changed: nothing is sent again.
+        const second = await Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: fakeFetch });
+        assert.equal(second.sent, 0, JSON.stringify(sent[1]));
+        assert.equal(sent.length, 1);
+        // One guide gets a new date, another is withdrawn: just those two go.
+        const [a, b] = await db.prepare("SELECT id, slug, modified_at FROM discovery_pages WHERE status = 'published' AND kind <> 'hub' AND lang = 'en' ORDER BY slug LIMIT 2").all();
+        await db.prepare("UPDATE discovery_pages SET modified_at = ? WHERE id = ?").run("2026-12-31T00:00:00.000Z", a.id);
+        await db.prepare("UPDATE discovery_pages SET status = 'withdrawn' WHERE id = ?").run(b.id);
+        try {
+            answer = 202;
+            const third = await Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: fakeFetch });
+            assert.equal(third.status, 202);
+            const urls = sent[1].urlList;
+            assert.ok(urls.includes(`${site}/guides/${a.slug}`), "the changed guide");
+            assert.ok(urls.includes(`${site}/guides/${b.slug}`), "the removed guide");
+            assert.ok(urls.length <= 6, `only what changed: ${urls.join(" ")}`);
+            assert.equal(third.removed, 1);
+            const gone = await db.prepare("SELECT state FROM discovery_checks WHERE source = 'indexnow' AND url = ?").get(`${site}/guides/${b.slug}`);
+            assert.equal(gone.state, "removed");
+            // A refused key is a fault: the run fails, so the job is retried and then shows as dead.
+            await db.prepare("UPDATE discovery_pages SET modified_at = ? WHERE id = ?").run("2027-01-01T00:00:00.000Z", a.id);
+            answer = 403;
+            await assert.rejects(Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: fakeFetch }), /refused the submission \(403\)/);
+            const after403 = await db.prepare("SELECT detail FROM discovery_checks WHERE source = 'indexnow' AND url = ?").get(`${site}/guides/${a.slug}`);
+            assert.equal(JSON.parse(after403.detail).lastmod.slice(0, 10), "2026-12-31", "a refused address is not recorded as received");
+            // "Too many requests" waits for the next run without failing it.
+            answer = 429;
+            const slow = await Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: fakeFetch });
+            assert.equal(slow.status, 429);
+            const r = await api.call("GET", "/admin/discovery", { token: boss.token });
+            assert.equal(r.data.indexnow.configured, true);
+            assert.equal(r.data.indexnow.last.status, 429);
+            assert.ok(r.data.indexnow.sent >= first.sent - 1);
+            assert.equal(r.data.automations.find((x) => x.key === "indexnow").level, 3);
+        } finally {
+            await db.prepare("UPDATE discovery_pages SET modified_at = ? WHERE id = ?").run(a.modified_at, a.id);
+            await db.prepare("UPDATE discovery_pages SET status = 'published' WHERE id = ?").run(b.id);
+        }
+        // The key file is checked first: a key the site does not serve sends nothing.
+        const count = sent.length;
+        await assert.rejects(Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: async (url, opts) => (String(url).endsWith(".txt") ? new Response("other", { status: 200 }) : fakeFetch(url, opts)) }), /key file is not served/);
+        assert.equal(sent.length, count);
+    } finally {
+        if (before_ === undefined) delete process.env.INDEXNOW_KEY;
+        else process.env.INDEXNOW_KEY = before_;
+    }
+});

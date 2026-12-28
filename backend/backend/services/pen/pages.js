@@ -509,10 +509,11 @@ const sitemap = async (req, res) => {
         if (listIndexable(list, LIST_MIN)) urls.push({ loc: `${o}/pen/${cat.key}`, lastmod: list[0].published_at });
     }
     const front = all.slice(0, HOME_SIZE);
-    if (!front.length || listIndexable(front)) urls.unshift({ loc: `${o}/pen`, lastmod: front[0]?.published_at || new Date().toISOString() });
+    // With no writings yet /pen carries no date: a sitemap date must be when the page really changed.
+    if (!front.length || listIndexable(front)) urls.unshift({ loc: `${o}/pen`, lastmod: front[0]?.published_at || null });
     xml(res, `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.slice(0, 50000).map((u) => `<url><loc>${xesc(u.loc)}</loc><lastmod>${xesc(u.lastmod)}</lastmod></url>`).join("\n")}
+${urls.slice(0, 50000).map((u) => `<url><loc>${xesc(u.loc)}</loc>${u.lastmod ? `<lastmod>${xesc(u.lastmod)}</lastmod>` : ""}</url>`).join("\n")}
 </urlset>`);
 };
 

@@ -47,7 +47,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/(robots\\.txt|sitemap\\.xml|pages-sitemap\\.xml|careers/sitemap\\.xml|careers/feed\\.xml|careers/jobs\\.json|google[0-9a-f]+\\.html|BingSiteAuth\\.xml|indexnow/.*|\\.well-known/.*)",
+      "source": "/(robots\\.txt|sitemap\\.xml|pages-sitemap\\.xml|careers/sitemap\\.xml|careers/feed\\.xml|careers/jobs\\.json|google[0-9a-f]+\\.html|BingSiteAuth\\.xml|[A-Za-z0-9-]+\\.txt|indexnow/.*|\\.well-known/.*)",
       "destination": "/api/index"
     },
     {
