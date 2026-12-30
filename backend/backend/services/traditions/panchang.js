@@ -186,8 +186,9 @@ const day = (ymd, lat, lon) => {
     const month = lunarMonth(sunrise);
     const paksha = tithi[0].paksha;
     // The purnimanta month runs from full moon to full moon: in the dark fortnight it already has the
-    // next month's name.
-    const purnimanta = paksha === "Krishna" ? MONTHS[(month.index + 1) % 12] : MONTHS[month.index];
+    // next month's name. An adhika month is a whole lunation from new moon to new moon in both
+    // reckonings, so both its fortnights keep its name (Adhika Jyeshtha, 17 May to 15 June 2026).
+    const purnimanta = paksha === "Krishna" && !month.adhika ? MONTHS[(month.index + 1) % 12] : MONTHS[month.index];
     const p = istParts(sunrise.date);
     // Vikram Samvat begins with Chaitra; Shaka Samvat is 135 years behind it.
     const vikram = p.y + (p.m <= 4 && month.index >= 8 ? 56 : 57);
@@ -247,12 +248,12 @@ const brief = (ymd, lat, lon) => {
     };
 };
 
-/** The amanta and purnimanta month names at a moment (a Date), and whether the amanta month is adhika. */
+/** The amanta and purnimanta month names at a moment (a Date), and whether it is an adhika month (in both reckonings). */
 const monthAt = (date) => {
     const time = A.MakeTime(date);
     const m = lunarMonth(time);
     const krishna = ELEMENTS.tithi.at(time) >= 15;
-    return { amanta: MONTHS[m.index], purnimanta: krishna ? MONTHS[(m.index + 1) % 12] : MONTHS[m.index], adhika: m.adhika };
+    return { amanta: MONTHS[m.index], purnimanta: krishna && !m.adhika ? MONTHS[(m.index + 1) % 12] : MONTHS[m.index], adhika: m.adhika };
 };
 
 /**

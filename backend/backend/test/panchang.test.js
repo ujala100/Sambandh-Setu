@@ -41,6 +41,18 @@ test("panchang: Kolkata on 30 December 2026 matches the published almanac to the
     assert.equal(d.abhijit.wednesday, true);
 });
 
+test("panchang: an adhika month keeps its name through both fortnights, in both reckonings (Adhika Jyeshtha 2026)", async () => {
+    // As the published almanac shows for Kolkata: 10 May 2026 is Vaishakha (amanta) / Jyeshtha (purnimanta);
+    // 25 May and 8 June 2026 are Adhika Jyeshtha in both.
+    assert.deepEqual(P.day("2026-05-10", KOLKATA.lat, KOLKATA.lon).month, { amanta: "Vaishakha", purnimanta: "Jyeshtha", adhika: false });
+    assert.deepEqual(P.day("2026-05-25", KOLKATA.lat, KOLKATA.lon).month, { amanta: "Jyeshtha", purnimanta: "Jyeshtha", adhika: true });
+    assert.deepEqual(P.day("2026-06-08", KOLKATA.lat, KOLKATA.lon).month, { amanta: "Jyeshtha", purnimanta: "Jyeshtha", adhika: true });
+    const r = await get("/panchang/kolkata/2026-06-08");
+    assert.match(r.text, /Adhika Jyeshtha, in both the amanta/);
+    const m = Pages.monthRows(KOLKATA, "2026-06");
+    assert.ok(!m.some((row) => row.notes.some((n) => /Ashadha begins \(purnimanta\)/.test(n) && row.date < "2026-06-15")), "no purnimanta Ashadha inside the adhika month");
+});
+
 test("panchang: a nakshatra that lasts past the next sunrise has no end time, as almanacs show 'full night'", () => {
     const delhi = Pages.BY_SLUG.get("delhi");
     const d = P.day("2027-06-21", delhi.lat, delhi.lon);

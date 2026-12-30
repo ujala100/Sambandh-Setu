@@ -209,7 +209,7 @@ The owner's message of 30 Dec ("higly focus on inresing seo s et cpages to 1 cro
 
 **Measured, not claimed**: whether these pages are indexed or bring visitors is unknown until Search Console shows it (it confirmed 1 indexed page for the whole site in the owner's export of 28 Dec). A new site with 54,000 new addresses is usually crawled over weeks or months, and search engines may choose not to index many of them. No ranking is promised.
 
-Tests: `backend/backend/test/panchang.test.js` (10: the almanac's values for Kolkata on 30 Dec 2026, a nakshatra past the next sunrise, the sankranti and skipped tithis of January 2027, 404s and the redirect, a day page's HTML and structured data, pages differing by place and date, month, city, index and method pages, the 50 km rule, the sitemaps' counts, and what the engine reads).
+Tests: `backend/backend/test/panchang.test.js` (11: the almanac's values for Kolkata on 30 Dec 2026, the adhika month of 2026 named as the almanac names it, a nakshatra past the next sunrise, the sankranti and skipped tithis of January 2027, 404s and the redirect, a day page's HTML and structured data, pages differing by place and date, month, city, index and method pages, the 50 km rule, the sitemaps' counts, and what the engine reads).
 
 ## 14. Files
 

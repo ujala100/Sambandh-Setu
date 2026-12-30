@@ -8,7 +8,8 @@ Newest first. Dates are IST. "Preview" means a protected Vercel preview; product
   - 286 cities: GeoNames places of 100,000 or more, one per 50 km (the 225 nearer towns are named on their city's pages). Dates 2025 to 2028 served; the sitemaps list this month and the next five: 54,056 addresses on 30 Dec, in `/panchang/sitemap.xml`, `/panchang/sitemap-months.xml` and one sitemap per month of days, all in `/sitemap.xml`.
   - No day is called auspicious or inauspicious, no festival dates, no predictions; every page credits GeoNames (CC BY 4.0) and Astronomy Engine.
   - Day and month pages cached a week by the CDN; their own rate limit (1,200 per address in 15 minutes). The discovery engine reads only `/panchang/sitemap.xml` (IndexNow and checks), not the rolling sitemaps. "Panchang" added to the guides' footer; robots.txt names the panchang sitemap.
-  - Legal review item 45. Tests: test/panchang.test.js (10).
+  - An adhika month keeps its name through both fortnights in both reckonings (Adhika Jyeshtha, 17 May to 15 June 2026, as the published almanac shows); found while checking 2026 dates before release.
+  - Legal review item 45. Tests: test/panchang.test.js (11).
 - **Phone welcome and desktop landing: sharp photographs and the dial back** (owner: "THE IMAGES F GET STARTINGPAGES ARE BLURREED ... ALL DESIGN FEATURES TIL DIAL AND AL HAS GONE"):
   - The welcome collage and the desktop hero and cards use seven new CC0 photographs, cropped at about three times their shown size (docs/PHOTO_CREDITS.md; legal review item 44); the six old, blurred images are removed.
   - The collage tiles come in one after another and the badges float gently (both off with Reduce motion); Get started can be tapped or slid.

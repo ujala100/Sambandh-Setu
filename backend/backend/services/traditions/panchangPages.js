@@ -112,6 +112,8 @@ const duration = (ms) => {
     return `${Math.floor(m / 60)} h ${m % 60} min`;
 };
 const lunarMonthText = (month) => `${month.adhika ? "Adhika " : ""}${month.amanta}`;
+// An adhika month is adhika in both reckonings (it is one whole lunation from new moon to new moon).
+const purnimantaText = (month) => `${month.adhika ? "Adhika " : ""}${month.purnimanta}`;
 
 // ---------------- Page parts ----------------
 
@@ -147,7 +149,7 @@ const dayPage = ({ req, city, ymd }) => {
     const lunar = `${lunarMonthText(d.month)} ${first.index === 14 || first.index === 29 ? first.name : `${first.paksha} ${first.name}`}`;
     const tithiEnd = first.end ? `the tithi ends at ${t(first.end, ymd)}` : "the tithi lasts until after the next sunrise";
     const nakText = nak.end ? `${nak.name} nakshatra until ${t(nak.end, ymd)}` : `${nak.name} nakshatra all day and night`;
-    const purn = d.month.purnimanta !== d.month.amanta ? ` (${d.month.purnimanta} in the purnimanta reckoning)` : "";
+    const purn = d.month.purnimanta !== d.month.amanta ? ` (${purnimantaText(d.month)} in the purnimanta reckoning)` : "";
     const lead = `At sunrise in ${cityLabel(city)}, ${tr(d.sunrise)}, it is ${lunar}${purn}; ${tithiEnd}. The Moon is in ${nakText}, and Rahu Kalam is from ${span(d.rahuKalam.start, d.rahuKalam.end)}.`;
     const crumbs = [{ name: "Home", path: "/" }, { name: "Panchang", path: "/panchang" }, { name: city.name, path: `/panchang/${city.slug}` }, { name: monthText(month), path: `/panchang/${city.slug}/${month}` }, { name: dateText(ymd), path: `/panchang/${city.slug}/${ymd}` }];
     const sunSign = d.sunSign.length > 1 ? `${sequence(d.sunSign, ymd, (x) => `${x.name} (${x.english})`)}: the Sun changes sign (${d.sunSign[1].name} Sankranti)` : `${d.sunSign[0].name} (${d.sunSign[0].english})`;
@@ -158,9 +160,9 @@ const dayPage = ({ req, city, ymd }) => {
         ["Yoga", esc(sequence(d.yoga, ymd))],
         ["Karana", esc(sequence(d.karana, ymd))],
         ["Paksha", `${esc(d.paksha)} paksha (${d.paksha === "Shukla" ? "waxing Moon" : "waning Moon"})`],
-        ["Lunar month", d.month.purnimanta === d.month.amanta && !d.month.adhika
-            ? `${esc(d.month.amanta)}, in both the amanta (new moon to new moon) and the purnimanta (full moon to full moon) reckoning`
-            : `${esc(lunarMonthText(d.month))} (amanta, new moon to new moon); ${esc(d.month.purnimanta)} (purnimanta, full moon to full moon)`],
+        ["Lunar month", d.month.purnimanta === d.month.amanta
+            ? `${esc(lunarMonthText(d.month))}, in both the amanta (new moon to new moon) and the purnimanta (full moon to full moon) reckoning`
+            : `${esc(lunarMonthText(d.month))} (amanta, new moon to new moon); ${esc(purnimantaText(d.month))} (purnimanta, full moon to full moon)`],
         ["Samvat", `Vikram Samvat ${d.samvat.vikram}; Shaka Samvat ${d.samvat.shaka}`],
     ]);
     const sunMoon = table(`Sunrise, sunset, moonrise and moonset in ${city.name}`, [
@@ -222,7 +224,11 @@ const monthRows = (city, ym) => {
         const notes = [];
         // An amanta month begins at the new moon (the tithi count starts again); a purnimanta month at the full moon.
         if (b.tithi.index < prev.tithi.index) notes.push(`${lunarMonthText(P.monthAt(b.sunrise))} begins (amanta)`);
-        if (b.tithi.index >= 15 && prev.tithi.index < 15) notes.push(`${P.monthAt(b.sunrise).purnimanta} begins (purnimanta)`);
+        if (b.tithi.index >= 15 && prev.tithi.index < 15) {
+            const m = P.monthAt(b.sunrise);
+            // The dark fortnight of an adhika month continues it; only a new purnimanta month is noted.
+            if (!m.adhika) notes.push(`${m.purnimanta} begins (purnimanta)`);
+        }
         if (b.skippedTithi) notes.push(`${b.skippedTithi} begins and ends before the next sunrise`);
         if (b.sankranti) notes.push(`The Sun enters ${b.sankranti.name} (${b.sankranti.english}) before the next sunrise: ${b.sankranti.name} Sankranti`);
         rows.push({ ...b, notes });
