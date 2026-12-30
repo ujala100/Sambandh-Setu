@@ -168,7 +168,9 @@ test("panchang: the sitemaps list the current month and the five after it, every
     assert.match(robots, /\nSitemap: https?:\/\/[^\n]+\/panchang\/sitemap\.xml\n/);
     const locs = (x) => [...x.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     const pages = locs((await get("/panchang/sitemap.xml")).text);
-    assert.equal(pages.length, 2 + Pages.CITIES.length);
+    assert.equal(pages.length, 2 + Pages.CITIES.length + Pages.calendarPaths().length);
+    assert.equal(new Set(pages).size, pages.length);
+    for (const p of ["/panchang/tithi", "/panchang/tithi/ekadashi/2027", "/panchang/nakshatra", "/panchang/nakshatra/purva-bhadrapada/2028"]) assert.ok(pages.includes(`${site}${p}`), p);
     const monthPages = locs((await get("/panchang/sitemap-months.xml")).text);
     assert.equal(monthPages.length, Pages.CITIES.length * months.length);
     const days = locs((await get(`/panchang/sitemap-${months[1]}.xml`)).text);
@@ -181,6 +183,65 @@ test("panchang: the sitemaps list the current month and the five after it, every
     assert.equal(after.status, 404);
     const counts = Pages.listedCount(now);
     assert.ok(counts.pages + counts.days >= 50000, `listed ${counts.pages + counts.days}`);
+});
+
+test("panchang: when each tithi and nakshatra begins and ends, year by year", async () => {
+    const t27 = Pages.yearPeriods("tithi", 2027);
+    for (let i = 1; i < t27.length; i++) assert.equal(t27[i].start.getTime(), t27[i - 1].end.getTime(), "each tithi begins as the last ends");
+    assert.equal(t27.filter((x) => x.index === 10 || x.index === 25).length, 25);
+    const purnima = t27.filter((x) => x.index === 14);
+    assert.equal(purnima.length, 12);
+    assert.deepEqual([P.timeText(purnima[0].start), P.timeText(purnima[0].end)], ["9:30 pm", "5:47 pm"]);
+    // The same moment as the day page: Krishna Saptami ends at 12:36 pm on 30 December 2026.
+    const d = P.day("2026-12-30", KOLKATA.lat, KOLKATA.lon);
+    assert.ok(Pages.yearPeriods("tithi", 2026).some((x) => x.index === 21 && Math.abs(x.end - d.tithi[0].end) < 5000));
+    const n27 = Pages.yearPeriods("nakshatra", 2027);
+    for (let i = 1; i < n27.length; i++) assert.equal(n27[i].index, (n27[i - 1].index + 1) % 27, "the Moon moves through the nakshatras in order");
+
+    const index = await get("/panchang/tithi");
+    assert.equal(index.status, 200);
+    for (const x of Pages.TITHI_PAGES) assert.ok(index.text.includes(`href="/panchang/tithi/${x.slug}"`), x.slug);
+    const hub = await get("/panchang/tithi/ekadashi");
+    assert.equal(hub.status, 200);
+    assert.match(hub.text, /<h1>Ekadashi dates<\/h1>/);
+    assert.match(hub.headers.get("cache-control"), /s-maxage=\d+/);
+    const year = await get("/panchang/tithi/ekadashi/2027");
+    assert.equal(year.status, 200);
+    assert.equal(year.headers.get("cache-control"), Pages.DAY_CACHE);
+    assert.match(year.text, /Ekadashi begins 25 times in 2027/);
+    assert.match(year.text, /Pausha Shukla Ekadashi/);
+    assert.match(year.text, /Margashirsha Krishna Ekadashi<small>Pausha in the purnimanta reckoning<\/small>/);
+    assert.match(year.text, /<link rel="canonical" href="[^"]+\/panchang\/tithi\/ekadashi\/2027">/);
+    assert.equal(ld(year.text)["@graph"][0].temporalCoverage, "2027");
+    const adhika = await get("/panchang/tithi/ekadashi/2026");
+    assert.match(adhika.text, /Adhika Jyeshtha Shukla Ekadashi/);
+    assert.match(adhika.text, /2026 has an adhika \(extra\) month, Jyeshtha/);
+
+    const krittika = await get("/panchang/nakshatra/krittika");
+    assert.equal(krittika.status, 200);
+    assert.match(krittika.text, /from 26°&nbsp;40′&nbsp;Mesha to 10°&nbsp;00′&nbsp;Vrishabha in the sidereal zodiac, across Mesha and Vrishabha/);
+    assert.match(krittika.text, /26°&nbsp;40′&nbsp;Mesha to 10°&nbsp;00′&nbsp;Vrishabha \(sidereal/);
+    assert.match(krittika.text, /pada 1 in Mesha \(Aries\), padas 2 to 4 in Vrishabha \(Taurus\)/);
+    assert.match(krittika.text, /Rakshasa gana, Sheep yoni, Antya nadi/);
+    const ashlesha = await get("/panchang/nakshatra/ashlesha");
+    assert.match(ashlesha.text, /16°&nbsp;40′&nbsp;Karka to 30°&nbsp;00′&nbsp;Karka/);
+    const rohini = await get("/panchang/nakshatra/rohini/2027");
+    assert.match(rohini.text, /The Moon enters Rohini 13 times in 2027/);
+
+    assert.equal((await get("/panchang/tithi/ekadasi")).status, 404);
+    assert.equal((await get("/panchang/tithi/ekadashi/2030")).status, 404);
+    assert.equal((await get("/panchang/nakshatra/rohini/27")).status, 404);
+    const moved = await get("/panchang/tithi/Ekadashi/2027");
+    assert.equal(moved.status, 301);
+    assert.equal(moved.headers.get("location"), "/panchang/tithi/ekadashi/2027");
+    const movedN = await get("/panchang/nakshatra/Purva-Phalguni");
+    assert.equal(movedN.status, 301);
+    assert.equal(movedN.headers.get("location"), "/panchang/nakshatra/purva-phalguni");
+
+    // The day page links to the year of its tithi and nakshatra.
+    const day = await get("/panchang/kolkata/2026-12-30");
+    assert.match(day.text, /href="\/panchang\/tithi\/saptami\/2026"/);
+    assert.match(day.text, /href="\/panchang\/nakshatra\/uttara-phalguni\/2026"/);
 });
 
 test("panchang: the discovery engine reads the panchang's fixed sitemap but not the rolling ones", async () => {

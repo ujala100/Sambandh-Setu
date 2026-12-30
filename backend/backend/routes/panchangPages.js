@@ -3,9 +3,12 @@
  * Calculated on request, without the database (services/traditions/panchangPages.js):
  *   /panchang, /panchang/method, /panchang/sitemap.xml, /panchang/sitemap-months.xml,
  *   /panchang/sitemap-<yyyy-mm>.xml (each listed month's days),
- *   /panchang/<city>, /panchang/<city>/<yyyy-mm>, /panchang/<city>/<yyyy-mm-dd>.
- * A day or month page never changes once made, so the CDN keeps it for a week; pages that show today are
- * kept until midnight in India at most. Unknown cities and dates outside the range answer 404, noindex.
+ *   /panchang/<city>, /panchang/<city>/<yyyy-mm>, /panchang/<city>/<yyyy-mm-dd>,
+ *   /panchang/tithi, /panchang/tithi/<tithi>, /panchang/tithi/<tithi>/<yyyy>,
+ *   /panchang/nakshatra, /panchang/nakshatra/<nakshatra>, /panchang/nakshatra/<nakshatra>/<yyyy>.
+ * A day, month or year page never changes once made, so the CDN keeps it for a week; pages that show today
+ * or what comes next are kept until midnight in India at most. Unknown addresses and dates outside the
+ * range answer 404, noindex.
  */
 const express = require("express");
 const R = require("../services/discovery/render");
@@ -43,8 +46,48 @@ const cityFor = (req, res) => {
     return null;
 };
 
+/** A year of the served range from the address, or null. */
+const yearOf = (req) => {
+    const y = String(req.params.year || "");
+    return /^\d{4}$/.test(y) && Pages.YEARS.includes(Number(y)) ? Number(y) : null;
+};
+/** A tithi or nakshatra by its address, or a permanent redirect to the lower-case address when only the case differs. */
+const calendarFor = (req, res, kind, map) => {
+    const raw = String(req.params.slug || "");
+    if (map.has(raw)) return { value: map.get(raw) };
+    const lower = raw.toLowerCase();
+    if (map.has(lower)) res.redirect(301, `/panchang/${kind}/${lower}${req.params.year ? `/${req.params.year}` : ""}`);
+    else notFound(req, res);
+    return null;
+};
+const STATIC_CACHE = "public, max-age=3600, s-maxage=86400";
+
 router.get("/", safe((req, res) => send(res, 200, Pages.indexPage({ req }), Pages.todayCache())));
-router.get("/method", safe((req, res) => send(res, 200, Pages.methodPage({ req }), "public, max-age=3600, s-maxage=86400")));
+router.get("/method", safe((req, res) => send(res, 200, Pages.methodPage({ req }), STATIC_CACHE)));
+router.get("/tithi", safe((req, res) => send(res, 200, Pages.tithiIndexPage({ req }), Pages.todayCache())));
+router.get("/tithi/:slug", safe((req, res) => {
+    const found = calendarFor(req, res, "tithi", Pages.TITHI_BY_SLUG);
+    if (found) send(res, 200, Pages.tithiHubPage({ req, x: found.value }), Pages.todayCache());
+}));
+router.get("/tithi/:slug/:year", safe((req, res) => {
+    const year = yearOf(req);
+    if (!year) return notFound(req, res);
+    const found = calendarFor(req, res, "tithi", Pages.TITHI_BY_SLUG);
+    if (found) send(res, 200, Pages.tithiYearPage({ req, x: found.value, year }), Pages.DAY_CACHE);
+    return undefined;
+}));
+router.get("/nakshatra", safe((req, res) => send(res, 200, Pages.nakshatraIndexPage({ req }), Pages.todayCache())));
+router.get("/nakshatra/:slug", safe((req, res) => {
+    const found = calendarFor(req, res, "nakshatra", Pages.NAK_BY_SLUG);
+    if (found) send(res, 200, Pages.nakshatraHubPage({ req, i: found.value }), Pages.todayCache());
+}));
+router.get("/nakshatra/:slug/:year", safe((req, res) => {
+    const year = yearOf(req);
+    if (!year) return notFound(req, res);
+    const found = calendarFor(req, res, "nakshatra", Pages.NAK_BY_SLUG);
+    if (found) send(res, 200, Pages.nakshatraYearPage({ req, i: found.value, year }), Pages.DAY_CACHE);
+    return undefined;
+}));
 router.get("/sitemap.xml", safe((req, res) => xml(res, Pages.pagesSitemap(R.origin(req)))));
 router.get("/sitemap-months.xml", safe((req, res) => xml(res, Pages.monthsSitemap(R.origin(req)))));
 router.get(/^\/sitemap-(\d{4}-\d{2})\.xml$/, safe((req, res) => {

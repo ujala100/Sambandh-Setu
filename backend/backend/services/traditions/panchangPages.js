@@ -8,6 +8,8 @@
  *   /panchang/<city>                today and the next days in one city, and its months
  *   /panchang/<city>/<yyyy-mm>      a month: sunrise, sunset, tithi and nakshatra at sunrise, each day
  *   /panchang/<city>/<yyyy-mm-dd>   a day: the five elements with their end times, Sun and Moon, the periods
+ *   /panchang/tithi[/<tithi>[/<yyyy>]]           when each tithi begins and ends: the index, a tithi, a year
+ *   /panchang/nakshatra[/<nakshatra>[/<yyyy>]]   when the Moon is in each nakshatra: the same
  *
  * Which cities: data/kb/panchang-cities.json (scripts/build-panchang-cities.js): one city per 50 km, because
  * the elements change at the same moment everywhere and only sunrise and sunset differ between places.
@@ -185,6 +187,9 @@ const dayPage = ({ req, city, ymd }) => {
     const next = addDays(ymd, 1);
     const pager = `<nav class="pager" aria-label="Other days">${validDay(prev) ? `<a rel="prev" href="/panchang/${esc(city.slug)}/${prev}">Previous day, ${esc(dateText(prev))}</a>` : ""}${validDay(next) ? `<a rel="next" href="/panchang/${esc(city.slug)}/${next}">Next day, ${esc(dateText(next))}</a>` : ""}<a href="/panchang/${esc(city.slug)}/${month}">${esc(city.name)}, ${esc(monthText(month))}</a></nav>`;
     const also = city.also.length ? `<p>Sunrise and sunset in ${esc(city.also.join(", "))} are within ${city.alsoWithin} minute${city.alsoWithin === 1 ? "" : "s"} of the times on this page, so it serves these places too.</p>` : "";
+    const year = Number(ymd.slice(0, 4));
+    const tp = TITHI_PAGES.find((x) => x.indices.includes(first.index));
+    const through = `<p>Through ${year}: <a href="/panchang/tithi/${esc(tp.slug)}/${year}">every ${esc(tp.name)}</a>, with the moment it begins and ends, and <a href="/panchang/nakshatra/${esc(NAK_SLUGS[nak.index])}/${year}">every time the Moon is in ${esc(nak.name)}</a>.</p>`;
     const body = `<p class="kicker">Panchang · ${esc(city.state || "India")}</p>
 <h1>${esc(city.name)} Panchang for ${esc(d.weekday)}, ${esc(dateText(ymd))}</h1>
 <p class="lead">${esc(lead)}</p>
@@ -193,6 +198,7 @@ ${pager}
 <h2 id="elements">The five elements</h2>
 ${glance}
 <p>A tithi, nakshatra, yoga or karana changes at the same moment everywhere, so its end time is the same in every Indian city. Each is named as it stands at sunrise, the start of the day in the traditional reckoning, with the time it ends.</p>
+${through}
 <h2 id="sun-moon">Sun and Moon</h2>
 ${sunMoon}
 <h2 id="periods">Periods of the day</h2>
@@ -280,6 +286,7 @@ ${tableHtml}
 <p>The tithi and nakshatra shown are the ones in force at sunrise in ${esc(city.name)}, which is how almanacs name the day. A tithi can begin and end between two sunrises; it is then at no sunrise, and the table says so. Times can differ by a minute from printed almanacs.</p>
 ${muhurtaNote}
 </section>
+<p>With the moment each begins and ends, the same everywhere in India: <a href="/panchang/tithi/ekadashi/${ym.slice(0, 4)}">Ekadashi ${ym.slice(0, 4)}</a> · <a href="/panchang/tithi/purnima/${ym.slice(0, 4)}">Purnima ${ym.slice(0, 4)}</a> · <a href="/panchang/tithi/amavasya/${ym.slice(0, 4)}">Amavasya ${ym.slice(0, 4)}</a> · <a href="/panchang/nakshatra">the nakshatras</a>.</p>
 <h2 id="other-cities">${esc(name)} in other cities</h2>
 ${linkList(nearest(city).map((c) => [`/panchang/${c.slug}/${ym}`, `${c.name} Panchang, ${name}`]))}
 ${credits}`;
@@ -309,7 +316,7 @@ ${weekTable}
 <h2 id="months">Month by month</h2>
 ${linkList(months.map((m) => [`/panchang/${city.slug}/${m}`, `${city.name} Panchang, ${monthText(m)}`]))}
 <section class="box" aria-labelledby="about-h"><h2 id="about-h">About these pages</h2>
-<p>Each day's page gives the tithi, nakshatra, yoga and karana with their end times, sunrise and sunset, moonrise and moonset, the lunar month in both reckonings, and Rahu Kalam, Yamaganda, Gulika Kalam and Abhijit Muhurta for ${esc(city.name)}.</p>
+<p>Each day's page gives the tithi, nakshatra, yoga and karana with their end times, sunrise and sunset, moonrise and moonset, the lunar month in both reckonings, and Rahu Kalam, Yamaganda, Gulika Kalam and Abhijit Muhurta for ${esc(city.name)}. When each tithi and nakshatra begins and ends through the year is on the <a href="/panchang/tithi">tithi dates</a> and <a href="/panchang/nakshatra">nakshatra dates</a> pages.</p>
 ${also}
 ${muhurtaNote}
 </section>
@@ -333,6 +340,8 @@ const indexPage = ({ req, now = new Date() }) => {
 <p class="lead">The panchang is the Hindu almanac: for each day it gives the tithi (lunar day), nakshatra, yoga, karana and weekday, with sunrise and sunset and the periods worked out from them. These pages calculate it for each city's own coordinates, every day from ${esc(dateText(FIRST))} to ${esc(dateText(LAST))}.</p>
 <p class="byline">Calculated by ${SITE}, in Indian Standard Time. <a href="/panchang/method">How the figures are calculated and checked</a></p>
 ${todayTable}
+<h2 id="through-the-year">Tithis and nakshatras through the year</h2>
+<p>When each tithi and nakshatra begins and ends, which is the same moment everywhere in India: <a href="/panchang/tithi">tithi dates</a>, among them <a href="/panchang/tithi/ekadashi">Ekadashi</a>, <a href="/panchang/tithi/purnima">Purnima</a> and <a href="/panchang/tithi/amavasya">Amavasya</a>, and <a href="/panchang/nakshatra">nakshatra dates</a>, from Ashwini to Revati.</p>
 <h2 id="cities">Cities by state</h2>
 <p>${states.map(([s]) => `<a href="#${esc(stateId(s))}">${esc(s)}</a>`).join(" · ")}</p>
 ${states.map(([s, list]) => `<h3 id="${esc(stateId(s))}">${esc(s)}</h3><p>${list.map((c) => `<a href="/panchang/${esc(c.slug)}">${esc(c.name)}</a>`).join(" · ")}</p>`).join("\n")}
@@ -362,7 +371,7 @@ const methodPage = ({ req }) => {
 <li><strong>Yoga</strong>: the sum of the sidereal longitudes of the Sun and the Moon, in 27 parts of 13° 20′.</li>
 <li><strong>Vara</strong>: the weekday, which in the traditional reckoning runs from one sunrise to the next.</li>
 </ul>
-<p>Each element is named as it stands at sunrise, with the time it ends, and every element that begins before the next sunrise is listed after it. An element's end is found to the second and shown as the minute in which it falls. Because these moments depend only on the Sun and the Moon, they are the same in every city.</p>
+<p>Each element is named as it stands at sunrise, with the time it ends, and every element that begins before the next sunrise is listed after it. An element's end is found to the second and shown as the minute in which it falls. Because these moments depend only on the Sun and the Moon, they are the same in every city; the <a href="/panchang/tithi">tithi dates</a> and <a href="/panchang/nakshatra">nakshatra dates</a> pages list them for each year.</p>
 <h2 id="sidereal">Sidereal positions: the Lahiri ayanamsa</h2>
 <p>Nakshatra, yoga and the signs are counted from a fixed point among the stars, not from the equinox. The difference, the ayanamsa, is the Lahiri (Chitrapaksha) value recommended by the Calendar Reform Committee of the Government of India (1955) and used in the Indian Astronomical Ephemeris: 23° 15′ 00.658″ on 21 March 1956, carried forward with the IAU 1976 rate of precession, and with nutation added because the positions are measured from the true equinox of the date.</p>
 <h2 id="sunrise">Sunrise, sunset and the periods of the day</h2>
@@ -390,6 +399,247 @@ ${linkList(GUIDES)}`;
     return page({ req, title: `How the Panchang Is Calculated | ${SITE}`, description: "How Sambandh calculates the panchang for Indian cities: positions of the Sun and the Moon, the Lahiri ayanamsa, sunrise conventions, months, and how the figures were checked.", path: "/panchang/method", crumbs, body });
 };
 
+// ---------------- Tithis and nakshatras through the year ----------------
+// When each tithi and nakshatra begins and ends. These moments are the same everywhere in India, so these
+// pages belong to no city; the day a tithi is kept depends on sunrise where one is, and the city pages show that.
+
+const YEARS = Array.from({ length: Number(LAST.slice(0, 4)) - Number(FIRST.slice(0, 4)) + 1 }, (_, i) => Number(FIRST.slice(0, 4)) + i);
+const ORDINAL_WORDS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth", "twenty-first", "twenty-second", "twenty-third", "twenty-fourth", "twenty-fifth", "twenty-sixth", "twenty-seventh"];
+const TITHI_PAGES = [
+    ...P.TITHIS.map((name, i) => ({ slug: name.toLowerCase(), name, indices: [i, i + 15], what: `the ${ORDINAL_WORDS[i]} tithi of each fortnight, in both the bright half (Shukla paksha) and the dark half (Krishna paksha)` })),
+    { slug: "purnima", name: "Purnima", indices: [14], what: "the fifteenth tithi of the bright fortnight, which ends at the moment of full moon" },
+    { slug: "amavasya", name: "Amavasya", indices: [29], what: "the fifteenth tithi of the dark fortnight, which ends at the moment of new moon" },
+];
+const TITHI_BY_SLUG = new Map(TITHI_PAGES.map((x) => [x.slug, x]));
+// What many people keep on these tithis, said without choosing between traditions.
+const TITHI_NOTES = {
+    chaturthi: "Many keep Chaturthi for Ganesha: Vinayaka Chaturthi in the bright fortnight and Sankashti Chaturthi in the dark one. The day each is kept follows rules that differ between traditions.",
+    ekadashi: "Many keep a fast on Ekadashi. The day of the fast follows rules about the tithi in force at and before sunrise, so it can fall a day after Ekadashi begins, and Smarta and Vaishnava calendars sometimes name different days.",
+    trayodashi: "Many keep Pradosha on Trayodashi, in the evening twilight; the day it is kept follows the tithi in force at that time of the evening.",
+    purnima: "Many keep a fast or a festival on Purnima. Which day is chosen depends on the tithi in force at sunrise or at moonrise, according to the tradition.",
+    amavasya: "The end of Amavasya, the new moon, also ends the lunar month in the amanta reckoning, so the next day's month begins with Shukla Pratipada.",
+};
+const NAK_SLUGS = P.NAKSHATRAS.map((n) => n.toLowerCase().replace(/\s+/g, "-"));
+const NAK_BY_SLUG = new Map(NAK_SLUGS.map((s, i) => [s, i]));
+// Traditional attributes of each nakshatra, which almanacs agree on (checked against published tables, December 2026).
+const NAK_LORD = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
+const NAK_GANA = "DMRMDMDDRRMMDRDRDRRMMDRRMMD".split("").map((g) => ({ D: "Deva", M: "Manushya", R: "Rakshasa" })[g]);
+const NAK_YONI = ["Horse", "Elephant", "Sheep", "Serpent", "Serpent", "Dog", "Cat", "Sheep", "Cat", "Rat", "Rat", "Cow", "Buffalo", "Tiger", "Buffalo", "Tiger", "Deer", "Deer", "Dog", "Monkey", "Mongoose", "Monkey", "Lion", "Horse", "Lion", "Cow", "Elephant"];
+const NAK_NADI = Array.from({ length: 27 }, (_, i) => ["Adi", "Madhya", "Antya", "Antya", "Madhya", "Adi"][i % 6]);
+
+const memo = new Map();
+/** Every tithi or nakshatra that begins in a year (India time), with the lunar month of each tithi; worked out once per server. */
+const yearPeriods = (kind, year) => {
+    const key = `${kind}:${year}`;
+    if (!memo.has(key)) {
+        const list = P.periods(kind, P.istMidnight(`${year}-01-01`), P.istMidnight(`${year + 1}-01-01`));
+        memo.set(key, kind === "tithi" ? list.map((x) => ({ ...x, month: P.monthAt(new Date((x.start.getTime() + x.end.getTime()) / 2)) })) : list);
+    }
+    return memo.get(key);
+};
+/** "Mon 18 Jan 2027, 10:27 am": the minute in which the moment falls, India time. */
+const when = (d) => {
+    const p = P.istParts(d);
+    return `${WEEKDAY_SHORT[p.wd]} ${p.d} ${P.MONTH_SHORT[p.m - 1]} ${p.y}, ${t(d)}`;
+};
+/** The same in a table cell: the date, then the time; the year only when it is not `year`. On a narrow screen it breaks after the weekday. */
+const whenCell = (d, year) => {
+    const p = P.istParts(d);
+    return `${WEEKDAY_SHORT[p.wd]} ${p.d}&nbsp;${P.MONTH_SHORT[p.m - 1]}${p.y === year ? "" : `&nbsp;${p.y}`}<small>${esc(t(d)).replace(" ", "&nbsp;")}</small>`;
+};
+const lastsCell = (ms) => esc(duration(ms)).replace(/(\d+) (h|min)/g, "$1&nbsp;$2");
+/** A point of the sidereal zodiac in whole arcminutes, as "13° 20′ Mesha". An end on a sign's edge is that sign's 30° 00′. */
+const arcText = (arcmin, end = false) => {
+    const sign = Math.floor((end ? arcmin - 1 : arcmin) / 1800);
+    const inSign = arcmin - sign * 1800;
+    return `${Math.floor(inSign / 60)}° ${pad(inSign % 60)}′ ${P.RASHIS[sign]}`;
+};
+const NAK_ARCMIN = 800; // 13° 20′
+const nakRange = (i) => `${arcText(i * NAK_ARCMIN)} to ${arcText((i + 1) * NAK_ARCMIN, true)}`;
+/** The same for a table cell: a line breaks only between the two points. */
+const nakRangeCell = (i) => esc(nakRange(i)).replace(/(\d+°) (\d+′) /g, "$1&nbsp;$2&nbsp;");
+const nakSigns = (i) => [0, 1, 2, 3].map((k) => Math.floor((i * NAK_ARCMIN + k * 200) / 1800));
+const padaText = (i) => {
+    const groups = [];
+    nakSigns(i).forEach((s, k) => {
+        const g = groups[groups.length - 1];
+        if (g && g.s === s) g.to = k;
+        else groups.push({ s, from: k, to: k });
+    });
+    const sign = (s) => `${P.RASHIS[s]} (${P.RASHIS_EN[s]})`;
+    if (groups.length === 1) return `all four padas in ${sign(groups[0].s)}`;
+    return groups.map((g) => `${g.from === g.to ? `pada ${g.from + 1}` : `padas ${g.from + 1} to ${g.to + 1}`} in ${sign(g.s)}`).join(", ");
+};
+const tithiNames = (x) => {
+    const paksha = x.index < 15 ? "Shukla" : "Krishna";
+    const name = P.tithiName(x.index);
+    const month = (m) => `${x.month.adhika ? "Adhika " : ""}${m}`;
+    return { amanta: `${month(x.month.amanta)} ${x.index === 14 || x.index === 29 ? name : `${paksha} ${name}`}`, purnimanta: month(x.month.purnimanta), differs: x.month.purnimanta !== x.month.amanta };
+};
+/** The next `n` periods that have not ended by `now`, the one in force included. */
+const upcoming = (kind, match, now, n) => {
+    const today = todayIst(now);
+    const from = Number(today.slice(0, 4)) - (today.slice(5) <= "01-02" ? 1 : 0); // a period can run past New Year
+    const out = [];
+    for (const y of YEARS) {
+        if (y < from) continue;
+        for (const x of yearPeriods(kind, y)) if (match(x.index) && x.end > now) out.push(x);
+        if (out.length >= n) break;
+    }
+    return out.slice(0, n);
+};
+const tithiRows = (list, year) => list.map((x) => {
+    const n = tithiNames(x);
+    return `<tr><th scope="row">${esc(n.amanta)}${n.differs ? `<small>${esc(n.purnimanta)} in the purnimanta reckoning</small>` : ""}</th><td>${whenCell(x.start, year)}</td><td>${whenCell(x.end, year)}</td><td>${lastsCell(x.end - x.start)}</td></tr>`;
+}).join("");
+const tithiTable = (caption, list, year) => `<div class="scroll"><table class="cal"><caption>${esc(caption)}</caption><thead><tr><th scope="col">Tithi and lunar month</th><th scope="col">Begins</th><th scope="col">Ends</th><th scope="col">Lasts</th></tr></thead><tbody>${tithiRows(list, year)}</tbody></table></div>`;
+const nakTable = (caption, list, year) => `<div class="scroll"><table class="cal"><caption>${esc(caption)}</caption><thead><tr><th scope="col">The Moon enters</th><th scope="col">and leaves</th><th scope="col">Stays</th></tr></thead><tbody>${list.map((x) => `<tr><td>${whenCell(x.start, year)}</td><td>${whenCell(x.end, year)}</td><td>${lastsCell(x.end - x.start)}</td></tr>`).join("")}</tbody></table></div>`;
+const yearLinks = (base, name) => `<p>${YEARS.map((y) => `<a href="${esc(`${base}/${y}`)}">${esc(`${name} ${y}`)}</a>`).join(" · ")}</p>`;
+const yearPager = (base, name, year) => `<nav class="pager" aria-label="Other years">${YEARS.includes(year - 1) ? `<a rel="prev" href="${esc(`${base}/${year - 1}`)}">${esc(`${name} ${year - 1}`)}</a>` : ""}<a href="${esc(base)}">${esc(`All about ${name}`)}</a>${YEARS.includes(year + 1) ? `<a rel="next" href="${esc(`${base}/${year + 1}`)}">${esc(`${name} ${year + 1}`)}</a>` : ""}</nav>`;
+const calendarCredits = `<p class="sources">Calculated by ${SITE} from the positions of the Sun and the Moon (<a href="https://github.com/cosinekitty/astronomy" rel="noopener">Astronomy Engine</a>, MIT licence), with the Lahiri ayanamsa, in Indian Standard Time. <a href="/panchang/method">How the figures are calculated and checked</a>.</p>`;
+const observeNote = `<p>These moments are the same everywhere in India. The day a tithi is kept is usually the day on which it is in force at sunrise where you are, with further rules that differ between traditions; your city's panchang shows the tithi at sunrise each day. <a href="/panchang">Choose your city</a>.</p>`;
+const tithiIntro = (x) => `${x.name} is ${x.what}.`;
+const COUNT_WORDS = ["no", "one", "two", "three", "four", "five", "six"];
+/** The next period of a tithi or nakshatra that begins after `now`. */
+const nextStart = (kind, match, now) => upcoming(kind, match, now, 2).find((x) => x.start > now);
+const yearRange = `${YEARS[0]} to ${YEARS[YEARS.length - 1]}`;
+
+const tithiIndexPage = ({ req, now = new Date() }) => {
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Panchang", path: "/panchang" }, { name: "Tithis", path: "/panchang/tithi" }];
+    const place = (x) => (x.slug === "purnima" ? "15th, the last of the bright half" : x.slug === "amavasya" ? "30th, the last of the dark half" : `${ordinal(x.indices[0] + 1)} in the bright half, ${ordinal(x.indices[1] + 1)} in the dark half`);
+    const rows = TITHI_PAGES.map((x) => {
+        const n = nextStart("tithi", (i) => x.indices.includes(i), now);
+        return `<tr><th scope="row"><a href="/panchang/tithi/${esc(x.slug)}">${esc(x.name)}</a></th><td>${esc(place(x))}</td><td>${n ? whenCell(n.start, null) : ""}</td></tr>`;
+    }).join("");
+    const body = `<p class="kicker">Panchang</p>
+<h1>Tithi dates: when each tithi begins and ends</h1>
+<p class="lead">A tithi is the time the Moon takes to gain 12° on the Sun. Thirty make a lunar month: fifteen in the bright half, which ends at full moon, and fifteen in the dark half, which ends at new moon. These pages give the moment each tithi begins and ends, in Indian Standard Time, for every year from ${esc(yearRange)}.</p>
+<p class="byline">Calculated by ${SITE}. <a href="/panchang/method">How it is calculated</a></p>
+<div class="scroll"><table class="cal"><caption>The tithis, where each falls in the lunar month (counted from the new moon), and when each next begins, India time</caption><thead><tr><th scope="col">Tithi</th><th scope="col">Place in the month</th><th scope="col">Next begins</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p>A tithi lasts from about 19 to about 26 hours, because the Moon's speed changes through its orbit; so a tithi can begin and end between two sunrises, and another can run through two. The nakshatras, the Moon's 27 divisions of the sky, have pages of their own: <a href="/panchang/nakshatra">nakshatra dates</a>.</p>
+${calendarCredits}`;
+    return page({ req, title: `Tithi Dates ${yearRange}: When Each Tithi Begins and Ends | ${SITE}`, description: "When each tithi begins and ends, in Indian Standard Time: Ekadashi, Purnima, Amavasya, Chaturthi and every other tithi, year by year, calculated from the positions of the Sun and the Moon.", path: "/panchang/tithi", crumbs, body });
+};
+
+const tithiHubPage = ({ req, x, now = new Date() }) => {
+    const base = `/panchang/tithi/${x.slug}`;
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Panchang", path: "/panchang" }, { name: "Tithis", path: "/panchang/tithi" }, { name: x.name, path: base }];
+    const next = upcoming("tithi", (i) => x.indices.includes(i), now, 6);
+    const first = next[0];
+    const lead = `${tithiIntro(x)}${!first ? "" : first.start <= now ? ` The ${x.name} in force now began on ${when(first.start)} and ends on ${when(first.end)}, India time.` : ` The next begins on ${when(first.start)} and ends on ${when(first.end)}, India time.`}`;
+    const body = `<p class="kicker">Panchang · Tithi</p>
+<h1>${esc(x.name)} dates</h1>
+<p class="lead">${esc(lead)}</p>
+<p class="byline">Calculated by ${SITE}, in Indian Standard Time. <a href="/panchang/method">How it is calculated</a></p>
+${TITHI_NOTES[x.slug] ? `<p>${esc(TITHI_NOTES[x.slug])}</p>` : ""}
+${next.length ? `<h2 id="next">Coming ${esc(x.name)} dates</h2>${tithiTable(`The next ${COUNT_WORDS[next.length]} times ${x.name} is in force: the lunar month, when it begins, when it ends and how long it lasts`, next, null)}` : ""}
+<h2 id="years">${esc(x.name)} by year</h2>
+${yearLinks(base, x.name)}
+${observeNote}
+<h2 id="others">Other tithis</h2>
+<p>${TITHI_PAGES.filter((o) => o.slug !== x.slug).map((o) => `<a href="/panchang/tithi/${esc(o.slug)}">${esc(o.name)}</a>`).join(" · ")}</p>
+${calendarCredits}`;
+    return page({ req, title: `${x.name} Dates: When ${x.name} Begins and Ends | ${SITE}`, description: `${tithiIntro(x)} The coming ${x.name} dates with the moment each begins and ends in Indian Standard Time, and every ${x.name} from ${yearRange}.`, path: base, crumbs, body });
+};
+
+const tithiYearPage = ({ req, x, year }) => {
+    const base = `/panchang/tithi/${x.slug}`;
+    const list = yearPeriods("tithi", year).filter((p) => x.indices.includes(p.index));
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Panchang", path: "/panchang" }, { name: "Tithis", path: "/panchang/tithi" }, { name: x.name, path: base }, { name: String(year), path: `${base}/${year}` }];
+    const ms = list.map((p) => p.end - p.start);
+    const lead = `${x.name} begins ${list.length} times in ${year}, the first on ${when(list[0].start)} and the last on ${when(list[list.length - 1].start)}. Each ${x.name} lasts as long as the Moon takes to gain 12° on the Sun: in ${year}, from ${duration(Math.min(...ms))} to ${duration(Math.max(...ms))}.`;
+    const adhika = list.filter((p) => p.month.adhika);
+    const body = `<p class="kicker">Panchang · Tithi</p>
+<h1>${esc(x.name)} dates in ${year}</h1>
+<p class="lead">${esc(lead)}</p>
+<p class="byline">Calculated by ${SITE}, in Indian Standard Time. <a href="/panchang/method">How it is calculated</a></p>
+${yearPager(base, x.name, year)}
+<p>${esc(tithiIntro(x))}${TITHI_NOTES[x.slug] ? ` ${esc(TITHI_NOTES[x.slug])}` : ""}</p>
+${tithiTable(`Every ${x.name} that begins in ${year}: the lunar month, when it begins, when it ends and how long it lasts`, list, year)}
+${adhika.length ? `<p>${year} has an adhika (extra) month, ${esc(adhika[0].month.amanta)}, which repeats the month's name; the ${esc(x.name)} ${adhika.length === 1 ? "that falls" : "dates that fall"} in it ${adhika.length === 1 ? "is" : "are"} marked Adhika.</p>` : ""}
+${observeNote}
+<h2 id="others">Other tithis in ${year}</h2>
+<p>${TITHI_PAGES.filter((o) => o.slug !== x.slug).map((o) => `<a href="/panchang/tithi/${esc(o.slug)}/${year}">${esc(o.name)}</a>`).join(" · ")}</p>
+${calendarCredits}`;
+    return page({ req, title: `${x.name} ${year}: Dates and Times | ${SITE}`, description: `Every ${x.name} in ${year} with its lunar month and the moment it begins and ends in Indian Standard Time: ${list.length} in all, the first beginning on ${when(list[0].start)}.`, path: `${base}/${year}`, crumbs, body, ldExtra: { temporalCoverage: String(year) } });
+};
+
+const nakFactsTable = (i) => table(`${P.NAKSHATRAS[i]}: where it lies and its traditional attributes`, [
+    ["Place in the zodiac", `${nakRangeCell(i)} (sidereal, Lahiri ayanamsa)`],
+    ["Padas", esc(padaText(i))],
+    ["Lord in the Vimshottari dasha", esc(NAK_LORD[i % 9])],
+    ["Gana, yoni and nadi", `${esc(NAK_GANA[i])} gana, ${esc(NAK_YONI[i])} yoni, ${esc(NAK_NADI[i])} nadi`],
+]);
+
+const nakshatraIndexPage = ({ req, now = new Date() }) => {
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Panchang", path: "/panchang" }, { name: "Nakshatras", path: "/panchang/nakshatra" }];
+    const rows = P.NAKSHATRAS.map((n, i) => {
+        const x = nextStart("nakshatra", (k) => k === i, now);
+        return `<tr><th scope="row"><a href="/panchang/nakshatra/${esc(NAK_SLUGS[i])}">${i + 1}. ${esc(n)}</a></th><td>${nakRangeCell(i)}</td><td>${x ? whenCell(x.start, null) : ""}</td></tr>`;
+    }).join("");
+    const body = `<p class="kicker">Panchang</p>
+<h1>Nakshatra dates: when the Moon is in each nakshatra</h1>
+<p class="lead">The nakshatras divide the Moon's path into 27 equal parts of 13° 20′, counted from a fixed point among the stars. The Moon passes through all of them in about 27.3 days, staying about a day in each. These pages give the moment the Moon enters and leaves each nakshatra, in Indian Standard Time, for every year from ${esc(yearRange)}.</p>
+<p class="byline">Calculated by ${SITE}. <a href="/panchang/method">How it is calculated</a></p>
+<div class="scroll"><table class="cal"><caption>The 27 nakshatras, where each lies in the sidereal zodiac (Lahiri ayanamsa), and when the Moon next enters each, India time</caption><thead><tr><th scope="col">Nakshatra</th><th scope="col">Place in the zodiac</th><th scope="col">The Moon next enters</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p>Each nakshatra has four padas (quarters) of 3° 20′, and nine padas make a sign, so some nakshatras lie across two signs. The tithis have pages of their own: <a href="/panchang/tithi">tithi dates</a>.</p>
+${calendarCredits}`;
+    return page({ req, title: `Nakshatra Dates ${yearRange}: When the Moon Is in Each Nakshatra | ${SITE}`, description: "When the Moon enters and leaves each of the 27 nakshatras, Ashwini to Revati, in Indian Standard Time, year by year, calculated from the Moon's sidereal position (Lahiri ayanamsa).", path: "/panchang/nakshatra", crumbs, body });
+};
+
+const nakshatraHubPage = ({ req, i, now = new Date() }) => {
+    const name = P.NAKSHATRAS[i];
+    const base = `/panchang/nakshatra/${NAK_SLUGS[i]}`;
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Panchang", path: "/panchang" }, { name: "Nakshatras", path: "/panchang/nakshatra" }, { name, path: base }];
+    const next = upcoming("nakshatra", (k) => k === i, now, 6);
+    const signs = [...new Set(nakSigns(i))].map((s) => P.RASHIS[s]);
+    const intro = `${name} is the ${ORDINAL_WORDS[i]} of the 27 nakshatras, from ${nakRange(i)} in the sidereal zodiac${signs.length > 1 ? `, across ${signs.join(" and ")}` : ""}.`;
+    const first = next[0];
+    const lead = `${intro}${!first ? "" : first.start <= now ? ` The Moon is in ${name} now: it entered on ${when(first.start)} and leaves on ${when(first.end)}, India time.` : ` The Moon next enters it on ${when(first.start)} and leaves on ${when(first.end)}, India time.`}`;
+    const body = `<p class="kicker">Panchang · Nakshatra</p>
+<h1>${esc(name)} nakshatra dates</h1>
+<p class="lead">${esc(lead).replace(/(\d+°) (\d+′) /g, "$1&nbsp;$2&nbsp;")}</p>
+<p class="byline">Calculated by ${SITE}, in Indian Standard Time. <a href="/panchang/method">How it is calculated</a></p>
+${nakFactsTable(i)}
+${next.length ? `<h2 id="next">Coming dates when the Moon is in ${esc(name)}</h2>${nakTable(`The next ${COUNT_WORDS[next.length]} times the Moon is in ${name}: when it enters, when it leaves and how long it stays`, next, null)}` : ""}
+<h2 id="years">${esc(name)} by year</h2>
+${yearLinks(base, name)}
+<p>Some families keep a birthday by the birth nakshatra (janma nakshatra) as well as by the date; which day they choose follows their own custom. Gana, yoni and nadi are three of the eight factors of Guna Milan; <a href="/guides/guna-milan-explained">Guna Milan explained</a> describes all eight and how the scores are read.</p>
+<h2 id="others">Other nakshatras</h2>
+<p>${P.NAKSHATRAS.map((n, k) => (k === i ? "" : `<a href="/panchang/nakshatra/${esc(NAK_SLUGS[k])}">${esc(n)}</a>`)).filter(Boolean).join(" · ")}</p>
+${calendarCredits}`;
+    return page({ req, title: `${name} Nakshatra Dates: When the Moon Is in ${name} | ${SITE}`, description: `${intro} The coming dates when the Moon is in ${name}, with the moments it enters and leaves in Indian Standard Time, and its padas, lord, gana, yoni and nadi.`, path: base, crumbs, body });
+};
+
+const nakshatraYearPage = ({ req, i, year }) => {
+    const name = P.NAKSHATRAS[i];
+    const base = `/panchang/nakshatra/${NAK_SLUGS[i]}`;
+    const list = yearPeriods("nakshatra", year).filter((p) => p.index === i);
+    const crumbs = [{ name: "Home", path: "/" }, { name: "Panchang", path: "/panchang" }, { name: "Nakshatras", path: "/panchang/nakshatra" }, { name, path: base }, { name: String(year), path: `${base}/${year}` }];
+    const ms = list.map((p) => p.end - p.start);
+    const lead = `The Moon enters ${name} ${list.length} times in ${year}, first on ${when(list[0].start)} and last on ${when(list[list.length - 1].start)}. Each stay lasts from ${duration(Math.min(...ms))} to ${duration(Math.max(...ms))}, because the Moon's speed changes through its orbit.`;
+    const body = `<p class="kicker">Panchang · Nakshatra</p>
+<h1>${esc(name)} nakshatra dates in ${year}</h1>
+<p class="lead">${esc(lead)}</p>
+<p class="byline">Calculated by ${SITE}, in Indian Standard Time. <a href="/panchang/method">How it is calculated</a></p>
+${yearPager(base, name, year)}
+${nakTable(`Every time the Moon enters ${name} in ${year}: when it enters, when it leaves and how long it stays`, list, year)}
+<p>These moments are the same everywhere in India. A city's day is named after the nakshatra in force at its sunrise; <a href="/panchang">choose your city</a> to see it day by day.</p>
+${nakFactsTable(i)}
+<h2 id="others">Other nakshatras in ${year}</h2>
+<p>${P.NAKSHATRAS.map((n, k) => (k === i ? "" : `<a href="/panchang/nakshatra/${esc(NAK_SLUGS[k])}/${year}">${esc(n)}</a>`)).filter(Boolean).join(" · ")}</p>
+${calendarCredits}`;
+    return page({ req, title: `${name} Nakshatra ${year}: Dates and Times | ${SITE}`, description: `Every time the Moon is in ${name} nakshatra in ${year}, with the moments it enters and leaves in Indian Standard Time: ${list.length} in all, the first on ${when(list[0].start)}.`, path: `${base}/${year}`, crumbs, body, ldExtra: { temporalCoverage: String(year) } });
+};
+
+/** The addresses of the tithi and nakshatra pages, for the sitemap. */
+const calendarPaths = () => [
+    "/panchang/tithi",
+    ...TITHI_PAGES.flatMap((x) => [`/panchang/tithi/${x.slug}`, ...YEARS.map((y) => `/panchang/tithi/${x.slug}/${y}`)]),
+    "/panchang/nakshatra",
+    ...NAK_SLUGS.flatMap((s) => [`/panchang/nakshatra/${s}`, ...YEARS.map((y) => `/panchang/nakshatra/${s}/${y}`)]),
+];
+
 const notFoundPage = ({ req }) => R.layout({
     title: `Page not found | ${SITE}`,
     description: "This panchang page is not available.",
@@ -410,7 +660,7 @@ const sitemapFiles = (now = new Date()) => [
     ...sitemapMonths(now).map((m) => ({ path: `/panchang/sitemap-${m}.xml`, lastmod: UPDATED })),
 ];
 /** /panchang, the method and each city: the addresses that stay listed. */
-const pagesSitemap = (o) => R.urlset([{ loc: `${o}/panchang`, lastmod: UPDATED }, { loc: `${o}/panchang/method`, lastmod: UPDATED }, ...CITIES.map((c) => ({ loc: `${o}/panchang/${c.slug}`, lastmod: UPDATED }))]);
+const pagesSitemap = (o) => R.urlset([{ loc: `${o}/panchang`, lastmod: UPDATED }, { loc: `${o}/panchang/method`, lastmod: UPDATED }, ...CITIES.map((c) => ({ loc: `${o}/panchang/${c.slug}`, lastmod: UPDATED })), ...calendarPaths().map((path) => ({ loc: `${o}${path}`, lastmod: UPDATED }))]);
 /** Each city's page for each listed month. */
 const monthsSitemap = (o, now = new Date()) => {
     const months = sitemapMonths(now);
@@ -430,11 +680,13 @@ const daysSitemap = (o, ym) => {
 const listedCount = (now = new Date()) => {
     const months = sitemapMonths(now);
     const days = months.reduce((n, m) => n + daysIn(m), 0);
-    return { pages: 2 + CITIES.length * (1 + months.length), days: days * CITIES.length, cities: CITIES.length, months };
+    return { pages: 2 + CITIES.length * (1 + months.length) + calendarPaths().length, days: days * CITIES.length, cities: CITIES.length, calendar: calendarPaths().length, months };
 };
 
 module.exports = {
     CITIES, BY_SLUG, FIRST, LAST, UPDATED, SITEMAP_MONTHS, DAY_CACHE,
     todayIst, validDay, validMonth, addDays, addMonths, todayCache, sitemapMonths, nearest, byState,
     dayPage, monthPage, cityPage, indexPage, methodPage, notFoundPage, sitemapFiles, pagesSitemap, monthsSitemap, daysSitemap, listedCount, monthRows,
+    YEARS, TITHI_PAGES, TITHI_BY_SLUG, NAK_SLUGS, NAK_BY_SLUG, calendarPaths, yearPeriods,
+    tithiIndexPage, tithiHubPage, tithiYearPage, nakshatraIndexPage, nakshatraHubPage, nakshatraYearPage,
 };

@@ -257,6 +257,35 @@ const monthAt = (date) => {
 };
 
 /**
+ * Every tithi or nakshatra (`kind`) that begins from `from` up to `to` (Dates), with the moments it begins
+ * and ends, found to the second. These moments are the same everywhere; nothing here depends on a place.
+ * The last one's end is found even when it is after `to`.
+ */
+const periods = (kind, from, to) => {
+    const el = ELEMENTS[kind];
+    const STEP = 45 * 60 * 1000;
+    const at = (ms) => el.at(A.MakeTime(new Date(ms)));
+    // When the one in force at `from` began: step back until it changes, then find the moment.
+    const first = at(from.getTime());
+    let back = from.getTime();
+    while (at(back) === first) back -= STEP;
+    const firstStart = changeAt(el, at(back), A.MakeTime(new Date(back)), A.MakeTime(new Date(back + STEP)));
+    const list = spans(el, A.MakeTime(from), A.MakeTime(to));
+    const last = list[list.length - 1];
+    if (!last.end) {
+        // Carry on past `to` until it ends (a tithi or nakshatra lasts at most about 27 hours).
+        last.end = spans(el, A.MakeTime(to), A.MakeTime(new Date(to.getTime() + 2 * 86400000)))[0].end;
+    }
+    const out = [];
+    let start = firstStart;
+    for (const s of list) {
+        out.push({ index: s.index, start, end: s.end });
+        start = s.end;
+    }
+    return out.filter((p) => p.start >= from && p.start < to);
+};
+
+/**
  * "6:16 am" in IST; with `ymd`, "6:16 am on 31 Dec" when it is not on that date. `round` rounds to the
  * nearest minute (sunrise, sunset and the periods of the day); without it the seconds are dropped.
  */
@@ -271,4 +300,4 @@ const timeText = (d, ymd, round = false) => {
     return same ? t : `${t} on ${p.d} ${MONTH_SHORT[p.m - 1]}`;
 };
 
-module.exports = { day, brief, monthAt, tithiName, timeText, ayanamsa, istParts, istMidnight, NAKSHATRAS, RASHIS, RASHIS_EN, TITHIS, YOGAS, MONTHS, VARAS, WEEKDAYS, MONTH_SHORT };
+module.exports = { day, brief, monthAt, periods, tithiName, timeText, ayanamsa, istParts, istMidnight, NAKSHATRAS, RASHIS, RASHIS_EN, TITHIS, YOGAS, MONTHS, VARAS, WEEKDAYS, MONTH_SHORT };
