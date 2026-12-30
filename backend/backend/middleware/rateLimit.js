@@ -121,6 +121,20 @@ const globalLimiter = rateLimit({
     handler: rateLimitResponse
 });
 
+/**
+ * Public pages calculated without the database (the panchang, routes/panchangPages.js): search engines
+ * read many of them in a row, and each is cached by the CDN once made. Per network address:
+ * RATE_LIMIT_PAGES_MAX (1,200) in the general window.
+ */
+const calculatedPagesLimiter = rateLimit({
+    windowMs: positiveInt(process.env.RATE_LIMIT_GLOBAL_WINDOW_MS, DEFAULT_LIMITS.global.windowMs),
+    limit: () => positiveInt(process.env.RATE_LIMIT_PAGES_MAX, 1200),
+    keyGenerator: (req) => `pages:${req.ip ? ipKeyGenerator(req.ip) : "unknown"}`,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: rateLimitResponse
+});
+
 const authIpLimiter = createRateLimiter({
     windowMs: positiveInt(process.env.RATE_LIMIT_AUTH_IP_WINDOW_MS, DEFAULT_LIMITS.authIp.windowMs),
     limit: positiveInt(process.env.RATE_LIMIT_AUTH_IP_MAX, DEFAULT_LIMITS.authIp.limit)
@@ -244,6 +258,7 @@ module.exports = {
     emailKeyGenerator,
     memberKeyGenerator,
     globalLimiter,
+    calculatedPagesLimiter,
     memberOrNetworkKey,
     sessionSubject,
     authIpLimiter,

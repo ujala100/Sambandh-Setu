@@ -59,6 +59,14 @@
       "destination": "/api/index"
     },
     {
+      "source": "/panchang",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/panchang/(.*)",
+      "destination": "/api/index"
+    },
+    {
       "source": "/(setu-guide/sensitive-topics/how-it-works|setu-guide/how-data-is-used|setu-guide/sensitive-topics|setu-guide/data-not-used|setu-guide/data-storage|safety/meeting-safely|setu-guide/commitment|community-guidelines|help/delete-account|setu-guide/controls|setu-guide/privacy|safety/helplines|safety/privacy|help/matching|safety/scams|verification|privacy|support|safety|about|terms)",
       "destination": "/api/index"
     },

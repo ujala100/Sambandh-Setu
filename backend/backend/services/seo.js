@@ -3,8 +3,9 @@
  * (/pages-sitemap.xml) and the site-ownership files Google Search Console and Bing Webmaster Tools
  * ask for when the HTML-file method is chosen. The guides sitemap (/guides/sitemap.xml, and
  * /guides/sitemap-2.xml onwards once there are more guides than one part holds), the Pen sitemap
- * (/pen/sitemap.xml) and the careers sitemap (/careers/sitemap.xml) are listed in the index, each part
- * with the newest date of the pages in it; robots.txt names them.
+ * (/pen/sitemap.xml), the careers sitemap (/careers/sitemap.xml) and the panchang's sitemaps
+ * (/panchang/sitemap.xml and one per listed month of days, services/traditions/panchangPages.js) are
+ * listed in the index, each part with the newest date of the pages in it; robots.txt names them.
  *
  * lastmod is given only where the real date is known (Google uses it only when it is accurate):
  * the help and policy articles' "Last updated" dates and the guides' modification dates. There is no
@@ -46,7 +47,8 @@ const sitemapIndex = async (req, res) => {
         const newest = await Pages.latestModified();
         guides = parts.map((p) => [p.part === 1 ? "/guides/sitemap.xml" : `/guides/sitemap-${p.part}.xml`, p.part === 1 ? newest : p.lastmod]);
     } catch { /* the index still lists part 1 */ }
-    const files = [["/pages-sitemap.xml", latestArticle()], ...guides, ["/careers/sitemap.xml", null], ["/pen/sitemap.xml", null]];
+    const panchang = require("./traditions/panchangPages").sitemapFiles().map((f) => [f.path, f.lastmod]);
+    const files = [["/pages-sitemap.xml", latestArticle()], ...guides, ["/careers/sitemap.xml", null], ["/pen/sitemap.xml", null], ...panchang];
     xml(res, `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${files.map(([p, d]) => `<sitemap><loc>${xesc(o + p)}</loc>${d ? `<lastmod>${xesc(String(d).slice(0, 10))}</lastmod>` : ""}</sitemap>`).join("\n")}

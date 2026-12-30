@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 import { colors, fonts, radius, shadow } from '../../theme';
 import { useLayout } from '../../hooks/useLayout';
 import { pageScale } from '../../web/viewport';
@@ -48,7 +48,7 @@ export default function Landing({ navigation, route }: any) {
  * sign-up. Before "Get started" there is nothing to swipe to (owner request, 25 Dec 2026).
  */
 function Welcome({ navigation }: any) {
-  const { width, height } = useLayout();
+  const { width } = useLayout();
   const penOn = useLive().on('pen');
   const collageWidth = Math.min(350, width - 40);
   const collageHeight = Math.min(320, Math.max(220, collageWidth * 0.91));
@@ -64,8 +64,8 @@ function Welcome({ navigation }: any) {
 
   const [showPromptPreview, setShowPromptPreview] = useState(false);
   const pager = useRef<ScrollViewInstance | null>(null);
-  const scrollX = useRef(new Animated.Value(0)).current;
-  const promptProgress = useRef(new Animated.Value(0)).current;
+  const scrollX = useState(() => new Animated.Value(0))[0];
+  const promptProgress = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (!showPromptPreview) return;
     promptProgress.setValue(0);
@@ -108,9 +108,52 @@ function Welcome({ navigation }: any) {
     if (started) return goToPage(1);
     startPending.current = true;
     setStarted(true);
+    // Some browsers report the new content size late, or not at all: move anyway once the pages
+    // have had time to lay out (a second scroll to the same place does nothing).
+    setTimeout(() => { if (startPending.current) goToPage(1); }, 160);
+    setTimeout(() => { if (startPending.current) { startPending.current = false; goToPage(1); } }, 650);
   };
+  // The first impression: the photos settle in one after another and the notes float gently.
+  // Nothing moves when the phone asks for reduced motion.
+  const reduceMotion = useReduceMotion();
+  const intro = useState(() => new Animated.Value(0))[0];
+  const float = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    if (reduceMotion) { intro.setValue(1); return; }
+    const a = Animated.timing(intro, { toValue: 1, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE_DRIVER });
+    a.start();
+    return () => a.stop();
+  }, [reduceMotion, intro]);
+  useEffect(() => {
+    if (reduceMotion || page !== 0) return;
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(float, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(float, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE_DRIVER }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion, page, float]);
+  const tileIn = (i: number, deg: number) => {
+    const from = i * 0.14;
+    const p = intro.interpolate({ inputRange: [from, Math.min(1, from + 0.5)], outputRange: [0, 1], extrapolate: 'clamp' });
+    return {
+      opacity: p,
+      transform: [
+        { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) },
+        { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
+        { rotate: `${deg}deg` },
+      ],
+    };
+  };
+  const badgeFloat = (i: number, deg: number) => ({
+    opacity: intro.interpolate({ inputRange: [0.55, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+    transform: [
+      { translateY: float.interpolate({ inputRange: [0, 1], outputRange: i % 2 ? [0, -3.5] : [-3.5, 0] }) },
+      { rotate: `${deg}deg` },
+    ],
+  });
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: page === 2 ? '#0D4338' : '#F8F5E9' }} edges={['top', 'left', 'right', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: page === 2 ? '#07211C' : '#F8F5E9' }} edges={['top', 'left', 'right', 'bottom']}>
       <Animated.ScrollView
         ref={pager}
         horizontal
@@ -134,37 +177,33 @@ function Welcome({ navigation }: any) {
               <WelcomeBrand />
               <Text style={[styles.mobileTitle, { fontSize: titleFontSize, lineHeight: Math.round(titleFontSize * 1.22) }]} accessibilityRole="header">Meet with Trust,{'\n'}Move at Your Pace</Text>
               <View style={[styles.mobileCollage, { height: collageHeight }]} accessible={false}>
-                <View style={[styles.mobilePhoto, styles.mobilePhotoMain]}>
-                  <Image source={require('../../../assets/illustrations/welcome-photo-main.png')} style={styles.mobilePhotoImage} resizeMode="cover" />
-                </View>
-                <View style={[styles.mobilePhoto, styles.mobilePhotoTop]}>
-                  <Image source={require('../../../assets/illustrations/welcome-photo-top.png')} style={styles.mobilePhotoImage} resizeMode="cover" />
-                </View>
-                <View style={[styles.mobilePhoto, styles.mobilePhotoLeft]}>
-                  <Image source={require('../../../assets/illustrations/welcome-photo-left.png')} style={styles.mobilePhotoOval} resizeMode="cover" />
-                </View>
-                <View style={[styles.mobilePhoto, styles.mobilePhotoRight]}>
-                  <Image source={require('../../../assets/illustrations/welcome-photo-right.png')} style={styles.mobilePhotoImage} resizeMode="cover" />
-                </View>
-                <View style={[styles.mobileBadge, styles.mobileBadgeFace]}>
+                <Animated.View style={[styles.mobilePhoto, styles.mobilePhotoMain, tileIn(0, -8)]}>
+                  <Image source={require('../../../assets/photos/welcome-sunset.jpg')} style={styles.mobilePhotoImage} resizeMode="cover" />
+                </Animated.View>
+                <Animated.View style={[styles.mobilePhoto, styles.mobilePhotoTop, tileIn(1, 7)]}>
+                  <Image source={require('../../../assets/photos/welcome-hands.jpg')} style={styles.mobilePhotoImage} resizeMode="cover" />
+                </Animated.View>
+                <Animated.View style={[styles.mobilePhoto, styles.mobilePhotoLeft, tileIn(2, -7)]}>
+                  <Image source={require('../../../assets/photos/welcome-chai.jpg')} style={styles.mobilePhotoOval} resizeMode="cover" />
+                </Animated.View>
+                <Animated.View style={[styles.mobilePhoto, styles.mobilePhotoRight, tileIn(3, 6)]}>
+                  <Image source={require('../../../assets/photos/welcome-attire.jpg')} style={styles.mobilePhotoImage} resizeMode="cover" />
+                </Animated.View>
+                <Animated.View style={[styles.mobileBadge, styles.mobileBadgeFace, badgeFloat(0, -6)]}>
                   <Text style={styles.mobileBadgeText}>Adults 18+</Text>
-                </View>
-                <View style={[styles.mobileBadge, styles.mobileBadgeAnonymous]}>
+                </Animated.View>
+                <Animated.View style={[styles.mobileBadge, styles.mobileBadgeAnonymous, badgeFloat(1, 5)]}>
                   <Text style={styles.mobileBadgeText}>You choose what shows</Text>
                   <Ionicons name="eye-off-outline" size={10} color="#315546" />
-                </View>
-                <View style={[styles.mobileBadge, styles.mobileBadgePressure]}>
+                </Animated.View>
+                <Animated.View style={[styles.mobileBadge, styles.mobileBadgePressure, badgeFloat(2, -5)]}>
                   <Text style={styles.mobileBadgeText}>Zero Pressure</Text>
-                </View>
-                <View style={[styles.mobileBadge, styles.mobileBadgePrivacy]}>
+                </Animated.View>
+                <Animated.View style={[styles.mobileBadge, styles.mobileBadgePrivacy, badgeFloat(3, 5)]}>
                   <Text style={styles.mobileBadgeText}>Private reflections</Text>
-                </View>
+                </Animated.View>
               </View>
-              <Pressable onPress={start} accessibilityRole="button" accessibilityHint="Opens a short tour of how Sambandh works"
-                style={({ pressed }) => [styles.getStarted, pressed && styles.communityButtonPressed]}>
-                <Text style={styles.getStartedText}>Get started</Text>
-                <Ionicons name="arrow-forward" size={17} color="#FFFFFF" />
-              </Pressable>
+              <GetStartedSlide onStart={start} reduceMotion={reduceMotion} />
               <View style={styles.mobileAuthLinks}>
                 <Text style={styles.mobileLogin}>Already have an account?</Text>
                 <TextLink title="Log in" color="#4B7857" size={14} onPress={() => navigation.navigate('Login')} />
@@ -268,7 +307,7 @@ function Welcome({ navigation }: any) {
 
         {started ? (
         <Animated.View style={[pageStyle, pageMotion(2)]}>
-          <RotaryNatureScreen width={width} onContinue={() => goToPage(3)} onSkip={signup} />
+          <RotaryNatureScreen width={width} height={fullH} onContinue={() => goToPage(3)} onSkip={signup} />
         </Animated.View>
         ) : null}
 
@@ -294,121 +333,238 @@ function WelcomeBrand() {
   );
 }
 
-function RotaryNatureScreen({ width, onContinue, onSkip }: { width: number; onContinue: () => void; onSkip: () => void }) {
-  const dialRotation = useRef(new Animated.Value(0)).current;
-  const turns = useRef(0);
-  const dialSize = Math.min(320, Math.max(230, width - 52));
-  const dialAngle = dialRotation.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '360deg'] });
-  const rotateDial = () => {
-    turns.current += 1;
-    Animated.spring(dialRotation, {
-      toValue: turns.current * 45,
-      useNativeDriver: NATIVE_DRIVER,
-      speed: 10,
-      bounciness: 4,
-    }).start();
-  };
-  const outerTicks = Array.from({ length: 72 }, (_, index) => {
-    const angle = index * 5;
-    const major = index % 6 === 0;
-    return (
-      <Line
-        key={`outer-${index}`}
-        x1="160"
-        y1="13"
-        x2="160"
-        y2={major ? '25' : '19'}
-        stroke={major ? '#CDB77F' : '#829381'}
-        strokeWidth={major ? '1.6' : '0.8'}
-        opacity={major ? '0.95' : '0.65'}
-        transform={`rotate(${angle} 160 160)`}
-      />
-    );
-  });
-  const compassTicks = Array.from({ length: 72 }, (_, index) => {
-    const angle = index * 5;
-    const major = index % 6 === 0;
-    return (
-      <Line
-        key={`compass-${index}`}
-        x1="160"
-        y1="34"
-        x2="160"
-        y2={major ? '48' : '41'}
-        stroke={major ? '#9E8861' : '#B3A581'}
-        strokeWidth={major ? '1.2' : '0.65'}
-        opacity="0.9"
-        transform={`rotate(${angle} 160 160)`}
-      />
-    );
-  });
+/** True while the phone or browser asks for reduced motion. */
+function useReduceMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((r) => { if (live) setReduce(Boolean(r)); }).catch(() => {});
+    const sub: any = (AccessibilityInfo as any).addEventListener?.('reduceMotionChanged', (r: boolean) => setReduce(Boolean(r)));
+    return () => { live = false; sub?.remove?.(); };
+  }, []);
+  return reduce;
+}
 
+/**
+ * "Get started" as a slide: tap it anywhere, press Enter, or slide the handle to the right. Each opens
+ * the explore pages. A light passes over it now and then so it reads as something to slide.
+ */
+function GetStartedSlide({ onStart, reduceMotion }: { onStart: () => void; reduceMotion: boolean }) {
+  const KNOB = 40;
+  const PAD = 4;
+  const [trackW, setTrackW] = useState(0);
+  const x = useState(() => new Animated.Value(0))[0];
+  const shine = useState(() => new Animated.Value(0))[0];
+  const max = Math.max(0, trackW - KNOB - PAD * 2);
+  useEffect(() => {
+    if (reduceMotion) return;
+    const loop = Animated.loop(Animated.sequence([
+      Animated.delay(1400),
+      Animated.timing(shine, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE_DRIVER }),
+      Animated.timing(shine, { toValue: 0, duration: 0, useNativeDriver: NATIVE_DRIVER }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion, shine]);
+  // The gesture is made again only when the track is measured or the action changes (never mid-slide).
+  const pan = useMemo(() => {
+    const finish = () => {
+      Animated.timing(x, { toValue: max, duration: 150, useNativeDriver: NATIVE_DRIVER }).start(() => {
+        onStart();
+        setTimeout(() => x.setValue(0), 500);
+      });
+    };
+    // Distances are in the app's pixels: on a phone showing the desktop site, the page's pixels are
+    // pageScale() times smaller.
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 3,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_, g) => x.setValue(Math.max(0, Math.min(max, g.dx / pageScale()))),
+      onPanResponderRelease: (_, g) => {
+        const d = g.dx / pageScale();
+        if (Math.abs(d) < 6 || d > max * 0.5) finish();
+        else Animated.spring(x, { toValue: 0, useNativeDriver: NATIVE_DRIVER, speed: 20, bounciness: 6 }).start();
+      },
+      onPanResponderTerminate: () => { Animated.spring(x, { toValue: 0, useNativeDriver: NATIVE_DRIVER }).start(); },
+    });
+  }, [max, onStart, x]);
+  return (
+    <Pressable
+      onPress={onStart}
+      accessibilityRole="button"
+      accessibilityLabel="Get started"
+      accessibilityHint="Opens a short tour of how Sambandh works. You can also slide the handle to the right."
+      onLayout={(e) => setTrackW(e.nativeEvent.layout.width)}
+      style={({ pressed }) => [styles.getStarted, pressed && styles.communityButtonPressed]}
+    >
+      <Animated.View pointerEvents="none" style={[styles.slideFill, { width: Animated.add(x, KNOB + PAD * 2) }]} />
+      {trackW ? (
+        <Animated.View pointerEvents="none" style={[styles.slideShine, {
+          transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-90, trackW + 30] }) }, { skewX: '-20deg' }],
+        }]} />
+      ) : null}
+      <Text style={styles.getStartedText} pointerEvents="none">Get started</Text>
+      <View style={styles.slideChevrons} pointerEvents="none" {...DECORATIVE}>
+        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.35)" />
+        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.6)" style={{ marginLeft: -7 }} />
+        <Ionicons name="chevron-forward" size={14} color="#FFFFFF" style={{ marginLeft: -7 }} />
+      </View>
+      <Animated.View {...pan.panHandlers} {...DECORATIVE} style={[styles.slideKnob, { transform: [{ translateX: x }] }]}>
+        <Ionicons name="arrow-forward" size={18} color="#0E5944" />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * What a suggestion is based on, as a dial. The six facets are the reasons Discover can give (only
+ * things both people show on their profiles); each example is worded as the app words it. Tap a
+ * facet, the centre or "Turn the dial" to move on. There is no score anywhere on it.
+ */
+const FACETS = [
+  { key: 'intent', label: 'Looking for', example: 'You are both looking for marriage' },
+  { key: 'values', label: 'Values', example: 'You both value honesty and family' },
+  { key: 'interests', label: 'Interests', example: 'You both enjoy music and travel' },
+  { key: 'languages', label: 'Languages', example: 'You both speak Bengali and Hindi' },
+  { key: 'city', label: 'City', example: 'You are both in Kolkata' },
+  { key: 'lifestyle', label: 'Lifestyle', example: 'You share a food preference: vegetarian' },
+] as const;
+
+function RotaryNatureScreen({ width, height, onContinue, onSkip }: { width: number; height: number; onContinue: () => void; onSkip: () => void }) {
+  const reduceMotion = useReduceMotion();
+  const [active, setActive] = useState(0);
+  const turn = useState(() => new Animated.Value(0))[0];
+  const drift = useState(() => new Animated.Value(0))[0];
+  const fade = useState(() => new Animated.Value(1))[0];
+  const steps = useRef(0);
+  const S = Math.round(Math.max(236, Math.min(350, width - 32, height - 330)));
+  const C = S / 2;
+  useEffect(() => {
+    if (reduceMotion) return;
+    const loop = Animated.loop(Animated.timing(drift, { toValue: 1, duration: 60000, easing: Easing.linear, useNativeDriver: NATIVE_DRIVER }));
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion, drift]);
+  const go = (next: number) => {
+    const target = ((next % FACETS.length) + FACETS.length) % FACETS.length;
+    // Turn the short way round, and keep counting so the pointer never spins back through zero.
+    let delta = target - (((steps.current % 6) + 6) % 6);
+    if (delta > 3) delta -= 6;
+    if (delta < -3) delta += 6;
+    steps.current += delta;
+    if (reduceMotion) { turn.setValue(steps.current * 60); setActive(target); return; }
+    Animated.spring(turn, { toValue: steps.current * 60, useNativeDriver: NATIVE_DRIVER, speed: 9, bounciness: 7 }).start();
+    Animated.timing(fade, { toValue: 0, duration: 110, useNativeDriver: NATIVE_DRIVER }).start(() => {
+      setActive(target);
+      Animated.timing(fade, { toValue: 1, duration: 260, useNativeDriver: NATIVE_DRIVER }).start();
+    });
+  };
+  const pointer = turn.interpolate({ inputRange: [-3600, 3600], outputRange: ['-3600deg', '3600deg'] });
+  const ringSpin = drift.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const ringBack = drift.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-360deg'] });
+  const ticks = Array.from({ length: 120 }, (_, i) => {
+    const major = i % 10 === 0;
+    return <Line key={i} x1="200" y1={major ? '44' : '47'} x2="200" y2="54" stroke={major ? '#E7C98A' : '#8FA898'} strokeWidth={major ? 1.6 : 0.7} opacity={major ? 0.95 : 0.55} transform={`rotate(${i * 3} 200 200)`} />;
+  });
+  const labelR = S * 0.443;
+  const facet = FACETS[active];
   return (
     <View style={styles.dialScreen}>
-      <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={width} height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
-        <Path d="M-70 460 C30 390 90 470 195 420 S340 380 460 470" fill="none" stroke="#7D9A84" strokeWidth="1" opacity="0.15" />
-        <Path d="M-60 510 C40 440 110 520 205 470 S350 430 450 520" fill="none" stroke="#7D9A84" strokeWidth="1" opacity="0.12" />
-        <Path d="M-40 560 C60 490 130 570 220 520 S360 490 440 570" fill="none" stroke="#7D9A84" strokeWidth="1" opacity="0.1" />
-        <Circle cx="195" cy="480" r="248" fill="none" stroke="#9BB09A" strokeWidth="0.8" opacity="0.12" />
+      <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+        <Defs>
+          <RadialGradient id="dialGlowTop" cx="50%" cy="38%" r="55%">
+            <Stop offset="0%" stopColor="#E7C98A" stopOpacity="0.20" />
+            <Stop offset="100%" stopColor="#07211C" stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="dialGlowRose" cx="50%" cy="95%" r="60%">
+            <Stop offset="0%" stopColor="#D9728F" stopOpacity="0.22" />
+            <Stop offset="100%" stopColor="#07211C" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Circle cx="195" cy="380" r="380" fill="url(#dialGlowTop)" />
+        <Circle cx="195" cy="844" r="420" fill="url(#dialGlowRose)" />
+        {[0.08, 0.16, 0.24, 0.32, 0.42, 0.55, 0.68, 0.8].map((p, i) => (
+          <Circle key={i} cx={30 + ((i * 97) % 330)} cy={240 + ((i * 151) % 520)} r={1 + (i % 3) * 0.6} fill="#F3DDA6" opacity={0.25 + p * 0.3} />
+        ))}
       </Svg>
+      <View style={styles.dialBody}>
       <View style={styles.dialHeading}>
+        <Text style={styles.dialEyebrow}>WHAT SUGGESTIONS SHOW</Text>
         <Text style={styles.dialTitle} accessibilityRole="header">See What You Share</Text>
-        <Text style={styles.dialSubtitle}>Values · Family · Interests · Pace</Text>
       </View>
       <View style={styles.dialCanvas}>
-        <View style={styles.dialDiagramGroup}>
-          <View style={[styles.dialOuter, { width: dialSize, height: dialSize, borderRadius: dialSize / 2 }]}>
-            <Svg width={dialSize} height={dialSize} viewBox="0 0 320 320">
+        <View style={{ width: S, height: S }}>
+          {/* Glow and the slowly turning rings (decorative). */}
+          <Animated.View pointerEvents="none" {...DECORATIVE} style={[StyleSheet.absoluteFill, { transform: [{ rotate: ringSpin }] }]}>
+            <Svg width={S} height={S} viewBox="0 0 400 400">
               <Defs>
-                <RadialGradient id="dialCoreGradient" cx="48%" cy="35%" r="70%">
-                  <Stop offset="0%" stopColor="#5A9279" />
-                  <Stop offset="100%" stopColor="#0E5B4B" />
+                <RadialGradient id="dialHalo" cx="50%" cy="50%" r="50%">
+                  <Stop offset="55%" stopColor="#E7C98A" stopOpacity="0" />
+                  <Stop offset="78%" stopColor="#E7C98A" stopOpacity="0.16" />
+                  <Stop offset="100%" stopColor="#E7C98A" stopOpacity="0" />
                 </RadialGradient>
               </Defs>
-              <Circle cx="160" cy="160" r="156" fill="#123F35" stroke="#D0B97F" strokeWidth="2" />
-              <Circle cx="160" cy="160" r="148" fill="#164A3F" stroke="#647F6C" strokeWidth="1" />
-              <Circle cx="160" cy="160" r="137" fill="none" stroke="#C1AB76" strokeWidth="1.5" />
-              <Circle cx="160" cy="160" r="132" fill="#F4F0E4" stroke="#D5C59A" strokeWidth="2" />
-              <Circle cx="160" cy="160" r="118" fill="none" stroke="#C5B58D" strokeWidth="1" />
-              <Circle cx="160" cy="160" r="108" fill="none" stroke="#D7CBAE" strokeWidth="1" />
-              <Circle cx="160" cy="160" r="91" fill="#E8E1CF" stroke="#BDAA7D" strokeWidth="1.5" />
-              <Circle cx="160" cy="160" r="84" fill="#F8F4E9" stroke="#CBB98E" strokeWidth="1" />
-              <Circle cx="160" cy="160" r="70" fill="none" stroke="#D6C9A6" strokeWidth="1" />
-              <Circle cx="160" cy="160" r="63" fill="#E5E3D8" stroke="#BDAA7D" strokeWidth="2" />
-              <Circle cx="160" cy="160" r="57" fill="none" stroke="#F0EBDD" strokeWidth="2" />
-              <Circle cx="160" cy="160" r="52" fill="url(#dialCoreGradient)" stroke="#BDD7C9" strokeWidth="3" />
-              <Path d="M160 53 L151 83 L160 77 L169 83 Z" fill="#BDA66F" stroke="#8F7952" strokeWidth="1" />
-              <Path d="M160 267 L151 237 L160 243 L169 237 Z" fill="#BDA66F" stroke="#8F7952" strokeWidth="1" />
-              <Path d="M53 160 L83 151 L77 160 L83 169 Z" fill="#D1C194" opacity="0.85" />
-              <Path d="M267 160 L237 151 L243 160 L237 169 Z" fill="#D1C194" opacity="0.85" />
-              <Circle cx="146" cy="142" r="11" fill="#B9CEC4" opacity="0.66" />
-              <Circle cx="172" cy="145" r="10" fill="#B9CEC4" opacity="0.62" />
-              <Path d="M126 174 C126 159 135 151 146 151 C155 151 160 157 163 166 C166 158 173 154 181 155 C194 157 199 166 199 180 L199 188 L126 188 Z" fill="#B9CEC4" opacity="0.58" />
+              <Circle cx="200" cy="200" r="199" fill="url(#dialHalo)" />
+              <Circle cx="200" cy="200" r="194" fill="none" stroke="#E7C98A" strokeWidth="1.6" opacity="0.9" />
+              <Circle cx="200" cy="200" r="186" fill="none" stroke="#D9728F" strokeWidth="1.2" opacity="0.7" strokeDasharray="2 6" />
+              <Path d="M200 6 A194 194 0 0 1 394 200" fill="none" stroke="#F6E2B0" strokeWidth="3" opacity="0.55" strokeLinecap="round" />
+              <Path d="M200 394 A194 194 0 0 1 6 200" fill="none" stroke="#E79AB0" strokeWidth="2.4" opacity="0.45" strokeLinecap="round" />
             </Svg>
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.dialTickLayer, { width: dialSize, height: dialSize, transform: [{ rotate: dialAngle }] }]}
-            >
-              <Svg width={dialSize} height={dialSize} viewBox="0 0 320 320">
-                {outerTicks}
-                {compassTicks}
-              </Svg>
+          </Animated.View>
+          <Animated.View pointerEvents="none" {...DECORATIVE} style={[StyleSheet.absoluteFill, { transform: [{ rotate: ringBack }] }]}>
+            <Svg width={S} height={S} viewBox="0 0 400 400">
+              <Circle cx="200" cy="200" r="132" fill="none" stroke="#E7C98A" strokeWidth="0.8" opacity="0.45" strokeDasharray="1 5" />
+            </Svg>
+          </Animated.View>
+          {/* The dial face and its ticks turn with the pointer. */}
+          <Animated.View pointerEvents="none" {...DECORATIVE} style={[StyleSheet.absoluteFill, { transform: [{ rotate: pointer }] }]}>
+            <Svg width={S} height={S} viewBox="0 0 400 400">
+              <Circle cx="200" cy="200" r="160" fill="#0C3029" stroke="#3F6B5C" strokeWidth="1" />
+              <G>{ticks}</G>
+              <Path d="M200 74 L209 58 L200 62 L191 58 Z" fill="#F3D89C" />
+              <Path d="M170 59 A142 142 0 0 1 230 59" fill="none" stroke="#F3D89C" strokeWidth="3.5" strokeLinecap="round" />
+            </Svg>
+          </Animated.View>
+          {/* Facets around the face. */}
+          {FACETS.map((f, i) => {
+            const a = (-90 + i * 60) * (Math.PI / 180);
+            const on = i === active;
+            return (
+              <Pressable
+                key={f.key}
+                onPress={() => go(i)}
+                accessibilityRole="button"
+                accessibilityLabel={`${f.label}. Example: ${f.example}`}
+                aria-selected={on}
+                hitSlop={6}
+                style={[styles.dialFacet, { left: C + Math.cos(a) * labelR - 46, top: C + Math.sin(a) * labelR - 13 }]}
+              >
+                <Text style={[styles.dialFacetText, on && styles.dialFacetTextOn]} numberOfLines={1}>{f.label.toUpperCase()}</Text>
+                <View style={[styles.dialFacetDot, on && styles.dialFacetDotOn]} />
+              </Pressable>
+            );
+          })}
+          {/* The centre: the example reason for the facet the pointer is on. */}
+          <Pressable
+            onPress={() => go(active + 1)}
+            accessibilityRole="button"
+            accessibilityLabel={`${facet.label}. Example: ${facet.example}. Show the next one`}
+            style={[styles.dialCenter, { width: S * 0.52, height: S * 0.52, borderRadius: S * 0.26, left: C - S * 0.26, top: C - S * 0.26 }]}
+          >
+            <Animated.View style={{ opacity: fade, alignItems: 'center', paddingHorizontal: 10 }} aria-live="polite">
+              <Text style={styles.dialCenterEyebrow}>{facet.label.toUpperCase()}</Text>
+              <Text style={[styles.dialCenterText, { fontSize: S < 300 ? 14 : 16, lineHeight: S < 300 ? 19 : 22 }]}>“{facet.example}”</Text>
+              <Text style={styles.dialCenterNote}>Example</Text>
             </Animated.View>
-            <Pressable
-              onPress={rotateDial}
-              accessibilityRole="button"
-              accessibilityLabel="Rotate the dial"
-              style={[styles.dialRotateTarget, { borderRadius: dialSize / 2 }]}
-            />
-            <Text style={[styles.dialTag, styles.dialTagTopLeft]}>Shared values</Text>
-            <Text style={[styles.dialTag, styles.dialTagTopRight]}>Family</Text>
-            <Text style={[styles.dialTag, styles.dialTagBottomLeft]}>Interests</Text>
-            <Text style={[styles.dialTag, styles.dialTagBottomRight]}>Your pace</Text>
-          </View>
-          <View style={styles.dialScoreRow}>
-            <Text style={styles.dialScoreLabel}>Each suggestion shows what you have in common. No scores, no predictions.</Text>
-          </View>
+          </Pressable>
         </View>
+        <Pressable onPress={() => go(active + 1)} accessibilityRole="button" accessibilityLabel="Turn the dial" style={({ pressed }) => [styles.dialKnob, pressed && styles.dialContinuePressed]}>
+          <View style={styles.dialKnobFace}><Ionicons name="sync-outline" size={18} color="#4A3A12" /></View>
+          <Text style={styles.dialKnobText}>Turn the dial</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.dialScoreLabel}>Each suggestion shows what you have in common, in words like these. No scores, no predictions.</Text>
       </View>
       <View style={styles.dialActions}>
         <Pressable
@@ -426,7 +582,7 @@ function RotaryNatureScreen({ width, onContinue, onSkip }: { width: number; onCo
           style={({ pressed }) => [styles.dialContinueButton, pressed && styles.dialContinuePressed]}
         >
           <Text style={styles.dialContinueText}>Continue</Text>
-          <Ionicons name="arrow-forward" size={17} color="#315546" />
+          <Ionicons name="arrow-forward" size={17} color="#174D41" />
         </Pressable>
       </View>
     </View>
@@ -527,7 +683,7 @@ function TwoKeyVaultScreen({ width, height, onContinue, onSkip }: { width: numbe
 
 function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => void }) {
   const initialAngle = side === 'you' ? -45 : 45;
-  const rotation = useRef(new Animated.Value(initialAngle)).current;
+  const rotation = useState(() => new Animated.Value(initialAngle))[0];
   const angle = rotation.interpolate({ inputRange: [-180, 180], outputRange: ['-180deg', '180deg'] });
 
   useEffect(() => {
@@ -545,7 +701,7 @@ function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => vo
   // which ends this gesture without a release, so the key stays as it was. Distances are in the
   // app's pixels: on a phone showing the desktop site the page's pixels are pageScale() times smaller.
   const moved = (gesture: { dx: number; dy: number }) => ({ dx: gesture.dx / pageScale(), dy: gesture.dy / pageScale() });
-  const panResponder = useRef(PanResponder.create({
+  const panResponder = useState(() => PanResponder.create({
     onStartShouldSetPanResponder: () => side === 'you',
     onMoveShouldSetPanResponder: (_, gesture) => {
       const { dx, dy } = moved(gesture);
@@ -566,7 +722,7 @@ function VaultKey({ side, onTurn }: { side: 'you' | 'partner'; onTurn?: () => vo
     onPanResponderTerminate: () => {
       if (side === 'you') Animated.spring(rotation, { toValue: initialAngle, useNativeDriver: NATIVE_DRIVER }).start();
     },
-  })).current;
+  }))[0];
 
   const color = side === 'you' ? '#3C8B75' : colors.primary;
   const highlight = side === 'you' ? '#A8D5C4' : '#F0B7B6';
@@ -648,7 +804,7 @@ function WebLanding({ navigation, request }: any) {
                 </View>
               </View>
               <View style={styles.heroArt}>
-                <Image source={require('../../../assets/illustrations/landing-bridge.jpg')} style={{ width: '100%' as any, height: '100%' as any, borderRadius: 18 }} resizeMode="cover" accessibilityLabel="Two people on either side of a bridge: different journeys, a shared tomorrow" />
+                <Image source={require('../../../assets/photos/hero-wedding-hands.jpg')} style={{ width: '100%' as any, height: '100%' as any, borderRadius: 16 }} resizeMode="cover" accessibilityLabel="Two people holding hands at a wedding, the bride's hands with mehndi and red bangles" />
               </View>
             </View>
             <View style={[styles.featureRow]} onLayout={mark('features')}>
@@ -721,8 +877,8 @@ function WebLanding({ navigation, request }: any) {
         <View style={styles.section}>
           <View style={[styles.wrap, { flexDirection: 'row', gap: 24 }]}>
             {[
-              { img: require('../../../assets/illustrations/starts-with-you.png'), tag: 'READINESS', title: 'It starts with you', text: 'Before meeting others, take time to understand your own values, expectations and readiness. Private reflection helps you ask the right questions and feel more confident in your journey.', cta: 'Create your profile' },
-              { img: require('../../../assets/illustrations/beyond-usual.png'), tag: 'CONVERSATIONS', title: 'Go beyond the usual', text: "Move past surface-level chats with guided conversation prompts designed to help you understand each other's values, perspectives and life goals.", cta: 'Get started' },
+              { img: require('../../../assets/photos/card-reflection.jpg'), tag: 'READINESS', title: 'It starts with you', text: 'Before meeting others, take time to understand your own values, expectations and readiness. Private reflection helps you ask the right questions and feel more confident in your journey.', cta: 'Create your profile' },
+              { img: require('../../../assets/photos/card-conversation.jpg'), tag: 'CONVERSATIONS', title: 'Go beyond the usual', text: "Move past surface-level chats with guided conversation prompts designed to help you understand each other's values, perspectives and life goals.", cta: 'Get started' },
             ].map((c) => (
               <View key={c.title} style={styles.bigCard}>
                 <Image source={c.img} style={{ width: 170, height: 170, borderRadius: 16 }} resizeMode="cover" accessibilityIgnoresInvertColors {...DECORATIVE} />
@@ -808,22 +964,26 @@ const styles = StyleSheet.create({
   communityButtonText: { fontFamily: fonts.semibold, fontSize: 12.5, color: '#FFFFFF' },
   skipButton: { width: 76, height: 42, borderRadius: 22, borderWidth: 1.5, borderColor: '#0E5944', backgroundColor: '#F8F5E9', alignItems: 'center', justifyContent: 'center' },
   skipButtonText: { fontFamily: fonts.semibold, fontSize: 12.5, color: '#0E5944' },
-  dialScreen: { flex: 1, backgroundColor: '#0D4338', alignItems: 'center', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 42, overflow: 'hidden' },
+  dialScreen: { flex: 1, backgroundColor: '#07211C', alignItems: 'center', paddingHorizontal: 18, paddingTop: 22, paddingBottom: 34, overflow: 'hidden' },
   dialHeading: { alignItems: 'center', marginTop: 4 },
-  dialTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 27, color: '#F6F1E5', textAlign: 'center' },
+  dialEyebrow: { fontFamily: fonts.semibold, fontSize: 10.5, letterSpacing: 2.2, color: '#E7C98A', textAlign: 'center' },
+  dialTitle: { fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color: '#F8F1E1', textAlign: 'center', marginTop: 6 },
   dialSubtitle: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 17, color: '#D5DED3', textAlign: 'center', marginTop: 1 },
-  dialCanvas: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
-  dialDiagramGroup: { alignItems: 'center' },
-  dialScoreRow: { maxWidth: 300, marginTop: 14, paddingHorizontal: 8 },
-  dialScoreLabel: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: '#E3EAE1', textAlign: 'center' },
-  dialOuter: { position: 'relative', alignItems: 'center', justifyContent: 'center', backgroundColor: '#174D41', borderWidth: 3, borderColor: '#C4B07D', shadowColor: '#031E19', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 8, overflow: 'visible' },
-  dialTickLayer: { position: 'absolute', top: 0, left: 0 },
-  dialRotateTarget: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  dialTag: { position: 'absolute', overflow: 'hidden', borderRadius: 12, backgroundColor: '#9C4859', paddingHorizontal: 8, paddingVertical: 4, color: '#FFF8F0', fontFamily: fonts.medium, fontSize: 10, lineHeight: 12, zIndex: 5 },
-  dialTagTopLeft: { top: '18%' as any, left: '-3%' as any, transform: [{ rotate: '-27deg' }] },
-  dialTagTopRight: { top: '18%' as any, right: '-3%' as any, transform: [{ rotate: '27deg' }] },
-  dialTagBottomLeft: { bottom: '17%' as any, left: '-5%' as any, transform: [{ rotate: '20deg' }] },
-  dialTagBottomRight: { bottom: '17%' as any, right: '-5%' as any, transform: [{ rotate: '-20deg' }] },
+  dialBody: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', gap: 20 },
+  dialCanvas: { width: '100%', alignItems: 'center', justifyContent: 'center', gap: 16 },
+  dialScoreLabel: { maxWidth: 320, fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 18, color: '#D9E2DA', textAlign: 'center' },
+  dialFacet: { position: 'absolute', width: 92, height: 26, alignItems: 'center', justifyContent: 'center', zIndex: 4 },
+  dialFacetText: { fontFamily: fonts.semibold, fontSize: 9.5, letterSpacing: 1.3, color: '#A9BFB2', backgroundColor: '#0A2822', paddingHorizontal: 5, borderRadius: 3 },
+  dialFacetTextOn: { color: '#F6DFA6' },
+  dialFacetDot: { position: 'absolute', bottom: -1, width: 4, height: 4, borderRadius: 2, backgroundColor: 'transparent' },
+  dialFacetDotOn: { backgroundColor: '#F6DFA6' },
+  dialCenter: { position: 'absolute', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(248, 241, 225, 0.07)', borderWidth: 1, borderColor: 'rgba(231, 201, 138, 0.45)', zIndex: 3 },
+  dialCenterEyebrow: { fontFamily: fonts.semibold, fontSize: 9.5, letterSpacing: 1.8, color: '#E7C98A', textAlign: 'center' },
+  dialCenterText: { fontFamily: fonts.display, color: '#FBF5E8', textAlign: 'center', marginTop: 6 },
+  dialCenterNote: { fontFamily: fonts.regular, fontSize: 10, color: '#9FB5A8', textAlign: 'center', marginTop: 6 },
+  dialKnob: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingLeft: 6, paddingRight: 14, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(231, 201, 138, 0.45)' },
+  dialKnobFace: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E2C27E', borderWidth: 2, borderColor: '#F6E2B0', shadowColor: '#E7C98A', shadowOpacity: 0.5, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  dialKnobText: { fontFamily: fonts.semibold, fontSize: 12.5, color: '#F3E6C6' },
   dialActions: { width: '100%' as any, maxWidth: 300, flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'center' },
   dialSkipButton: { width: 76, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: '#C4B07D', backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   dialSkipText: { fontFamily: fonts.semibold, fontSize: 12, color: '#F6F1E5' },
@@ -869,8 +1029,12 @@ const styles = StyleSheet.create({
   mobileBadgeAnonymous: { right: 0, top: '28%' as any, backgroundColor: '#D8E9DB', transform: [{ rotate: '5deg' }] },
   mobileBadgePressure: { left: '3%' as any, bottom: '16%' as any, backgroundColor: '#F3D5DC', transform: [{ rotate: '-5deg' }] },
   mobileBadgePrivacy: { right: '2%' as any, bottom: '5%' as any, backgroundColor: '#D8E9DB', transform: [{ rotate: '5deg' }] },
-  getStarted: { height: 48, maxWidth: 350, width: '100%' as any, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 26, backgroundColor: '#0E5944', borderWidth: 1, borderColor: '#80A995', marginTop: 2, ...shadow.card },
+  getStarted: { height: 48, maxWidth: 350, width: '100%' as any, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 26, backgroundColor: '#0E5944', borderWidth: 1, borderColor: '#80A995', marginTop: 2, overflow: 'hidden', ...shadow.card },
   getStartedText: { fontFamily: fonts.semibold, fontSize: 14, color: '#FFFFFF' },
+  slideFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 26, backgroundColor: '#13704F' },
+  slideShine: { position: 'absolute', top: -10, bottom: -10, width: 46, backgroundColor: 'rgba(255, 255, 255, 0.14)' },
+  slideChevrons: { position: 'absolute', right: 18, flexDirection: 'row', alignItems: 'center' },
+  slideKnob: { position: 'absolute', left: 4, top: 3, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8F5E9', shadowColor: '#062A20', shadowOpacity: 0.25, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   mobileLogin: { fontFamily: fonts.regular, fontSize: 13, color: '#273D34' },
   mobileAuthLinks: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 6 },
   mobileLegal: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18, marginTop: 4 },

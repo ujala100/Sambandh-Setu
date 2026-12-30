@@ -97,14 +97,19 @@ form.tool label{display:block;font-size:15px;margin:6px 0 4px;color:var(--soft)}
 form.tool select{width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 10px}
 form.tool button{margin-top:8px;border:0;cursor:pointer}
 .result{border-left:3px solid var(--rose);padding:6px 0 6px 16px;margin:0 0 22px}
+.scroll{overflow-x:auto;margin:4px 0 18px}
+.scroll table{margin:0}
+table.cal th,table.cal td{padding:6px 8px}
+table.cal small{display:block;color:var(--muted);font-size:13px;line-height:1.4;margin-top:3px}
+.nowrap{white-space:nowrap}
 footer{max-width:1080px;margin:0 auto;padding:22px 20px 34px;border-top:1px solid var(--line);color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:6px 18px}
 footer a{color:var(--muted)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media (max-width:640px){h1{font-size:30px}.lead{font-size:18px}.top nav a:not(.btn){display:none}article h2{font-size:23px}}
+@media (max-width:640px){h1{font-size:30px}.lead{font-size:18px}.top nav a:not(.btn){display:none}article h2{font-size:23px}table.cal{font-size:14px}table.cal th,table.cal td{padding:5px 5px}}
 `;
 
 const header = () => `<header class="top"><a class="brand" href="/" aria-label="${SITE} home">${LOGO}<span>${SITE}</span></a><nav aria-label="Site"><a href="/guides">Guides</a><a href="/pen">Pen</a><a href="/login">Log in</a><a class="btn" href="/signup">Join</a></nav></header>`;
-const footer = () => `<footer><a href="/guides">Guides</a><a href="/guides/editorial-policy">How we write guides</a><a href="/pen">Pen</a><a href="/safety">Safety</a><a href="/community-guidelines">Community Guidelines</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/careers">Careers</a><span>© ${new Date().getFullYear()} ${SITE}</span></footer>`;
+const footer = () => `<footer><a href="/guides">Guides</a><a href="/panchang">Panchang</a><a href="/guides/editorial-policy">How we write guides</a><a href="/pen">Pen</a><a href="/safety">Safety</a><a href="/community-guidelines">Community Guidelines</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/careers">Careers</a><span>© ${new Date().getFullYear()} ${SITE}</span></footer>`;
 
 const layout = ({ title, description, canonical, robots = "index, follow", lang = "en", alternates = [], ld, body, slug = "" }) => `<!doctype html>
 <html lang="${esc(lang)}">

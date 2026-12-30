@@ -345,11 +345,18 @@ const unxml = (s) => String(s).replace(/&lt;/g, "<").replace(/&gt;/g, ">").repla
  * Every address our own sitemaps list (the sitemap index, then each sitemap on our host), with its
  * last-modified date where one is given, and which sitemaps could be read: an address is taken as
  * removed only when the sitemap that listed it was read and no longer lists it.
+ *
+ * The panchang's rolling sitemaps (/panchang/sitemap-months.xml and /panchang/sitemap-<yyyy-mm>.xml,
+ * thousands of calculated pages each, which move on a month every month) are left out: search engines
+ * read them from the sitemap index, and sending each to IndexNow, or recording a check for each, would
+ * add tens of thousands of rows for pages that never change, and report as removed pages that are still
+ * served. /panchang/sitemap.xml (the panchang's index, its method page and each city) is read.
  */
+const DAY_SITEMAP = /\/panchang\/sitemap-(months|\d{4}-\d{2})\.xml$/;
 const sitemapEntries = async (o, fetchImpl) => {
     const index = await fetchText(`${o}/sitemap.xml`, fetchImpl);
     if (index.res.status !== 200) throw new Error(`The sitemap index answered ${index.res.status}`);
-    const maps = [...index.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => unxml(m[1].trim())).filter((u) => u.startsWith(`${o}/`));
+    const maps = [...index.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => unxml(m[1].trim())).filter((u) => u.startsWith(`${o}/`) && !DAY_SITEMAP.test(u));
     const read = new Set();
     const entries = new Map();
     for (const map of maps) {

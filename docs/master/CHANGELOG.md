@@ -2,6 +2,19 @@
 
 Newest first. Dates are IST. "Preview" means a protected Vercel preview; production is unchanged unless stated.
 
+## 30 Dec 2026
+- **Panchang pages for 286 Indian cities** (owner, 30 Dec: "higly focus on inresing seo s et cpages to 1 crore ... today atlaeast 50000"; docs/phase-3/DISCOVERY.md section 13):
+  - `/panchang`, `/panchang/method`, `/panchang/<city>`, `/panchang/<city>/<yyyy-mm>` and `/panchang/<city>/<yyyy-mm-dd>`, every figure calculated for the city's coordinates (Astronomy Engine 2.1.19, MIT; Lahiri ayanamsa; no database). Checked against a published almanac on 15 city-days: 105 times, all within a minute.
+  - 286 cities: GeoNames places of 100,000 or more, one per 50 km (the 225 nearer towns are named on their city's pages). Dates 2025 to 2028 served; the sitemaps list this month and the next five: 54,056 addresses on 30 Dec, in `/panchang/sitemap.xml`, `/panchang/sitemap-months.xml` and one sitemap per month of days, all in `/sitemap.xml`.
+  - No day is called auspicious or inauspicious, no festival dates, no predictions; every page credits GeoNames (CC BY 4.0) and Astronomy Engine.
+  - Day and month pages cached a week by the CDN; their own rate limit (1,200 per address in 15 minutes). The discovery engine reads only `/panchang/sitemap.xml` (IndexNow and checks), not the rolling sitemaps. "Panchang" added to the guides' footer; robots.txt names the panchang sitemap.
+  - Legal review item 45. Tests: test/panchang.test.js (10).
+- **Phone welcome and desktop landing: sharp photographs and the dial back** (owner: "THE IMAGES F GET STARTINGPAGES ARE BLURREED ... ALL DESIGN FEATURES TIL DIAL AND AL HAS GONE"):
+  - The welcome collage and the desktop hero and cards use seven new CC0 photographs, cropped at about three times their shown size (docs/PHOTO_CREDITS.md; legal review item 44); the six old, blurred images are removed.
+  - The collage tiles come in one after another and the badges float gently (both off with Reduce motion); Get started can be tapped or slid.
+  - "What you have in common": a dark and gold dial with six facets (looking for, values, interests, languages, city, lifestyle) in the words suggestions really use; tap a facet, the centre or Turn the dial. "No scores, no predictions."
+  - Checked on a local build: Get started 16/16 in Chromium at 360, 390 and 430 and in WebKit at 390; desktop fit 33/33.
+
 ## 28 Dec 2026
 - **Setu Guide reads what members mean** (live, 7abdcca, setu-ieofb1afy at 18:37 IST; the owner's Setu Guide directive of 28 Dec, about 11:30 IST; report in docs/phase-3/SETU_GUIDE_INTELLIGENCE.md):
   - The failure "tey say me naive" → "I'm not sure I understood that" came from rules that matched whole phrasings only, read no chat spelling and kept no state. Still written rules: no model writes replies and nothing is trained; EVS is registered in services/guideProviders.js but not connected, and no model service is set in production.

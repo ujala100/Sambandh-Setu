@@ -7,7 +7,7 @@ const cors = require("cors");
 const helmet = require("helmet");
 const { corsOptions } = require("./config/cors");
 const { initSentry, captureException } = require("./config/sentry");
-const { globalLimiter } = require("./middleware/rateLimit");
+const { globalLimiter, calculatedPagesLimiter } = require("./middleware/rateLimit");
 const { notFoundHandler, errorHandler } = require("./middleware/errorMiddleware");
 const { ensureReady, isReady } = require("./db");
 const apiRoutes = require("./routes");
@@ -69,6 +69,8 @@ app.use("/pen", globalLimiter, require("./routes/penPages"));
 app.get("/robots.txt", penPages.robots);
 // Public guides (routes/discoveryPages.js): server-rendered, sourced pages and their sitemap.
 app.use("/guides", globalLimiter, require("./routes/discoveryPages"));
+// The panchang (routes/panchangPages.js): calculated for each city and date, without the database.
+app.use("/panchang", calculatedPagesLimiter, require("./routes/panchangPages"));
 // Sitemaps for search engines and the Search Console / Bing ownership files (services/seo.js).
 const Seo = require("./services/seo");
 app.get("/sitemap.xml", Seo.sitemapIndex);

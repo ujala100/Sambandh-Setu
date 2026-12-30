@@ -180,10 +180,42 @@ So the binding limits are not engineering ones. They are: (1) **no page is writt
 
 What was done about the parts that are engineering: the lists, sitemaps and checks above; the Search Console exports are imported, so real queries reach the topic engine; 37 new guides written with sources and checked by the same gates, all 37 passing (directive of 28 Dec, item 3: 32 released on 28 Dec morning, then five on doctors, lawyers, chartered accountants, pilots and cabin crew and the armed forces); every one of the 184 sources they and the older guides cite was checked from here on 28 Dec: 180 answered, one refuses robots (a DOI, confirmed with Crossref), one shows an error page (Harvard Business Review, 'Temporarily Offline'), and two dead addresses were replaced (the MEA booklet's old host and a university repository copy, now cited by DOI); detectors for weak internal links, Google's indexing reasons, falls in search visits and guides read without sign-ups.
 
-## 13. Files
+## 13. The panchang: calculated pages (30 Dec)
+
+The owner's message of 30 Dec ("higly focus on inresing seo s et cpages to 1 crore as said by diffrent categories to boost visbility today atlaeast 50000") asked for at least 50,000 pages that day. The 1 crore directive forbids filler, keyword substitution and Cartesian combinations, and asks for distinct intent and unique utility. Written guides cannot reach 50,000 in a day without breaking those rules, so the pages added are ones whose every figure is calculated and different for each address: the Hindu almanac (panchang) for each Indian city and each date, a long-established search (people look up the tithi, Rahu Kalam or sunrise for their city on a given day).
+
+| Address | What it is |
+|---|---|
+| `/panchang` | The cities by state; today's sunrise, sunset and Rahu Kalam in the ten largest |
+| `/panchang/method` | How the figures are calculated, the conventions, how they were checked, what the pages do not do, sources |
+| `/panchang/<city>` | Today and the next six days, the months, the nearby towns the city serves |
+| `/panchang/<city>/<yyyy-mm>` | Every day of a month: sunrise, sunset, tithi and nakshatra at sunrise, new lunar months, skipped tithis, sankrantis |
+| `/panchang/<city>/<yyyy-mm-dd>` | The five elements with end times, Sun and Moon, Rahu Kalam, Yamaganda, Gulika Kalam, Abhijit, lunar month in both reckonings, Vikram and Shaka Samvat |
+| `/panchang/sitemap.xml`, `/panchang/sitemap-months.xml`, `/panchang/sitemap-<yyyy-mm>.xml` | The index, method and cities; each city's listed months; each listed month's days. All in `/sitemap.xml`; the first in robots.txt |
+
+**Calculation** (`services/traditions/panchang.js`): positions from Astronomy Engine 2.1.19 (MIT); Lahiri ayanamsa (23° 15′ 00.658″ on 21 March 1956, IAU 1976 precession, nutation); sunrise and sunset for the Sun's upper edge with refraction at sea level; each element's end found to the second. Element ends are shown as the minute they fall in, sunrise, sunset and the periods rounded to the nearest minute; moonrise and moonset are labelled approximate. One day takes about 16 to 25 ms; a month page about 25 ms.
+
+**Checked** on 30 Dec against a widely used published almanac (validation only; nothing copied): 15 city-days from December 2026 to December 2027, from Srinagar to Thiruvananthapuram and Ahmedabad to Guwahati, 105 times (sunrise, sunset, Rahu Kalam, tithi, nakshatra, yoga and karana ends): every one within one minute, two nakshatras correctly shown as lasting past the next sunrise, and every lunar month the same. The tithi and karana ends run up to a minute later than that almanac's (a small systematic difference in the Moon's position); the pages say times can differ by a minute.
+
+**Which cities** (`scripts/build-panchang-cities.js`, data `data/kb/panchang-cities.json`): GeoNames places in India with 100,000 people or more (CC BY 4.0, credited on every page), with district populations corrected for a few towns, city sections and bad records removed, and renamed places given their current names. Then one city per 50 km, largest first, because the elements change at the same moment everywhere and only sunrise and sunset differ by place: a page for Thane would repeat Mumbai's. 286 cities; the 225 smaller places within 50 km are named on their city's pages, with the largest sunrise or sunset difference over the year (3 minutes at most).
+
+**Which dates**: every date from 1 January 2025 to 31 December 2028 is served; the sitemaps list the current month and the five after it (54,056 addresses on 30 Dec: 2 hub pages, 286 cities, 1,716 city months, 52,052 days). Other dates are reachable from the month pages. Outside the range, unknown cities and impossible dates answer 404 with noindex; a capitalised city address redirects (301) to the lower-case one.
+
+**What the pages do not do**: mark days auspicious or inauspicious, choose a muhurta, give festival or fast dates (they depend on rules that differ by tradition; the month pages name Purnima, Amavasya and Ekadashi only as the tithi at sunrise), or predict anything. Every page says so.
+
+**Serving**: no database. A day or month page is cached by the CDN for a week (it never changes); `/panchang` and city pages, which show today, until midnight in India at most. Their own rate limit (`calculatedPagesLimiter`, 1,200 requests per address in 15 minutes, `RATE_LIMIT_PAGES_MAX`) so that search engines reading many pages are not stopped by the API's 300.
+
+**The discovery engine** reads `/panchang/sitemap.xml` (288 addresses: sent to IndexNow once, crawl bookkeeping as for guides) but not the rolling sitemaps: sending 54,000 addresses a month to IndexNow, or keeping a check row for each, would add tens of thousands of rows for pages that never change and report as removed pages that are still served. Search engines read those sitemaps from the index.
+
+**Measured, not claimed**: whether these pages are indexed or bring visitors is unknown until Search Console shows it (it confirmed 1 indexed page for the whole site in the owner's export of 28 Dec). A new site with 54,000 new addresses is usually crawled over weeks or months, and search engines may choose not to index many of them. No ranking is promised.
+
+Tests: `backend/backend/test/panchang.test.js` (10: the almanac's values for Kolkata on 30 Dec 2026, a nakshatra past the next sunrise, the sankranti and skipped tithis of January 2027, 404s and the redirect, a day page's HTML and structured data, pages differing by place and date, month, city, index and method pages, the 50 km rule, the sitemaps' counts, and what the engine reads).
+
+## 14. Files
 
 - Schema: `backend/backend/db/discoverySchema.js` (17 tables, RLS like every table).
 - Services: `services/discovery/{kb,topics,pages,quality,similarity,render,engine,searchConsole,gscExports}.js`, `services/ops.js`, `services/siteArticles.js`.
+- Panchang: `services/traditions/{panchang,panchangPages}.js`, `routes/panchangPages.js` (public, mounted at /panchang), `data/kb/panchang-cities.json` (built by `scripts/build-panchang-cities.js` from GeoNames), `test/panchang.test.js`.
 - Routes: `routes/discoveryPages.js` (public), `controllers/discoveryController.js` (console and counters), `routes/cron.js` (`/discovery`).
 - Data: `data/guides/*.js`, `data/kb/*`, `data/site-articles.json`.
 - Console: `frontend/src/screens/admin/Discovery.tsx` (Global Discovery Intelligence: Progress, Guides, Topics, Knowledge base, Checks, Search, Automation) and `Work.tsx` (Teams and work: My work, Tasks, Queues, Structure).
