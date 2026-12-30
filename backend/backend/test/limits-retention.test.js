@@ -8,7 +8,7 @@
  *   still says how many members it chose. The member's own data download lists those extensions with
  *   the team's reason, never the other members chosen with them.
  */
-process.env.ADMIN_API_KEY = "limits-retention-test-key-0123456789abcdef";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { start, member, PW } = require("./helpers");

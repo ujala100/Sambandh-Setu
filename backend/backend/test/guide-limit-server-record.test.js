@@ -8,8 +8,8 @@
  * when the request that took it fails; it goes with the account, holds only the time, is not in Download my
  * data, and is written only while a limit applies. Every message here is synthetic.
  */
-process.env.ADMIN_API_KEY = "guide-limit-record-key-0123456789abcdef012345";
-process.env.PAYMENTS_SANDBOX_SECRET = "guide-limit-record-sandbox-0123456789abcdef";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
+process.env.PAYMENTS_SANDBOX_SECRET = require("crypto").randomBytes(24).toString("hex");
 // More than the 20 Setu Guide messages a minute allowed by default.
 process.env.GUIDE_RATE_PER_MINUTE = "500";
 const test = require("node:test");

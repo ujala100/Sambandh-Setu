@@ -4,7 +4,7 @@
  * read by the team without who wrote it (audited) and in the member's download; a temporary chat saves and
  * keeps nothing; another answer replaces the saved reply; failing topics open a task for the Setu Guide team.
  */
-process.env.ADMIN_API_KEY = "guide-feedback-test-key-0123456789abcdef01";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { start, member } = require("./helpers");

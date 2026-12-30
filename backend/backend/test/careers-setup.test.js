@@ -5,7 +5,7 @@
  * shared during the hiring process, and a role with an unapproved range cannot be submitted.
  */
 process.env.EMAIL_PROVIDER = "";
-process.env.ADMIN_API_KEY = "setup-key-for-tests-0123456789abcdef";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
 
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");

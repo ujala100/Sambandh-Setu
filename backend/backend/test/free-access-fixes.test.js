@@ -8,8 +8,8 @@
  * - after free access ends with payments off, reporting, blocking, privacy, support, the member's data
  *   and Setu Guide's safety answers carry no limit.
  */
-process.env.ADMIN_API_KEY = "free-access-fixes-test-key-0123456789abcdef";
-process.env.PAYMENTS_SANDBOX_SECRET = "free-access-fixes-sandbox-secret-0123456789abcdef";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
+process.env.PAYMENTS_SANDBOX_SECRET = require("crypto").randomBytes(24).toString("hex");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { start, member } = require("./helpers");
@@ -259,7 +259,7 @@ test("the daily job sends the free access reminder to members who never open Hom
     assert.equal((await Membership().sweepReminders()).stopped, true);
     await policy({ endsWhilePaymentsOff: true, reminderDays: [7, 3, 1] });
     const saved = process.env.CRON_SECRET;
-    process.env.CRON_SECRET = "a-long-enough-secret-for-the-reminder-test";
+    process.env.CRON_SECRET = require("crypto").randomBytes(24).toString("hex");
     try {
         const away = await member(api.call, { settings: OPEN });
         const later = await member(api.call, { settings: OPEN });

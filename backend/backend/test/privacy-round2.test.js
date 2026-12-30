@@ -11,8 +11,8 @@
  * - Reminders that access ends soon: claimed once (two callers at once send one), only for members who
  *   can use the app, soonest end first, members already reminded left out, within a time budget.
  */
-process.env.ADMIN_API_KEY = "privacy-round2-test-key-0123456789abcdef01";
-process.env.CRON_SECRET = "privacy-round2-cron-secret-0123456789";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
+process.env.CRON_SECRET = require("crypto").randomBytes(24).toString("hex");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");

@@ -114,7 +114,7 @@ test("only a live key counts in production, only a test key elsewhere", () => {
     try {
         process.env.NODE_ENV = "production";
         assert.equal(Payments.provider("razorpay").available(), false, "a test key is refused in production");
-        process.env.RAZORPAY_KEY_ID = "rzp_live_abcdefghijklmn";
+        process.env.RAZORPAY_KEY_ID = `rzp_live_${crypto.randomBytes(7).toString("hex")}`;
         assert.equal(Payments.provider("razorpay").available(), true);
         process.env.NODE_ENV = env;
         assert.equal(Payments.provider("razorpay").available(), false, "a live key is refused outside production");

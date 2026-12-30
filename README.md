@@ -111,3 +111,7 @@ connected (numbers are saved as unverified, and family invitations can be shared
 See [docs/SECURITY.md](docs/SECURITY.md) for the fixes made to the earlier version (account
 takeover through the OTP endpoint, seeded accounts with a public password, profile data exposure,
 missing block/report/delete, one-sided journey progress, and more).
+
+Never commit keys, passwords or `.env` files. Turn on the check that stops a commit carrying one, once per clone:
+`git config core.hooksPath .githooks` (it runs `node scripts/check-secrets.js --staged`; the test suite runs the same
+check over every tracked file). See "Keys and secrets in the repository" in docs/SECURITY.md.

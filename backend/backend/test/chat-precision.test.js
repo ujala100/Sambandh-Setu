@@ -6,7 +6,7 @@
  * comes with a new demand from the team, and long messages are read quickly. Every message is synthetic
  * (test/fixtures/chat-precision.js).
  */
-process.env.ADMIN_API_KEY = "chat-precision-test-key-0123456789abcdef01";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { start, member } = require("./helpers");

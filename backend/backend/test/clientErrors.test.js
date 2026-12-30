@@ -60,7 +60,9 @@ const insertRow = (db, r) => db.prepare(`INSERT INTO client_errors (id, day, fin
 
 const EMAIL = "priya.sharma@example.com";
 const PHONE = "+91 98765 43210";
-const JWT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1ZjJhOWMwZTFiMmQzZTRmNWE2YjdjOGQifQ.c2lnbmF0dXJlLW9mLXRoZS10ZXN0";
+/** A token-shaped value, put together here so that no token is kept in the repository (it signs nothing). */
+const JWT = [{ alg: "HS256", typ: "JWT" }, { sub: "5f2a9c0e1b2d3e4f5a6b7c8d" }, "signature-of-the-test"]
+    .map((part) => Buffer.from(typeof part === "string" ? part : JSON.stringify(part)).toString("base64url")).join(".");
 const HEX_ID = "5f2a9c0e1b2d3e4f5a6b7c8d";
 const TRACE = "3f1c2d9e8b7a6c5d4e3f2a1b0c9d8e7f";
 const BUNDLE = `https://www.sambandh.online/_expo/static/js/web/entry-${TRACE}.js`;

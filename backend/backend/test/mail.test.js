@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const { before, after, test } = require("node:test");
 const MailComposer = require("nodemailer/lib/mail-composer");
-const { start, member } = require("./helpers");
+const { start, member, PW } = require("./helpers");
 const Mail = require("../services/mail");
 const Imap = require("../services/mail/imap");
 const { getDb } = require("../db");
@@ -108,7 +108,7 @@ test("platform mail: a sign-up code goes out through SMTP and is counted; reserv
     mailOn();
     try {
         const before = sent.length;
-        const r = await api.call("POST", "/auth/signup", { body: { fullName: "Nisha Verma", email: "nisha@member.in", password: "Strong!pass9word", acceptTerms: true } });
+        const r = await api.call("POST", "/auth/signup", { body: { fullName: "Nisha Verma", email: "nisha@member.in", password: PW, acceptTerms: true } });
         assert.equal(r.status, 201);
         assert.deepEqual({ required: r.data.verification.required, sent: r.data.verification.sent }, { required: true, sent: true });
         assert.equal(sent.length, before + 1);
@@ -119,7 +119,7 @@ test("platform mail: a sign-up code goes out through SMTP and is counted; reserv
         const log = await getDb().prepare("SELECT kind, purpose, recipients, status FROM mail_log ORDER BY created_at DESC").get();
         assert.deepEqual({ ...log }, { kind: "system", purpose: "code:signup", recipients: 1, status: "sent" });
 
-        const blocked = await api.call("POST", "/auth/signup", { body: { fullName: "Example Person", email: "someone@example.com", password: "Strong!pass9word", acceptTerms: true } });
+        const blocked = await api.call("POST", "/auth/signup", { body: { fullName: "Example Person", email: "someone@example.com", password: PW, acceptTerms: true } });
         assert.equal(blocked.status, 201);
         assert.equal(blocked.data.verification.sent, false);
         assert.equal(sent.length, before + 1, "nothing was sent to a reserved name");

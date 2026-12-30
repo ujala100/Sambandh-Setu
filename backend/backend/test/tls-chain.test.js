@@ -1,21 +1,21 @@
 /**
  * The source link check and sites that send an incomplete certificate chain (services/discovery/tlsChain.js).
  *
- * The fixtures in test/fixtures/tls-chain are a test-only root, intermediate and site certificate (the site's
- * names http://127.0.0.1:47811/int.der as its issuer address). The site below sends only its own certificate,
- * as the government sites did; the test root stands in for Node's trusted roots.
+ * The test makes a root, an intermediate and a site certificate when it runs (test/test-certificates.js), with
+ * new keys held only in memory; the site's certificate names http://127.0.0.1:47811/int.der as its issuer
+ * address. The site below sends only its own certificate, as the government sites did; the test root stands
+ * in for Node's trusted roots.
  */
 const { test } = require("node:test");
 const assert = require("node:assert");
-const fs = require("fs");
-const path = require("path");
 const http = require("http");
 const https = require("https");
 const TlsChain = require("../services/discovery/tlsChain");
+const { testChain } = require("./test-certificates");
 
-const dir = path.join(__dirname, "fixtures", "tls-chain");
-const read = (f) => fs.readFileSync(path.join(dir, f));
-const ROOT = read("root.pem").toString();
+const CHAIN = testChain({ issuerUrl: "http://127.0.0.1:47811/int.der" });
+const ROOT = CHAIN.rootPem;
+const read = (f) => ({ "root.pem": CHAIN.rootPem, "int.der": CHAIN.intDer, "leaf.key": CHAIN.leafKeyPem, "leaf.pem": CHAIN.leafPem })[f];
 
 const listen = (server, port = 0) => new Promise((resolve, reject) => {
     server.once("error", reject);

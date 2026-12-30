@@ -4,8 +4,8 @@
  * page; members can ask for more time or join the waitlist; the team extends one member, groups or
  * everyone, previewed first, once per idempotency key, now or later; nothing is ever shortened.
  */
-process.env.ADMIN_API_KEY = "free-access-test-key-0123456789abcdef0123";
-process.env.PAYMENTS_SANDBOX_SECRET = "free-access-sandbox-secret-0123456789abcdef";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
+process.env.PAYMENTS_SANDBOX_SECRET = require("crypto").randomBytes(24).toString("hex");
 // More than the 20 Setu Guide messages a minute allowed by default: one test sends about 25.
 process.env.GUIDE_RATE_PER_MINUTE = "60";
 const test = require("node:test");

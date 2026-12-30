@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stops a commit that would add a key, token, password or environment file (scripts/check-secrets.js).
+# Turn it on once in each clone:  git config core.hooksPath .githooks
+exec node scripts/check-secrets.js --staged

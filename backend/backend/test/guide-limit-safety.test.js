@@ -8,8 +8,8 @@
  * stopped and support are not counted, and the service is never asked over the limit, for a scam check,
  * for the privacy and safety topic or about danger. Every message here is synthetic.
  */
-process.env.ADMIN_API_KEY = "guide-limit-safety-key-0123456789abcdef0123";
-process.env.PAYMENTS_SANDBOX_SECRET = "guide-limit-safety-sandbox-0123456789abcdef";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
+process.env.PAYMENTS_SANDBOX_SECRET = require("crypto").randomBytes(24).toString("hex");
 // More than the 20 Setu Guide messages a minute allowed by default: one test sends about 50.
 process.env.GUIDE_RATE_PER_MINUTE = "500";
 const test = require("node:test");

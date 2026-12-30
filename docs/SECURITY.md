@@ -41,3 +41,31 @@ Review of the previous version (commit `61f2343`) and what changed. Each item be
 - Team console endpoints (`/api/admin/*`) are permission-based: every route names the permission it needs and the account's role must include it. Members get a 404, so the console is not discoverable. Nobody can grant permissions they do not hold, change their own role, or remove or suspend the last super admin. The setup key (`ADMIN_API_KEY`) is compared in constant time, claims are rate limited, and every action, including opening a member's account or a document, is written to an audit log with the person who did it. The console never exposes chats or Reflect answers.
 - The landing page no longer shows invented statistics or a testimonial.
 - `frontend/.env` (committed) and the Expo cache folder were removed from the repository.
+
+## Keys and secrets in the repository (30 Dec 2026)
+
+GitGuardian reported "secrets" in the public repository. Every report was checked, and none was a working credential:
+
+- **No production value has ever been committed.** Each of the 43 production settings in Vercel (database, Supabase, session,
+  admin, cron, MFA, OTP, Razorpay, SMTP, IndexNow and push keys among them) was compared with every version of every file on
+  every branch (140 commits). None of the secret values appears anywhere. Only plain settings such as the site address and the
+  mail server's name do.
+- **What was reported:** a private key made for one test certificate that nothing trusts
+  (`test/fixtures/tls-chain/leaf.key`, its root's key was deleted after signing); a made-up token in
+  `test/clientErrors.test.js` (its signature reads "signature-of-the-test"); fixed keys and passwords that tests set for their
+  own throwaway servers; a made-up Razorpay key id in `test/razorpay.test.js`; the public W3C WebAuthn test vectors
+  (`test/fixtures/webauthn-w3c-vectors.json`); and public passkey provider identifiers (AAGUIDs) next to names such as
+  "Google Password Manager" in `services/passkeys.js`. None of these unlocks anything, so nothing needs revoking.
+- **What changed:** tests now make their keys, certificates, tokens and passwords when they run
+  (`test/test-certificates.js`, `test/helpers.js`), the test key files are gone, and nothing secret-shaped is left in the
+  files git tracks.
+- **What stops it happening again:** `scripts/check-secrets.js` looks for private keys, tokens, provider keys, database
+  addresses with passwords, random-looking values given to secret names and environment files. It runs in the test suite
+  (`test/secrets.test.js`, so in CI on every pull request and on main) and before each commit through the hook in
+  `.githooks` (turn it on once per clone with `git config core.hooksPath .githooks`). It prints where a finding is, never
+  the value.
+- **The old reports stay in GitGuardian** because git history keeps every version. They are closed in GitGuardian's
+  dashboard, marked as a test credential or a false positive. The history was not rewritten: that would need a force-push
+  of the shared repository and new clones for everyone, and it is not needed when nothing real was exposed.
+- **If a real key is ever committed:** revoke or rotate it with the provider first (removing it from the files does not
+  make it secret again), then remove it from the files.

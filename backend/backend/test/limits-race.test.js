@@ -3,7 +3,7 @@
  * moment never pass the total. The count and the save happen in one transaction that holds a lock per
  * member, so exactly as many saves pass as there are free places.
  */
-process.env.ADMIN_API_KEY = "limits-race-test-key-0123456789abcdef01234";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { start, member } = require("./helpers");

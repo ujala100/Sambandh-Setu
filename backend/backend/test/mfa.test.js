@@ -136,7 +136,7 @@ test("in production the authenticator needs its own key; until then the price st
         const price = await api.call("GET", "/membership", { token: m.token });
         const step = price.data.quote.steps.find((s) => s.key === "security");
         assert.equal(step.status, "unavailable", "a step members cannot take never raises their price");
-        process.env.MFA_ENCRYPTION_KEY = "a-separate-key-for-authenticator-secrets-0123456789";
+        process.env.MFA_ENCRYPTION_KEY = require("crypto").randomBytes(32).toString("hex");
         assert.equal((await api.call("GET", "/me/security", { token: m.token })).data.available, true);
         assert.equal((await api.call("POST", "/me/security/totp/setup", { token: m.token, body: { password: PW } })).status, 200);
     } finally {

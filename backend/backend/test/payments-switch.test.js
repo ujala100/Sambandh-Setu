@@ -3,7 +3,7 @@
  * stored; only a Super admin can change it; while it is off nobody can pay and nobody is asked to;
  * turning it back on extends every free month and membership that was running by the time it was off.
  */
-process.env.ADMIN_API_KEY = "payments-switch-test-key-0123456789abcdef";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { start, member } = require("./helpers");

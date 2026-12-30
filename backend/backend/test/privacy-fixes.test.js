@@ -4,7 +4,7 @@
  * chat message after a dismissed signal reaching the team again, crypto pushed in a chat, the
  * permission to read the questions members shared, and the ai_improve consent in its new wording.
  */
-process.env.ADMIN_API_KEY = "privacy-fixes-test-key-0123456789abcdef01";
+process.env.ADMIN_API_KEY = require("crypto").randomBytes(24).toString("hex");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { start, member } = require("./helpers");
