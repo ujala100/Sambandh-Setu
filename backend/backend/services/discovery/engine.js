@@ -68,9 +68,14 @@ const runDue = async ({ budgetMs = 20000, origin = null, fetchImpl = fetch } = {
         if (!claim.changes) continue;
         const handler = HANDLERS[job.kind];
         const left = budgetMs - (Date.now() - started);
+        // One long job must not hold up the rest of the run: the link check grows with every cited source and
+        // could use all of it, leaving IndexNow, the detectors and escalation for the next day. While other jobs
+        // are due within this run, a job gets at most half of the time left, less 1.5 s for each of them.
+        const waiting = Number((await db.prepare("SELECT COUNT(*) AS n FROM discovery_jobs WHERE status = 'queued' AND run_after <= ?").get(new Date(started + budgetMs).toISOString())).n) || 0;
+        const reserve = Math.min(Math.floor(left / 2), waiting * 1500);
         try {
             if (!handler) throw new Error(`No handler for ${job.kind}`);
-            const result = await handler(parseJson(job.payload, {}), { budgetMs: Math.max(1000, left - 1000), origin, fetchImpl });
+            const result = await handler(parseJson(job.payload, {}), { budgetMs: Math.max(1000, left - 1000 - reserve), origin, fetchImpl });
             const more = result && result.more;
             await db.prepare("UPDATE discovery_jobs SET status = ?, attempts = CASE WHEN ? = 1 THEN 0 ELSE attempts END, result = ?, last_error = '', run_after = ?, updated_at = ? WHERE id = ?")
                 .run(more ? "queued" : "done", more ? 1 : 0, JSON.stringify(result || {}).slice(0, 4000), nowIso(), nowIso(), job.id);

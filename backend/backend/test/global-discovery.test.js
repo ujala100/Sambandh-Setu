@@ -881,3 +881,31 @@ test("daily run: the standard jobs once a day, and once more after a release tha
         if (saved.url === undefined) delete process.env.VERCEL_URL; else process.env.VERCEL_URL = saved.url;
     }
 });
+
+test("job queue: a long job leaves time for the jobs due after it in the same run", async () => {
+    const Engine = require("../services/discovery/engine");
+    const db = getDb();
+    // Only this test's jobs run: every other queued job waits until the test is over.
+    const parked = await db.prepare("SELECT id, run_after FROM discovery_jobs WHERE status = 'queued'").all();
+    await db.prepare("UPDATE discovery_jobs SET run_after = ? WHERE status = 'queued'").run("9999-12-31T00:00:00.000Z");
+    const given = {};
+    Engine.HANDLERS.t_long = async (payload, { budgetMs }) => { given.long = budgetMs; await new Promise((r) => setTimeout(r, budgetMs)); return { more: false }; };
+    Engine.HANDLERS.t_after = async (payload, { budgetMs }) => { given[payload.n] = budgetMs; return { more: false }; };
+    try {
+        const now = Date.now();
+        await Engine.enqueue("t_long", {}, { dedupeKey: "t:long", runAfter: new Date(now - 3000).toISOString() });
+        for (const n of [1, 2, 3, 4]) await Engine.enqueue("t_after", { n }, { dedupeKey: `t:after:${n}`, runAfter: new Date(now - 3000 + n).toISOString() });
+        const ran = (await Engine.runDue({ budgetMs: 6000 })).filter((r) => r.kind.startsWith("t_"));
+        assert.deepEqual(ran.map((r) => `${r.kind}:${r.status}`), ["t_long:done", "t_after:done", "t_after:done", "t_after:done", "t_after:done"]);
+        // Without the reserve the long job would get 5 s of the 6 and the jobs after it about 1 s between them.
+        assert.ok(given.long <= 3000, `the long job got at most half of the run (${given.long} ms)`);
+        for (const n of [1, 2, 3, 4]) assert.ok(given[n] >= 1000, `job ${n} after it still had time (${given[n]} ms)`);
+        const rows = await db.prepare("SELECT status FROM discovery_jobs WHERE dedupe_key = 't:long' OR dedupe_key LIKE 't:after:%'").all();
+        assert.deepEqual(rows.map((r) => r.status), ["done", "done", "done", "done", "done"]);
+    } finally {
+        delete Engine.HANDLERS.t_long;
+        delete Engine.HANDLERS.t_after;
+        await db.prepare("DELETE FROM discovery_jobs WHERE dedupe_key = 't:long' OR dedupe_key LIKE 't:after:%'").run();
+        for (const p of parked) await db.prepare("UPDATE discovery_jobs SET run_after = ? WHERE id = ?").run(p.run_after, p.id);
+    }
+});
