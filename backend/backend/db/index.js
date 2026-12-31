@@ -24,6 +24,7 @@ const guide = require("./guideSchema");
 const handles = require("./handleSchema");
 const freeAccess = require("./freeAccessSchema");
 const discovery = require("./discoverySchema");
+const matchmaking = require("./matchmakingSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -145,6 +146,7 @@ const TABLES = [
     ...handles.HANDLE_TABLES,
     ...freeAccess.FREE_ACCESS_TABLES,
     ...discovery.DISCOVERY_TABLES,
+    ...matchmaking.MATCHMAKING_TABLES,
     "client_errors", "mail_log", "mail_access", "mail_mailboxes", "legacy_imports", "safety_signals", "appeals", "moderation_actions", "report_notes",
     "rec_events", "app_config", "feature_flags", "roles", "admin_audit", "guide_messages", "guide_conversations", "consents", "data_requests", "support_tickets",
     "verifications", "family_members", "reports", "blocks", "skips", "bookmarks", "photos",
@@ -618,7 +620,8 @@ ${passkey.PASSKEY_DDL}
 ${guide.GUIDE_DDL}
 ${handles.HANDLE_DDL}
 ${freeAccess.FREE_ACCESS_DDL}
-${discovery.DISCOVERY_DDL}`;
+${discovery.DISCOVERY_DDL}
+${matchmaking.MATCHMAKING_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [
@@ -683,7 +686,10 @@ const MIGRATIONS = [
     { table: "profiles", column: "career_stage", ddl: "TEXT NOT NULL DEFAULT ''" },
     // App health (services/clientErrors.js): 1 when a program ran the browser (navigator.webdriver),
     // 0 for a person's browser, null when the report did not say (rows from before 27 Dec, older copies).
-    { table: "client_errors", column: "automated", ddl: "INTEGER" }
+    { table: "client_errors", column: "automated", ddl: "INTEGER" },
+    // Specialised matchmaking (services/matchmaking/communities.js): the communities a member is active and shown in,
+    // with until when, and whether they are shown only there. Kept with the profile so every matching rule reads it.
+    { table: "profiles", column: "community_access", ddl: "TEXT NOT NULL DEFAULT '{}'" }
 ];
 
 /** Indexes on columns the migrations add: run after them. */

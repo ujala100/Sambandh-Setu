@@ -231,6 +231,51 @@ router.get("/admin/work/tasks", W, a(discovery.listTasks));
 router.post("/admin/work/tasks", W, a(discovery.createTask));
 router.get("/admin/work/tasks/:id", W, a(discovery.getTask));
 router.patch("/admin/work/tasks/:id", W, a(discovery.updateTask));
+// Matchmaking & membership (controllers/matchmakingController.js). Approving prices, taxes and
+// complimentary access are checked for a Super admin inside the handlers.
+const mm = require("../controllers/matchmakingController");
+const MMV = P("matchmaking.review", "matchmaking.manage", "matchmaking.introduce");
+const MMR = P("matchmaking.review");
+const MMM = P("matchmaking.manage");
+const MMI = P("matchmaking.introduce", "matchmaking.manage");
+router.get("/admin/matchmaking", MMV, a(mm.adminOverview));
+router.patch("/admin/matchmaking/policy", MMM, a(mm.adminUpdatePolicy));
+router.get("/admin/matchmaking/communities", MMV, a(mm.adminCommunities));
+router.post("/admin/matchmaking/communities", MMM, a(mm.adminCreateCommunity));
+router.patch("/admin/matchmaking/communities/:key", MMM, a(mm.adminUpdateCommunity));
+router.post("/admin/matchmaking/communities/:key/status", MMM, a(mm.adminCommunityStatus));
+router.put("/admin/matchmaking/communities/:key/staff/:userId", MMM, a(mm.adminAddStaff));
+router.delete("/admin/matchmaking/communities/:key/staff/:userId", MMM, a(mm.adminRemoveStaff));
+router.get("/admin/matchmaking/applications", MMR, a(mm.adminApplications));
+router.get("/admin/matchmaking/applications/:id", MMR, a(mm.adminApplication));
+router.get("/admin/matchmaking/applications/:id/docs", MMR, a(mm.adminApplicationDocs));
+router.post("/admin/matchmaking/applications/:id/decision", MMR, a(mm.adminDecide));
+router.post("/admin/matchmaking/credentials/:id/revoke", MMR, a(mm.adminRevokeCredential));
+router.post("/admin/matchmaking/credentials/:id/correct", MMR, a(mm.adminCorrectCredential));
+router.get("/admin/matchmaking/members/:userId", MMV, a(mm.adminMember));
+router.post("/admin/matchmaking/members/:userId/complimentary", MMM, a(mm.adminGrant));
+router.post("/admin/matchmaking/members/:userId/invite", MMM, a(mm.adminInvite));
+router.delete("/admin/matchmaking/entitlements/:id", MMM, a(mm.adminRevokeEntitlement));
+router.get("/admin/matchmaking/plans", MMM, a(mm.adminPlans));
+router.post("/admin/matchmaking/plans", MMM, a(mm.adminCreatePlan));
+router.patch("/admin/matchmaking/plans/:key", MMM, a(mm.adminUpdatePlan));
+router.post("/admin/matchmaking/plans/:key/status", MMM, a(mm.adminPlanStatus));
+router.post("/admin/matchmaking/rates", MMM, a(mm.adminSetRate));
+router.post("/admin/matchmaking/rates/refresh", MMM, a(mm.adminRefreshRates));
+router.get("/admin/matchmaking/quotes", MMM, a(mm.adminQuotes));
+router.post("/admin/matchmaking/quotes/preview", MMM, a(mm.adminPreviewQuote));
+router.post("/admin/matchmaking/quotes/:id/withdraw", MMM, a(mm.adminWithdrawQuote));
+router.get("/admin/matchmaking/introductions", MMI, a(mm.adminIntroductions));
+router.post("/admin/matchmaking/introductions", MMI, a(mm.adminPropose));
+router.post("/admin/matchmaking/introductions/:id/withdraw", MMI, a(mm.adminWithdrawIntroduction));
+router.get("/admin/matchmaking/candidates", MMI, a(mm.adminCandidates));
+router.get("/admin/matchmaking/private-requests", MMM, a(mm.adminPrivateRequests));
+router.post("/admin/matchmaking/private-requests/:id/answer", MMM, a(mm.adminAnswerPrivateRequest));
+router.get("/admin/matchmaking/decisions", MMR, a(mm.adminDecisions));
+router.post("/admin/matchmaking/decisions/:id/appeal", MMR, a(mm.adminDecideAppeal));
+router.get("/admin/matchmaking/findings", MMV, a(mm.adminFindings));
+router.post("/admin/matchmaking/findings/:id/resolve", MMR, a(mm.adminResolveFinding));
+router.post("/admin/matchmaking/checks/run", P("matchmaking.review", "matchmaking.manage"), a(mm.adminRunChecks));
 
 // ----- Careers, hiring console and scheduled jobs -----
 // Careers accounts and hiring staff do not use dating sessions, so these routers are mounted before
@@ -252,7 +297,10 @@ router.use(require("../services/retention").sweepWhenDue);
 // of birth that makes the member 18 or over (middleware/requireMember.js). Add new dating routes
 // here. Account, settings, notifications, export, deletion, verification, safety, Guide history and
 // onboarding routes are left out so a member can always manage or leave their account.
-const DATING_PATHS = ["/home", "/discover", "/bookmarks", "/skips", "/people", "/requests", "/connections", "/chats", "/family/invites", "/guide/chat", "/guide/feedback", "/me/matching/casual", "/me/availability"];
+const DATING_PATHS = ["/home", "/discover", "/bookmarks", "/skips", "/people", "/requests", "/connections", "/chats", "/family/invites", "/guide/chat", "/guide/feedback", "/me/matching/casual", "/me/availability",
+    // Personalised matchmaking: joining a community and introductions are dating; the page, applications,
+    // decisions, leaving and who sees you stay open to every account (controllers/matchmakingController.js).
+    "/me/matchmaking/communities/:key/join", "/me/matchmaking/introductions"];
 router.use(DATING_PATHS, requireMember);
 
 router.post("/auth/verify-email", ...otp, a(auth.verifyEmail));
@@ -319,6 +367,31 @@ router.get("/me/export", a(me.downloadData));
 router.post("/me/delete/code", ...otp, a(me.requestDeleteCode));
 router.post("/me/deactivate", a(me.deactivate));
 router.delete("/me", a(me.deleteAccount));
+
+// Personalised matchmaking (controllers/matchmakingController.js): never behind the membership; nothing here takes money.
+const mmc = require("../controllers/matchmakingController");
+const mmApplyLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_MATCHMAKING_APPLY_MAX", 10), keyGenerator: RateLimit.memberKeyGenerator });
+const mmLimiter = RateLimit.createRateLimiter({ windowMs: 60 * 60 * 1000, limit: appealLimit("RATE_LIMIT_MATCHMAKING_MAX", 60), keyGenerator: RateLimit.memberKeyGenerator });
+router.get("/me/matchmaking", a(mmc.overview));
+router.get("/me/matchmaking/mine", a(mmc.mine));
+router.put("/me/matchmaking/business", mmLimiter, a(mmc.saveBusiness));
+router.delete("/me/matchmaking/business", a(mmc.removeBusiness));
+router.put("/me/matchmaking/rhythm", mmLimiter, a(mmc.saveRhythm));
+router.put("/me/matchmaking/scope", mmLimiter, a(mmc.setScope));
+router.post("/me/matchmaking/applications", mmApplyLimiter, a(mmc.apply));
+router.post("/me/matchmaking/applications/:id/information", mmApplyLimiter, a(mmc.addInformation));
+router.delete("/me/matchmaking/applications/:id", a(mmc.withdrawApplication));
+router.post("/me/matchmaking/communities/:key/interest", mmLimiter, a(mmc.interest));
+router.post("/me/matchmaking/communities/:key/join", mmLimiter, a(mmc.join));
+router.post("/me/matchmaking/communities/:key/leave", a(mmc.leave));
+router.put("/me/matchmaking/communities/:key/shown", mmLimiter, a(mmc.setShown));
+router.post("/me/matchmaking/communities/:key/quote", mmLimiter, a(mmc.requestQuote));
+router.post("/me/matchmaking/quotes/:id/accept", mmLimiter, a(mmc.acceptQuote));
+router.post("/me/matchmaking/quotes/:id/decline", a(mmc.declineQuote));
+router.post("/me/matchmaking/introductions/:id/answer", mmLimiter, a(mmc.answerIntroduction));
+router.post("/me/matchmaking/decisions/:id/appeal", mmLimiter, a(mmc.appeal));
+router.post("/me/matchmaking/private-requests", mmLimiter, a(mmc.privateRequest));
+router.delete("/me/matchmaking/private-requests/:id", a(mmc.withdrawPrivateRequest));
 
 router.get("/home", a(home.getHome));
 

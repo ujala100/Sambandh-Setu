@@ -171,7 +171,29 @@ const bylineHtml = (page) => {
 };
 
 /** A guide or tool page. `extra` is HTML put after the opening answer (a calculator form and its result). */
-const guidePage = ({ req, page, hub, related = [], alternates = [], extra = "" }) => {
+/**
+ * The call to action at the end of a guide. With an open community for the page's topics
+ * (services/matchmaking/communities.js journeyForTopics) it leads there and the sign-up keeps the
+ * intent (?interest=<key>, or ?private=1 for a community that is by invitation, never named here);
+ * without one it is the ordinary sign-up. It never says a community is running before enough members
+ * are active in it, and never shows a price or a threshold.
+ */
+const JOURNEY_CTA = { executive: "Explore executive matchmaking", professional: "Explore personalised matchmaking", distinguished: "Verify your professional profile" };
+const joinHtml = (page, c, journey) => {
+    const base = `/signup?from=guide-${esc(page.slug)}`;
+    const ordinary = esc(c.joinText || "Sambandh is for people who want something real: marriage, a committed relationship, or friendship. Profiles are made by people, and you choose who sees what.");
+    if (!journey) return `<section class="join" aria-label="Join ${SITE}"><p>${ordinary}</p><a class="btn" href="${base}">Create your profile</a></section>`;
+    if (journey.invitation) {
+        return `<section class="join" aria-label="Join ${SITE}"><p>${ordinary}</p><p>Some communities on ${SITE} are confidential and by invitation. After you create your profile, you can write to our team privately about them. Nothing about you is shared without your agreement.</p><a class="btn" href="${base}&amp;private=1">Request a private introduction</a></section>`;
+    }
+    const label = journey.ready ? JOURNEY_CTA[journey.family] || JOURNEY_CTA.professional : "Verify your professional profile";
+    const status = journey.ready
+        ? `${esc(journey.name)} is a verified community on ${SITE}. ${esc(journey.summary)}`
+        : `${esc(journey.name)} is open for verification on ${SITE}. ${esc(journey.summary)} Its members are shown to each other once enough of them are verified.`;
+    return `<section class="join" aria-label="Join ${SITE}"><p>${ordinary}</p><p>${status} Your ordinary membership stays as it is while anything is reviewed.</p><a class="btn" href="${base}&amp;interest=${esc(journey.key)}">${esc(label)}</a></section>`;
+};
+
+const guidePage = ({ req, page, hub, related = [], alternates = [], extra = "", journey = null }) => {
     const o = origin(req);
     const c = page.content;
     const path = page.lang && page.lang !== "en" ? `/guides/${page.lang}/${page.slug}` : `/guides/${page.slug}`;
@@ -184,7 +206,7 @@ const guidePage = ({ req, page, hub, related = [], alternates = [], extra = "" }
     const faq = (c.faq || []).length ? `<h2 id="questions">Questions people ask</h2>${c.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${inline(f.a)}</p>`).join("\n")}` : "";
     const sources = (c.sources || []).length ? `<h2 id="sources">Sources</h2><ol class="sources">${c.sources.map((s) => `<li><a href="${esc(s.url)}" rel="noopener">${esc(s.title)}</a>${s.publisher ? `, ${esc(s.publisher)}` : ""}${s.note ? `. ${esc(s.note)}` : ""}</li>`).join("")}</ol>` : "";
     const rel = related.length ? `<h2 id="related">Related guides</h2><ul class="list">${related.map((r) => `<li><a href="/guides/${esc(r.slug)}">${esc(r.title)}</a><p>${esc(r.description)}</p></li>`).join("")}</ul>` : "";
-    const join = `<section class="join" aria-label="Join ${SITE}"><p>${esc(c.joinText || "Sambandh is for people who want something real: marriage, a committed relationship, or friendship. Profiles are made by people, and you choose who sees what.")}</p><a class="btn" href="/signup?from=guide-${esc(page.slug)}">Create your profile</a></section>`;
+    const join = joinHtml(page, c, journey);
     const body = `<main>${crumbsHtml(crumbs)}<article>
 <p class="kicker">${esc(hub ? hub.name : "Guide")}</p>
 <h1>${esc(c.title)}</h1>

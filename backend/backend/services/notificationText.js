@@ -77,7 +77,22 @@ const TEXT = {
     pen_reply: (n, p) => ({ title: `${penName(p)} replied to your response`, body: p.title ? `On ${quoted(p.title, "")}.` : "Open it on Pen to read it.", target: "pen_publication" }),
     pen_connection_request: (n, p) => ({ title: `${penName(p)} would like to connect on Pen`, body: "Connected members can share work with each other. A Pen connection does not open chat.", target: "pen_connections" }),
     pen_connection_accepted: (n, p) => ({ title: `${penName(p)} accepted your Pen connection`, body: "You can now share work with each other on Pen.", target: "pen_author" }),
-    pen_invite: (n, p) => ({ title: `${penName(p)} invited you to co-author ${quoted(p.title, "a publication")}`, body: "Accept or decline in Pen > Invitations.", target: "pen_invitations" })
+    pen_invite: (n, p) => ({ title: `${penName(p)} invited you to co-author ${quoted(p.title, "a publication")}`, body: "Accept or decline in Pen > Invitations.", target: "pen_invitations" }),
+    // Personalised matchmaking (services/matchmaking): never names a community, a band or the other person.
+    matchmaking_update: (n, p) => matchmakingText(p)
+};
+
+const matchmakingText = (p) => {
+    switch (p.what) {
+        case "credential": return { title: "Your verification was decided", body: "Open Personalised matchmaking to read the decision.", target: "matchmaking" };
+        case "needs_info": return { title: "A reviewer asked for more information", body: "Open Personalised matchmaking to see what is needed.", target: "matchmaking" };
+        case "introduction": return { title: "A relationship manager suggested an introduction", body: "Open Personalised matchmaking to see it and answer when you are ready.", target: "matchmaking" };
+        case "introduction_connected": return { title: "You both accepted an introduction", body: "You are now connected. Say hello when you are ready.", target: "connection" };
+        case "appeal": return { title: "Your request for a review was answered", body: "Open Personalised matchmaking to read the answer.", target: "matchmaking" };
+        case "complimentary": return { title: "You have complimentary access", body: "Open Personalised matchmaking to see it. Nothing is charged.", target: "matchmaking" };
+        case "private_request": return { title: "The team answered your request", body: "Open Personalised matchmaking to read the answer.", target: "matchmaking" };
+        default: return { title: "An update about personalised matchmaking", body: "Open Personalised matchmaking to see it.", target: "matchmaking" };
+    }
 };
 
 const penName = (p) => (p.penName ? String(p.penName) : "A member");
@@ -142,6 +157,7 @@ const PUSH_KIND = {
     appeal_decided: "safety",
     membership_intro: "membership",
     membership_ending: "membership",
+    matchmaking_update: "membership",
     pen_follow: "pen",
     pen_appreciation: "pen",
     pen_response: "pen",
@@ -170,6 +186,8 @@ const PRIVATE_BODY = {
 const PUSH_OVERRIDE = {
     moderation_action: () => ({ title: "An update about your account", body: "Open Sambandh to read it." }),
     appeal_decided: () => ({ title: "We reviewed your request", body: "Open Sambandh to read the decision." }),
+    // Discreet on a lock screen: nothing about verification, communities or introductions.
+    matchmaking_update: () => ({ title: "An update for you on Sambandh", body: "Open Sambandh to see it." }),
     support_reply: (p) => ({ title: `Support replied${p.reference ? ` about ${p.reference}` : ""}`, body: "Open Sambandh to read the reply." }),
     membership_intro: (p) => (p.paymentsOpen === false ? { title: "Your complimentary access has started", body: `It lasts ${Number(p.days) || 30} days. Nothing is charged.` } : {
         title: `Your ${freeWords(p.days).first} on Sambandh ${freeWords(p.days).is} free`,
@@ -190,6 +208,7 @@ const PATHS = {
     appeal: ({ type, refId }) => (type === "moderation_action" && refId ? `/settings/privacy/reviews?actionId=${enc(refId)}` : "/settings/privacy/reviews"),
     safety: () => "/settings/privacy/report",
     membership: () => "/settings/membership",
+    matchmaking: () => "/settings/matchmaking",
     pen_author: ({ refId, payload }) => (payload.handle || refId ? `/pen/@${enc(payload.handle || refId)}` : "/pen"),
     pen_publication: ({ refId }) => (refId ? `/pen/p/${enc(refId)}` : "/pen"),
     pen_connections: () => "/pen/people/connections",

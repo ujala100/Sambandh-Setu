@@ -88,6 +88,15 @@ router.get(/^\/sitemap-([1-9][0-9]{0,5})\.xml$/, page((req, res) => {
     return sitemapPart(req, res, part);
 }));
 
+/** The open matchmaking community a guide leads to, if any (services/matchmaking/communities.js). A failure never breaks the page. */
+const journeyFor = async (p) => {
+    try {
+        return await require("../services/matchmaking/communities").journeyForTopics(p.content?.topics || []);
+    } catch {
+        return null;
+    }
+};
+
 router.get("/:slug", page(async (req, res) => {
     const slug = String(req.params.slug || "");
     const hub = Pages.HUB_BY_KEY.get(slug);
@@ -107,14 +116,14 @@ router.get("/:slug", page(async (req, res) => {
     const p = await Pages.publishedPage(slug, "en");
     if (!p || p.kind === "hub") return notFound(req, res);
     const related = await Pages.relatedFor(p);
-    send(res, 200, R.guidePage({ req, page: p, hub: Pages.HUB_BY_KEY.get(p.hub) || null, related, alternates: await alternatesFor(req, p) }));
+    send(res, 200, R.guidePage({ req, page: p, hub: Pages.HUB_BY_KEY.get(p.hub) || null, related, alternates: await alternatesFor(req, p), journey: await journeyFor(p) }));
 }));
 
 router.get("/:lang/:slug", page(async (req, res) => {
     if (!LANGS.has(req.params.lang)) return notFound(req, res);
     const p = await Pages.publishedPage(String(req.params.slug || ""), req.params.lang);
     if (!p) return notFound(req, res);
-    send(res, 200, R.guidePage({ req, page: p, hub: Pages.HUB_BY_KEY.get(p.hub) || null, related: [], alternates: await alternatesFor(req, p) }));
+    send(res, 200, R.guidePage({ req, page: p, hub: Pages.HUB_BY_KEY.get(p.hub) || null, related: [], alternates: await alternatesFor(req, p), journey: await journeyFor(p) }));
 }));
 
 module.exports = router;

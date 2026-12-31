@@ -19,7 +19,9 @@ const KINDS = Object.freeze({
     ai_guide_data: "Information Setu Guide may use and send to the AI service",
     ai_improve: "Helping improve Setu Guide: questions Setu Guide did not understand are kept for 90 days for the team to read, without who asked; emails, payment IDs, links, numbers of 4 or more digits and @handles are removed, and anything else typed, such as a name or an address, stays",
     casual_dating: "Choosing Casual, or being open to it, so that adults who chose the same can see you",
-    friends_mode: "Showing your Friends profile (first name, age, city, photo, interests, values, languages, activities and About me for friends) to members who turned on Friends"
+    friends_mode: "Showing your Friends profile (first name, age, city, photo, interests, values, languages, activities and About me for friends) to members who turned on Friends",
+    matchmaking_verification: "Sambandh reviewers checking the details and documents you send to join a matchmaking community; the documents are deleted after the decision and only the verified bands are kept",
+    community_discovery: "Being shown, inside a matchmaking community you joined, to its other active members"
 });
 
 const versions = () => ({
@@ -33,7 +35,9 @@ const versions = () => ({
     // no longer counts (guideSamples.allowed), so nothing is kept until the member agrees to this one.
     ai_improve: "ai-improve-2026-12-27",
     casual_dating: "casual-2026-12",
-    friends_mode: "friends-2026-12"
+    friends_mode: "friends-2026-12",
+    matchmaking_verification: "matchmaking-2026-12-30",
+    community_discovery: "community-2026-12-30"
 });
 
 /** Earlier wording, by kind and version, so a record keeps describing what the member agreed to then. */

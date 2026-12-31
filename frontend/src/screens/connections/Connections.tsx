@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { ConnectionItem, Connections as ConnApi, DiscoverQuery, LIMIT_REACHED, MEMBERSHIP_REQUIRED, MatchingApi, MatchingMode, People, Person, RequestItem, Requests, errorMessage } from '../../api';
+import { ConnectionItem, Connections as ConnApi, DiscoverQuery, LIMIT_REACHED, MEMBERSHIP_REQUIRED, MatchingApi, MatchingMode, MatchmakingApi, People, Person, RequestItem, Requests, errorMessage } from '../../api';
 import { MeetChooser } from '../../components/MeetChooser';
 import { LimitNote, LimitReached, MembershipNeeded, limitPeriod } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
@@ -55,7 +55,7 @@ export default function Connections({ route, navigation }: any) {
       <Segmented value={tab} onChange={setTab} options={[{ key: 'discover', label: 'Discover' }, { key: 'requests', label: 'Requests' }, { key: 'active', label: 'Active' }, { key: 'saved', label: 'Saved' }]} style={{ marginVertical: space.lg, maxWidth: wide ? 620 : undefined }} />
     </>
   );
-  if (tab === 'discover') return <Discover header={header} navigation={navigation} q={route.params?.q} modes={discoverMode} />;
+  if (tab === 'discover') return <Discover header={header} navigation={navigation} q={route.params?.q} community={route.params?.community} modes={discoverMode} />;
 
   if (tab === 'requests') return <RequestsTab header={header} navigation={navigation} />;
   if (tab === 'saved') return <SavedTab header={header} navigation={navigation} list={route.params?.list} />;
@@ -66,7 +66,7 @@ export default function Connections({ route, navigation }: any) {
 
 type DiscoverModes = ReturnType<typeof useDiscoverMode>;
 
-function Discover(props: { header: React.ReactNode; navigation: any; q?: string; modes: DiscoverModes }) {
+function Discover(props: { header: React.ReactNode; navigation: any; q?: string; community?: string; modes: DiscoverModes }) {
   const { on } = useLive();
   if (!on('discover')) return <Screen variant="none" tab>{props.header}<FeaturePaused feature="discover" inline /></Screen>;
   // Friends only, while Friends is paused: nothing to suggest until it is back, or Date is turned on.
@@ -83,9 +83,10 @@ function Discover(props: { header: React.ReactNode; navigation: any; q?: string;
   return <DiscoverList {...props} />;
 }
 
-const DATE_ONLY_FILTERS = { education: '', profession: '', lookingFor: '', careerStage: '' };
+// A community (Settings > Personalised matchmaking) narrows Date only.
+const DATE_ONLY_FILTERS = { education: '', profession: '', lookingFor: '', careerStage: '', community: '' };
 
-function DiscoverList({ header, navigation, q: initialQ, modes }: { header: React.ReactNode; navigation: any; q?: string; modes: DiscoverModes }) {
+function DiscoverList({ header, navigation, q: initialQ, community: initialCommunity, modes }: { header: React.ReactNode; navigation: any; q?: string; community?: string; modes: DiscoverModes }) {
   const { wide } = useLayout();
   const toast = useToast();
   const { user, refresh: refreshUser } = useAuth();
@@ -94,13 +95,25 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
   // Members looking for Casual see only the Casual pool.
   const casualOnly = !friends && user?.profile?.intent === 'casual';
   const [q, setQ] = useState(initialQ || '');
-  const [query, setQuery] = useState<DiscoverQuery>({ q: initialQ, page: 1, sort: 'recommended', mode: friends ? 'friends' : undefined });
+  const [query, setQuery] = useState<DiscoverQuery>({ q: initialQ, page: 1, sort: 'recommended', mode: friends ? 'friends' : undefined, community: friends ? undefined : initialCommunity });
+  // The communities this member is active in (Personalised matchmaking): Discover can show one of them only.
+  const matchmakingOn = useFeature('matchmaking');
+  const mine = useLoad(() => (matchmakingOn && !friends ? MatchmakingApi.mine() : Promise.resolve(null)), [matchmakingOn, friends], { onFocus: false });
+  const browseCommunities = (mine.data?.communities || []).filter((c) => c.discovery === 'browse');
+  const showEveryone = () => setQuery((s) => ({ ...s, community: undefined, page: 1 }));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const { data, setData, error, errorCode, errorDetails, loading, reload, refreshing, refresh } = useLoad(() => People.discover(query), [JSON.stringify(query)]);
   const bookmark = useBookmark();
   useEffect(() => { if (initialQ !== undefined) { setQ(initialQ); setQuery((s) => ({ ...s, q: initialQ, page: 1 })); } }, [initialQ]);
+  // A new community from the route ("Find people in this community") replaces the current one: the
+  // documented way to adjust state when a prop changes, without an effect.
+  const [routeCommunity, setRouteCommunity] = useState(initialCommunity);
+  if (initialCommunity !== routeCommunity) {
+    setRouteCommunity(initialCommunity);
+    if (initialCommunity !== undefined && !friends) setQuery((s) => ({ ...s, community: initialCommunity || undefined, page: 1 }));
+  }
   const setMode = (m: MatchingMode) => navigation.setParams({ mode: m === 'friends' ? 'friends' : undefined });
   // Right after a switch the previous mode's list is still in memory: it is never shown in the new mode.
   const stale = !!data?.mode && data.mode !== mode;
@@ -240,15 +253,31 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
     </View>
   ) : friends ? <Text style={[styles.h, { marginBottom: space.md }]} accessibilityRole="header">Friends</Text> : null;
 
+  // Shown inside a community: the choice, and why a community shows nobody yet (small, or by introduction only).
+  const communityChoice = !friends && (browseCommunities.length || query.community) ? (
+    <View style={{ marginBottom: space.md, maxWidth: wide ? 420 : undefined }}>
+      <SelectField label="Show" value={query.community || ''} onChange={(v) => setQuery((s) => ({ ...s, community: v || undefined, page: 1 }))}
+        options={[{ value: '', label: 'Everyone who fits' }, ...browseCommunities.map((c) => ({ value: c.key, label: `Only ${c.name}` })), ...(query.community && !browseCommunities.some((c) => c.key === query.community) ? [{ value: query.community, label: data?.community ? `Only ${data.community.name}` : 'Only this community' }] : [])]} />
+    </View>
+  ) : null;
+  const communityNoticeCodes = ['COMMUNITY_SMALL', 'INTRODUCTIONS_ONLY'];
+  const inCommunityNotice = data?.notice && !stale && communityNoticeCodes.includes(data.notice.code) ? (
+    <InfoNote icon="people-circle-outline" text={data.notice.text} style={{ marginBottom: space.lg }}>
+      <Button title="Show everyone who fits" variant="outline" size="sm" full={false} onPress={showEveryone} style={{ marginTop: space.sm }} />
+    </InfoNote>
+  ) : null;
+
   // Looking for Casual while Casual is paused.
-  const casualNotice = data?.notice && !stale ? (
+  const casualNotice = data?.notice && !stale && !communityNoticeCodes.includes(data.notice.code) ? (
     <InfoNote tone="amber" icon="pause-circle-outline" text={data.notice.text || MATCHING_TEXT.casualPaused} style={{ marginBottom: space.lg }}>
       <Button title="Open Matching settings" variant="outline" size="sm" full={false} onPress={() => navigation.navigate('MatchingSettings')} style={{ marginTop: space.sm }} />
     </InfoNote>
   ) : null;
 
   const filtered = !!(query.q || activeFilters);
-  const empty = filtered
+  const empty = query.community && !filtered
+    ? { title: 'No one in this community fits your choices yet', text: 'Members appear here as they join and are verified. Your usual matching choices still apply both ways.', action: 'Show everyone who fits', onAction: showEveryone }
+    : filtered
     ? { title: 'No profiles match your search', text: 'Try a different search or fewer filters.', action: 'Clear search & filters', onAction: () => { setQ(''); setQuery({ page: 1, sort: query.sort, mode: query.mode }); } }
     : friends
       ? { title: 'No one to suggest yet', text: 'Friends is new, so check again soon, or widen the ages in Settings > Matching.', action: 'Open Matching settings', onAction: () => navigation.navigate('MatchingSettings') }
@@ -274,7 +303,11 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
       <Txt variant="section" accessibilityRole="header">{MEET_TEXT.question}</Txt>
       <MeetChooser intro={MEET_TEXT.discover} initial={meetChoiceOf(user?.profile)} saveLabel="Show people" onSave={saveMeet} />
     </Card>
-  ) : (loading && !data) || (stale && !error) ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && (!data || stale) ? (
+  ) : (loading && !data) || (stale && !error) ? <View accessibilityLabel="Loading profiles"><SkeletonList rows={3} /></View> : error && query.community && errorCode === 'NOT_FOUND' ? (
+    <InfoNote tone="amber" icon="people-circle-outline" text="This community is not open to you at the moment. Settings, Personalised matchmaking shows why.">
+      <Button title="Show everyone who fits" variant="outline" size="sm" full={false} onPress={showEveryone} style={{ marginTop: space.sm }} />
+    </InfoNote>
+  ) : error && (!data || stale) ? (
     errorCode === MEMBERSHIP_REQUIRED ? <MembershipNeeded title="Discovering people needs a membership" navigation={navigation} /> : errorCode === LIMIT_REACHED ? <LimitReached message={error} period={limitPeriod(errorDetails)} navigation={navigation} /> : <ErrorState message={error} onRetry={reload} />
   ) : !data?.items.length ? (
     // While Casual is paused the notice above says why the list is empty.
@@ -340,7 +373,9 @@ function DiscoverList({ header, navigation, q: initialQ, modes }: { header: Reac
         : wide && !stale && data?.previewCounted && data.items.length ? <Card><Txt variant="body">Choose someone to see their profile here. Each new profile you open counts towards your limit.</Txt></Card> : undefined}>
       {header}
       {modeSwitch}
+      {communityChoice}
       {searchBar}
+      {inCommunityNotice}
       {casualNotice}
       {notice}
       {list}

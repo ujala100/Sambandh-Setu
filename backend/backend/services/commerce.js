@@ -5,8 +5,8 @@
  * Every payment Sambandh starts with a provider goes through startPayment. It refuses, before the
  * provider is asked for anything, unless
  *  - the module asking is built: today only the membership. Events, gifts, handles, contributions,
- *    concierge and payouts are named so that code for them is refused by name until it is built,
- *    reviewed and marked built here;
+ *    concierge, matchmaking plans and payouts are named so that code for them is refused by name until
+ *    it is built, reviewed and marked built here;
  *  - the payments switch (membership_checkout, "Payments (the one switch)" in services/features.js) is
  *    on, read from the database on every call: turning it off stops new payments at once on every
  *    server, without waiting for the few seconds each server keeps the switches cached;
@@ -36,6 +36,9 @@ const MODULES = Object.freeze({
     handles: Object.freeze({ built: false, what: "Reserved or premium Pen handles" }),
     contributions: Object.freeze({ built: false, what: "Contributions to creators" }),
     concierge: Object.freeze({ built: false, what: "Concierge services" }),
+    // Specialised matchmaking plans (services/matchmaking/pricing.js): quotes can be issued and accepted,
+    // which records the member's intent and charges nothing; checkout for them is not built.
+    matchmaking: Object.freeze({ built: false, what: "Specialised matchmaking plans" }),
     payouts: Object.freeze({ built: false, what: "Payouts to partners" })
 });
 

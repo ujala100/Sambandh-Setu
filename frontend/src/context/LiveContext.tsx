@@ -29,6 +29,8 @@ const ALL_ON = {
   web_push: false,
   // Passkeys: off until the server says otherwise (logging in with one, and adding one).
   passkeys: false,
+  // Personalised matchmaking: on unless a Super admin pauses it (the server refuses applications then too).
+  matchmaking: true,
 } as Record<FeatureKey, boolean>;
 
 const isFeatureKey = (key: string): key is FeatureKey => Object.prototype.hasOwnProperty.call(ALL_ON, key);

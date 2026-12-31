@@ -38,6 +38,8 @@ const storedMatching = (p) => {
     const work = Matching.storedWork(p);
     if (Object.keys(work).length) out.work = work;
     if (typeof m.reviewedAt === "string" && m.reviewedAt) out.reviewedAt = m.reviewedAt;
+    // Life rhythm (services/matchmaking/rhythm.js) is written by Personalised matchmaking; kept here as it is.
+    if (m.rhythm && typeof m.rhythm === "object" && !Array.isArray(m.rhythm)) out.rhythm = m.rhythm;
     return out;
 };
 

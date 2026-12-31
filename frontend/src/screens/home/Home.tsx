@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { Home as HomeApi, HomeData } from '../../api';
+import { Home as HomeApi, HomeData, MatchmakingApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
@@ -11,6 +11,7 @@ import { fonts, radius, shadow, space } from '../../theme';
 import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, JourneyStepper, Screen, Skeleton } from '../../ui';
 import { greeting, nameAge } from '../../utils/format';
 import { FeatherIcon } from '../../pen/FeatherIcon';
+import { MatchmakingIntent, clearIntent, loadIntent, saveIntent } from '../../utils/matchmakingIntent';
 
 const HOME_COLORS = {
   background: '#F8F5E9',
@@ -125,6 +126,7 @@ export default function Home({ navigation }: any) {
         <ErrorState message={error} onRetry={reload} />
       ) : data ? (
         <>
+          <IntentNote navigation={navigation} />
           <HomeSectionTitle title={data.current ? 'Current Connection' : 'Start Your Journey'} icon={data.current ? 'people-outline' : 'compass-outline'} action={data.activeCount ? 'View all' : undefined} onAction={() => navigation.navigate('Connections', { tab: 'active' })} />
           {data.current ? (
             <CurrentConnection data={data} navigation={navigation} />
@@ -332,6 +334,44 @@ function GettingStartedCard({ hasPreferences, expanded, onToggle, onStart }: {
           })}
         </View>
       ) : null}
+    </HomeCard>
+  );
+}
+
+/**
+ * Arrived from a guide's matchmaking link (utils/matchmakingIntent.ts): once signed in, the community's
+ * key is sent as interest from a guide, and this note leads to Settings > Personalised matchmaking until
+ * the member opens it or says not now. It never claims anything is verified or open for them.
+ */
+function IntentNote({ navigation }: { navigation: any }) {
+  const [intent, setIntent] = React.useState<MatchmakingIntent | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    loadIntent().then(async (i) => {
+      if (!live || !i) return;
+      setIntent(i);
+      if (i.interest && !i.sent) {
+        // Refused when the community is not open (or matchmaking is paused): the note still leads to the page.
+        await MatchmakingApi.interest(i.interest, 'seo').catch(() => null);
+        saveIntent({ ...i, sent: true });
+      }
+    });
+    return () => { live = false; };
+  }, []);
+  if (!intent) return null;
+  const done = () => { clearIntent(); setIntent(null); };
+  return (
+    <HomeCard style={{ marginBottom: space.lg }} accessibilityLabel="Personalised matchmaking">
+      <Text style={styles.cardH}>Personalised matchmaking</Text>
+      <Text style={[styles.body, { marginTop: 6 }]}>
+        {intent.private
+          ? 'You asked about our confidential communities. You can write to our team privately from Personalised matchmaking; nothing about you is shared without your agreement.'
+          : 'You came from one of our guides. In Personalised matchmaking you can see the community it mentioned, what it asks you to verify and whether it has its own membership. Your ordinary membership stays as it is.'}
+      </Text>
+      <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md, flexWrap: 'wrap' }}>
+        <Button title="Open Personalised matchmaking" variant="outline" tone="green" size="sm" full={false} onPress={() => { done(); navigation.navigate('Matchmaking'); }} />
+        <Button title="Not now" variant="ghost" size="sm" full={false} onPress={done} />
+      </View>
     </HomeCard>
   );
 }

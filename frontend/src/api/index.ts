@@ -445,17 +445,181 @@ export const MembershipApi = {
   requestExtension: (message: string) => api.post<{ ticketId: string; repeated: boolean }>('/membership/extension-request', { message }),
 };
 
+// ---------------- Personalised matchmaking (backend controllers/matchmakingController.js) ----------------
+// Nothing here takes money: accepting a quote records the member's acceptance, and payments for these
+// plans are not built. Verification never changes the ordinary membership price.
+
+export type MmOption = { key: string; label: string };
+export type MmFieldType = 'text' | 'date' | 'choice' | 'band' | 'bool' | 'year';
+export type MmField = { field: string; type: MmFieldType; label: string; staffOnly?: boolean };
+export type MmDimension = { key: string; label: string; text: string; claim: MmField[]; evidence: string[] };
+export type MmCatalogue = {
+  dimensions: MmDimension[]; choices: Record<string, MmOption[]>; bands: Record<string, MmOption[]>; countries: MmOption[]; currencies: string[];
+  rhythm: { key: string; label: string; options: MmOption[] }[]; businessFields: MmField[];
+};
+export type MmStatus = 'not_started' | 'pending_verification' | 'needs_info' | 'not_verified' | 'not_eligible' | 'eligible_join' | 'eligible_quote' | 'quote_ready' | 'accepted_pending' | 'declined' | 'active' | 'hidden' | 'left';
+export type MmRequirement = { dimension: string; label: string; text: string; verified: boolean };
+export type MmService = { key: string; label: string; text: string; unit: 'month' | 'each'; maxQuantity: number; monthlyMinor: number };
+export type MmCommunity = {
+  key: string; family: string; familyLabel: string; name: string; summary: string; discovery: 'browse' | 'introductions'; confidential: boolean;
+  requirements: MmRequirement[];
+  /** A plan with its own monthly price (quoted before anything is accepted), or included in the ordinary membership. */
+  membership: { planKey: string; name: string; monthly: true; fromMinor: number | null; currency: string; services: MmService[]; included?: undefined } | { included: true; planKey?: undefined };
+  status: MmStatus; text: string; missing: (string | { dimension: string; label: string; text: string })[]; until: string | null; joined: boolean; applicationId: string | null;
+};
+export type MmCredential = { id: string; dimension: string; label: string; status: string; summary: string; reason: string; verifiedAt: string | null; expiresAt: string | null; revokedAt: string | null; renewable: boolean };
+export type MmApplication = {
+  id: string; communityKey: string | null; dimensions: string[]; status: 'in_review' | 'needs_info' | 'decided' | 'withdrawn' | 'expired' | string; message: string; confidential: boolean;
+  documents: number; documentTypes: string[]; photosDeletedAt: string | null; createdAt: string; updatedAt: string; decidedAt: string | null; claims: Record<string, Record<string, unknown>>;
+};
+export type MmAppeal = { status: 'pending' | 'upheld' | 'changed'; message: string; reply?: string; at: string; answeredAt?: string | null };
+export type MmDecision = { id: string; kind: string; outcome: string; explanation: string; at: string; policyVersion: number; appeal: MmAppeal | null; canAppeal: boolean };
+export type MmClassification = { category: string; label: string; size: string | null; basis: 'described' | 'verified'; reasons: string[] };
+export type MmBusiness = { details: Record<string, string | boolean | number>; updatedAt: string | null; classification: MmClassification | null; suggestions: { key: string; name: string; family: string; included: boolean }[]; text: string };
+export type MmQuoteLine = { label: string; quantity: number; unit: string; monthlyMinor: number; monthly: string };
+export type MmQuote = {
+  id: string; planKey: string; planVersion: number; communityKey: string; status: 'issued' | 'accepted' | 'declined' | 'withdrawn' | 'expired' | 'replaced' | string; final: boolean;
+  billingCountry: string; currency: string; months: number; billing: 'monthly'; lines: MmQuoteLine[]; subtotalMinor: number; subtotal: string;
+  tax: { included: boolean; label: string; ratePercent: number; minor: number; amount: string; missing?: boolean; text?: string };
+  totalMinor: number; total: string; termTotal: string; display: Record<string, { monthly: string; perChf: number; asOf: string | null; source: string }>;
+  validUntil: string; acceptedAt: string | null; declinedAt: string | null; withdrawnAt: string | null; activation: { status: string; text: string } | null;
+  terms: string[]; termsVersion: string; explanation: string; policyVersion: number; createdAt: string;
+};
+export type MmIntroduction = {
+  id: string; community: { key: string; name: string }; person: Person; note: string; status: 'open' | 'waiting' | 'connected' | 'declined' | 'expired' | 'withdrawn' | string;
+  yourAnswer: 'accepted' | 'declined' | null; expiresAt: string; connectionId: string | null; text: string; createdAt: string;
+};
+export type MmPrivateRequest = { id: string; kind: string; kindLabel?: string; message: string; status: 'open' | 'answered' | 'withdrawn' | string; reply: string | null; createdAt: string; answeredAt: string | null };
+export type MmScope = 'everyone' | 'communities' | 'introductions';
+export type MmOverview = {
+  available: boolean; paused: boolean; ordinary: string; communities: MmCommunity[]; privateRequests: MmPrivateRequest[]; privateRequestKinds: MmOption[];
+  invitationOpen?: boolean; scope: MmScope; credentials: MmCredential[]; applications: MmApplication[]; decisions: MmDecision[];
+  business: MmBusiness; quotes: MmQuote[]; introductions: MmIntroduction[]; rhythm: Record<string, string>; options: MmCatalogue; payments: { open: false; text: string };
+  /** Days after which documents nobody has decided on are deleted. */
+  retentionDays: number;
+};
+export type MmEvidence = { docType: string; image: string };
+
+export const MatchmakingApi = {
+  get: () => api.get<MmOverview>('/me/matchmaking'),
+  /** The open communities this member is active in, for the choice in Discover. */
+  mine: () => api.get<{ communities: { key: string; name: string; discovery: 'browse' | 'introductions' }[]; scope: MmScope }>('/me/matchmaking/mine'),
+  saveBusiness: (details: Record<string, unknown>) => api.put<MmBusiness>('/me/matchmaking/business', { details }),
+  removeBusiness: () => api.del<MmBusiness>('/me/matchmaking/business'),
+  saveRhythm: (rhythm: Record<string, string>) => api.put<{ rhythm: Record<string, string> }>('/me/matchmaking/rhythm', { rhythm }),
+  setScope: (scope: MmScope) => api.put<{ scope: MmScope }>('/me/matchmaking/scope', { scope }),
+  apply: (body: { communityKey?: string | null; dimensions: string[]; claims: Record<string, Record<string, unknown>>; evidence: MmEvidence[]; consent: true }) =>
+    api.post<MmApplication>('/me/matchmaking/applications', body),
+  addInformation: (id: string, body: { claims?: Record<string, Record<string, unknown>>; evidence?: MmEvidence[] }) => api.post<MmApplication>(`/me/matchmaking/applications/${id}/information`, body),
+  withdrawApplication: (id: string) => api.del<{ withdrawn: boolean }>(`/me/matchmaking/applications/${id}`),
+  interest: (key: string, source: 'seo' | 'member' = 'member') => api.post<{ interested: string }>(`/me/matchmaking/communities/${key}/interest`, { source }),
+  join: (key: string) => api.post<{ status: MmStatus }>(`/me/matchmaking/communities/${key}/join`),
+  leave: (key: string) => api.post<{ left: boolean }>(`/me/matchmaking/communities/${key}/leave`),
+  setShown: (key: string, shown: boolean) => api.put<{ shown: boolean }>(`/me/matchmaking/communities/${key}/shown`, { shown }),
+  quote: (key: string, body: { billingCountry: string; months?: number; services?: string[] }) => api.post<MmQuote>(`/me/matchmaking/communities/${key}/quote`, body),
+  accept: (id: string, body: { acceptTerms: true; termsVersion: string; totalMinor: number }) => api.post<MmQuote>(`/me/matchmaking/quotes/${id}/accept`, body),
+  decline: (id: string) => api.post<MmQuote>(`/me/matchmaking/quotes/${id}/decline`),
+  answerIntroduction: (id: string, accept: boolean) => api.post<{ status: string; connectionId?: string; chatId?: string }>(`/me/matchmaking/introductions/${id}/answer`, { accept }),
+  appeal: (decisionId: string, message: string) => api.post<MmDecision>(`/me/matchmaking/decisions/${decisionId}/appeal`, { message }),
+  privateRequest: (kind: string, message: string) => api.post<MmPrivateRequest>('/me/matchmaking/private-requests', { kind, message }),
+  withdrawPrivateRequest: (id: string) => api.del<{ withdrawn: boolean }>(`/me/matchmaking/private-requests/${id}`),
+};
+
+// Team console > Matchmaking & membership (permissions matchmaking.review, .manage, .introduce).
+export type MmPolicy = {
+  version: number; quoteValidityDays: number; appealDays: number; introductionDays: number; termsVersion: string;
+  taxes: { country: string; label: string; ratePercent: number }[]; financialBands: Record<string, string>; minCommunityMembers: number; updatedAt: string | null; lastChange: string;
+};
+export type MmCheckCount = { fixed: number; open: number; cleared: number; failed?: string };
+export type MmAdminOverview = {
+  canApprove: boolean; policy: MmPolicy; switchOn: boolean; options: MmCatalogue;
+  counts: { applicationsWaiting: number; needsInfo: number; appealsWaiting: number; findingsOpen: number; communitiesOpen: number; verifiedCredentials: number; introductionsWaiting: number };
+  checks: { last: { ranAt: string; checks: Record<string, MmCheckCount> } | null; list: Record<string, string> };
+  report: MmReport; components: { key: string; label: string; text: string }[]; families: MmOption[];
+};
+export type MmReport = { collectedMinor: number; collectedText: string; paymentsBuilt: boolean; quotes: { status: string; count: number; monthlyMinor: number; monthly: string }[]; complimentaryActive: number; paidActive: number };
+export type MmRule = { dimension: string; anyOf?: Record<string, unknown[]>; atLeast?: Record<string, string> };
+export type MmAdminCommunity = {
+  key: string; family: string; name: string; summary: string; status: 'draft' | 'open' | 'paused' | 'closed'; visibility: 'listed' | 'invitation'; discovery: 'browse' | 'introductions';
+  requirements: MmRule[]; planKey: string | null; seoTopics: string[]; minMembers: number; sort: number; updatedAt: string; activeMembers: number;
+  staff: { userId: string; role: 'relationship_manager' | 'reviewer'; name: string; email: string }[]; openingProblems: string[];
+};
+export type MmComponent = { key: string; minor: number | null; offered: boolean; unit: 'month' | 'each'; maxQuantity: number; label?: string; text?: string };
+export type MmPlan = {
+  key: string; name: string; summary: string; status: 'proposal' | 'approved' | 'retired'; currency: 'CHF'; baseMinor: number | null; base: string | null; pricesIncludeTax: boolean;
+  version: number; billing: 'monthly'; components: MmComponent[]; approvedBy: string | null; approvedAt: string | null; approvalNote: string | null; updatedAt: string;
+  versions: { version: number; snapshot: Record<string, unknown>; createdBy: string; createdAt: string }[];
+};
+export type MmRate = { perChf: number; source: string; asOf: string | null; setBy?: string; updatedAt?: string };
+export type MmAdminApplication = MmApplication & { userId: string; name: string; email: string; assignedTo: string | null; decidedBy: string | null };
+export type MmStaffCredential = MmCredential & { value: Record<string, unknown>; method: string; staffNote: string; evidence: { documentTypes: string[]; registry: string; claimed: Record<string, unknown> }; decidedBy: string; policyVersion: number };
+export type MmAdminQuote = MmQuote & { userId: string; options: { services: unknown[]; months: number }; inrMinor: number | null; withdrawnBy: string | null; createdBy: string; name?: string; email?: string };
+export type MmStaffDecision = { id: string; userId: string; kind: string; refId: string | null; outcome: string; explanation: string; evidence: Record<string, unknown>; policyVersion: number; decidedBy: string; memberVisible: boolean; appeal: MmAppeal | null; at: string; name?: string; email?: string };
+export type MmFinding = { id: string; check: string; checkText: string; severity: 'urgent' | 'review' | 'info' | string; userId: string | null; communityKey: string | null; refId: string | null; detail: string; status: 'open' | 'fixed' | 'resolved' | 'dismissed'; resolution: string | null; resolvedBy: string | null; resolvedAt: string | null; createdAt: string; updatedAt: string };
+export type MmStaffIntroduction = { id: string; communityKey: string; userA: string; userB: string; nameA?: string; nameB?: string; status: string; disclosure: 'mutual' | 'sequential'; aAnswer: string | null; bAnswer: string | null; noteA: string; noteB: string; expiresAt: string; createdAt: string; proposedBy: string; connectionId: string | null };
+export type MmCandidate = { userId: string; name: string; rhythm: { field: string; label: string; value: string }[]; fits: string[] };
+export type MmAdminMember = {
+  member: { id: string; name: string; email: string; status: string };
+  communities: { key: string; name: string; status: string; text: string; missing: unknown[]; until: string | null; joined: boolean; applicationId: string | null }[];
+  entitlements: { id: string; planKey: string; communityKey: string | null; source: string; startsAt: string; endsAt: string | null; note: string; grantedBy: string }[];
+  access: { keys?: { k: string; until: string | null }[]; scope?: MmScope }; credentials: MmStaffCredential[]; business: MmBusiness;
+  rhythm: { field: string; label: string; value: string }[]; quotes: MmAdminQuote[]; decisions: MmStaffDecision[];
+};
+
+export const MatchmakingAdminApi = {
+  overview: () => api.get<MmAdminOverview>('/admin/matchmaking'),
+  updatePolicy: (body: Partial<Pick<MmPolicy, 'quoteValidityDays' | 'appealDays' | 'introductionDays' | 'minCommunityMembers' | 'taxes' | 'termsVersion' | 'financialBands'>>) => api.patch<MmPolicy>('/admin/matchmaking/policy', body),
+  communities: () => api.get<{ items: MmAdminCommunity[] }>('/admin/matchmaking/communities'),
+  createCommunity: (body: Partial<MmAdminCommunity> & { key: string; name: string }) => api.post<MmAdminCommunity>('/admin/matchmaking/communities', body),
+  updateCommunity: (key: string, body: Partial<MmAdminCommunity>) => api.patch<MmAdminCommunity>(`/admin/matchmaking/communities/${key}`, body),
+  setCommunityStatus: (key: string, status: MmAdminCommunity['status']) => api.post<MmAdminCommunity>(`/admin/matchmaking/communities/${key}/status`, { status }),
+  addStaff: (key: string, userId: string, role: 'relationship_manager' | 'reviewer') => api.put<{ added: boolean }>(`/admin/matchmaking/communities/${key}/staff/${userId}`, { role }),
+  removeStaff: (key: string, userId: string, role: 'relationship_manager' | 'reviewer') => api.del<{ removed: boolean }>(`/admin/matchmaking/communities/${key}/staff/${userId}?role=${role}`),
+  applications: (status: 'in_review' | 'needs_info' | 'all' = 'in_review') => api.get<{ items: MmAdminApplication[] }>(`/admin/matchmaking/applications${qs({ status })}`),
+  application: (id: string) => api.get<{ application: MmAdminApplication; classification: MmClassification | null; credentials: MmStaffCredential[]; valueFields: Record<string, string[]>; methods: string[]; financialBands: Record<string, string> }>(`/admin/matchmaking/applications/${id}`),
+  documents: (id: string) => api.get<{ id: string; docs: { docType: string; url: string }[] }>(`/admin/matchmaking/applications/${id}/docs`),
+  decide: (id: string, body: { needsInfo: string } | { decisions: { dimension: string; outcome: 'verified' | 'rejected'; value?: Record<string, unknown>; validityDays?: number; reason?: string; method?: string; registry?: string; staffNote?: string }[] }) =>
+    api.post<{ application?: MmAdminApplication; results?: { dimension: string; outcome: string; credentialId: string; expiresAt: string | null }[] }>(`/admin/matchmaking/applications/${id}/decision`, body),
+  revokeCredential: (id: string, reason: string) => api.post(`/admin/matchmaking/credentials/${id}/revoke`, { reason }),
+  correctCredential: (id: string, value: Record<string, unknown>, reason: string) => api.post(`/admin/matchmaking/credentials/${id}/correct`, { value, reason }),
+  member: (userId: string) => api.get<MmAdminMember>(`/admin/matchmaking/members/${userId}`),
+  grantComplimentary: (userId: string, body: { communityKey: string; until?: string; note: string }) => api.post(`/admin/matchmaking/members/${userId}/complimentary`, body),
+  revokeEntitlement: (id: string) => api.del(`/admin/matchmaking/entitlements/${id}`),
+  invite: (userId: string, communityKey: string) => api.post(`/admin/matchmaking/members/${userId}/invite`, { communityKey }),
+  plans: () => api.get<{ items: MmPlan[]; canApprove: boolean; rates: Record<string, MmRate>; currencies: string[] }>('/admin/matchmaking/plans'),
+  createPlan: (body: { key: string; name: string; summary?: string; baseMinor?: number | null }) => api.post<MmPlan>('/admin/matchmaking/plans', body),
+  updatePlan: (key: string, body: { name?: string; summary?: string; baseMinor?: number | null; components?: MmComponent[]; pricesIncludeTax?: boolean; approvalNote?: string }) => api.patch<MmPlan>(`/admin/matchmaking/plans/${key}`, body),
+  setPlanStatus: (key: string, status: MmPlan['status'], note: string) => api.post<MmPlan>(`/admin/matchmaking/plans/${key}/status`, { status, note }),
+  setRate: (currency: string, perChf: number, asOf: string) => api.post<{ rates: Record<string, MmRate> }>('/admin/matchmaking/rates', { currency, perChf, asOf }),
+  refreshRates: (overwriteManual = false) => api.post<{ asOf: string; changed: string[]; rates: Record<string, MmRate> }>('/admin/matchmaking/rates/refresh', { overwriteManual }),
+  quotes: (status?: string) => api.get<{ items: MmAdminQuote[]; report: MmReport }>(`/admin/matchmaking/quotes${qs({ status })}`),
+  withdrawQuote: (id: string, reason: string) => api.post(`/admin/matchmaking/quotes/${id}/withdraw`, { reason }),
+  previewQuote: (body: { planKey: string; billingCountry: string; months?: number; services?: string[] }) =>
+    api.post<{ lines: { key: string; label: string; quantity: number; unitMinor: number; monthlyMinor: number }[]; subtotal: number; taxMinor: number; tax: { included: boolean; label: string; ratePercent: number; minor: number; missing?: boolean }; total: string; termTotal: number; months: number; final: boolean; display: Record<string, { monthlyMinor: number; perChf: number; asOf: string | null; source: string }>; inrMinor: number | null; planStatus: string; planVersion: number; activation: string }>('/admin/matchmaking/quotes/preview', body),
+  introductions: (community?: string) => api.get<{ items: MmStaffIntroduction[] }>(`/admin/matchmaking/introductions${qs({ community })}`),
+  propose: (body: { communityKey: string; userA: string; userB: string; noteA: string; noteB: string }) => api.post<MmStaffIntroduction>('/admin/matchmaking/introductions', body),
+  withdrawIntroduction: (id: string) => api.post(`/admin/matchmaking/introductions/${id}/withdraw`),
+  candidates: (community: string, userId: string) => api.get<{ member: { userId: string; rhythm: MmCandidate['rhythm'] }; items: MmCandidate[] }>(`/admin/matchmaking/candidates${qs({ community, userId })}`),
+  privateRequests: (status: 'open' | 'answered' | 'closed' | 'all' = 'open') => api.get<{ items: (MmPrivateRequest & { userId: string; name: string; email: string; handledBy: string | null })[] }>(`/admin/matchmaking/private-requests${qs({ status })}`),
+  answerPrivateRequest: (id: string, reply: string, close = false) => api.post(`/admin/matchmaking/private-requests/${id}/answer`, { reply, close }),
+  decisions: (q: { userId?: string; appeals?: boolean }) => api.get<{ items: MmStaffDecision[] }>(`/admin/matchmaking/decisions${qs({ userId: q.userId, appeals: q.appeals ? 'true' : undefined })}`),
+  decideAppeal: (id: string, outcome: 'upheld' | 'changed', reply: string) => api.post<MmStaffDecision>(`/admin/matchmaking/decisions/${id}/appeal`, { outcome, reply }),
+  findings: (status: 'open' | 'fixed' | 'resolved' | 'dismissed' | 'all' = 'open') => api.get<{ items: MmFinding[]; last: MmAdminOverview['checks']['last']; checks: Record<string, string> }>(`/admin/matchmaking/findings${qs({ status })}`),
+  resolveFinding: (id: string, outcome: 'resolved' | 'dismissed', note: string) => api.post(`/admin/matchmaking/findings/${id}/resolve`, { outcome, note }),
+  runChecks: () => api.post<{ ranAt: string; checks: Record<string, MmCheckCount> }>('/admin/matchmaking/checks/run'),
+};
+
 export const Home = { get: () => api.get<HomeData>('/home') };
 
 /**
  * `activities` and `lookingFor` are comma-separated keys. `lookingFor` applies in Date only; in
  * Friends the server ignores `education` and `profession`.
  */
-export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?: number; ageMax?: number; location?: string; education?: string; profession?: string; verifiedOnly?: boolean; mode?: MatchingMode; activities?: string; freeThisWeek?: boolean; lookingFor?: string; careerStage?: string };
+export type DiscoverQuery = { q?: string; page?: number; sort?: string; ageMin?: number; ageMax?: number; location?: string; education?: string; profession?: string; verifiedOnly?: boolean; mode?: MatchingMode; activities?: string; freeThisWeek?: boolean; lookingFor?: string; careerStage?: string; community?: string };
 /** Set when the member is looking for Casual while Casual is paused (CASUAL_PAUSED). */
 export type DiscoverNotice = { code: string; text: string };
 export const People = {
-  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string; mode?: MatchingMode; notice?: DiscoverNotice | null; needs?: 'date_genders'; previewCounted?: boolean }>(`/discover${qs(query)}`),
+  discover: (query: DiscoverQuery = {}) => api.get<{ items: Person[]; newProfiles: Person[]; page: number; pageSize: number; total: number; totalPages: number; sort: string; mode?: MatchingMode; notice?: DiscoverNotice | null; needs?: 'date_genders'; previewCounted?: boolean; community?: { key: string; name: string } | null }>(`/discover${qs(query)}`),
   /** `mode` is a hint, used only when there is no connection or request between you. */
   get: (id: string, mode?: MatchingMode) => api.get<PersonProfile>(`/people/${id}${qs({ mode: mode === 'friends' ? mode : undefined })}`),
   bookmark: (id: string, on: boolean, mode?: MatchingMode) => (on ? api.post(`/people/${id}/bookmark`, mode ? { mode } : undefined) : api.del(`/people/${id}/bookmark`)),
@@ -597,7 +761,7 @@ export const Guide = {
 
 // ---------- Live features & realtime ----------
 
-export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' | 'passkeys' | 'membership_checkout' | 'careers';
+export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' | 'passkeys' | 'membership_checkout' | 'careers' | 'matchmaking';
 export type FeatureState = {
   features: Record<FeatureKey, boolean>;
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null;

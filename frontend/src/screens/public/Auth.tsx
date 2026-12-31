@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiError, Auth, MfaChallenge, SuspensionInfo, deviceTrust, discoverySignupEvent, errorMessage, needsSecondStep } from '../../api';
+import { intentFromParams, saveIntent } from '../../utils/matchmakingIntent';
 import { useAuth } from '../../context/AuthContext';
 import { AUTH_APP_PALETTE, AuthLayout } from '../../layout/AuthLayout';
 import { colors, fonts, radius, space } from '../../theme';
@@ -321,6 +322,14 @@ export function SignUp({ navigation, route }: any) {
   // step are counted, nothing about the person (services/discovery/engine.js).
   const fromGuide = (/^guide-([a-z0-9-]{2,80})$/.exec(String(route?.params?.from || '')) || [])[1] || null;
   useEffect(() => { if (fromGuide) discoverySignupEvent(fromGuide, 'signup_start'); }, [fromGuide]);
+  // From a guide's matchmaking link (?interest=<community> or ?private=1): kept on this device through
+  // sign-up and onboarding, so Home can lead to Personalised matchmaking (utils/matchmakingIntent.ts).
+  const interestParam = route?.params?.interest;
+  const privateParam = route?.params?.private;
+  useEffect(() => {
+    const intent = intentFromParams({ interest: interestParam, private: privateParam }, fromGuide);
+    if (intent) saveIntent(intent);
+  }, [interestParam, privateParam, fromGuide]);
 
   const submit = async () => {
     const e: Record<string, string> = {};

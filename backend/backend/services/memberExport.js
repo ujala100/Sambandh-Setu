@@ -55,6 +55,7 @@ const SECTIONS = {
     signInSecurity: "Whether an authenticator app is turned on, since when, and how many recovery codes are left. The app's secret key and the codes themselves are never included.",
     movedAccount: "If your account moved here from the earlier Sambandh service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
     matching: "What you are looking for, whether Date and Friends are on, your Friends profile, dealbreakers, your work choices (hiding from colleagues, meeting only people with a confirmed work email), activities, and Free this week if it is on now. Earlier Free this week entries are not kept.",
+    personalisedMatchmaking: "Personalised matchmaking: what you described about your work and business, your life rhythm answers, the details you asked to have verified (without the documents, which are deleted after a decision), your verified credentials with their dates, the communities you joined or left, your quotes and what you accepted (nothing is charged), introductions arranged for you, your confidential requests to the team, and every decision with its explanation and your requests for review. Reviewers' notes are not included.",
     pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications, the kept-back handles you asked for with the team's answers, and any handle the team gave you. Other members appear by their Pen handle only."
 };
 
@@ -255,7 +256,45 @@ const buildExport = async (userId) => {
         passkeys: await require("./passkeys").exportFor(uid),
         movedAccount: await LegacyImport.exportFor(uid),
         matching: await Matching.exportFor(uid),
+        personalisedMatchmaking: await matchmakingExport(uid),
         pen: await penExport(uid)
+    };
+};
+
+/**
+ * Personalised matchmaking (services/matchmaking): the member's own records. Reviewers' notes, evidence
+ * details and the other person's answers to an introduction are left out; introductions name the other
+ * person by first name only, as the app shows them.
+ */
+const matchmakingExport = async (uid) => {
+    const db = getDb();
+    const rows = (sql) => db.prepare(sql).all(uid);
+    const intros = await db.prepare("SELECT * FROM matchmaking_introductions WHERE user_a = ? OR user_b = ? ORDER BY created_at").all(uid, uid);
+    const others = new Map();
+    for (const i of intros) {
+        const other = i.user_a === uid ? i.user_b : i.user_a;
+        if (!others.has(other)) others.set(other, Users.firstName(await Users.findById(other)));
+    }
+    return {
+        business: parseJson((await rows("SELECT details FROM matchmaking_business WHERE user_id = ?"))[0]?.details, null),
+        applications: (await rows("SELECT id, community_key, dimensions, claims, evidence, status, message, created_at, decided_at, images_deleted_at FROM matchmaking_applications WHERE user_id = ? ORDER BY created_at"))
+            .map((a) => ({ id: a.id, community: a.community_key, dimensions: parseJson(a.dimensions, []), whatYouSaid: parseJson(a.claims, {}), documentTypes: parseJson(a.evidence, []).map((e) => e.docType), status: a.status, reviewerMessage: a.message, sentAt: a.created_at, decidedAt: a.decided_at, documentsDeletedAt: a.images_deleted_at })),
+        credentials: (await rows("SELECT id, dimension, value, status, method, reason, verified_at, expires_at, revoked_at, created_at FROM matchmaking_credentials WHERE user_id = ? ORDER BY created_at"))
+            .map((c) => ({ id: c.id, dimension: c.dimension, verified: parseJson(c.value, {}), status: c.status, method: c.method, reason: c.reason, verifiedAt: c.verified_at, expiresAt: c.expires_at, revokedAt: c.revoked_at, recordedAt: c.created_at })),
+        communities: (await rows("SELECT community_key, source, interested_at, joined_at, left_at, discoverable FROM matchmaking_members WHERE user_id = ? ORDER BY created_at"))
+            .map((m) => ({ community: m.community_key, source: m.source, interestedAt: m.interested_at, joinedAt: m.joined_at, leftAt: m.left_at, shown: Number(m.discoverable) === 1 })),
+        access: (await rows("SELECT id, plan_key, community_key, source, starts_at, ends_at, revoked_at FROM matchmaking_entitlements WHERE user_id = ? ORDER BY created_at"))
+            .map((e) => ({ id: e.id, plan: e.plan_key, community: e.community_key, source: e.source, startsAt: e.starts_at, endsAt: e.ends_at, endedAt: e.revoked_at })),
+        quotes: (await rows("SELECT id, plan_key, plan_version, community_key, options, billing_country, lines, subtotal_minor, tax, total_minor, currency, display, status, activation, terms_version, valid_until, accepted_at, declined_at, withdrawn_at, explanation, created_at FROM matchmaking_quotes WHERE user_id = ? ORDER BY created_at"))
+            .map((q) => ({ id: q.id, plan: q.plan_key, planVersion: Number(q.plan_version), community: q.community_key, options: parseJson(q.options, {}), billingCountry: q.billing_country, lines: parseJson(q.lines, []), subtotalMinor: Number(q.subtotal_minor), tax: parseJson(q.tax, {}), totalMinor: Number(q.total_minor), currency: q.currency, shownIn: parseJson(q.display, {}), status: q.status, activation: q.activation, termsVersion: q.terms_version, validUntil: q.valid_until, acceptedAt: q.accepted_at, declinedAt: q.declined_at, withdrawnAt: q.withdrawn_at, explanation: q.explanation, issuedAt: q.created_at })),
+        introductions: intros.map((i) => {
+            const side = i.user_a === uid ? "a" : "b";
+            return { id: i.id, community: i.community_key, with: others.get(side === "a" ? i.user_b : i.user_a), noteForYou: side === "a" ? i.note_a : i.note_b, yourAnswer: i[`${side}_answer`] || null, status: i.status, proposedAt: i.created_at };
+        }),
+        privateRequests: (await rows("SELECT id, kind, message, status, reply, answered_at, created_at FROM matchmaking_requests WHERE user_id = ? ORDER BY created_at"))
+            .map((r) => ({ id: r.id, kind: r.kind, message: r.message, status: r.status, reply: r.reply, answeredAt: r.answered_at, sentAt: r.created_at })),
+        decisions: (await rows("SELECT id, kind, outcome, explanation, policy_version, appeal_status, appeal_message, appeal_reply, appealed_at, appeal_decided_at, created_at FROM matchmaking_decisions WHERE user_id = ? AND member_visible = 1 ORDER BY created_at"))
+            .map((d) => ({ id: d.id, kind: d.kind, outcome: d.outcome, explanation: d.explanation, policyVersion: Number(d.policy_version), at: d.created_at, review: d.appeal_status ? { status: d.appeal_status, yourMessage: d.appeal_message, reply: d.appeal_reply, askedAt: d.appealed_at, answeredAt: d.appeal_decided_at } : null }))
     };
 };
 

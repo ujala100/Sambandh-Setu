@@ -4,6 +4,10 @@ The two directives of 27 Dec 2026 (`docs/master/DIRECTIVE_2026-12-27_DISCOVERY_I
 
 Words used: **live** = on www.sambandh.online and checked there; **built** = in the code and tested, not yet on production; **partial** = some of the item exists, the rest is listed; **not started**; **owner** = waits for something only the owner can give.
 
+## Checkpoint: directive of 30 Dec (DIRECTIVE_2026-12-30_MATCHMAKING_MEMBERSHIP.md)
+
+Personalised matchmaking, verified communities and membership quotes: **built** (31 Dec; report in MATCHMAKING.md), release in DEPLOYMENT_STATUS.md. By section: 1 guides lead to open communities, built; 2 classification, built; 3 communities, built (43 drafts); 4 verification, built (no registry or financial provider connected: reviewers record what they checked); 5 heritage and private families, partial (confidential requests, invitation communities, introductions one at a time; family representatives not built); 6 lifecycle, built; 7 the CHF 299 executive plan, built (no other price set); 8 quotes, built; 9 wording, built; 10 and 11 privacy and independence, built; 12 checks, built (16); 13 console, built; 14 guide journeys, built; 15 money, nothing takes money (payments for plans not built; payments off); 16 tests, 21 in matchmaking.test.js, 631/631 on SQLite and Postgres. Waiting for the owner: EXTERNAL_DEPENDENCIES X-25, X-26, X-27; legal review items 46–49.
+
 ## Checkpoint: directive of 28 Dec (DIRECTIVE_2026-12-28_CONTINUE_DISCOVERY.md)
 
 Resume here after an interruption. Order of work, with state (updated as each lands):

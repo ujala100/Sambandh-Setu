@@ -37,7 +37,12 @@ const PERMISSIONS = [
     { key: "discovery.edit", label: "Edit guide pages, decide on topics and run the discovery checks" },
     { key: "discovery.review", label: "Review sensitive guide pages, publish and withdraw guides" },
     { key: "ops.tasks", label: "See teams and create, assign and update team tasks" },
-    { key: "ops.manage", label: "Change the team structure and place people in teams and roles" }
+    { key: "ops.manage", label: "Change the team structure and place people in teams and roles" },
+    // Specialised matchmaking (services/matchmaking): documents can include financial certificates, so
+    // reviewing is its own permission, given to admins and to any role a Super admin adds it to.
+    { key: "matchmaking.review", label: "Review matchmaking verification applications and their documents, decide credentials and requests for review, and work the matchmaking checks" },
+    { key: "matchmaking.manage", label: "Configure matchmaking communities, plan proposals, exchange rates and relationship managers, and see quotes and the revenue report (approving prices, taxes and complimentary access stay with a Super admin)" },
+    { key: "matchmaking.introduce", label: "Propose introductions in the matchmaking communities they are a relationship manager of" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 const ALL = "*";
@@ -80,7 +85,8 @@ const LATE_DESCRIPTIONS = [
 const LATE_GRANTS = [
     { id: "mail-2026-12-24", grants: { support: ["mail.use"], admin: ["mail.use", "mail.manage"] } },
     { id: "handles-2026-12-26", grants: { admin: ["handles.manage"] } },
-    { id: "discovery-2026-12-27", grants: { admin: ["discovery.view", "discovery.edit", "discovery.review", "ops.tasks", "ops.manage"], analyst: ["discovery.view"] } }
+    { id: "discovery-2026-12-27", grants: { admin: ["discovery.view", "discovery.edit", "discovery.review", "ops.tasks", "ops.manage"], analyst: ["discovery.view"] } },
+    { id: "matchmaking-2026-12-30", grants: { admin: ["matchmaking.review", "matchmaking.manage", "matchmaking.introduce"] } }
 ];
 const applyLateGrants = async (db, now) => {
     for (const g of LATE_GRANTS) {

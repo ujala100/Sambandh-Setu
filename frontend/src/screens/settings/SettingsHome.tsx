@@ -16,6 +16,7 @@ const GROUPS: { label: string; icon: IconName; items: Item[] }[] = [
     { key: 'account', route: 'Account', icon: 'person-outline', tint: 'blue', title: 'Account', subtitle: 'Personal information, phone & email' },
     { key: 'security', route: 'PasswordSecurity', icon: 'lock-closed-outline', tint: 'purple', title: 'Password & Security', subtitle: 'Password, authenticator app, devices' },
     { key: 'membership', route: 'Membership', icon: 'card-outline', tint: 'green', title: 'Membership', subtitle: 'Your price and the steps that lower it' },
+    { key: 'matchmaking', route: 'Matchmaking', icon: 'people-circle-outline', tint: 'purple', title: 'Personalised matchmaking', subtitle: 'Verified communities and private introductions' },
   ] },
   { label: 'Privacy & Safety', icon: 'notifications-outline', items: [
     { key: 'privacy', route: 'PrivacyVisibility', icon: 'eye-outline', tint: 'blue', title: 'Privacy & Visibility', subtitle: 'Control who can see your profile', badge: ({ settings }) => <StatePill state="x" label={settings?.privacy.whoCanSeeProfile === 'everyone' ? 'Visible to everyone' : settings?.privacy.whoCanSeeProfile === 'connected' ? 'Visible to connections' : 'Visible to preferred matches'} /> },

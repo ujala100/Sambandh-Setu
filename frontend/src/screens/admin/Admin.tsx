@@ -22,8 +22,9 @@ import { FreeAccessAdmin } from './FreeAccess';
 import { IntelligenceAdmin } from './Intelligence';
 import { DiscoveryAdmin } from './Discovery';
 import { WorkAdmin } from './Work';
+import { MatchmakingAdmin } from './Matchmaking';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'freeaccess' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'intelligence' | 'discovery' | 'work' | 'audit' | 'health';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'freeaccess' | 'matchmaking' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'intelligence' | 'discovery' | 'work' | 'audit' | 'health';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -37,6 +38,7 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'members', label: 'Members', icon: 'people-outline', perms: ['members.view'] },
   { key: 'membership', label: 'Membership', icon: 'card-outline', perms: ['membership.manage'] },
   { key: 'freeaccess', label: 'Free access', icon: 'gift-outline', perms: ['membership.manage'] },
+  { key: 'matchmaking', label: 'Matchmaking & membership', icon: 'people-circle-outline', perms: ['matchmaking.review', 'matchmaking.manage', 'matchmaking.introduce'] },
   { key: 'handles', label: 'Pen handles', icon: 'at-outline', perms: ['handles.manage'] },
   { key: 'roles', label: 'Roles & access', icon: 'key-outline', perms: ['roles.manage'] },
   { key: 'features', label: 'Live features', icon: 'toggle-outline', perms: ['features.manage'] },
@@ -135,6 +137,7 @@ export default function Admin({ route, navigation }: any) {
     members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} canReview={can('reports.review')} />,
     membership: <MembershipAdmin canSearch={can('members.view')} />,
     freeaccess: <FreeAccessAdmin />,
+    matchmaking: <MatchmakingAdmin canReview={can('matchmaking.review')} canManage={can('matchmaking.manage')} canIntroduce={can('matchmaking.introduce')} canSearch={can('members.view')} isSuper={me!.role === 'super_admin'} />,
     handles: <HandlesAdmin />,
     roles: <Roles />,
     features: <Features />,

@@ -38,7 +38,7 @@ const Membership = require("../services/membership");
 const Features = require("../services/features");
 const FreeAccess = require("../services/freeAccess");
 
-const UNBUILT = ["events", "gifts", "handles", "contributions", "concierge", "payouts"];
+const UNBUILT = ["events", "gifts", "handles", "contributions", "concierge", "matchmaking", "payouts"];
 
 let boss = null;
 const superAdmin = async () => {

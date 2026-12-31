@@ -51,6 +51,7 @@ import { FreeThisWeek, MatchingActivities, MatchingSettings } from '../screens/s
 import { AuthenticatorApp } from '../screens/settings/Security';
 import { Passkeys } from '../screens/settings/Passkeys';
 import { Membership } from '../screens/settings/Membership';
+import { Matchmaking, MatchmakingApply } from '../screens/settings/Matchmaking';
 import { About, ContactSupport, FAQDetail, FAQs, Help, ReportProblem, SafetyResources } from '../screens/settings/Help';
 import { CATEGORY_KEYS } from '../pen/theme';
 import { lazyGroup } from './lazyScreen';
@@ -83,6 +84,7 @@ const FamilyAddG = gated(FamilyAdd, 'family_access');
 const FamilyInviteFormG = gated(FamilyInviteForm, 'family_access');
 const FamilyInviteG = gated(FamilyInvite, 'family_access');
 const VerificationFlowG = gated(VerificationFlow, 'verification');
+const MatchmakingApplyG = gated(MatchmakingApply, 'matchmaking');
 const WorkEmailG = gated(WorkEmail, 'verification');
 const Tab = createBottomTabNavigator();
 
@@ -287,6 +289,8 @@ const linking: LinkingOptions<any> = {
       AuthenticatorApp: 'settings/security/authenticator',
       Passkeys: 'settings/security/passkeys',
       Membership: 'settings/membership',
+      Matchmaking: 'settings/matchmaking',
+      MatchmakingApply: 'settings/matchmaking/apply',
       PrivacyVisibility: 'settings/privacy',
       ProfileSharing: 'settings/privacy/sharing',
       BlockedUsers: 'settings/privacy/blocked',
@@ -549,6 +553,8 @@ export default function RootNavigator() {
           <Stack.Screen name="AuthenticatorApp" component={AuthenticatorApp} options={{ title: 'Authenticator app' }} />
           <Stack.Screen name="Passkeys" component={Passkeys} options={{ title: 'Passkeys' }} />
           <Stack.Screen name="Membership" component={Membership} options={{ title: 'Membership' }} />
+          <Stack.Screen name="Matchmaking" component={Matchmaking} options={{ title: 'Personalised matchmaking' }} />
+          <Stack.Screen name="MatchmakingApply" component={MatchmakingApplyG} options={{ title: 'Verify your professional profile' }} />
           <Stack.Screen name="PrivacyVisibility" component={PrivacyVisibility} options={{ title: 'Privacy & Visibility' }} />
           <Stack.Screen name="ProfileSharing" component={ProfileSharing} options={{ title: 'Profile Information Sharing' }} />
           <Stack.Screen name="BlockedUsers" component={BlockedUsers} options={{ title: 'Blocked Users' }} />

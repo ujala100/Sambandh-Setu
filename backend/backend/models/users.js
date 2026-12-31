@@ -84,6 +84,10 @@ const expandProfile = (row) => {
         openToCasual: Number(row.open_to_casual) === 1,
         activities: parseJson(row.activities, []),
         matching: parseJson(row.matching, {}),
+        // Specialised matchmaking (services/matchmaking/communities.js): the communities the member is active
+        // and shown in, with until when, and whether they are shown only there. Written only by that module;
+        // read by the matching rules (services/matching.js communityRule). Never part of another member's view.
+        communityAccess: parseJson(row.community_access, {}),
         updatedAt: row.updated_at
     };
 };

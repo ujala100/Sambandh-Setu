@@ -69,4 +69,12 @@ router.get("/member-retention", a(async (req, res) => {
     ok(res, { job: "member-retention", startedAt, finishedAt: new Date().toISOString(), result: { ...result, mailLogRemoved: mailLog?.changes ?? null, extensionsRun, reminders } });
 }));
 
+// Personalised matchmaking checks (services/matchmaking/checks.js): expiries, access that no longer
+// matches verification, stale exchange rates, and findings for the team. Takes a few seconds.
+router.get("/matchmaking", a(async (req, res) => {
+    const startedAt = new Date().toISOString();
+    const result = await require("../services/matchmaking/checks").run();
+    ok(res, { job: "matchmaking", startedAt, finishedAt: new Date().toISOString(), result });
+}));
+
 module.exports = router;

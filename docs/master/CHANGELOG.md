@@ -2,6 +2,20 @@
 
 Newest first. Dates are IST. "Preview" means a protected Vercel preview; production is unchanged unless stated.
 
+## 31 Dec 2026
+- **Personalised matchmaking, verified communities and membership quotes** (owner directive of 30 Dec, sections 1–16; docs/phase-3/MATCHMAKING.md):
+  - Settings > Personalised matchmaking for every account: communities and what each asks for, verification applications with documents and consent, work and business, how your life runs, who can find you (everyone, only your communities, introductions only), a confidential request, decisions and requests for review, introductions.
+  - Business classification from structure, role, people, turnover, reach and age, never from a title alone; a CEO of a two-person business stays an ordinary member at ordinary prices.
+  - Nine verification dimensions with their own expiry, correction, revocation and review; financial eligibility only as a band whose meaning a Super admin writes (kept in the database, never published).
+  - 43 communities seeded as drafts in four families; a community opens only with verified identity required, an approved price, written band notes and, for introductions, a relationship manager.
+  - Private quotes: monthly in CHF (verified executive matchmaking from CHF 299 a month, the only approved price), the same price for the same choices, tax by billing country (Super admin), other currencies with the rate and its date (ECB, AED by its dollar peg), versions and terms. Accepting charges nothing and starts nothing: payments for plans are not built and payments stay off.
+  - Discover can show one community; introductions by relationship managers, one person at a time when chosen; nothing private is ever shown to a match.
+  - Daily checks (11:00 IST, `/api/cron/matchmaking`): expiries, access drift, stale rates and unapproved plans put right; uncertain cases left for people.
+  - Guides lead to an open community ("Explore executive matchmaking") without prices or thresholds; the visitor's intention is kept through sign-up.
+  - Team console > Matchmaking & membership; permissions matchmaking.review, matchmaking.manage, matchmaking.introduce (given to the admin role).
+  - Tests: test/matchmaking.test.js (21); full suite 631/631 on SQLite and Postgres.
+- **Secret scanning** (fa91f4f, d4f12d6; GitGuardian alerts on the public repository, 30 Dec): no production credential was ever committed; the flagged values were test fixtures and public identifiers. The TLS fixtures were removed (a chain is generated at test time), the test JWT is built at run time, test keys come from random bytes; `scripts/check-secrets.js` runs in a pre-commit hook (`git config core.hooksPath .githooks`) and in the tests (docs/SECURITY.md).
+
 ## 30 Dec 2026
 - **Panchang pages for 286 Indian cities** (live, 8d64626 with 52946fa, setu-4xsqz7tke at 17:48 IST; owner, 30 Dec: "higly focus on inresing seo s et cpages to 1 crore ... today atlaeast 50000"; docs/phase-3/DISCOVERY.md section 13):
   - `/panchang`, `/panchang/method`, `/panchang/<city>`, `/panchang/<city>/<yyyy-mm>` and `/panchang/<city>/<yyyy-mm-dd>`, every figure calculated for the city's coordinates (Astronomy Engine 2.1.19, MIT; Lahiri ayanamsa; no database). Checked against a published almanac on 15 city-days: 105 times, all within a minute.

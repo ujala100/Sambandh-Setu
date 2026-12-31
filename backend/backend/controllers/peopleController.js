@@ -163,12 +163,37 @@ const loadCandidates = async (me, myProfile, { mode = "date", flags, meCtx }) =>
     return out;
 };
 
+/**
+ * Community discovery (services/matchmaking/communities.js): `community=<key>` shows only members active in
+ * that community, to a member active in it. A community that meets through introductions has no browsing,
+ * and one with fewer active members than its minimum shows nobody yet, so nobody in it is easy to pick out.
+ * Returns { community, notice } or null when no community was asked for.
+ */
+const communityFilter = async (me, myProfile, value) => {
+    if (value === undefined || value === "") return null;
+    const Communities = require("../services/matchmaking/communities");
+    const Features = require("../services/features");
+    const key = typeof value === "string" && /^[a-z][a-z0-9_]{1,40}$/.test(value) ? value : null;
+    const c = key && (await Features.isEnabled("matchmaking", me)) ? await Communities.byKey(key) : null;
+    if (!c || c.status !== "open" || !Communities.activeIn(myProfile.communityAccess, c.key)) throw ApiError.notFound("Community not found");
+    if (c.discovery !== "browse") return { community: c, notice: { code: "INTRODUCTIONS_ONLY", text: "Members of this community meet through introductions arranged by a relationship manager, not by browsing." } };
+    const min = Math.max((await require("../services/matchmaking/policy").load()).minCommunityMembers, c.minMembers);
+    if ((await Communities.activeMemberIds(c.key)).length < min) return { community: c, notice: { code: "COMMUNITY_SMALL", text: `This community is still small. Its members are shown once at least ${min} are active, so nobody in it is easy to pick out.` } };
+    return { community: c, notice: null };
+};
+
 const discover = async (req, res) => {
     const me = req.user;
     const mode = modeParam(req.query.mode);
-    const flags = await Matching.flagsFor(me);
+    let flags = await Matching.flagsFor(me);
     if (mode === "friends" && !flags.friends) throw Matching.friendsOff();
     const myProfile = Users.expandProfile(await Users.getProfile(me.id));
+    const inCommunity = await communityFilter(me, myProfile, req.query.community);
+    if (inCommunity?.notice) {
+        if (req.limitUse) await req.limitUse.release();
+        return H.ok(res, { items: [], newProfiles: [], page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 1, sort: "recommended", mode, notice: inCommunity.notice, community: { key: inCommunity.community.key, name: inCommunity.community.name } });
+    }
+    if (inCommunity) flags = { ...flags, community: inCommunity.community.key };
     const mySettings = await Settings.getSettings(me.id);
     const meCtx = await Matching.contextFor(me, myProfile, flags, mySettings);
     const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
@@ -213,10 +238,13 @@ const discover = async (req, res) => {
 
     const bookmarks = new Set((await getDb().prepare("SELECT target_id FROM bookmarks WHERE user_id = ?").all(me.id)).map((r) => r.target_id));
     // Every card says why it is shown, whatever the sort, using shared data only (never a score).
+    // In a community, the reasons start with it and add the life rhythm both people chose to give.
+    const Rhythm = inCommunity ? require("../services/matchmaking/rhythm") : null;
     const card = (t) => {
         const opts = { verified: t.verified, bookmarked: bookmarks.has(t.user.id), activities: flags.activities };
         const shown = mode === "friends" ? friendsCard(t, opts) : personCard(t, { ...opts, mode });
-        return { ...shown, reasons: t.rec?.reasons || Rec.explain(myProfile, t, { mode, activities: flags.activities, flags }) };
+        const reasons = t.rec?.reasons || Rec.explain(myProfile, t, { mode, activities: flags.activities, flags });
+        return { ...shown, reasons: inCommunity ? [`You are both in ${inCommunity.community.name}`, ...Rhythm.reasons(myProfile, t.profile), ...reasons].slice(0, 4) : reasons };
     };
     const total = visible.length;
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -232,7 +260,8 @@ const discover = async (req, res) => {
     // Whether opening a profile counts towards a limit now: the app then opens none by itself.
     const previewCounted = await Entitlements.applies(me, "profile_views", req.access);
 
-    H.ok(res, { items: pageItems.map(card), newProfiles: newest.map(card), page, pageSize: PAGE_SIZE, total, totalPages, sort, mode, notice, previewCounted });
+    H.ok(res, { items: pageItems.map(card), newProfiles: newest.map(card), page, pageSize: PAGE_SIZE, total, totalPages, sort, mode, notice, previewCounted,
+        ...(inCommunity ? { community: { key: inCommunity.community.key, name: inCommunity.community.name } } : {}) });
 };
 
 /**

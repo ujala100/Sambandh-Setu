@@ -300,6 +300,30 @@ const colleagueRule = (a, b) => {
 /** Date: a member who meets only people with a confirmed work email is seen only by them too. */
 const confirmedRule = (a, b) => (!confirmedOnlyOn(a) || b.work?.confirmed === true) && (!confirmedOnlyOn(b) || a.work?.confirmed === true);
 
+/** The communities a member is active and shown in now (profile.communityAccess, services/matchmaking/communities.js). */
+const communityKeysOf = (p, now = Date.now()) => new Set((Array.isArray(p?.communityAccess?.keys) ? p.communityAccess.keys : [])
+    .filter((x) => x && typeof x.k === "string" && (!x.until || Date.parse(x.until) > now)).map((x) => x.k));
+/** Does the member choose to be seen only inside their communities ("communities") or only in introductions ("introductions")? */
+const communityScopeOf = (p) => (["communities", "introductions"].includes(p?.communityAccess?.scope) ? p.communityAccess.scope : "everyone");
+const shareCommunity = (a, b, now = Date.now()) => {
+    const kb = communityKeysOf(b.profile, now);
+    for (const k of communityKeysOf(a.profile, now)) if (kb.has(k)) return true;
+    return false;
+};
+/**
+ * Specialised matchmaking, both ways and in both modes: a member who chose to be seen only inside their
+ * communities meets only members active in a community they share; a member who chose introductions only
+ * meets nobody by browsing (a relationship manager introduces them, services/matchmaking/introductions.js).
+ * With `community`, both must be active in that community (community discovery).
+ */
+const communityRule = (a, b, community = null, now = Date.now()) => {
+    const sa = communityScopeOf(a.profile), sb = communityScopeOf(b.profile);
+    if (sa === "introductions" || sb === "introductions") return false;
+    if (community && !(communityKeysOf(a.profile, now).has(community) && communityKeysOf(b.profile, now).has(community))) return false;
+    if (sa === "everyone" && sb === "everyone") return true;
+    return shareCommunity(a, b, now);
+};
+
 /**
  * Hard rules both ways for Date: each person's choice of who they would like to meet includes the
  * other (reciprocal, as dating apps do), the Casual pool, both people's dealbreakers, colleagues,
@@ -311,7 +335,7 @@ const dateCompatible = (viewer, target, flags) => Boolean(viewer.profile.dateMod
     && gendersFit(dateGendersOf(viewer.profile), target.profile.gender)
     && gendersFit(dateGendersOf(target.profile), viewer.profile.gender)
     && meetsDealbreakers(viewer, target, flags) && meetsDealbreakers(target, viewer, flags)
-    && colleagueRule(viewer, target) && confirmedRule(viewer, target);
+    && colleagueRule(viewer, target) && confirmedRule(viewer, target) && communityRule(viewer, target, flags?.community || null);
 
 /**
  * Friends: both have it on, each fits the other's Friends choices (who and ages), and the Casual
@@ -324,7 +348,8 @@ const friendsCompatible = (viewer, target, flags) => {
     const vf = v.matching?.friends || {}, tf = t.matching?.friends || {};
     const fits = (f, p) => (f.genders || []).length > 0 && gendersFit(f.genders, p.gender)
         && Boolean(p.age) && p.age >= (f.ageMin ?? 18) && p.age <= (f.ageMax ?? 80);
-    return fits(vf, t) && fits(tf, v) && casualRule(viewer, target, flags) && colleagueRule(viewer, target);
+    return fits(vf, t) && fits(tf, v) && casualRule(viewer, target, flags) && colleagueRule(viewer, target)
+        && communityRule(viewer, target, flags?.community || null);
 };
 
 const compatible = (mode, viewer, target, flags) => (mode === "friends" ? friendsCompatible : dateCompatible)(viewer, target, flags);
@@ -367,9 +392,31 @@ const journeyInviteView = (conn, viewerId, check, now = Date.now()) => {
 };
 
 /** SQL filter for Discover candidates (alias p = profiles), as { sql, args }; "?" appears only as a placeholder. */
+/**
+ * The SQL narrowing for specialised matchmaking (communityRule): with a community chosen, members active
+ * in it; for a member seen only inside their communities, members active in one of them; introductions
+ * only, nobody. The rule itself is checked again for each person.
+ */
+const communityPoolSql = (me, flags) => {
+    const scope = communityScopeOf(me.profile);
+    if (scope === "introductions") return { sql: " AND 1 = 0", args: [] };
+    const keys = flags?.community ? [flags.community] : scope === "communities" ? [...communityKeysOf(me.profile)] : [];
+    if (!keys.length) return scope === "communities" ? { sql: " AND 1 = 0", args: [] } : { sql: "", args: [] };
+    return { sql: ` AND (${keys.map(() => "p.community_access LIKE ?").join(" OR ")})`, args: keys.map((k) => `%"k":"${k}"%`) };
+};
+
 const poolSql = (mode, me, flags) => {
     const friends = mode === "friends";
     if (friends ? !(flags?.friends && me.profile.friendsMode) : !me.profile.dateMode) return { sql: " AND 1 = 0", args: [] };
+    const c = communityPoolSql(me, flags);
+    if (c.sql) {
+        const rest = basePoolSql(mode, me, flags, friends);
+        return { sql: rest.sql + c.sql, args: [...rest.args, ...c.args] };
+    }
+    return basePoolSql(mode, me, flags, friends);
+};
+
+const basePoolSql = (mode, me, flags, friends) => {
     // Date, "Only people with a confirmed work email": the year's limit is checked per person (confirmedRule).
     const confirmed = !friends && confirmedOnlyOn(me)
         ? " AND p.user_id IN (SELECT v.user_id FROM verifications v WHERE v.type = 'work_email' AND v.status = 'verified')" : "";
@@ -858,6 +905,7 @@ module.exports = {
     purgeExpiredAvailability, trimAvailability, availabilityView, cardAvailability,
     casualConsentAmong, casualConsentActive, latestCasualConsent, casualRestricted, recentCasualEvents, isVerified,
     organisationOf, NO_WORK, workAmong, workOf, hidesColleagues, confirmedOnlyOn, colleagueRule, confirmedRule, storedWork, validateWork,
+    communityKeysOf, communityScopeOf, shareCommunity, communityRule, communityPoolSql,
     contextFor, contextOf, normaliseLegacyType, checkType, applyType, endCasual,
     validateDate, validateFriends, withFriendsDefaults, friendsAgeDefaults, validateDealbreakers, validateActivities, validateAvailability, activitiesOf, modesOn,
     typeLabel, activityRefs, activityRef, activityPhrase, activitySentence, activityIdea, stateFor, exportFor
