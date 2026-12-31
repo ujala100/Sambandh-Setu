@@ -6,7 +6,7 @@ Report on Phase I of the directives of 31 Dec 2026 (`docs/master/DIRECTIVE_2026-
 
 Sambandh Utsav (सम्बन्ध उत्सव) is the internal name. Members see "Events & Competitions". The audit is in `AUDIT.md`. Each requirement's status is in `requirements.json`, shown in `TRACEABILITY.md`. The release is recorded in `docs/master/DEPLOYMENT_STATUS.md`.
 
-**State on 31 Dec 2026:** built and tested. Nothing is published. All 93 formats are drafts, and there are no events. A competition can be published only after someone writes its rules, appoints reviewers, confirms the funding and records the readiness evidence, and then a person with the approval permission publishes it (EXTERNAL_DEPENDENCIES X-28). Until then members see "No events are open yet".
+**State on 31 Dec 2026:** live since 16:17 IST (setu-nbptzh1xv, commit 7abf7f5; the checks are in docs/master/DEPLOYMENT_STATUS.md). Nothing is published. All 93 formats are drafts, and there are no events. A competition can be published only after someone writes its rules, appoints reviewers, confirms the funding and records the readiness evidence, and then a person with the approval permission publishes it (EXTERNAL_DEPENDENCIES X-28). Until then members see "No events are open yet".
 
 ## 1. What members see
 
@@ -80,6 +80,7 @@ Team console > Events & competitions, at `/admin/utsav`. Each part needs its own
 | Browser checks (local, made-up members on example.org, an in-memory database) | 45 steps in each of Chromium at 1440 pixels, Chromium at 390 and WebKit at 390, with no problems. They cover: a visitor finds the one link and an event page with no rupee amounts; registering and sending an entry; a held entry, with support for the writer; a review that starts with the declaration and then scoring; the hosting pages; the team console tabs, including readiness at 21 of 21, a reserved amount and excluding a held entry; the decision log, with team members by name and members only by their role; and a reviewer asking the safety team |
 | TypeScript and lint | `tsc --noEmit` passes. ESLint shows no messages on the new screens |
 | Traceability | `node scripts/phase4-trace.js --check` passes |
+| Production, read-only (31 Dec, on the deployment address and on www) | Events & Competitions 33/33: the switches (on, payments off), one link on the Pen home, the member endpoints closed without a session and the team overview without staff access, and with the owner's key 93 draft formats, 6 draft rubrics without thresholds, no event and nothing reserved. Pen to Events & Competitions 18/18 on www in the three browsers. Every other release check passed (DEPLOYMENT_STATUS.md) |
 
 ## 6. Not built in Phase I
 
