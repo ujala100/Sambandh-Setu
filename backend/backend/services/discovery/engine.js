@@ -109,7 +109,6 @@ const daily = async ({ budgetMs = 20000, origin = null, fetchImpl = fetch } = {}
     await enqueue("topics_refresh", {}, { dedupeKey: `topics_refresh:${day}` });
     await enqueue("similarity", {}, { dedupeKey: `similarity:${day}` });
     await enqueue("crawl", {}, { dedupeKey: `crawl:${day}` });
-    await enqueue("link_check", {}, { dedupeKey: `link_check:${day}` });
     if (indexNowKey()) await enqueue("indexnow", {}, { dedupeKey: `indexnow:${day}`, maxAttempts: 2 });
     if (Gsc.status().connected) {
         await enqueue("gsc_performance", {}, { dedupeKey: `gsc_performance:${day}` });
@@ -118,6 +117,10 @@ const daily = async ({ budgetMs = 20000, origin = null, fetchImpl = fetch } = {}
     await enqueue("detect", {}, { dedupeKey: `detect:${day}`, runAfter: new Date(Date.now() + 1000).toISOString() });
     await enqueue("task_workers", {}, { dedupeKey: `task_workers:${day}`, runAfter: new Date(Date.now() + 2000).toISOString() });
     await enqueue("escalate", {}, { dedupeKey: `escalate:${day}`, runAfter: new Date(Date.now() + 3000).toISOString() });
+    // The link check goes last, so it can use whatever time is left: it grows with every cited source, and
+    // checks the sources checked longest ago first. The detectors read its results at the next run; a broken
+    // source needs two failed checks in a row before a task opens anyway.
+    await enqueue("link_check", {}, { dedupeKey: `link_check:${day}`, runAfter: new Date(Date.now() + 4000).toISOString() });
     await Pages.ensureSeeded();
     return runDue({ budgetMs, origin, fetchImpl });
 };
