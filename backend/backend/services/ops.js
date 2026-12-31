@@ -41,6 +41,8 @@ const UNITS = [
     ["content.research.geography", "content.research", "team", "Geography", "Places, divisions and their names."],
     ["content.research.occupations", "content.research", "team", "Occupations", "Occupation classifications."],
     ["content.research.sources", "content.research", "team", "Sources and licences", "The source register, licences and link checks."],
+    ["content.research.shastra", "content.research", "team", "Shastra", "Texts, editions and verse references, each checked by a scholar before anything quotes them."],
+    ["content.research.jyotisha", "content.research", "team", "Jyotisha", "Astronomical calculation and the named conventions of each method, approved by a scholar before a module is switched on."],
     ["content.languages", "content", "department", "Languages", "Translation and language review."],
     ["engineering", "sambandh", "division", "Engineering", "The app, the API, data and infrastructure."],
     ["engineering.web", "engineering", "team", "Web and app", "The web app and its screens."],
@@ -60,6 +62,14 @@ const UNITS = [
     ["data.models", "data", "team", "Model evaluation", "Evaluating models before and after release."],
     ["data.governance", "data", "team", "Data governance", "Consent, retention and data rights."],
     ["people", "sambandh", "division", "People and hiring", "Hiring and the people who work here."],
+    ["programmes", "sambandh", "division", "Programmes", "Sambandh Utsav: Events & Competitions in Pen, from the approved formats to results and rewards."],
+    ["programmes.competitions", "programmes", "team", "Competitions", "The catalogue of formats, events and their readiness."],
+    ["programmes.institutions", "programmes", "team", "Institutions and hosting", "Verifying institutions and deciding applications to host an approved format."],
+    ["programmes.judging", "programmes", "team", "Judging", "Reviewers, rubrics, calibration, results and appeals."],
+    ["programmes.publishing", "programmes", "team", "Publishing", "Editions and anthologies of recognised writing."],
+    ["programmes.experiences", "programmes", "team", "Rewards and experiences", "Arranging and delivering recognition and rewards."],
+    ["programmes.sponsorship", "programmes", "team", "Sponsorship", "Written agreements with sponsors and what each has secured."],
+    ["finance", "sambandh", "division", "Finance", "Budgets, ceilings, funding and the separate ledgers of each programme."],
     ["legal", "sambandh", "division", "Legal and compliance", "Legal review, policies and statutory duties."]
 ];
 
@@ -84,7 +94,14 @@ const ROLES = [
     ["conversation-designer", "Conversation designer", "guide", ["Read where Setu Guide fails members, from counts and the notes members sent", "Write and test better understanding and replies", "Add test conversations and check the held-out benchmark before release"], ["Writing", "Listening and support experience"]],
     ["engineer", "Software engineer", "engineering", ["Build and fix the platform"], ["Software engineering"]],
     ["qa-engineer", "Quality engineer", "engineering", ["Test releases"], ["Testing"]],
-    ["team-lead", "Team lead", "management", ["Plan the team's work", "Assign and review tasks"], ["Leadership"]]
+    ["team-lead", "Team lead", "management", ["Plan the team's work", "Assign and review tasks"], ["Leadership"]],
+    ["programme-manager", "Programme manager", "programmes", ["Prepare formats and events from the approved catalogue", "Record readiness evidence", "Work with hosts and institutions"], ["Programme management"]],
+    ["institution-liaison", "Institution liaison", "programmes", ["Check institutions and their coordinators against official sources", "Decide applications to host"], ["Verification", "Communication"]],
+    ["judging-coordinator", "Judging coordinator", "judging", ["Name reviewers and check their consistency", "Assign entries", "Prepare results for approval", "Answer appeals"], ["Assessment", "Fairness"]],
+    ["judge", "Reviewer", "judging", ["Declare any conflict before reading", "Score entries against the rubric", "Write a short reason"], ["Knowledge of the form"]],
+    ["finance-controller", "Finance controller", "finance", ["Check budgets against ceilings", "Confirm funding only with evidence", "Keep each ledger separate"], ["Finance"]],
+    ["partnerships-manager", "Partnerships manager", "partnerships", ["Agree sponsorship and contributions in writing", "Record what is secured and what is not"], ["Partnerships"]],
+    ["scholar", "Scholar", "research", ["Check Shastric and Jyotisha material against named editions and conventions"], ["The texts and the tradition concerned"]]
 ];
 
 /** Where each automatic check sends its tasks. */
@@ -102,7 +119,17 @@ const ROUTES = {
     search_decline: { unit: "content.seo.analytics", role: "analyst" },
     low_conversion: { unit: "content.seo.analytics", role: "analyst" },
     job_failed: { unit: "engineering.api", role: "engineer" },
-    guide_quality: { unit: "members.guide", role: "conversation-designer" }
+    guide_quality: { unit: "members.guide", role: "conversation-designer" },
+    // Sambandh Utsav readiness and work (services/utsav/readiness.js syncTasks)
+    utsav_programme: { unit: "programmes.competitions", role: "programme-manager" },
+    utsav_judging: { unit: "programmes.judging", role: "judging-coordinator" },
+    utsav_finance: { unit: "finance", role: "finance-controller" },
+    utsav_sponsorship: { unit: "programmes.sponsorship", role: "partnerships-manager" },
+    utsav_legal: { unit: "legal", role: "legal-reviewer" },
+    utsav_safety: { unit: "trust.moderation", role: "moderator" },
+    utsav_fulfilment: { unit: "programmes.experiences", role: "programme-manager" },
+    utsav_institution: { unit: "programmes.institutions", role: "institution-liaison" },
+    utsav_hold: { unit: "trust.moderation", role: "moderator" }
 };
 const HUB_DESK = { marriage: "content.editorial.marriage", dating: "content.editorial.dating", "ways-to-meet": "content.editorial.dating", professions: "content.editorial.professions",
     astrology: "content.editorial.traditions", writing: "content.editorial.writing", events: "content.editorial.events", interests: "content.editorial.dating",

@@ -4,6 +4,16 @@ The two directives of 27 Dec 2026 (`docs/master/DIRECTIVE_2026-12-27_DISCOVERY_I
 
 Words used: **live** = on www.sambandh.online and checked there; **built** = in the code and tested, not yet on production; **partial** = some of the item exists, the rest is listed; **not started**; **owner** = waits for something only the owner can give.
 
+## Checkpoint: directives of 31 Dec (DIRECTIVE_2026-12-31_PEN_SETU_LIFE_JOURNEY.md)
+
+Three directives: A, the Vedic life journey and Jyotisha (sections 1–19); B, the Pen and Setu master (1–56); C, the supplementary (57–79). Each requirement is traced in docs/phase-4/TRACEABILITY.md: 98 requirements, of which 21 are built, 27 partial and 50 planned.
+
+Phase I (B section 53), Events & Competitions in Pen (Sambandh Utsav): **built** on 31 Dec. The report is docs/phase-4/UTSAV.md, the audit docs/phase-4/AUDIT.md, and the release is in DEPLOYMENT_STATUS.md. It includes one entry point on the Pen home, a catalogue of 93 formats (all drafts), events with readiness and budget controls, blind human review, appeals, institutions and hosting, and Team console > Events & competitions. Tests: utsav.test.js 16, full suite 647/647 on SQLite and Postgres, and browser checks at 390 and 1440 pixels. Nothing is published.
+
+Phases II to VII are not started. Kundali matching and Guna Milan stay off until a licensed calculator and a scholar's approval are in place (A sections 6 and 18).
+
+Waiting for the owner: EXTERNAL_DEPENDENCIES X-28, legal review items 50–55, and native speakers for the Hindi, Bengali and Hinglish safety wordings (X-24).
+
 ## Checkpoint: directive of 30 Dec (DIRECTIVE_2026-12-30_MATCHMAKING_MEMBERSHIP.md)
 
 Personalised matchmaking, verified communities and membership quotes: **built** (31 Dec; report in MATCHMAKING.md), release in DEPLOYMENT_STATUS.md. By section: 1 guides lead to open communities, built; 2 classification, built; 3 communities, built (43 drafts); 4 verification, built (no registry or financial provider connected: reviewers record what they checked); 5 heritage and private families, partial (confidential requests, invitation communities, introductions one at a time; family representatives not built); 6 lifecycle, built; 7 the CHF 299 executive plan, built (no other price set); 8 quotes, built; 9 wording, built; 10 and 11 privacy and independence, built; 12 checks, built (16); 13 console, built; 14 guide journeys, built; 15 money, nothing takes money (payments for plans not built; payments off); 16 tests, 21 in matchmaking.test.js, 631/631 on SQLite and Postgres. Waiting for the owner: EXTERNAL_DEPENDENCIES X-25, X-26, X-27; legal review items 46–49.

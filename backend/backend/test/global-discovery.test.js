@@ -414,7 +414,9 @@ test("indexnow: the key at the site's root; new, changed and removed addresses a
         assert.equal(sent.length, 1);
         // One guide gets a new date, another is withdrawn: just those two go.
         const [a, b] = await db.prepare("SELECT id, slug, modified_at FROM discovery_pages WHERE status = 'published' AND kind <> 'hub' AND lang = 'en' ORDER BY slug LIMIT 2").all();
-        await db.prepare("UPDATE discovery_pages SET modified_at = ? WHERE id = ?").run("2026-12-31T00:00:00.000Z", a.id);
+        // Days after its own date: fixed dates matched the seeded one on the day they named.
+        const dayAfter = (n) => new Date(Date.parse(a.modified_at) + n * 86400000).toISOString();
+        await db.prepare("UPDATE discovery_pages SET modified_at = ? WHERE id = ?").run(dayAfter(1), a.id);
         await db.prepare("UPDATE discovery_pages SET status = 'withdrawn' WHERE id = ?").run(b.id);
         try {
             answer = 202;
@@ -428,11 +430,11 @@ test("indexnow: the key at the site's root; new, changed and removed addresses a
             const gone = await db.prepare("SELECT state FROM discovery_checks WHERE source = 'indexnow' AND url = ?").get(`${site}/guides/${b.slug}`);
             assert.equal(gone.state, "removed");
             // A refused key is a fault: the run fails, so the job is retried and then shows as dead.
-            await db.prepare("UPDATE discovery_pages SET modified_at = ? WHERE id = ?").run("2027-01-01T00:00:00.000Z", a.id);
+            await db.prepare("UPDATE discovery_pages SET modified_at = ? WHERE id = ?").run(dayAfter(2), a.id);
             answer = 403;
             await assert.rejects(Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: fakeFetch }), /refused the submission \(403\)/);
             const after403 = await db.prepare("SELECT detail FROM discovery_checks WHERE source = 'indexnow' AND url = ?").get(`${site}/guides/${a.slug}`);
-            assert.equal(JSON.parse(after403.detail).lastmod.slice(0, 10), "2026-12-31", "a refused address is not recorded as received");
+            assert.equal(JSON.parse(after403.detail).lastmod.slice(0, 10), dayAfter(1).slice(0, 10), "a refused address is not recorded as received");
             // "Too many requests" waits for the next run without failing it.
             answer = 429;
             const slow = await Engine.HANDLERS.indexnow({}, { origin: site, fetchImpl: fakeFetch });

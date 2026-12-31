@@ -175,7 +175,7 @@ const RESERVED_HANDLES = new Set([
     "admin", "administrator", "api", "app", "about", "careers", "collections", "console", "drafts", "help", "home", "invitations",
     "login", "logout", "me", "mine", "mod", "moderator", "new", "official", "pen", "people", "press", "privacy", "root", "safety",
     "sambandh", "sambandhsetu", "saved", "settings", "setu", "signup", "staff", "support", "system", "team", "terms", "topics",
-    "verified", "write", "www", "search", "art", "explore", "discover", "following", ...CATEGORY_KEYS
+    "verified", "write", "www", "search", "art", "explore", "discover", "following", "events", "utsav", "competitions", ...CATEGORY_KEYS
 ]);
 
 const pairs = (list) => list.map(([key, label, description]) => (description ? { key, label, description } : { key, label }));

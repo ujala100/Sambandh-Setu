@@ -68,6 +68,7 @@ html.pen-ssr-page body{margin:0;background:var(--bg);color:var(--ink);font:16px/
 #pen-ssr .hero .feather{color:var(--rose)}
 #pen-ssr .hero h1{font-size:44px;line-height:1.15;font-weight:600;letter-spacing:-.01em;margin:14px auto 22px;max-width:16ch}
 #pen-ssr .hero .acts{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#pen-ssr .hero .events{margin:18px 0 0;font-size:14.5px;font-weight:600}
 #pen-ssr .pagehead{padding:26px 0 6px}
 #pen-ssr .pagehead h1{font-size:34px;line-height:1.2;font-weight:600;margin:0}
 #pen-ssr .pagehead p{color:var(--muted);margin:6px 0 0}
@@ -298,7 +299,8 @@ const home = async (req, res) => {
     const canonical = `${origin(req)}/pen${before ? `?before=${encodeURIComponent(before)}` : ""}`;
     const robots = indexable ? "index, follow" : "noindex, follow";
     const hero = before ? "" : `<section class="hero">${feather(46)}<h1>Let someone fall for the way you think.</h1>
-<div class="acts"><a class="btn" href="/signup">Create</a><a class="btn ghost" href="#discover">Explore</a></div></section>`;
+<div class="acts"><a class="btn" href="/signup">Create</a><a class="btn ghost" href="#discover">Explore</a></div>
+<p class="events"><a href="/pen/events">Events &amp; Competitions</a></p></section>`;
     send(res, 200, layout({
         req,
         title: `Pen · ${SITE_NAME}`,

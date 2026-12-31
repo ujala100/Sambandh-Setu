@@ -44,6 +44,9 @@ export default function Notifications({ navigation }: any) {
     else if (n.target === 'pen_publication' && n.refId) navigation.navigate('PenPublication', { slug: n.refId });
     else if (n.target === 'pen_connections') navigation.navigate('PenPeople', { tab: 'connections' });
     else if (n.target === 'pen_invitations') navigation.navigate('PenInvitations');
+    // Events & Competitions in Pen: the event itself when the update is about one.
+    else if (n.target === 'pen_events') navigation.navigate(n.payload?.instanceId ? 'PenEvent' : 'PenEvents', n.payload?.instanceId ? { id: n.payload.instanceId } : undefined);
+    else if (n.target === 'pen_event_reviews') navigation.navigate('PenEventReviews');
   };
 
   const readAll = async () => {
@@ -63,7 +66,7 @@ export default function Notifications({ navigation }: any) {
             return (
               <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}. ${n.body}`}
                 style={({ hovered }: any) => [styles.row, i > 0 && styles.border, !n.read && { backgroundColor: '#F5F9FF' }, hovered && { backgroundColor: colors.bg }]}>
-                {n.type.startsWith('pen_') ? (
+                {n.type.startsWith('pen_') || n.type === 'utsav_update' ? (
                   <View style={[styles.icon, { backgroundColor: colors.tint.green.bg }]}><FeatherIcon size={19} color={colors.tint.green.fg} /></View>
                 ) : <View style={[styles.icon, { backgroundColor: colors.tint[tint].bg }]}><Ionicons name={icon} size={19} color={colors.tint[tint].fg} /></View>}
                 <View style={{ flex: 1 }}>

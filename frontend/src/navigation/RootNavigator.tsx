@@ -134,6 +134,8 @@ const PEN_PUBLIC_SCREENS: { name: string; component: React.ComponentType<any>; t
   { name: 'PenPublication', component: penScreens('PenPublication'), title: 'Pen · Sambandh' },
   { name: 'PenTopic', component: penScreens('PenTopic'), title: 'Topic · Pen · Sambandh' },
   { name: 'PenAuthor', component: penScreens('PenAuthor'), title: 'Pen · Sambandh' },
+  { name: 'PenEvents', component: penScreens('PenEvents'), title: 'Events & Competitions · Pen' },
+  { name: 'PenEvent', component: penScreens('PenEvent'), title: 'Events & Competitions · Pen' },
 ];
 const PEN_MEMBER_SCREENS: { name: string; component: React.ComponentType<any>; title: string }[] = [
   { name: 'PenCompose', component: penScreens('PenCompose'), title: 'Write · Pen' },
@@ -143,6 +145,8 @@ const PEN_MEMBER_SCREENS: { name: string; component: React.ComponentType<any>; t
   { name: 'PenPeople', component: penScreens('PenPeople'), title: 'People · Pen' },
   { name: 'PenInvitations', component: penScreens('PenInvitations'), title: 'Invitations · Pen' },
   { name: 'PenSettings', component: penScreens('PenSettings'), title: 'Pen settings' },
+  { name: 'PenEventReviews', component: penScreens('PenEventReviews'), title: 'Entries to review · Pen' },
+  { name: 'PenEventHost', component: penScreens('PenEventHost'), title: 'Hosting · Events & Competitions · Pen' },
 ];
 /** Addresses: /pen (and /pen/<category>), /pen/p/<id>-<slug>, /pen/@handle, /pen/topics/<topic>, and the member pages. */
 const PEN_PATHS = {
@@ -156,6 +160,11 @@ const PEN_PATHS = {
   PenPeople: 'pen/people/:tab?',
   PenInvitations: 'pen/invitations',
   PenSettings: 'pen/settings',
+  // Events & Competitions (Sambandh Utsav): fixed words, so they come before a writer's /pen/<handle>.
+  PenEvents: 'pen/events',
+  PenEventReviews: 'pen/events/reviews',
+  PenEventHost: 'pen/events/host/:id?',
+  PenEvent: 'pen/events/:id',
   PenAuthor: {
     path: 'pen/:handle',
     parse: { handle: (h: string) => decodeURIComponent(h).replace(/^@+/, '').toLowerCase() },

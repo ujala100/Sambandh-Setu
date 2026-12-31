@@ -79,7 +79,33 @@ const TEXT = {
     pen_connection_accepted: (n, p) => ({ title: `${penName(p)} accepted your Pen connection`, body: "You can now share work with each other on Pen.", target: "pen_author" }),
     pen_invite: (n, p) => ({ title: `${penName(p)} invited you to co-author ${quoted(p.title, "a publication")}`, body: "Accept or decline in Pen > Invitations.", target: "pen_invitations" }),
     // Personalised matchmaking (services/matchmaking): never names a community, a band or the other person.
-    matchmaking_update: (n, p) => matchmakingText(p)
+    matchmaking_update: (n, p) => matchmakingText(p),
+    // Events & Competitions in Pen (services/utsav): only about the member's own participation; never a score.
+    utsav_update: (n, p) => utsavText(p)
+};
+
+const utsavText = (p) => {
+    const t = quoted(p.title, "an event");
+    const who = p.name ? String(p.name).slice(0, 60) : p.handle ? `@${String(p.handle).slice(0, 40)}` : "A Pen writer";
+    switch (p.kind) {
+        case "partner_invite": return { title: `${who} asked you to take part together in ${t}`, body: "Open Events & Competitions in Pen to accept or decline. Nothing is entered in your name until you accept.", target: "pen_events" };
+        case "partner_accepted": return { title: `You are registered together for ${t}`, body: "Your partner accepted. Open the event when you are ready to send your entry.", target: "pen_events" };
+        case "partner_declined": return { title: `Your partner declined ${t}`, body: "The registration was not completed. You can still take part on your own if the event allows it.", target: "pen_events" };
+        case "results": return { title: `Results for ${t}`, body: "Open the event to see the recognised entries and how yours did. Scores are never shown.", target: "pen_events" };
+        case "appeal": return { title: "Your appeal was answered", body: "Open Events & Competitions in Pen to read the answer.", target: "pen_events" };
+        case "entry_cleared": return { title: "Your entry goes on to the reviewers", body: "A person from the team read it and accepted it.", target: "pen_events" };
+        case "entry_excluded": return { title: "Your entry could not be accepted", body: "A person from the team read it. Open Events & Competitions in Pen for more.", target: "pen_events" };
+        case "institution": return { title: p.status === "verified" ? "Your institution was verified" : "Your institution application was decided", body: "Open Events & Competitions in Pen to see the decision.", target: "pen_events" };
+        case "hosting": return p.status === "approved"
+            ? { title: "Your application to host was approved", body: "A draft event is ready for you to adapt. Nothing is public until the team approves it.", target: "pen_events" }
+            : { title: "Your application to host was decided", body: "Open Events & Competitions in Pen to see the decision.", target: "pen_events" };
+        case "reviews_assigned": return { title: `Entries to review for ${t}`, body: "Declare any conflict first, then score each entry against the rubric.", target: "pen_event_reviews" };
+        case "postponed": return { title: `${t} is postponed`, body: "Your registration and entries are kept. Open the event to read why.", target: "pen_events" };
+        case "cancelled": return { title: `${t} is cancelled`, body: "Open the event to read why. Your writing stays yours.", target: "pen_events" };
+        case "resumed": return { title: `${t} is open again`, body: "Your registration and entries are kept.", target: "pen_events" };
+        case "rules_changed": return { title: `The rules of ${t} changed`, body: "Read them and accept them before you send an entry, or withdraw if you prefer.", target: "pen_events" };
+        default: return { title: "An update about Events & Competitions", body: "Open Events & Competitions in Pen to see it.", target: "pen_events" };
+    }
 };
 
 const matchmakingText = (p) => {
@@ -164,7 +190,8 @@ const PUSH_KIND = {
     pen_reply: "pen",
     pen_connection_request: "pen",
     pen_connection_accepted: "pen",
-    pen_invite: "pen"
+    pen_invite: "pen",
+    utsav_update: "pen"
 };
 const pushKind = (type) => PUSH_KIND[type] || null;
 
@@ -212,7 +239,9 @@ const PATHS = {
     pen_author: ({ refId, payload }) => (payload.handle || refId ? `/pen/@${enc(payload.handle || refId)}` : "/pen"),
     pen_publication: ({ refId }) => (refId ? `/pen/p/${enc(refId)}` : "/pen"),
     pen_connections: () => "/pen/people/connections",
-    pen_invitations: () => "/pen/invitations"
+    pen_invitations: () => "/pen/invitations",
+    pen_events: ({ payload }) => (payload.instanceId ? `/pen/events/${enc(payload.instanceId)}` : "/pen/events"),
+    pen_event_reviews: () => "/pen/events/reviews"
 };
 const pathFor = (target, ctx) => (PATHS[target] ? PATHS[target]({ ...ctx, payload: ctx.payload || {} }) : "/notifications");
 

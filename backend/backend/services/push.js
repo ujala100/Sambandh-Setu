@@ -267,7 +267,7 @@ const deliver = async (recipientId, { type, actorId = null, refId = null, payloa
         if (actorId && (await Access.blockedIdsFor(user.id)).has(String(actorId))) return { sent: 0, skipped: "blocked" };
         // Pen notifications name the pen name in the payload, never the account behind it. Others name
         // the person as the bell does: the first initial while they keep their name to themselves.
-        const name = actorId && !type.startsWith("pen_") ? (await ShownName.of(String(actorId))) || "Someone" : "Someone";
+        const name = actorId && !type.startsWith("pen_") && type !== "utsav_update" ? (await ShownName.of(String(actorId))) || "Someone" : "Someone";
         const message = Text.pushMessage({ type, name, payload, refId, preview: s.notifications?.pushPreview !== false });
         if (!message) return { sent: 0, skipped: "no_text" };
         const urgency = kind === "messages" || kind === "requests" ? "high" : "normal";

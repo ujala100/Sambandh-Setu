@@ -104,8 +104,20 @@ function Hero({ onExplore }: { onExplore: () => void }) {
         <Button title="Create" full={false} onPress={() => session.signIn('write on Pen')} style={{ minWidth: 140 }} />
         <Button title="Explore" variant="outline" full={false} onPress={onExplore} style={{ minWidth: 140 }} />
       </View>
+      <EventsLink style={styles.heroEvents} />
     </View>
   );
+}
+
+/**
+ * The one entry point to Events & Competitions (Sambandh Utsav) inside Pen: under the hero for visitors
+ * (the server-rendered Pen home, services/pen/pages.js, has the same link in the same place), in the row of
+ * links on phones and in the side column on wide screens; never more than one on a page.
+ * Opening it needs no Pen profile: published events can be read by anyone.
+ */
+function EventsLink({ style }: { style: any }) {
+  const nav = useNavigation<any>();
+  return <Text style={style} onPress={() => nav.navigate('PenEvents')} accessibilityRole="link">Events & Competitions</Text>;
 }
 
 /** "What's on your mind?" and the shortcuts (section 08). */
@@ -141,6 +153,7 @@ function PhoneLinks() {
       {[['Your publications', 'PenMine'], ['Saved', 'PenSaved'], ['People', 'PenPeople'], ['Settings', 'PenSettings']].map(([label, screen]) => (
         <Text key={screen} style={styles.phoneLink} onPress={() => session.ready(() => nav.navigate(screen), 'use Pen')} accessibilityRole="link">{label}</Text>
       ))}
+      <EventsLink style={styles.phoneLink} />
     </View>
   );
 }
@@ -297,6 +310,7 @@ function HomeAside() {
               {label}{n ? <Text style={styles.count}>{`  ${n}`}</Text> : null}
             </Text>
           ))}
+          <EventsLink style={styles.asideLink} />
         </View>
       </View>
       {topics?.items.length ? (
@@ -319,6 +333,7 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingTop: 30, paddingBottom: 26 },
   heroTitle: { fontFamily: serif, fontSize: 36, lineHeight: 44, fontWeight: '600', color: pen.ink, textAlign: 'center', maxWidth: 560, marginTop: 14, marginBottom: 22 },
   heroActs: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
+  heroEvents: { fontFamily: fonts.semibold, fontSize: 14, color: pen.roseInk, marginTop: 18, paddingVertical: 4 },
   composer: { backgroundColor: pen.surface, borderWidth: 1, borderColor: pen.line, borderRadius: 18, padding: 14, marginBottom: space.md },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 26, borderWidth: 1, borderColor: pen.line, backgroundColor: pen.bg },
   promptMark: { width: 38, height: 38, borderRadius: 19, backgroundColor: pen.roseSoft, alignItems: 'center', justifyContent: 'center' },

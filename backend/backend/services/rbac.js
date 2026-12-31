@@ -42,7 +42,14 @@ const PERMISSIONS = [
     // reviewing is its own permission, given to admins and to any role a Super admin adds it to.
     { key: "matchmaking.review", label: "Review matchmaking verification applications and their documents, decide credentials and requests for review, and work the matchmaking checks" },
     { key: "matchmaking.manage", label: "Configure matchmaking communities, plan proposals, exchange rates and relationship managers, and see quotes and the revenue report (approving prices, taxes and complimentary access stay with a Super admin)" },
-    { key: "matchmaking.introduce", label: "Propose introductions in the matchmaking communities they are a relationship manager of" }
+    { key: "matchmaking.introduce", label: "Propose introductions in the matchmaking communities they are a relationship manager of" },
+    // Sambandh Utsav, Events & Competitions (services/utsav): money and final approvals are their own permissions,
+    // kept by Super admins unless they add them to a role.
+    { key: "utsav.view", label: "See Events & competitions: formats, events, readiness, budgets, hosting and the decision log" },
+    { key: "utsav.manage", label: "Prepare formats and events, decide institutions and hosting applications, name reviewers and record readiness evidence" },
+    { key: "utsav.review", label: "Decide entries held by the safety screen, clear held words, answer appeals and compute results" },
+    { key: "utsav.finance", label: "Record and confirm event funding, set event ceilings and confirm financial readiness" },
+    { key: "utsav.approve", label: "Approve formats and rubrics, publish events, approve results and confirm legal readiness" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 const ALL = "*";
@@ -54,7 +61,7 @@ const BUILT_IN = [
     { key: "moderator", name: "Moderator", description: "Keeps the community safe: reports, verification, suspensions.", permissions: ["overview.view", "reports.review", "verifications.review", "tickets.handle", "members.view", "members.suspend"] },
     { key: "analyst", name: "Analyst", description: "Reads analytics and recommendation metrics.", permissions: ["overview.view", "analytics.view", "discovery.view"] },
     // Members' own words (guide.samples.read) are read by Super admins, or by a role they add it to.
-    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles, the Careers hiring console and reading questions members shared to improve Setu Guide.", permissions: PERMISSION_KEYS.filter((p) => !["roles.manage", "hiring.admin", "guide.samples.read"].includes(p)) },
+    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, and funding, approving or publishing events.", permissions: PERMISSION_KEYS.filter((p) => !["roles.manage", "hiring.admin", "guide.samples.read", "utsav.finance", "utsav.approve"].includes(p)) },
     { key: "super_admin", name: "Super admin", description: "Owner. Every permission, including roles.", permissions: [ALL] }
 ];
 const LOCKED = new Set(["member", "super_admin"]);
@@ -75,7 +82,8 @@ const ensureRoles = async () => {
     }
 };
 const LATE_DESCRIPTIONS = [
-    { role: "admin", from: "Runs the platform. Everything except editing roles and the Careers hiring console." }
+    { role: "admin", from: "Runs the platform. Everything except editing roles and the Careers hiring console." },
+    { role: "admin", from: "Runs the platform. Everything except editing roles, the Careers hiring console and reading questions members shared to improve Setu Guide." }
 ];
 
 /**
@@ -86,7 +94,8 @@ const LATE_GRANTS = [
     { id: "mail-2026-12-24", grants: { support: ["mail.use"], admin: ["mail.use", "mail.manage"] } },
     { id: "handles-2026-12-26", grants: { admin: ["handles.manage"] } },
     { id: "discovery-2026-12-27", grants: { admin: ["discovery.view", "discovery.edit", "discovery.review", "ops.tasks", "ops.manage"], analyst: ["discovery.view"] } },
-    { id: "matchmaking-2026-12-30", grants: { admin: ["matchmaking.review", "matchmaking.manage", "matchmaking.introduce"] } }
+    { id: "matchmaking-2026-12-30", grants: { admin: ["matchmaking.review", "matchmaking.manage", "matchmaking.introduce"] } },
+    { id: "utsav-2026-12-31", grants: { admin: ["utsav.view", "utsav.manage", "utsav.review"], analyst: ["utsav.view"] } }
 ];
 const applyLateGrants = async (db, now) => {
     for (const g of LATE_GRANTS) {

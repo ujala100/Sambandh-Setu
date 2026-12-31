@@ -56,7 +56,8 @@ const SECTIONS = {
     movedAccount: "If your account moved here from the earlier Sambandh service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
     matching: "What you are looking for, whether Date and Friends are on, your Friends profile, dealbreakers, your work choices (hiding from colleagues, meeting only people with a confirmed work email), activities, and Free this week if it is on now. Earlier Free this week entries are not kept.",
     personalisedMatchmaking: "Personalised matchmaking: what you described about your work and business, your life rhythm answers, the details you asked to have verified (without the documents, which are deleted after a decision), your verified credentials with their dates, the communities you joined or left, your quotes and what you accepted (nothing is charged), introductions arranged for you, your confidential requests to the team, and every decision with its explanation and your requests for review. Reviewers' notes are not included.",
-    pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications, the kept-back handles you asked for with the team's answers, and any handle the team gave you. Other members appear by their Pen handle only."
+    pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications, the kept-back handles you asked for with the team's answers, and any handle the team gave you. Other members appear by their Pen handle only.",
+    eventsAndCompetitions: "Events & Competitions in Pen: the events you registered for or were invited to as a partner, the rules version you accepted, your entries with what you wrote, your declarations, their state and outcome once results are announced, and any request for a review with its answer; the reviews you wrote as a reviewer (codes only, as you saw them), with any request you made to the safety team; institutions you coordinate and your applications to host. Other reviewers' scores, the team's safety notes and verification evidence are not included."
 };
 
 const firstNameShown = (user, settings) => {
@@ -257,7 +258,8 @@ const buildExport = async (userId) => {
         movedAccount: await LegacyImport.exportFor(uid),
         matching: await Matching.exportFor(uid),
         personalisedMatchmaking: await matchmakingExport(uid),
-        pen: await penExport(uid)
+        pen: await penExport(uid),
+        eventsAndCompetitions: await require("./utsav/participation").exportFor(uid)
     };
 };
 

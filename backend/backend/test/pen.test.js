@@ -737,6 +737,8 @@ test("public pages: only public work is shown, search engines are invited only w
     const home = await page("/pen");
     assert.equal(home.status, 200);
     assert.ok(home.body.includes("A Letter to My Younger Self"));
+    // The one entry point to Events & Competitions, under the hero (directive of 31 Dec 2026, B3).
+    assert.equal((home.body.match(/href="\/pen\/events"/g) || []).length, 1);
 
     assert.equal((await page("/robots.txt")).body, "User-agent: *\nDisallow: /\n", "local and preview hosts stay out of search");
     const robots = await page("/robots.txt", { host: "sambandh.online" });

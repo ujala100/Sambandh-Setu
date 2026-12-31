@@ -276,6 +276,61 @@ router.post("/admin/matchmaking/decisions/:id/appeal", MMR, a(mm.adminDecideAppe
 router.get("/admin/matchmaking/findings", MMV, a(mm.adminFindings));
 router.post("/admin/matchmaking/findings/:id/resolve", MMR, a(mm.adminResolveFinding));
 router.post("/admin/matchmaking/checks/run", P("matchmaking.review", "matchmaking.manage"), a(mm.adminRunChecks));
+// Sambandh Utsav, Events & Competitions (controllers/utsavController.js). Any utsav permission opens the
+// console; every write checks its own permission in the handler: utsav.manage (formats, events, hosting,
+// reviewers, budget lines), utsav.review (holds, appeals, results), utsav.finance (funding, event ceilings),
+// utsav.approve (approvals, publishing, results). Organisation, annual and programme ceilings, Sambandh's
+// own funds and distinction thresholds need a Super admin. Entry texts and appeals: utsav.review only;
+// institutions and hosting applications (coordinators' details): utsav.manage.
+const ut = require("../controllers/utsavController");
+const UV = P("utsav.view", "utsav.manage", "utsav.review", "utsav.finance", "utsav.approve");
+const UR = P("utsav.review");
+const UM = P("utsav.manage");
+router.get("/admin/utsav", UV, a(ut.adminOverview));
+router.get("/admin/utsav/coverage", UV, a(ut.adminCoverage));
+router.get("/admin/utsav/templates", UV, a(ut.adminTemplates));
+router.post("/admin/utsav/templates", UV, a(ut.adminCreateTemplate));
+router.get("/admin/utsav/templates/:key", UV, a(ut.adminTemplate));
+router.patch("/admin/utsav/templates/:key", UV, a(ut.adminUpdateTemplate));
+router.post("/admin/utsav/templates/:key/approve", UV, a(ut.adminApproveTemplate));
+router.post("/admin/utsav/templates/:key/safety", UV, a(ut.adminClearTemplateSafety));
+router.post("/admin/utsav/templates/:key/retire", UV, a(ut.adminRetireTemplate));
+router.get("/admin/utsav/rubrics", UV, a(ut.adminRubrics));
+router.post("/admin/utsav/rubrics/:key", UV, a(ut.adminSaveRubric));
+router.post("/admin/utsav/rubrics/:key/:version/approve", UV, a(ut.adminApproveRubric));
+router.post("/admin/utsav/rubrics/:key/:version/thresholds", UV, a(ut.adminRubricThresholds));
+router.get("/admin/utsav/programmes", UV, a(ut.adminProgrammes));
+router.post("/admin/utsav/programmes", UV, a(ut.adminCreateProgramme));
+router.get("/admin/utsav/events", UV, a(ut.adminInstances));
+router.post("/admin/utsav/events", UV, a(ut.adminCreateInstance));
+router.get("/admin/utsav/events/:id", UV, a(ut.adminInstance));
+router.patch("/admin/utsav/events/:id", UV, a(ut.adminUpdateInstance));
+router.post("/admin/utsav/events/:id/status", UV, a(ut.adminInstanceStatus));
+router.post("/admin/utsav/events/:id/safety", UV, a(ut.adminClearInstanceSafety));
+router.put("/admin/utsav/events/:id/readiness/:criterion", UV, a(ut.adminRecordReadiness));
+router.post("/admin/utsav/events/:id/readiness/:criterion/confirm", UV, a(ut.adminConfirmReadiness));
+router.post("/admin/utsav/events/:id/budget", UV, a(ut.adminAddLine));
+router.patch("/admin/utsav/budget/:lineId", UV, a(ut.adminUpdateLine));
+router.delete("/admin/utsav/budget/:lineId", UV, a(ut.adminRemoveLine));
+router.post("/admin/utsav/events/:id/funding", UV, a(ut.adminAddFunding));
+router.post("/admin/utsav/funding/:fundingId/status", UV, a(ut.adminFundingStatus));
+router.get("/admin/utsav/ceilings", UV, a(ut.adminCeilings));
+router.put("/admin/utsav/ceilings", UV, a(ut.adminSetCeiling));
+router.put("/admin/utsav/events/:id/reviewers/:userId", UV, a(ut.adminAddReviewer));
+router.delete("/admin/utsav/events/:id/reviewers/:userId", UV, a(ut.adminRemoveReviewer));
+router.post("/admin/utsav/events/:id/assign", UV, a(ut.adminAssign));
+router.post("/admin/utsav/events/:id/results", UV, a(ut.adminComputeResults));
+router.post("/admin/utsav/events/:id/results/approve", UV, a(ut.adminApproveResults));
+router.get("/admin/utsav/holds", UR, a(ut.adminHolds));
+router.post("/admin/utsav/entries/:id/safety", UR, a(ut.adminDecideHold));
+router.get("/admin/utsav/appeals", UR, a(ut.adminAppeals));
+router.post("/admin/utsav/appeals/:id", UR, a(ut.adminDecideAppeal));
+router.get("/admin/utsav/institutions", UM, a(ut.adminInstitutions));
+router.post("/admin/utsav/institutions/:id/decision", UM, a(ut.adminDecideInstitution));
+router.get("/admin/utsav/hosting", UM, a(ut.adminHosting));
+router.post("/admin/utsav/hosting/:id/decision", UM, a(ut.adminDecideHosting));
+router.get("/admin/utsav/decisions", UV, a(ut.adminDecisions));
+router.post("/admin/utsav/tasks/sync", UM, a(ut.adminSyncTasks));
 
 // ----- Careers, hiring console and scheduled jobs -----
 // Careers accounts and hiring staff do not use dating sessions, so these routers are mounted before
@@ -286,6 +341,8 @@ router.use("/hiring", require("./hiring"));
 router.use("/cron", require("./cron"));
 // Pen (routes/pen.js): public work can be read signed out; members write, follow and respond.
 router.use("/pen", require("./pen"));
+// Sambandh Utsav, Events & Competitions in Pen (routes/utsav.js): published events can be read signed out.
+router.use("/utsav", require("./utsav"));
 
 // ----- Signed in -----
 router.use(requireAuth);

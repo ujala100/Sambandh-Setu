@@ -30,7 +30,9 @@ const CATEGORY = {
     pen_reply: "pen",
     pen_connection_request: "pen",
     pen_connection_accepted: "pen",
-    pen_invite: "pen"
+    pen_invite: "pen",
+    // Events & Competitions (services/utsav): only about the member's own participation, under the Pen switch.
+    utsav_update: "pen"
 };
 
 /**

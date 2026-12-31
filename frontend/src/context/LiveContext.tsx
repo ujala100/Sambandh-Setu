@@ -31,6 +31,8 @@ const ALL_ON = {
   passkeys: false,
   // Personalised matchmaking: on unless a Super admin pauses it (the server refuses applications then too).
   matchmaking: true,
+  // Events & Competitions in Pen: on unless paused (the server refuses new registrations and entries then).
+  utsav: true,
 } as Record<FeatureKey, boolean>;
 
 const isFeatureKey = (key: string): key is FeatureKey => Object.prototype.hasOwnProperty.call(ALL_ON, key);

@@ -9,7 +9,9 @@ const listNotifications = async (req, res) => {
     const rows = await getDb().prepare("SELECT * FROM notifications WHERE recipient_id = ? ORDER BY created_at DESC LIMIT 100").all(req.user.id);
     const blocked = await Access.blockedIdsFor(req.user.id);
     // Named as their cards name them: the first initial while a person keeps their name to themselves.
-    const names = await ShownName.ofMany(rows.filter((r) => r.actor_id && !r.type.startsWith("pen_") && !blocked.has(r.actor_id)).map((r) => r.actor_id));
+    // Pen and Events & Competitions (utsav_update) speak in pen names: never the account or its dating name.
+    const penLike = (type) => type.startsWith("pen_") || type === "utsav_update";
+    const names = await ShownName.ofMany(rows.filter((r) => r.actor_id && !penLike(r.type) && !blocked.has(r.actor_id)).map((r) => r.actor_id));
     const items = [];
     for (const r of rows) {
         if (r.actor_id && blocked.has(r.actor_id)) continue;
@@ -17,7 +19,7 @@ const listNotifications = async (req, res) => {
         if (!fn) continue;
         const payload = H.parseJson(r.payload, {});
         // Pen notifications never carry the account id behind a pen name.
-        const pen = r.type.startsWith("pen_");
+        const pen = penLike(r.type);
         items.push({ id: r.id, type: r.type, refId: r.ref_id, actorId: pen ? null : r.actor_id, ...fn(names[r.actor_id] || "Someone", payload), payload, createdAt: r.created_at, read: Boolean(r.read_at) });
     }
     H.ok(res, { items, unread: items.filter((i) => !i.read).length });

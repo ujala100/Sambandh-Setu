@@ -51,6 +51,12 @@ const start = async () => {
     initDb(database.target);
     await resetDb();
     const server = app.listen(0);
+    // The tests and this server share one event loop. A test that keeps it busy for longer than the keep-alive
+    // timeout (5 s by default; long imports on a slow or battery-powered machine) can leave fetch reusing a socket
+    // the server has just closed, and the next request fails with ECONNRESET. Idle sockets are kept far longer
+    // than any test takes; close() still ends idle connections at once.
+    server.keepAliveTimeout = 120000;
+    server.headersTimeout = 121000;
     await new Promise((resolve) => server.once("listening", resolve));
     const base = `http://127.0.0.1:${server.address().port}/api`;
     const call = async (method, path, { token, body } = {}) => {
