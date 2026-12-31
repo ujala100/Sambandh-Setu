@@ -8,7 +8,7 @@ Words used: **live** = on www.sambandh.online and checked there; **built** = in 
 
 Three directives: A, the Vedic life journey and Jyotisha (sections 1–19); B, the Pen and Setu master (1–56); C, the supplementary (57–79). Each requirement is traced in docs/phase-4/TRACEABILITY.md: 98 requirements, of which 21 are built, 27 partial and 50 planned.
 
-Phase I (B section 53), Events & Competitions in Pen (Sambandh Utsav): **live** on 31 Dec (setu-nbptzh1xv, 7abf7f5, promoted at 16:17 IST; checks in DEPLOYMENT_STATUS.md). The report is docs/phase-4/UTSAV.md and the audit docs/phase-4/AUDIT.md. It includes one entry point on the Pen home, a catalogue of 93 formats (all drafts), events with readiness and budget controls, blind human review, appeals, institutions and hosting, and Team console > Events & competitions. Tests: utsav.test.js 16, full suite 647/647 on SQLite and Postgres, and browser checks at 390 and 1440 pixels. Nothing is published.
+Phase I (B section 53), Events & Competitions in Pen (Sambandh Utsav): **live** on 31 Dec (setu-nbptzh1xv, 7abf7f5, promoted at about 19:45 IST; checks in DEPLOYMENT_STATUS.md). The report is docs/phase-4/UTSAV.md and the audit docs/phase-4/AUDIT.md. It includes one entry point on the Pen home, a catalogue of 93 formats (all drafts), events with readiness and budget controls, blind human review, appeals, institutions and hosting, and Team console > Events & competitions. Tests: utsav.test.js 16, full suite 647/647 on SQLite and Postgres, and browser checks at 390 and 1440 pixels. Nothing is published.
 
 Phases II to VII are not started. Kundali matching and Guna Milan stay off until a licensed calculator and a scholar's approval are in place (A sections 6 and 18).
 

@@ -6,7 +6,7 @@ Report on Phase I of the directives of 31 Dec 2026 (`docs/master/DIRECTIVE_2026-
 
 Sambandh Utsav (सम्बन्ध उत्सव) is the internal name. Members see "Events & Competitions". The audit is in `AUDIT.md`. Each requirement's status is in `requirements.json`, shown in `TRACEABILITY.md`. The release is recorded in `docs/master/DEPLOYMENT_STATUS.md`.
 
-**State on 31 Dec 2026:** live since 16:17 IST (setu-nbptzh1xv, commit 7abf7f5; the checks are in docs/master/DEPLOYMENT_STATUS.md). Nothing is published. All 93 formats are drafts, and there are no events. A competition can be published only after someone writes its rules, appoints reviewers, confirms the funding and records the readiness evidence, and then a person with the approval permission publishes it (EXTERNAL_DEPENDENCIES X-28). Until then members see "No events are open yet".
+**State on 31 Dec 2026:** live since about 19:45 IST (setu-nbptzh1xv, commit 7abf7f5; the checks are in docs/master/DEPLOYMENT_STATUS.md). Nothing is published. All 93 formats are drafts, and there are no events. A competition can be published only after someone writes its rules, appoints reviewers, confirms the funding and records the readiness evidence, and then a person with the approval permission publishes it (EXTERNAL_DEPENDENCIES X-28). Until then members see "No events are open yet".
 
 ## 1. What members see
 
