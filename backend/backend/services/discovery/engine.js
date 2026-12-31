@@ -268,27 +268,32 @@ const pageTitle = async (res) => {
  * fetchImpl, and when a site's certificate chain is incomplete (a fetch error Node gives and browsers do not),
  * the same request with the chain completed the way browsers complete it (tlsChain.js).
  */
-const withChain = (fetchImpl) => async (url, opts = {}) => {
+const withChain = (fetchImpl, within = (ms) => ms) => async (url, opts = {}) => {
     try {
         return await fetchImpl(url, opts);
     } catch (e) {
         if (!TlsChain.isChainError(e)) throw e;
-        return TlsChain.chainFetch(url, { method: opts.method || "GET", headers: opts.headers || {}, timeoutMs: 10000, fetchImpl });
+        return TlsChain.chainFetch(url, { method: opts.method || "GET", headers: opts.headers || {}, timeoutMs: within(10000), fetchImpl });
     }
 };
-const checkSource = async (url, rawFetch, { browser = false } = {}) => {
-    const fetchImpl = withChain(rawFetch);
+/**
+ * One cited source: HEAD, then GET where needed, then Crossref for a DOI whose publisher refuses robots.
+ * `deadline` (a time in ms): every request ends by then, so one slow site cannot carry a run past its time.
+ */
+const checkSource = async (url, rawFetch, { browser = false, deadline = 0 } = {}) => {
+    const within = (ms) => (deadline ? Math.max(1, Math.min(ms, deadline - Date.now())) : ms);
+    const fetchImpl = withChain(rawFetch, within);
     const headers = browser
         ? { "user-agent": `Mozilla/5.0 (compatible; ${LINK_UA})`, accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8", "accept-language": "en-IN,en;q=0.9" }
         : { "user-agent": LINK_UA };
     // Some servers drop the connection on HEAD (the RBI awareness site, 28 Dec 2026) but answer GET: a HEAD
     // that fails is not the verdict, the GET below is.
-    let res = browser ? null : await fetchImpl(url, { method: "HEAD", redirect: "follow", headers, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    let res = browser ? null : await fetchImpl(url, { method: "HEAD", redirect: "follow", headers, signal: AbortSignal.timeout(within(8000)) }).catch(() => null);
     if (res && res.status < 400 && isHtml(res)) {
         if (res.body && typeof res.body.cancel === "function") res.body.cancel().catch(() => {});
         res = null;
     }
-    if (!res || res.status >= 400) res = await fetchImpl(url, { method: "GET", redirect: "follow", headers, signal: AbortSignal.timeout(10000) });
+    if (!res || res.status >= 400) res = await fetchImpl(url, { method: "GET", redirect: "follow", headers, signal: AbortSignal.timeout(within(10000)) });
     const shown = res.status < 400 && isHtml(res) ? await pageTitle(res) : "";
     if (res.body && typeof res.body.cancel === "function") res.body.cancel().catch(() => {});
     if (shown && CHALLENGE_TITLE.test(shown)) return { status: res.status, state: "blocked", shown };
@@ -296,7 +301,7 @@ const checkSource = async (url, rawFetch, { browser = false } = {}) => {
     const state = res.status < 400 ? "ok" : [401, 403, 429].includes(res.status) ? "blocked" : "broken";
     const doi = (String(url).match(/^https:\/\/(?:dx\.)?doi\.org\/(10\.\d{4,9}\/[^\s?#]+)$/i) || [])[1];
     if (state !== "ok" && doi && [403, 429, 500, 502, 503].includes(res.status)) {
-        const reg = await fetchImpl(`https://api.crossref.org/works/${doi.split("/").map(encodeURIComponent).join("/")}`, { method: "GET", headers: { "user-agent": LINK_UA, accept: "application/json" }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+        const reg = await fetchImpl(`https://api.crossref.org/works/${doi.split("/").map(encodeURIComponent).join("/")}`, { method: "GET", headers: { "user-agent": LINK_UA, accept: "application/json" }, signal: AbortSignal.timeout(within(10000)) }).catch(() => null);
         if (reg && reg.status === 200) {
             const record = await reg.json().catch(() => null);
             const title = record && record.message && Array.isArray(record.message.title) ? String(record.message.title[0] || "").slice(0, 200) : "";
@@ -311,13 +316,18 @@ const FAILING_LINK = ["broken", "unreachable", "soft_error"];
 
 HANDLERS.link_check = async (payload, { budgetMs, fetchImpl }) => {
     const started = Date.now();
+    // Every request ends by the deadline, so a slow site cannot carry the run past the function's time limit
+    // (on 31 Dec three slow sources took 21 s). A check the deadline cut short is not recorded as a failure:
+    // that source stays the one checked longest ago, so it goes first the next time.
+    const deadline = started + budgetMs;
     const db = getDb();
     const sources = await citedSources();
     const last = new Map((await db.prepare("SELECT url, checked_at, detail FROM discovery_checks WHERE source = 'link'").all()).map((r) => [r.url, r]));
     sources.sort((a, b) => String((last.get(a.url) || {}).checked_at || "").localeCompare(String((last.get(b.url) || {}).checked_at || "")));
     let checked = 0;
+    let cut = 0;
     for (const s of sources) {
-        if (Date.now() - started > budgetMs) break;
+        if (Date.now() >= deadline) break;
         let status = 0;
         let state;
         let error = "";
@@ -325,17 +335,18 @@ HANDLERS.link_check = async (payload, { budgetMs, fetchImpl }) => {
         let registered = null;
         let shown = "";
         try {
-            ({ status, state, via = null, registered = null, shown = "" } = await checkSource(s.url, fetchImpl));
+            ({ status, state, via = null, registered = null, shown = "" } = await checkSource(s.url, fetchImpl, { deadline }));
         } catch (e) {
             state = "unreachable";
             error = String(e.message || e).slice(0, 200);
         }
+        if (FAILING_LINK.includes(state) && Date.now() >= deadline) { cut += 1; break; }
         const prev = parseJson((last.get(s.url) || {}).detail, {});
         const fails = FAILING_LINK.includes(state) ? (Number(prev.fails) || 0) + 1 : 0;
         await setCheck(s.url, "link", state, { status, error, fails, pages: s.pages, title: s.title, ...(via ? { via, registered } : {}), ...(shown ? { shown } : {}) });
         checked += 1;
     }
-    return { checked, of: sources.length, more: false };
+    return { checked, of: sources.length, ...(cut ? { cut } : {}), more: false };
 };
 
 // ---------------- IndexNow ----------------
@@ -455,7 +466,9 @@ HANDLERS.task_workers = async (payload, { budgetMs, origin, fetchImpl }) => {
         out.tried += 1;
         if (type === "broken_source") {
             let r = { status: 0, state: "unreachable" };
-            try { r = await checkSource(target, fetchImpl, { browser: true }); } catch { /* still unreachable */ }
+            try { r = await checkSource(target, fetchImpl, { browser: true, deadline: started + budgetMs }); } catch { /* still unreachable */ }
+            // Cut short by the run's time, not answered by the source: say nothing now and try again next time.
+            if (r.state !== "ok" && Date.now() >= started + budgetMs) { out.tried -= 1; break; }
             if (r.state === "ok") {
                 const prev = await db.prepare("SELECT detail FROM discovery_checks WHERE url = ? AND source = 'link'").get(target);
                 await setCheck(target, "link", "ok", { ...parseJson(prev && prev.detail, {}), status: r.status, fails: 0, error: "", recheckedBy: "link worker", ...(r.via ? { via: r.via, registered: r.registered } : {}) });

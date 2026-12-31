@@ -912,3 +912,41 @@ test("job queue: a long job leaves time for the jobs due after it in the same ru
         for (const p of parked) await db.prepare("UPDATE discovery_jobs SET run_after = ? WHERE id = ?").run(p.run_after, p.id);
     }
 });
+
+test("link check and link worker: every request ends by the run's deadline, and a check it cut short is not recorded", async () => {
+    const Engine = require("../services/discovery/engine");
+    const Ops = require("../services/ops");
+    const db = getDb();
+    const sources = await Engine.citedSources();
+    assert.ok(sources.length >= 2, "the seeded guides cite sources");
+    const linkRows = async () => (await db.prepare("SELECT url, state, detail, checked_at FROM discovery_checks WHERE source = 'link' ORDER BY url").all()).map((r) => ({ ...r }));
+    const before = await linkRows();
+    // A site that never answers: only the abort ends its requests (a request alone may otherwise wait 8 or 10 s).
+    const slowUrl = "https://example.org/a-source-that-never-answers";
+    const hangs = (url, opts = {}) => new Promise((resolve, reject) => {
+        if (opts.signal) opts.signal.addEventListener("abort", () => reject(opts.signal.reason || new Error("aborted")), { once: true });
+    });
+    let t0 = Date.now();
+    const r = await Engine.HANDLERS.link_check({}, { budgetMs: 1500, fetchImpl: hangs });
+    let took = Date.now() - t0;
+    assert.ok(took < 3000, `the link check stopped at its deadline (${took} ms)`);
+    assert.equal(r.checked, 0);
+    assert.equal(r.cut, 1, "the source it was checking when the time ran out");
+    assert.deepEqual(await linkRows(), before, "no failure counted against a source the deadline cut short");
+    // The link worker: a broken source's task, re-checked as a browser would, by a site that never answers.
+    await db.prepare("INSERT INTO discovery_checks (url, source, state, detail, checked_at) VALUES (?, 'link', 'broken', ?, ?)").run(slowUrl, JSON.stringify({ status: 404, fails: 2, pages: ["slow-dating"] }), new Date().toISOString());
+    const { task } = await Ops.ensureDetectorTask({ type: "broken_source", fingerprint: `broken_source:${slowUrl}`, title: "A cited source stopped working: slow test", objective: "Replace it.", evidence: { status: 404 }, priority: "p2", severity: "medium" });
+    const answersElse = (url, opts) => (String(url) === slowUrl ? hangs(url, opts) : Promise.resolve(new Response("ok", { status: 200 })));
+    t0 = Date.now();
+    await Engine.HANDLERS.task_workers({}, { budgetMs: 1500, origin: site, fetchImpl: answersElse });
+    took = Date.now() - t0;
+    assert.ok(took < 3000, `the worker stopped at its deadline (${took} ms)`);
+    const kept = await Ops.getTask(task.id);
+    assert.equal(kept.status, "open", "the task waits for a real answer");
+    const ev = typeof kept.evidence === "string" ? JSON.parse(kept.evidence) : (kept.evidence || {});
+    assert.equal(ev.workerRuns, undefined, "the cut-short check is not counted as one of the worker's three tries");
+    // A real answer before the deadline is still recorded.
+    const answered = await Engine.HANDLERS.link_check({}, { budgetMs: 15000, fetchImpl: async () => new Response("ok", { status: 200 }) });
+    assert.equal(answered.cut, undefined);
+    assert.ok(answered.checked >= sources.length);
+});
