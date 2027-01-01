@@ -12,18 +12,18 @@ import { labelOf, usePen, usePenConfig } from '../../pen/session';
 import { CARD_KINDS, PenDesign, PenFrame, PenHeading, TextChoices, VERSE_KINDS, penStyles } from '../../pen/ui';
 import { CARD_CHARS, DESIGNS, pen, plainLength } from '../../pen/theme';
 
-type Form = Required<Pick<PenDraftInput, 'kind' | 'title' | 'body' | 'summary' | 'language' | 'topics' | 'audience' | 'selected' | 'indexConsent' | 'responses' | 'ownership' | 'sourceCredit' | 'aiAssistance'>> & { template: string | null };
+type Form = Required<Pick<PenDraftInput, 'kind' | 'title' | 'body' | 'summary' | 'language' | 'topics' | 'themes' | 'audience' | 'selected' | 'indexConsent' | 'responses' | 'ownership' | 'sourceCredit' | 'aiAssistance'>> & { template: string | null };
 
 const EMPTY: Form = {
-  kind: 'post', title: '', body: '', summary: '', language: 'en', topics: [], template: null, audience: 'members', selected: [], indexConsent: false,
+  kind: 'post', title: '', body: '', summary: '', language: 'en', topics: [], themes: [], template: null, audience: 'members', selected: [], indexConsent: false,
   responses: 'everyone', ownership: 'original', sourceCredit: '', aiAssistance: 'none',
 };
 const PUBLIC = ['public', 'public_indexed'];
 const CREDIT_REQUIRED = ['permission', 'quoted'];
-const TEXT_FIELDS: (keyof Form)[] = ['title', 'body', 'summary', 'topics'];
+const TEXT_FIELDS: (keyof Form)[] = ['title', 'body', 'summary', 'topics', 'themes'];
 
 const fromEditor = (e: PenEditor): Form => ({
-  kind: e.kind, title: e.title, body: e.body, summary: e.summary, language: e.language, topics: e.topics, template: e.template, audience: e.audience,
+  kind: e.kind, title: e.title, body: e.body, summary: e.summary, language: e.language, topics: e.topics, themes: e.themes || [], template: e.template, audience: e.audience,
   selected: e.selected, indexConsent: e.indexConsent, responses: e.responses, ownership: e.ownership, sourceCredit: e.sourceCredit, aiAssistance: e.aiAssistance,
 });
 
@@ -250,7 +250,10 @@ function Composer({ route, navigation }: any) {
   const settings = role === 'author' ? (
     <Settings cfg={cfg} form={form} set={set} errors={errors} ed={ed} disabled={removed} onAudience={() => setSheet('audience')} />
   ) : (
-    <TopicsField cfg={cfg} topics={form.topics} onChange={(topics) => set({ topics })} error={errors.topics} disabled={removed} />
+    <>
+      <TopicsField cfg={cfg} topics={form.topics} onChange={(topics) => set({ topics })} error={errors.topics} disabled={removed} />
+      <ThemesField cfg={cfg} themes={form.themes} onChange={(themes) => set({ themes })} error={errors.themes} disabled={removed} />
+    </>
   );
 
   const actions = removed ? null : (
@@ -341,6 +344,7 @@ function Settings({ cfg, form, set, errors, ed, disabled, onAudience }: { cfg: P
       <View style={{ height: space.lg }} />
       <SelectField label="Who can respond" value={form.responses} options={cfg.responses.map((o) => ({ value: o.key, label: o.label }))} onChange={(v) => set({ responses: v })} />
       <TopicsField cfg={cfg} topics={form.topics} onChange={(topics) => set({ topics })} error={errors.topics} disabled={disabled} />
+      <ThemesField cfg={cfg} themes={form.themes} onChange={(themes) => set({ themes })} error={errors.themes} disabled={disabled} />
       <SelectField label="Language" value={form.language} options={lang} onChange={(v) => set({ language: v })} title="Language of the text" />
       {designable ? (
         <View style={{ marginBottom: space.lg }}>
@@ -389,6 +393,28 @@ function TopicsField({ cfg, topics, onChange, error, disabled }: { cfg: PenConfi
         placeholder="Add a topic and press Enter" error={problem || error} helper={`Up to ${cfg.limits.topics}. Readers can follow topics.`}
         right={text.trim() ? <Pressable onPress={add} accessibilityRole="button" accessibilityLabel="Add topic" hitSlop={8}><Ionicons name="add" size={20} color={colors.primary} /></Pressable> : undefined} containerStyle={{ marginBottom: space.sm }} />
       {topics.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.md }}>{topics.map((t) => <Chip key={t} label={`#${t}`} size="sm" onRemove={disabled ? undefined : () => onChange(topics.filter((x) => x !== t))} />)}</View> : null}
+    </View>
+  );
+}
+
+/**
+ * Themes from Knowledge & traditions: up to three approved concepts (the server checks). Hidden while no
+ * concept is approved. A theme withdrawn later simply drops off.
+ */
+const MAX_THEMES = 3;
+function ThemesField({ cfg, themes, onChange, error, disabled }: { cfg: PenConfig; themes: string[]; onChange: (t: string[]) => void; error?: string; disabled?: boolean }) {
+  const all = cfg.themes || [];
+  if (!all.length || (disabled && !themes.length)) return null;
+  const chosen = themes.filter((k) => all.some((t) => t.key === k));
+  const name = (k: string) => { const t = all.find((x) => x.key === k); return t ? (t.devanagari ? `${t.label} (${t.devanagari})` : t.label) : k; };
+  return (
+    <View style={{ marginBottom: space.sm }}>
+      {chosen.length < MAX_THEMES && !disabled ? (
+        <SelectField label="Traditional themes" optional value="" placeholder="Add a theme" onChange={(k) => { if (k && !chosen.includes(k)) onChange([...chosen, k]); }}
+          options={all.filter((t) => !chosen.includes(t.key)).map((t) => ({ value: t.key, label: name(t.key) }))} error={error}
+          footnote="Up to three, from traditional concepts approved in Sambandh's Knowledge & traditions. Readers can open each one's description." />
+      ) : <Text style={[styles.fieldValue, { marginBottom: 8 }]}>Traditional themes</Text>}
+      {chosen.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: space.md }}>{chosen.map((k) => <Chip key={k} label={name(k)} size="sm" onRemove={disabled ? undefined : () => onChange(chosen.filter((x) => x !== k))} />)}</View> : null}
     </View>
   );
 }

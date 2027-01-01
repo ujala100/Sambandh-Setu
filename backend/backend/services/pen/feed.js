@@ -31,10 +31,12 @@ const CATEGORY = Object.fromEntries(C.CATEGORIES.map((c) => [c.key, c]));
 const inKinds = (kinds, where, params) => { where.push(`p.kind IN (${kinds.map(() => "?").join(", ")})`); params.push(...kinds); };
 
 /** Optional filters shared by the list endpoints: topic, and a kind, a category (constants.js CATEGORIES) or a kind group. */
-const filtersSql = ({ topic, kind, group, category } = {}) => {
+const filtersSql = ({ topic, theme, kind, group, category } = {}) => {
     const where = [];
     const params = [];
     if (topic) { where.push("EXISTS (SELECT 1 FROM pen_publication_topics t WHERE t.publication_id = p.id AND t.topic = ?)"); params.push(topic); }
+    // A theme of Knowledge & traditions (pen_publication_themes): only approved ones can be chosen.
+    if (theme) { where.push("EXISTS (SELECT 1 FROM pen_publication_themes h WHERE h.publication_id = p.id AND h.concept_key = ?)"); params.push(theme); }
     if (kind && C.KINDS[kind]) { where.push("p.kind = ?"); params.push(kind); }
     else if (category && CATEGORY[category]) inKinds(CATEGORY[category].kinds, where, params);
     else if (group) {

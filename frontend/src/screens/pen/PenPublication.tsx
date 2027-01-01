@@ -10,6 +10,7 @@ import { serif } from '../../pen/Markdown';
 import { PenApi, PenItem, PenResponse, penIdFrom } from '../../pen/api';
 import { labelOf, usePen, usePenConfig } from '../../pen/session';
 import { AuthorHeader, Byline, KindLine, PenActions, PenBody, PenFrame, PenHeading, Topics, penStyles } from '../../pen/ui';
+import { Traditions } from '../../pen/Traditions';
 
 const OWNERSHIP_NOTE: Record<string, (credit: string) => string> = {
   permission: (c) => `Shared with the permission of ${c || 'its creator'}.`,
@@ -51,6 +52,7 @@ export function PenPublication({ route, navigation }: any) {
           </View>
           <Notes item={item} />
           <Topics topics={item.topics} />
+          <Traditions items={item.themes} />
           <PenActions item={item} context="page" onChange={change} onRemoved={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('PenHome'))}
             onRespond={() => respondRef.current?.focus?.()} />
           <View style={{ marginTop: space.xxl }}>

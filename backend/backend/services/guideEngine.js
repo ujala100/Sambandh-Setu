@@ -834,4 +834,4 @@ const answer = ({ message = "", intent: explicitIntent, stage = "understand", pa
     });
 };
 
-module.exports = { respond, checkInput, dangerReading, netOf, cleanHistory, PRIORITY, DANGER, SAFE_REPLIES, TOPIC_QUESTIONS, HELPLINES, APP_HELP, FLAG_PATTERNS, NET };
+module.exports = { respond, checkInput, dangerReading, netOf, cleanHistory, PRIORITY, DANGER, SAFE_REPLIES, TOPIC_QUESTIONS, HELPLINES, APP_HELP, FLAG_PATTERNS, NET, CHIPS };

@@ -18,6 +18,7 @@ import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, space } from '../../theme';
 import { Button, CheckRow, ConfirmDialog, EmptyState, ErrorState, InfoNote, Loading, RadioRow, SelectField, SkeletonList, TextField, useToast } from '../../ui';
 import { serif } from '../../pen/Markdown';
+import { Traditions } from '../../pen/Traditions';
 import { usePen } from '../../pen/session';
 import { pen } from '../../pen/theme';
 import { PenFrame, PenHeading, PenSheet, penStyles } from '../../pen/ui';
@@ -239,6 +240,7 @@ function EventBody({ ev, onChanged }: { ev: UtEventDetail; onChanged: () => void
       </View>
       {ev.brief ? <Text style={[penStyles.body, { marginTop: space.lg }]}>{ev.brief}</Text> : null}
       {ev.context ? <Text style={[penStyles.body, { marginTop: space.md }]}>{ev.context}</Text> : null}
+      <Traditions items={ev.traditions} label="Traditions it draws on" />
 
       {ev.phases.length ? (
         <View style={{ marginTop: space.xl }}>

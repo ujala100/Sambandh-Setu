@@ -46,6 +46,8 @@ const Metrics = require("../services/guideMetrics");
 const Entitlements = require("../services/entitlements");
 const DangerNotes = require("../services/guideDangerNotes");
 const Check = require("../services/guideCheck");
+const Features = require("../services/features");
+const Heritage = require("../services/heritage/public");
 const ShownName = require("../services/shownName");
 const { myConnection, otherId } = require("./connectionController");
 const ApiError = require("../utils/ApiError");
@@ -218,14 +220,20 @@ const chat = async (req, res) => {
     // The built-in reading always: its label decides what is refused and what is counted, also when the AI
     // service answers.
     const friendsOn = (await Matching.flagsFor(req.user)).friends;
-    const builtin = Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings), variant });
+    // Traditional knowledge (services/heritage/public.js), only with the heritage_guide switch on (off by default):
+    // a question about the meaning of an approved concept is answered from its approved description and source,
+    // as a definition (never counted). Never for a message with a safety sign, in it or just before it, a pasted
+    // message to check or reply to, or a topic button; and never sent to the AI service.
+    const heritage = !intent && message && !aboutDanger && !reading.previous && !Engine.checkInput(message).length && !Check.parseRequest(message)
+        && await Features.isEnabled("heritage_guide", req.user) ? await Heritage.guideAnswer(message).catch(() => null) : null;
+    const builtin = heritage || Engine.respond({ message, intent, stage, partnerName, partnerInterests: match.interests || [], history, friendsOn, recentIdeas: await recentIdeasOf(req.user.id, settings), variant });
     // Over the limit only coaching is refused; everything else gets the built-in answer.
     if (limited && isCoaching(builtin.topic || builtin.intent)) throw limited;
     // The AI service only for a message that took a use, has no safety flag at all and does not follow a
     // message about danger in `history` (the built-in answer then starts with the safety line): never over
     // the limit, never about danger or just after it, a scam check or the privacy and safety topic.
     let result = null;
-    if (use && !reading.previous && !Engine.checkInput(message).length) {
+    if (use && !heritage && !reading.previous && !Engine.checkInput(message).length) {
         result = await Providers.call({
             user_id: req.user.id, match_id: connectionId || "none", stage, intent, message: message || undefined,
             context: { viewer, match }

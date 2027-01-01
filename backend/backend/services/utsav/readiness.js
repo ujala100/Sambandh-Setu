@@ -102,6 +102,12 @@ const gates = async (inst) => {
 
     if (!safety.ok) fail("safety", `The safety screen held words in this event (${safety.labels.join(", ")}); change them, or a safety reviewer clears them for this version.`);
     if (t.status !== "retired" && t.approvedVersion === null) fail("concept", "The format is not approved.");
+    // Phase II: a format that draws on traditional knowledge (services/heritage) waits until each concept it
+    // draws on is approved by an appointed reviewer and a second person, and falls out of readiness if one is withdrawn.
+    if (!g.concept) {
+        const pending = await require("../heritage/links").pendingFor(inst.templateKey);
+        if (pending.length) fail("concept", `The format draws on traditional knowledge that is not approved yet: ${pending.map((p) => p.label).join(", ")}. It is approved in Knowledge & traditions.`);
+    }
     for (const k of C.CRITERION_KEYS) pass(k);
     return { g, sim, safety, reviewers, needed, rubric };
 };

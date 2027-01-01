@@ -28,6 +28,8 @@ export type PenItem = {
   language: string;
   rtl: boolean;
   topics: string[];
+  /** Themes from Knowledge & traditions the writer chose (approved concepts only). */
+  themes?: PenTheme[];
   template: string | null;
   /** Short personal pieces are set as designed cards (the server decides; the public pages use the same flag). */
   card?: boolean;
@@ -90,6 +92,9 @@ export type PenHandleRequest = {
 
 export type PenOption = { key: string; label: string; description?: string };
 
+/** An approved concept of Knowledge & traditions a writer may choose as a theme. */
+export type PenTheme = { key: string; label: string; devanagari: string; kind?: string };
+
 export type PenConfig = {
   kindGroups: { key: string; label: string; kinds: PenOption[] }[];
   verseKinds: string[];
@@ -106,10 +111,12 @@ export type PenConfig = {
   languages: PenOption[];
   rtlLanguages: string[];
   limits: Record<string, number>;
+  /** Approved concepts that can be chosen as themes (none until reviewers approve some). */
+  themes?: PenTheme[];
 };
 
 export type PenEditor = {
-  id: string; path: string; kind: string; title: string; body: string; summary: string; language: string; topics: string[];
+  id: string; path: string; kind: string; title: string; body: string; summary: string; language: string; topics: string[]; themes?: string[];
   template: string | null; audience: string; selected: string[]; indexConsent: boolean; responses: string; ownership: string;
   sourceCredit: string; aiAssistance: string; status: string; removedReason: string | null; publishedAt: string | null;
   firstPublishedAt: string | null; editedAt: string | null; updatedAt: string; indexEligible: boolean;
@@ -118,7 +125,7 @@ export type PenEditor = {
 };
 
 export type PenDraftInput = Partial<{
-  kind: string; title: string; body: string; summary: string; language: string; topics: string[]; template: string | null;
+  kind: string; title: string; body: string; summary: string; language: string; topics: string[]; themes: string[]; template: string | null;
   audience: string; selected: string[]; indexConsent: boolean; responses: string; ownership: string; sourceCredit: string; aiAssistance: string;
 }>;
 
@@ -139,7 +146,7 @@ const h = (handle: string) => encodeURIComponent(handle.replace(/^@+/, ''));
 
 export const PenApi = {
   config: () => api.get<PenConfig>('/pen/config'),
-  feed: (q: { tab?: string; cursor?: string; topic?: string; kind?: string; group?: string; category?: string } = {}) => api.get<PenPage & { tab: string }>(`/pen/feed${qs(q)}`),
+  feed: (q: { tab?: string; cursor?: string; topic?: string; theme?: string; kind?: string; group?: string; category?: string } = {}) => api.get<PenPage & { tab: string }>(`/pen/feed${qs(q)}`),
   search: (q: string) => api.get<PenSearch>(`/pen/search${qs({ q })}`),
   publication: (id: string) => api.get<{ publication: PenItem; author: PenAuthor }>(`/pen/p/${id}`),
   author: (handle: string) => api.get<PenAuthor>(`/pen/authors/${h(handle)}`),

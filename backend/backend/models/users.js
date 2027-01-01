@@ -130,7 +130,8 @@ const completeness = (user, profile, extra = {}) => {
  * One-time codes, email confirmation links and daily email counts have no foreign key and are
  * deleted here, and the member's id leaves extensions of free access that chose members one by one.
  * Kept: reports other members made about this member (the reported member is cleared), and the team's
- * audit log, which holds ids only.
+ * audit log, which holds ids only, with the reviews, versions and decisions of Knowledge & traditions (ids and the
+ * team's own notes, so every approval stays auditable). A reviewer's appointment and public credit go with the account.
  */
 const deleteUserCompletely = async (userId) => {
     const user = await findById(userId);

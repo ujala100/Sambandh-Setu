@@ -26,6 +26,7 @@ const freeAccess = require("./freeAccessSchema");
 const discovery = require("./discoverySchema");
 const matchmaking = require("./matchmakingSchema");
 const utsav = require("./utsavSchema");
+const heritage = require("./heritageSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -136,6 +137,7 @@ function createSqliteAdapter(sqliteDb) {
 
 // Schema. Portable SQL: TEXT ids, ISO-8601 TEXT timestamps, INTEGER booleans, JSON stored as TEXT.
 const TABLES = [
+    ...heritage.HERITAGE_TABLES,
     ...utsav.UTSAV_TABLES,
     ...matching.MATCHING_TABLES,
     ...pen.PEN_TABLES,
@@ -624,7 +626,8 @@ ${handles.HANDLE_DDL}
 ${freeAccess.FREE_ACCESS_DDL}
 ${discovery.DISCOVERY_DDL}
 ${matchmaking.MATCHMAKING_DDL}
-${utsav.UTSAV_DDL}`;
+${utsav.UTSAV_DDL}
+${heritage.HERITAGE_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [

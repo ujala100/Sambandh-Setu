@@ -13,6 +13,7 @@ const H = require("../../utils/helpers");
 const C = require("./constants");
 const Md = require("./markdown");
 const Profiles = require("./profiles");
+const Themes = require("../heritage/links");
 
 const ph = (n) => Array.from({ length: n }, () => "?").join(", ");
 const TITLE_REQUIRED = C.TITLE_REQUIRED;
@@ -77,6 +78,9 @@ const fieldsFrom = async (body, { author, current }) => {
     if (body.language !== undefined) patch.language = H.oneOf(body.language, "language", C.LANGUAGE_KEYS);
     const topics = topicsFrom(body.topics);
     if (topics) { patch.topics = JSON.stringify(topics); side.topics = topics; }
+    // Themes: up to three approved concepts of Knowledge & traditions (services/heritage/links.js), optional.
+    const themes = await Themes.themesFrom(body.themes, { attached: current && body.themes !== undefined ? await Themes.keysOf(current.id) : [] });
+    if (themes) side.themes = themes;
     if (body.template !== undefined) patch.template = body.template === null ? null : H.oneOf(body.template, "template", C.TEMPLATE_KEYS);
     if (body.responses !== undefined) patch.responses = H.oneOf(body.responses, "responses", C.RESPONSE_KEYS);
     if (body.ownership !== undefined) patch.ownership = H.oneOf(body.ownership, "ownership", C.OWNERSHIP_KEYS);
@@ -112,6 +116,7 @@ const writeSide = async (tx, publicationId, side) => {
         await tx.prepare("DELETE FROM pen_publication_topics WHERE publication_id = ?").run(publicationId);
         for (const t of side.topics) await tx.prepare("INSERT INTO pen_publication_topics (publication_id, topic) VALUES (?, ?)").run(publicationId, t);
     }
+    if (side.themes) await Themes.writeThemes(tx, publicationId, side.themes);
     if (side.selected) {
         await tx.prepare("DELETE FROM pen_audience_members WHERE publication_id = ?").run(publicationId);
         for (const uid of side.selected) await tx.prepare("INSERT INTO pen_audience_members (publication_id, user_id) VALUES (?, ?)").run(publicationId, uid);
@@ -159,7 +164,7 @@ const update = async (userId, id, body = {}) => {
     if (row.status === "removed") throw new ApiError(409, "REMOVED", "Our team removed this publication. You can ask for a review from Requests for review.");
     const author = await Profiles.byUser(row.author_id);
     if (role === "coauthor") {
-        const allowed = ["title", "body", "summary", "topics"];
+        const allowed = ["title", "body", "summary", "topics", "themes"];
         const extra = Object.keys(body).filter((k) => !allowed.includes(k));
         if (extra.length) throw ApiError.forbidden("Only the author can change these settings");
     }
@@ -234,7 +239,7 @@ const remove = async (userId, id) => {
     const { row } = await editable(userId, id, { authorOnly: true });
     const now = nowIso();
     await getDb().transaction(async (tx) => {
-        for (const table of ["pen_revisions", "pen_publication_topics", "pen_audience_members", "pen_contributors", "pen_appreciations",
+        for (const table of ["pen_revisions", "pen_publication_topics", "pen_publication_themes", "pen_audience_members", "pen_contributors", "pen_appreciations",
             "pen_responses", "pen_reposts", "pen_hidden", "pen_saves", "pen_collection_items", "pen_featured"]) {
             await tx.prepare(`DELETE FROM ${table} WHERE publication_id = ?`).run(row.id);
         }
@@ -254,6 +259,7 @@ const editorView = async (row) => {
     const contributors = await db.prepare(`SELECT c.role, c.status, pp.handle, pp.display_name FROM pen_contributors c JOIN pen_profiles pp ON pp.user_id = c.user_id
         WHERE c.publication_id = ? ORDER BY c.created_at`).all(row.id);
     const Views = require("./views");
+    const themes = (await Themes.themesOf([row.id]))[row.id] || [];
     return {
         id: row.id,
         path: Views.pathOf(row),
@@ -263,6 +269,7 @@ const editorView = async (row) => {
         summary: row.summary,
         language: row.language,
         topics: H.parseJson(row.topics, []),
+        themes: themes.map((t) => t.key),
         template: row.template || null,
         audience: row.audience,
         selected: selected.map((s) => s.handle),

@@ -49,7 +49,13 @@ const PERMISSIONS = [
     { key: "utsav.manage", label: "Prepare formats and events, decide institutions and hosting applications, name reviewers and record readiness evidence" },
     { key: "utsav.review", label: "Decide entries held by the safety screen, clear held words, answer appeals and compute results" },
     { key: "utsav.finance", label: "Record and confirm event funding, set event ceilings and confirm financial readiness" },
-    { key: "utsav.approve", label: "Approve formats and rubrics, publish events, approve results and confirm legal readiness" }
+    { key: "utsav.approve", label: "Approve formats and rubrics, publish events, approve results and confirm legal readiness" },
+    // Knowledge & traditions (services/heritage, Phase II): reviewing also needs an appointment for the field by a
+    // Super admin; approving is kept by Super admins unless they add it to a role.
+    { key: "heritage.view", label: "See Knowledge & traditions: concepts, sources, records, reviews and the decision log" },
+    { key: "heritage.edit", label: "Write concepts, sources and source records, send them for review and link them to event formats" },
+    { key: "heritage.review", label: "Review concepts and records in the fields a Super admin appointed them for" },
+    { key: "heritage.approve", label: "Approve and withdraw concepts and records after an appointed reviewer approved them" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 const ALL = "*";
@@ -61,7 +67,7 @@ const BUILT_IN = [
     { key: "moderator", name: "Moderator", description: "Keeps the community safe: reports, verification, suspensions.", permissions: ["overview.view", "reports.review", "verifications.review", "tickets.handle", "members.view", "members.suspend"] },
     { key: "analyst", name: "Analyst", description: "Reads analytics and recommendation metrics.", permissions: ["overview.view", "analytics.view", "discovery.view"] },
     // Members' own words (guide.samples.read) are read by Super admins, or by a role they add it to.
-    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, and funding, approving or publishing events.", permissions: PERMISSION_KEYS.filter((p) => !["roles.manage", "hiring.admin", "guide.samples.read", "utsav.finance", "utsav.approve"].includes(p)) },
+    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, funding, approving or publishing events, and reviewing or approving traditional knowledge.", permissions: PERMISSION_KEYS.filter((p) => !["roles.manage", "hiring.admin", "guide.samples.read", "utsav.finance", "utsav.approve", "heritage.review", "heritage.approve"].includes(p)) },
     { key: "super_admin", name: "Super admin", description: "Owner. Every permission, including roles.", permissions: [ALL] }
 ];
 const LOCKED = new Set(["member", "super_admin"]);
@@ -83,7 +89,8 @@ const ensureRoles = async () => {
 };
 const LATE_DESCRIPTIONS = [
     { role: "admin", from: "Runs the platform. Everything except editing roles and the Careers hiring console." },
-    { role: "admin", from: "Runs the platform. Everything except editing roles, the Careers hiring console and reading questions members shared to improve Setu Guide." }
+    { role: "admin", from: "Runs the platform. Everything except editing roles, the Careers hiring console and reading questions members shared to improve Setu Guide." },
+    { role: "admin", from: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, and funding, approving or publishing events." }
 ];
 
 /**
@@ -95,7 +102,8 @@ const LATE_GRANTS = [
     { id: "handles-2026-12-26", grants: { admin: ["handles.manage"] } },
     { id: "discovery-2026-12-27", grants: { admin: ["discovery.view", "discovery.edit", "discovery.review", "ops.tasks", "ops.manage"], analyst: ["discovery.view"] } },
     { id: "matchmaking-2026-12-30", grants: { admin: ["matchmaking.review", "matchmaking.manage", "matchmaking.introduce"] } },
-    { id: "utsav-2026-12-31", grants: { admin: ["utsav.view", "utsav.manage", "utsav.review"], analyst: ["utsav.view"] } }
+    { id: "utsav-2026-12-31", grants: { admin: ["utsav.view", "utsav.manage", "utsav.review"], analyst: ["utsav.view"] } },
+    { id: "heritage-2026-12-31", grants: { admin: ["heritage.view", "heritage.edit"], analyst: ["heritage.view"] } }
 ];
 const applyLateGrants = async (db, now) => {
     for (const g of LATE_GRANTS) {

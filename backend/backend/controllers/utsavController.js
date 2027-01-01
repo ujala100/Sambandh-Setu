@@ -92,6 +92,8 @@ const event = async (req, res) => {
     const organiser = req.user ? (await Hosting.organiserIds(req.user.id)).includes(inst.id) : false;
     if (!["published", "postponed", "completed", "cancelled"].includes(inst.status) && !organiser) throw ApiError.notFound("Event not found");
     const view = await publicEvent(inst);
+    // The approved traditional knowledge the format draws on (services/heritage/links.js), with its description a tap away.
+    view.traditions = await require("../services/heritage/links").approvedForFormat(inst.templateKey);
     if (inst.status === "completed" || inst.resultsStatus === "approved") view.recognised = await Judging.recognised(inst);
     if (req.user) {
         const mine = await Participation.mine(req.user);

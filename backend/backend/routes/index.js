@@ -332,6 +332,35 @@ router.post("/admin/utsav/hosting/:id/decision", UM, a(ut.adminDecideHosting));
 router.get("/admin/utsav/decisions", UV, a(ut.adminDecisions));
 router.post("/admin/utsav/tasks/sync", UM, a(ut.adminSyncTasks));
 
+// Knowledge & traditions (controllers/heritageController.js, Phase II). Any heritage permission opens the console;
+// each write checks its own: heritage.edit (concepts, sources, records, submitting, format links), heritage.review
+// (reviews, with an appointment for the field), heritage.approve (approving, withdrawing). A Super admin appoints reviewers.
+const hk = require("../controllers/heritageController");
+const HV = P("heritage.view", "heritage.edit", "heritage.review", "heritage.approve");
+router.get("/admin/heritage", HV, a(hk.adminOverview));
+router.get("/admin/heritage/concepts", HV, a(hk.adminConcepts));
+router.post("/admin/heritage/concepts", HV, a(hk.adminCreateConcept));
+router.get("/admin/heritage/concepts/:key", HV, a(hk.adminConcept));
+router.patch("/admin/heritage/concepts/:key", HV, a(hk.adminSaveConcept));
+router.get("/admin/heritage/sources", HV, a(hk.adminSources));
+router.post("/admin/heritage/sources", HV, a(hk.adminCreateSource));
+router.patch("/admin/heritage/sources/:id", HV, a(hk.adminUpdateSource));
+router.get("/admin/heritage/records", HV, a(hk.adminRecords));
+router.post("/admin/heritage/records", HV, a(hk.adminCreateRecord));
+router.get("/admin/heritage/records/:id", HV, a(hk.adminRecord));
+router.patch("/admin/heritage/records/:id", HV, a(hk.adminSaveRecord));
+router.post("/admin/heritage/:entity/:id/submit", HV, a(hk.adminSubmit));
+router.post("/admin/heritage/:entity/:id/review", HV, a(hk.adminReview));
+router.post("/admin/heritage/:entity/:id/approve", HV, a(hk.adminApprove));
+router.post("/admin/heritage/:entity/:id/withdraw", HV, a(hk.adminWithdraw));
+router.get("/admin/heritage/reviewers", HV, a(hk.adminReviewers));
+router.post("/admin/heritage/reviewers", HV, a(hk.adminAppoint));
+router.post("/admin/heritage/reviewers/:userId/end", HV, a(hk.adminEndAppointment));
+router.get("/admin/heritage/formats", HV, a(hk.adminFormats));
+router.post("/admin/heritage/formats/:key/link", HV, a(hk.adminLink));
+router.post("/admin/heritage/formats/:key/unlink", HV, a(hk.adminUnlink));
+router.get("/admin/heritage/decisions", HV, a(hk.adminDecisions));
+
 // ----- Careers, hiring console and scheduled jobs -----
 // Careers accounts and hiring staff do not use dating sessions, so these routers are mounted before
 // the dating sign-in. A dating team member with the "hiring.admin" permission reaches the hiring
@@ -343,6 +372,8 @@ router.use("/cron", require("./cron"));
 router.use("/pen", require("./pen"));
 // Sambandh Utsav, Events & Competitions in Pen (routes/utsav.js): published events can be read signed out.
 router.use("/utsav", require("./utsav"));
+// The approved heritage knowledge (routes/heritage.js), readable signed out.
+router.use("/heritage", require("./heritage"));
 
 // ----- Signed in -----
 router.use(requireAuth);

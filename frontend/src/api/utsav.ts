@@ -120,6 +120,8 @@ export type UtEventDetail = UtEvent & {
   organiser?: boolean;
   myPublications?: { id: string; title: string; kind: string; status: string }[];
   hostVerified: boolean;
+  /** Approved concepts of Knowledge & traditions the format draws on. */
+  traditions?: { key: string; label: string; devanagari: string; kind: string }[];
 };
 
 export type UtReview = { id: string; instanceId: string; code: string; format: string; language: string; status: string; conflict: 'undeclared' | 'none' | 'declared'; assignedAt: string; submittedAt: string | null; title: string };

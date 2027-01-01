@@ -761,7 +761,7 @@ export const Guide = {
 
 // ---------- Live features & realtime ----------
 
-export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' | 'passkeys' | 'membership_checkout' | 'careers' | 'matchmaking' | 'utsav';
+export type FeatureKey = 'signups' | 'discover' | 'chat' | 'reflect' | 'setu_guide' | 'family_access' | 'verification' | 'photo_uploads' | 'photo_prereview' | 'pen' | 'realtime_stream' | 'maintenance' | 'announcement' | 'friends_mode' | 'casual_mode' | 'activities' | 'web_push' | 'passkeys' | 'membership_checkout' | 'careers' | 'matchmaking' | 'utsav' | 'heritage_guide';
 export type FeatureState = {
   features: Record<FeatureKey, boolean>;
   announcement: { text: string; tone: 'info' | 'success' | 'warning' } | null;

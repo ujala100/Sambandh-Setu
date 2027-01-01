@@ -432,7 +432,7 @@ const updateFeature = async (req, res) => {
     const key = String(req.params.key);
     // Payments: only a Super admin (or the setup key, which acts as one) changes the one switch.
     if (Features.isSuperAdminOnly(key) && req.staff.role !== "super_admin") {
-        throw new ApiError(403, "SUPER_ADMIN_ONLY", "Only a Super admin can turn payments on or off.");
+        throw new ApiError(403, "SUPER_ADMIN_ONLY", key === "membership_checkout" ? "Only a Super admin can turn payments on or off." : "Only a Super admin can change this switch.");
     }
     Features.invalidate();
     const FreeAccess = require("../services/freeAccess");

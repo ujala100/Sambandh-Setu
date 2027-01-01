@@ -56,7 +56,8 @@ const SECTIONS = {
     movedAccount: "If your account moved here from the earlier Sambandh service at your first sign-in: when it moved, and how many requests, connections, chats, messages and blocks from there are kept until the other member moves too. Empty if it did not.",
     matching: "What you are looking for, whether Date and Friends are on, your Friends profile, dealbreakers, your work choices (hiding from colleagues, meeting only people with a confirmed work email), activities, and Free this week if it is on now. Earlier Free this week entries are not kept.",
     personalisedMatchmaking: "Personalised matchmaking: what you described about your work and business, your life rhythm answers, the details you asked to have verified (without the documents, which are deleted after a decision), your verified credentials with their dates, the communities you joined or left, your quotes and what you accepted (nothing is charged), introductions arranged for you, your confidential requests to the team, and every decision with its explanation and your requests for review. Reviewers' notes are not included.",
-    pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications, the kept-back handles you asked for with the team's answers, and any handle the team gave you. Other members appear by their Pen handle only.",
+    pen: "Your Pen profile and settings, everything you wrote (drafts, published, scheduled and removed, with revisions and the themes you chose), your responses, who you follow and who follows you, your Pen connections, close circle, saved items, collections, topics and featured publications, the kept-back handles you asked for with the team's answers, and any handle the team gave you. Other members appear by their Pen handle only.",
+    knowledgeAndTraditions: "Only for people who work on Knowledge & traditions in the team console: your reviewer appointment (fields, languages, qualification and the public credit you agreed to), the reviews you recorded with your notes, and the versions of concepts and records you wrote. Empty for everyone else.",
     eventsAndCompetitions: "Events & Competitions in Pen: the events you registered for or were invited to as a partner, the rules version you accepted, your entries with what you wrote, your declarations, their state and outcome once results are announced, and any request for a review with its answer; the reviews you wrote as a reviewer (codes only, as you saw them), with any request you made to the safety team; institutions you coordinate and your applications to host. Other reviewers' scores, the team's safety notes and verification evidence are not included."
 };
 
@@ -259,7 +260,8 @@ const buildExport = async (userId) => {
         matching: await Matching.exportFor(uid),
         personalisedMatchmaking: await matchmakingExport(uid),
         pen: await penExport(uid),
-        eventsAndCompetitions: await require("./utsav/participation").exportFor(uid)
+        eventsAndCompetitions: await require("./utsav/participation").exportFor(uid),
+        knowledgeAndTraditions: await require("./heritage/review").exportFor(uid)
     };
 };
 
@@ -311,9 +313,10 @@ const penExport = async (uid) => {
         FROM pen_publications WHERE author_id = ? AND deleted_at IS NULL ORDER BY created_at`).all(uid);
     const ids = publications.map((p) => p.id);
     const revisions = ids.length ? await db.prepare(`SELECT publication_id, title, body, note, created_at FROM pen_revisions WHERE publication_id IN (${ids.map(() => "?").join(", ")}) ORDER BY created_at`).all(...ids) : [];
+    const themes = ids.length ? await db.prepare(`SELECT publication_id, concept_key FROM pen_publication_themes WHERE publication_id IN (${ids.map(() => "?").join(", ")}) ORDER BY position`).all(...ids) : [];
     return {
         profile,
-        publications: publications.map((p) => ({ ...p, topics: JSON.parse(p.topics || "[]"), revisions: revisions.filter((r) => r.publication_id === p.id).map(({ publication_id: _, ...r }) => r) })),
+        publications: publications.map((p) => ({ ...p, topics: JSON.parse(p.topics || "[]"), themes: themes.filter((t) => t.publication_id === p.id).map((t) => t.concept_key), revisions: revisions.filter((r) => r.publication_id === p.id).map(({ publication_id: _, ...r }) => r) })),
         responses: await db.prepare("SELECT id, publication_id, parent_id, body, status, created_at FROM pen_responses WHERE author_id = ? AND status <> 'deleted' ORDER BY created_at").all(uid),
         following: await handles("SELECT pp.handle, f.created_at FROM pen_follows f JOIN pen_profiles pp ON pp.user_id = f.followee_id WHERE f.follower_id = ? ORDER BY f.created_at", uid),
         followers: await handles("SELECT pp.handle, f.created_at FROM pen_follows f JOIN pen_profiles pp ON pp.user_id = f.follower_id WHERE f.followee_id = ? ORDER BY f.created_at", uid),

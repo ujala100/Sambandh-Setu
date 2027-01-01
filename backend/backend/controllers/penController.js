@@ -71,7 +71,8 @@ const profileOr404 = async (req, handle) => {
 
 // ---------------- Reading (signed in or out) ----------------
 
-const config = async (req, res) => H.ok(res, C.publicConfig());
+// Themes: the approved concepts of Knowledge & traditions a writer may choose (none until reviewers approve some).
+const config = async (req, res) => H.ok(res, { ...C.publicConfig(), themes: await require("../services/heritage/links").penThemes() });
 
 const TABS = ["for_you", "following", "latest"];
 
@@ -82,6 +83,7 @@ const feed = async (req, res) => {
     const filters = {
         cursor: typeof q.cursor === "string" ? q.cursor.slice(0, 80) : undefined,
         topic: q.topic ? Pubs.normalizeTopic(q.topic) || undefined : undefined,
+        theme: typeof q.theme === "string" && /^[a-z][a-z0-9_]{1,40}$/.test(q.theme) ? q.theme : undefined,
         kind: C.KINDS[q.kind] ? q.kind : undefined,
         category: C.CATEGORY_KEYS.includes(q.category) ? q.category : undefined,
         group: ["writing", "ideas", "life"].includes(q.group) ? q.group : undefined

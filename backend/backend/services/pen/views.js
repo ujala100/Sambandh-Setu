@@ -75,10 +75,11 @@ const audienceLabel = (key) => (C.AUDIENCES.find(([k]) => k === key) || [key, ke
  */
 const items = async (viewer, rows, { full = false, extra = {} } = {}) => {
     if (!rows.length) return [];
-    const [authors, sets, contributors] = await Promise.all([
+    const [authors, sets, contributors, themes] = await Promise.all([
         Profiles.manyByUser(rows.map((r) => r.author_id)),
         viewerSets(viewer, rows),
-        contributorsOf(rows.map((r) => r.id))
+        contributorsOf(rows.map((r) => r.id)),
+        require("../heritage/links").themesOf(rows.map((r) => r.id))
     ]);
     return rows.map((r) => {
         const author = authors[r.author_id];
@@ -100,6 +101,7 @@ const items = async (viewer, rows, { full = false, extra = {} } = {}) => {
             language: r.language,
             rtl: C.RTL_LANGUAGES.includes(r.language),
             topics: H.parseJson(r.topics, []),
+            themes: themes[r.id] || [],
             template: C.CARD_KINDS.includes(r.kind) ? r.template || null : null,
             card: C.CARD_KINDS.includes(r.kind) && text.length <= CARD_CHARS,
             audience: r.audience,

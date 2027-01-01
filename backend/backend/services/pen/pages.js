@@ -154,6 +154,7 @@ html.pen-ssr-page body{margin:0;background:var(--bg);color:var(--ink);font:16px/
 #pen-ssr article.piece .body blockquote{margin:0;padding-left:16px;border-left:3px solid var(--rose);color:var(--soft)}
 #pen-ssr .note{color:var(--muted);font-size:14.5px;margin-top:22px}
 #pen-ssr .topics{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px;font-size:14.5px}
+#pen-ssr .themes{color:var(--muted);font-size:14.5px;margin-top:14px}
 #pen-ssr .acts4{display:flex;align-items:center;gap:6px;margin-top:22px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 #pen-ssr .acts4>a,#pen-ssr .acts4 summary{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border-radius:20px;color:var(--soft);font-size:14.5px;font-weight:500;cursor:pointer;list-style:none}
 #pen-ssr .acts4 summary::-webkit-details-marker{display:none}
@@ -420,6 +421,7 @@ ${heading ? `<h1>${esc(heading)}</h1>` : `<h1 class="sr">${esc(item.kindLabel)} 
 ${asCard ? designed(item, { page: true }) : `<div class="body">${Md.toHtml(row.body)}</div>`}
 ${disclosures.length ? `<p class="note">${disclosures.join(" ")}</p>` : ""}
 ${item.topics.length ? `<div class="topics">${item.topics.map((t) => `<a href="/pen/topics/${encodeURIComponent(t)}">#${esc(t)}</a>`).join("")}</div>` : ""}
+${item.themes?.length ? `<p class="themes">Themes: ${item.themes.map((t) => esc(t.label)).join(" · ")}</p>` : ""}
 <div class="acts4" aria-label="Actions"><a href="${signIn}" title="Sign in to appreciate">♡ Appreciate${counts?.appreciations ? ` · ${counts.appreciations}` : ""}</a><a href="${signIn}" title="Sign in to respond">Respond${counts?.responses ? ` · ${counts.responses}` : ""}</a>${share(item, canonical)}
 <details><summary aria-label="More">More</summary><div class="pop"><a href="${esc(item.author.path)}">More from ${esc(authorRow.display_name)}</a><a href="${signIn}">Save</a><a href="${signIn}">Report</a></div></details></div>
 </article>
