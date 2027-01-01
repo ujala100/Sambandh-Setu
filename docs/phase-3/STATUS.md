@@ -4,15 +4,21 @@ The two directives of 27 Dec 2026 (`docs/master/DIRECTIVE_2026-12-27_DISCOVERY_I
 
 Words used: **live** = on www.sambandh.online and checked there; **built** = in the code and tested, not yet on production; **partial** = some of the item exists, the rest is listed; **not started**; **owner** = waits for something only the owner can give.
 
+## Checkpoint: directive of 1 Jan 2027 (DIRECTIVE_2027-01-01_MEMBER_ACTIVITY_SAFETY.md)
+
+Member activity, reporting and safety (sections 1–12): saved verbatim on 1 Jan 2027. Work starts with its first step, the inventory and the source map, recorded in docs/phase-5/, and then follows its rollout stages, each behind a server switch that stays off until reviewed. Implementation sends no notice, applies no sanction, copies no live message and changes no production access.
+
 ## Checkpoint: directives of 31 Dec (DIRECTIVE_2026-12-31_PEN_SETU_LIFE_JOURNEY.md)
 
-Three directives: A, the Vedic life journey and Jyotisha (sections 1–19); B, the Pen and Setu master (1–56); C, the supplementary (57–79). Each requirement is traced in docs/phase-4/TRACEABILITY.md: 98 requirements, of which 21 are built, 27 partial and 50 planned.
+Three directives: A, the Vedic life journey and Jyotisha (sections 1–19); B, the Pen and Setu master (1–56); C, the supplementary (57–79). Each requirement is traced in docs/phase-4/TRACEABILITY.md: 98 requirements, of which 27 are built, 38 partial and 33 planned (after Phase II).
 
 Phase I (B section 53), Events & Competitions in Pen (Sambandh Utsav): **live** on 31 Dec (setu-nbptzh1xv, 7abf7f5, promoted at about 19:45 IST; checks in DEPLOYMENT_STATUS.md). The report is docs/phase-4/UTSAV.md and the audit docs/phase-4/AUDIT.md. It includes one entry point on the Pen home, a catalogue of 93 formats (all drafts), events with readiness and budget controls, blind human review, appeals, institutions and hosting, and Team console > Events & competitions. Tests: utsav.test.js 16, full suite 647/647 on SQLite and Postgres, and browser checks at 390 and 1440 pixels. Nothing is published.
 
-Phases II to VII are not started. Kundali matching and Guna Milan stay off until a licensed calculator and a scholar's approval are in place (A sections 6 and 18).
+Phase II (B section 53), Knowledge & traditions: **live** on 1 Jan 2027 (setu-gdy2i73ha, a7b72cf, promoted at about 14:42 IST; checks in DEPLOYMENT_STATUS.md). The report is docs/phase-4/HERITAGE.md. It includes Team console > Knowledge & traditions (85 concepts seeded as drafts: the relationship taxonomy, Chaturashrama, Purushartha, the Shodasha Samskara, Svabhava, Svadharma, the gunas and evidence-based dimensions kept apart; 9 sources; 6 source records copied from Wikisource transcriptions), approval by three people, themes on Pen writings, the traditions an event draws on, and Setu Guide's answers behind the `heritage_guide` switch (off). Nothing is approved and no reviewer is appointed, so members see none of it yet. Tests: heritage.test.js 12; full suite 661/661 on SQLite and on PostgreSQL.
 
-Waiting for the owner: EXTERNAL_DEPENDENCIES X-28, legal review items 50–55, and native speakers for the Hindi, Bengali and Hinglish safety wordings (X-24).
+Phases III to VII are not started. Kundali matching and Guna Milan stay off until a licensed calculator and a scholar's approval are in place (A sections 6 and 18).
+
+Waiting for the owner: EXTERNAL_DEPENDENCIES X-28, legal review items 50–58, and X-24: scholars to appoint as reviewers for Knowledge & traditions, and native speakers for the Hindi, Bengali and Hinglish safety wordings.
 
 ## Checkpoint: directive of 30 Dec (DIRECTIVE_2026-12-30_MATCHMAKING_MEMBERSHIP.md)
 

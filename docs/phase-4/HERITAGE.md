@@ -6,7 +6,7 @@ Report on Phase II of the directives of 31 Dec 2026 (`docs/master/DIRECTIVE_2026
 
 The team works on it in Team console > Knowledge & traditions (`/admin/heritage`). Members see only what the team has approved: as themes of a Pen writing, as the traditions an event draws on, and, once a Super admin switches it on, as Setu Guide's answer when they ask about a concept. Each requirement's status is in `requirements.json`, shown in `TRACEABILITY.md` (A1 to A5, A10, A11, A13, A14, B5 to B11, B16, B36, B37 and C65). The release is recorded in `docs/master/DEPLOYMENT_STATUS.md`.
 
-**State on 1 Jan 2027:** built and tested (section 5); the release is recorded in DEPLOYMENT_STATUS.md. Nothing is approved and no reviewer is appointed, so members see none of it yet, and the Setu Guide switch is off.
+**State on 1 Jan 2027:** live on www.sambandh.online since about 14:42 IST (setu-gdy2i73ha, commit a7b72cf; checks in section 5 and DEPLOYMENT_STATUS.md). Nothing is approved and no reviewer is appointed, so members see none of it yet, and the Setu Guide switch is off.
 
 ## 1. What members see, once something is approved
 
@@ -85,6 +85,8 @@ Everything below was seeded as a draft. The team wrote the summaries; they are d
 | Browser checks (local, made-up members on example.com, an in-memory database) | 52 steps in each of Chromium at 1440 pixels, Chromium at 390 and WebKit at 390, with no problems, after the last change. They cover: a visitor sees a writing's three themes on the server page; a member opens Friendship (Sanskrit, the reviewer's credit, the closing note) and One's own path of duty (the Gita verse in Sanskrit, the translation held back for its licence, the link to the edition); an event page lists the three concepts it draws on, with Griffith's translation of Rigveda 10.85.36 and no money amount; a writer chooses an approved theme (a concept in review and an Ayurvedic constitution are not offered) and it stays after a reload; an editor sends a draft for review and cannot review or appoint; an appointed reviewer confirms all six checks and cannot approve; a third person approves and the public API serves it at once; the decision log names them; a Super admin appoints a reviewer; Setu Guide answers "What is Grihastha?" |
 | TypeScript and lint | `tsc --noEmit` passes. ESLint shows no messages on the new files; the changed files have the same findings as before |
 | Traceability | `node scripts/phase4-trace.js --check` passes: 98 requirements, 27 built, 38 partial, 33 planned |
+| Deployment address (setu-gdy2i73ha), before promotion | 30/30, GET requests and refused signed-out writes only: the Guide switch and payments off; members read no concept and an unapproved one is not found; Pen offers no theme; `/admin/heritage` is the app; without staff access the team overview is hidden and creating a concept is refused; with the console key the tables exist and the seeded drafts were written once (85 concepts, 6 records, 9 sources, no reviewer, nothing waiting, 14 formats linked and none ready, the decision log answers); the console key is not a named person, so it can neither review nor approve. Every other release check passed (DEPLOYMENT_STATUS.md) |
+| www.sambandh.online after promotion (about 14:42 IST) | The same 30/30. The first run stopped at its fourth request when curl on the build computer lost the connection (exit 56, no answer received); that request then answered 200 three times, and the whole check passed. Every other release check passed the first time |
 
 ## 6. Not built in Phase II
 
