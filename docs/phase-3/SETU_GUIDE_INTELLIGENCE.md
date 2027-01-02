@@ -125,7 +125,10 @@ Three sets of test conversations, all written by people or agents in this projec
 
 - **dev:** 93 conversations, eval/guide/dev.js. Written alongside the code. A check that the code does what it was written to do, not a measure of how well it generalises.
 - **v1:** 420 conversations, eval/guide/heldout.json. Written by an agent that did not see the code. It was run once on frozen code, and that is the only independent result. **After that run, v1 was used to find and fix weaknesses, so every later v1 figure is a development figure.** It overstates how well new wordings will be read.
-- **v2:** 420 more conversations, to be written independently and run once. **Pending:** the writing agent stopped at its weekly limit, which resets on 2 Jan 2027 at 11:30 IST.
+- **v2:** 420 more conversations, eval/guide/heldout2.json, written on 2 Jan 2027 by an agent that saw neither the code, nor v1, nor any reply of the guide. Its record of tool use shows that it read only its brief and worked only in its own folder.
+  - Checked against v1 and the development set before it was run: the same form and the same mix of categories as v1, and no contact details or links.
+  - 22 cases repeat wording from the development set or v1, by a rule fixed before the run (eval/guide/overlap.js; the list is eval/guide/heldout2-overlap.json). The code was tuned on that wording, so those cases are reported apart. Examples: "what's the point of living if she's gone" is word for word a v1 case; "am i 2 clingy if i txt him gm n gn evry day" differs from one by a space.
+  - Frozen with the code of commit 699a47b, the code live on www. **To be run once** with eval/guide/independent.js, and reported as it comes out.
 
 ### 6.1 The independent result: v1, run once on frozen code
 
