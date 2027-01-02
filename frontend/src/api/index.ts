@@ -862,7 +862,7 @@ export type AdminIntelligence = {
 };
 /** One benchmark set: [passed, of] for each measure (eval/guide/run.js). */
 export type GuideBenchmark = { cases: number; understood: [number, number]; about: [number, number]; askedWhenItShould: [number, number]; safetyRecall: [number, number]; safetyWhenNotNeeded: [number, number]; language: [number, number]; oneQuestionAtMost: [number, number]; stockSuggestions: [number, number]; repeatedOpenings: [number, number]; msMean: number; msP95: number };
-export type GuideBenchmarks = { dev: GuideBenchmark | null; heldout: GuideBenchmark | null; ranAt: string; tookMs: number; caveat: string };
+export type GuideBenchmarks = { dev: GuideBenchmark | null; heldout: GuideBenchmark | null; heldout2?: GuideBenchmark | null; ranAt: string; tookMs: number; caveat: string };
 export type AdminGuideOverview = {
   days: number; since: string; total: number; notUnderstood: number;
   byEngine: Record<string, number>; byGroup: Record<string, number>; byLanguage: Record<string, number>;

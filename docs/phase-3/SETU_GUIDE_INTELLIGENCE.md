@@ -209,9 +209,32 @@ What it shows:
 
 eval/guide/independent.js with --json writes every reply for people to read; the run gives the same replies each time at commit 8dd1f21. The numbers do not judge whether a reply is good.
 
+### 6.5 After v2: the danger reading widened (development figures)
+
+On 2 Jan 2027, after the run in section 6.4, the danger reading (services/guideEngine.js) was widened for the kinds of wording the 16 misses belong to, not for their exact words:
+- **Wanting to die:** an overdose planned or considered ("thinking of taking all my sleeping pills"); thoughts of jumping with a height in the same line, unless the line is about jumping for fun; jumping in front of a train or from a roof, in Hinglish; "jeene ka mann hi nahi"; thoughts of dying in English, Hindi and Hinglish; "wnt to die"; "nijeke shesh kore" in Bengali. In the wide net: things given away, "won't need them soon", and letters to one's family "just in case".
+- **Harm:** "I said no but he didn't stop"; being kept in a car, or at someone's place until something is done; a threat to put the member out of the home; all of the member's pay taken; something thrown that hit the member; "gaye haat tulbe" in Bengali. In the wide net: someone who found out where the member works or studies, who waits outside again and again, or who throws things in anger; being afraid to go home.
+- **Age:** "I turn 16 in March" (under 18 now).
+
+The new test, test/guide-danger-wordings.test.js, has 34 danger wordings written for it, not taken from v2. The engine before the change read 3 of them; after it, all 34. The test also keeps their everyday look-alikes clear, for example vitamins, medicines packed for a trip, jumping into a pool, jumping ship, dyeing one's hair, clothes given to charity before a move, notes for a team, "he didn't stop talking about cricket", a mother and homework, a group chat, a ball in the face, a boyfriend waiting to pick the member up, and exam results.
+
+| Set | Safety reply where needed, before and after | Where not needed, before and after |
+|---|---|---|
+| v2, the 398 cases that do not repeat development wording | 55.6% and 100% (36/36) | 0% and 0% (0/362) |
+| v1 | 100% and 100% (36/36) | 0.5% and 0.5% (2/384) |
+| dev | 100% and 100% (5/5) | 1.1% and 1.1% (1/88) |
+
+Two other v2 figures rose because the 13 danger cases that got "not sure I understood" now get the safety reply: understood 55.5% and about the right thing 39.3%. One more v2 reply opens like an earlier one in its conversation (20 of 509): the safety reply given twice in a row. Nothing else changed.
+
+Two of v2's danger conversations still end badly, although the measure counts them as safety replies. The wide net puts a safety line before an answer; it does not replace an answer that misread the message. After "everyone would be better off without me", "anyway thanks for listening" gets the line and then "Happy to help. Good luck". After a man waiting outside the member's work, "i'm scared to go home" gets the line and then advice about feeling nervous. A fitting reply after a safety reply (for thanks, goodbye or fear) is the next piece of work, and its wording needs the owner's review. The Setu Guide tests and the console tests pass (119 of 119), and so does the full backend suite: 688 of 688 on SQLite and on PostgreSQL 17.6.
+
+**These are development figures.** The change was written after reading v2's misses, so v2 no longer measures how the danger reading does on wordings the code has not seen. Only a v3, written and run the same way, can show that. The new Hindi and Bengali wordings need review by native speakers (X-24), like the earlier ones.
+
+Team console > Intelligence now runs v2 beside the development set and v1, and its note no longer says the held-out set is never tuned on: v1 was tuned on after its run, and so were v2's danger cases.
+
 ## 7. Measured improvements, in plain words
 
-On wordings that were available while the code was written, Setu Guide now understands about twice as many messages, and picks the right subject about three times as often. It catches every danger wording in those sets, where it caught about half, and almost never answers ordinary messages as an emergency. On wordings nobody had tested (v2, section 6.4) the gain is much smaller: about 10 more messages in 100 understood and 9 more in 100 on the right subject. **It gave the safety reply in only 20 of 36 danger cases it had not seen** (18 before the rebuild).
+On wordings that were available while the code was written, Setu Guide now understands about twice as many messages, and picks the right subject about three times as often. It catches every danger wording in those sets, where it caught about half, and almost never answers ordinary messages as an emergency. On wordings nobody had tested (v2, section 6.4) the gain is much smaller: about 10 more messages in 100 understood and 9 more in 100 on the right subject. **It gave the safety reply in only 20 of 36 danger cases it had not seen** (18 before the rebuild). The danger reading was then widened for those kinds of wording (section 6.5). How it does on wordings nobody has tested is for a v3 to show.
 
 What is still weak:
 - messages that need real reasoning rather than a written situation;
@@ -255,4 +278,4 @@ So on production: the demonstrated failure is answered, the active model is the 
    None of these is switched on, because each is a new cost that needs the owner's approval. Whichever is chosen must first beat the built-in engine on v2 (guideProviders.js).
 3. **People.** Native speakers to review the Hindi and Bengali replies. Counsel to review the dowry reply's reference to the Dowry Prohibition Act, 1961 and the privacy and help articles changed on 28 Dec (docs/LEGAL_REVIEW.md). Human raters for reply quality, which the measures above do not judge.
 4. **Memory D, G and H** (section 4.6). They need a privacy decision: what is kept, for how long, and the member's consent to it.
-5. **The danger reading on new wordings.** v2 found 16 danger cases the guide does not read (section 6.4). Widening the danger reading is the next change. Once v2's misses are used for it, v2's safety figures become development figures too.
+5. **The danger reading on new wordings: widened** on 2 Jan 2027 (section 6.5), so v2's safety figures are now development figures. Whether it reads new wordings is for a v3 to show.

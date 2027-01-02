@@ -18,9 +18,10 @@ let convCache = null;
 
 /**
  * The conversation benchmarks (eval/guide/run.js) on the engine this server runs: the development set,
- * written alongside the understanding layer and tuned on (an upper bound), and the held-out set, written
- * without the code in view and never tuned on. Run when the team asks (a few seconds: every conversation
- * goes through the engine), then kept until the server restarts.
+ * written alongside the understanding layer and tuned on (an upper bound), and v1 and v2, each written
+ * without the code in view and run once on frozen code; v1 was tuned on after its run, and so were v2's
+ * danger cases (docs/phase-3/SETU_GUIDE_INTELLIGENCE.md section 6). Run when the team asks (a few seconds:
+ * every conversation goes through the engine), then kept until the server restarts.
  */
 const conversations = () => {
     if (convCache) return convCache;
@@ -28,11 +29,11 @@ const conversations = () => {
     const engine = require.resolve("../services/guideEngine");
     const started = Date.now();
     const sets = {};
-    for (const set of ["dev", "heldout"]) {
+    for (const set of ["dev", "heldout", "heldout2"]) {
         try { sets[set] = B.summarise(B.runCases(engine, B.load(set))); } catch { sets[set] = null; }
     }
     convCache = { ...sets, ranAt: nowIso(), tookMs: Date.now() - started,
-        caveat: "Topic labels and simple checks, not a judgement of each reply: people read the replies themselves (node eval/guide/run.js --json). The development set was tuned on and is an upper bound." };
+        caveat: "Topic labels and simple checks, not a judgement of each reply: people read the replies themselves (node eval/guide/run.js --json). The development set and v1 were tuned on, and so were v2's danger cases: those figures are upper bounds." };
     return convCache;
 };
 

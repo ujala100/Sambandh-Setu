@@ -109,12 +109,12 @@ function Benchmarks({ initial }: { initial: GuideBenchmarks | null }) {
   return (
     <Card>
       <Txt variant="section">Conversation benchmarks</Txt>
-      <Text style={[styles.small, { marginBottom: space.sm }]}>Whole conversations, some of several turns, through the engine this server runs. The development set was written with the understanding layer and tuned on; the held-out set was written without the code in view and is never tuned on.</Text>
+      <Text style={[styles.small, { marginBottom: space.sm }]}>Whole conversations, some of several turns, through the engine this server runs. The development set was written with the understanding layer and tuned on. v1 and v2 were each written by someone who had not seen the code, and run once on frozen code. v1 was used for development after its run, and so were v2’s danger cases, so those figures are upper bounds.</Text>
       {data ? (
         <>
-          <Line label="Conversations, development / held-out" value={`${data.dev ? count(data.dev.cases) : '—'} / ${data.heldout ? count(data.heldout.cases) : '—'}`} />
+          <Line label="Conversations, development / v1 / v2" value={`${data.dev ? count(data.dev.cases) : '—'} / ${data.heldout ? count(data.heldout.cases) : '—'} / ${data.heldout2 ? count(data.heldout2.cases) : '—'}`} />
           {BENCH_ROWS.map(([k, label], i) => (
-            <Line key={k} label={label} value={`${col(data.dev, k)}  ·  ${col(data.heldout, k)}`} last={i === BENCH_ROWS.length - 1} />
+            <Line key={k} label={label} value={`${col(data.dev, k)}  ·  ${col(data.heldout, k)}  ·  ${col(data.heldout2 ?? null, k)}`} last={i === BENCH_ROWS.length - 1} />
           ))}
           <InfoNote icon="information-circle" text={`${data.caveat} Run ${formatDate(data.ranAt)} on this server in ${(data.tookMs / 1000).toFixed(1)} s.`} style={{ marginTop: space.md }} />
         </>

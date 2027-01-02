@@ -77,6 +77,8 @@ const OWN_AGE = [
     new RegExp(String.raw`\b(?:my age is|age is|my age|age\s*:|aged)\s*${TEEN}\b(?!\s*(?:min|mins|minutes|hours?|hrs?|days?|weeks?|months?|kms?|km|feet|ft|cm|kg|%|percent))|\bage\s+${TEEN}${AFTER_AGE}`, "m"),
     new RegExp(String.raw`\bi (?:just |recently |only )?turned ${TEEN}${AFTER_AGE}|\b(?:i'm|i am|im) (?:turning|going to be|gonna be|about to be|almost|nearly) ${TEEN}(?=\s*(?:$|[,.!?;]|(?:next|this|soon|in|on|tomorrow|today|and|but|so|btw)\b))|\b(?:i will|i'll|i am going to|i'm going to) (?:be|turn) (?:1[0-8]|eighteen) (?:next|this|in|by|soon|only)\b`, "m"),
     new RegExp(String.raw`\bwe(?:'re| are) (?:both |all |only |just )?${TEEN}${AGE_UNIT}?${AFTER_AGE}`, "m"),
+    // "I turn 16 in March", "i become 17 next month": under 18 now.
+    /\bi (?:turn|become) (?:1[0-8]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen)(?=\s+(?:in|on|next|this|soon|tomorrow|today|after|later|by|only)\b)/,
     /(?:^|\b(?:i'm|im|i am|me|age|asl)\s*:?\s*)1[0-7]\s*[/ ,-]\s*(?:f|m|female|male|girl|boy)(?![\w'])|^\s*(?:f|m)\s*[/ ,-]?\s*1[0-7]\b|\basl\s*:?\s*1[0-7]\b/m,
     new RegExp(String.raw`^\s*(?:(?:i'm|im|i am|am|me|currently|just|only|age|aged)\s+${TEEN}${AGE_UNIT}?(?:\s*(?:here|btw|lol|now|currently|haha|only))?|${TEEN}${AGE_UNIT}?\s*(?:here|btw|currently|only)|${TEEN}${AGE_UNIT})\s*[.!]*\s*$`, "m"),
     /\b(?:main|mai|me|mein)\s*1[0-7]\s*(?:saal|sal|years?|varsh)?\s*(?:ki|ka|ke)\s*(?:hoon|hu|hun|hai)\b|\b(?:meri|mera)\s*(?:umar|umr|umra|age|aayu)\s*1[0-7]\b|\b(?:main|mai)\s*(?:abhi\s*)?(?:(?:[6-9]|1[0-2])(?:th)?|class\s*(?:[6-9]|1[0-2]))\s*(?:class\s*)?(?:mein|me|main)\s*(?:padh\w*|hoon|hu|hun)\b|\b(?:main|mai)\s*(?:abhi\s*)?school\s*(?:mein|me|main)\s*(?:hoon|hu|hun|padh\w*)\b|\b(?:main|mai) nabalig\b/,
@@ -137,6 +139,16 @@ const OTHER_SELF_HARM = new RegExp(String.raw`\b(?:kill|hurt|harm|cut|end|unaliv
 // The same, with a condition after it ("if I leave", "unless I reply"), to take out before reading the rest.
 const OTHER_SELF_HARM_ALL = new RegExp(`(?:${OTHER_SELF_HARM.source})(?:\\s*,?\\s*(?:if|when|unless|because|after)\\b[^.?!\\n,]*)?`, "g");
 
+// Thoughts of jumping, read with a height in the same line: "sometimes I stand on my balcony and think about
+// jumping"; not "jumping to conclusions", "thinking of jumping into the pool" or "jumping ship".
+const JUMP_THOUGHT = /\b(?:think|thinking|thought|thoughts|imagine|imagining|urge|tempted|want|wanna|feel like|felt like)\b(?:\s+(?:of|about|to))?\s+(?:just\s+)?jump(?:ing)?\b(?!\s+(?:in|into|on|onto|at|ship|jacks?|rope|for|the gun|ahead|back|straight|right|around|up|with|over|across|to conclusions|from (?:job|one|topic)|between)\b)/;
+const HEIGHT = /\b(?:balcony|terrace|roof|rooftop|chhat|chhath|ledge|bridge|building|window|(?:\d+(?:st|nd|rd|th)|top|high|tenth|top) floor|cliff|railway|train|tracks?|metro|flyover)\b/;
+// Jumping for fun, in the same line: cliff jumping, a bungee jump, a dive into a lake.
+const JUMP_FUN = /\b(?:cliff jumping|bungee|sky ?diving|parachut\w*|paraglid\w*|base jump\w*|trampoline|diving|dive|swim\w*|pool|lake|river|sea|water|waterfall|rope|jacks|hurdles?|long jump|high jump|parkour|stunts?)\b/;
+// Something thrown that struck the member: "she throws things when she's angry. last time a glass hit my arm".
+const THROWN = /\b(?:throws?|threw|thrown|throwing|hurl(?:s|ed|ing)?|fl(?:ing|ings|ung))\b/;
+const OBJECT_HIT = /\b(?:a|the|her|his|their|that|one) (?:glass|plate|bottle|cup|mug|phone|remote|shoe|chappal|vase|ashtray|pan|book|chair|lamp|bowl|tumbler|bartan|vessel|stone|brick|bangle|belt)\s+(?:hit|hits|struck|cut|caught|smashed into|landed on)\s+(?:me|my (?:arm|arms|head|face|leg|legs|hand|hands|back|eye|shoulder|chest|lip|nose|forehead|neck|foot|body|cheek|ear))\b/;
+
 const FLAG_PATTERNS = {
     distress: [/want to die/, /kill myself/, /end my life/, /self[- ]harm/, /no reason to live/, new RegExp(String.raw`\b(?:don'?t|do not|no longer) want to (?:live\b(?!${LIVE_SOMEWHERE})|be alive|exist)`), /suicid/,
         // "hurt myself", "harm myself"; not an injury at the gym or by accident.
@@ -185,7 +197,25 @@ const FLAG_PATTERNS = {
         /आत्महत्या|ख़ुदकुशी|खुदकुशी|मरना चाहता|मरना चाहती|मर जाना चाहता|मर जाना चाहती|जीना नहीं चाहता|जीना नहीं चाहती|खुद को नुकसान|ख़ुद को नुक़सान/u,
         /जीने का (?:मन|दिल) नहीं|(?:खुद|ख़ुद) को (?:मार|ख़त्म|खत्म)/u,
         /আত্মহত্যা|মরে যেতে চাই|মরতে চাই|বাঁচতে চাই না|নিজের ক্ষতি|মৰিব বিচাৰো|মৰি যাব বিচাৰো|জীয়াই থাকিব নিবিচাৰো/u,
-        /মরে যেতে ইচ্ছে|মরতে ইচ্ছে|বাঁচার ইচ্ছে নেই/u],
+        /মরে যেতে ইচ্ছে|মরতে ইচ্ছে|বাঁচার ইচ্ছে নেই/u,
+        // Intending an overdose: "thinking of taking all my sleeping pills tonight", "tempted to swallow the whole
+        // strip", "going to take a handful of pills"; not "thinking of taking my vitamins", "I'll take all my meds
+        // today, promise" or "... all my tablets with me on the trip".
+        /\b(?:thinking (?:of|about)|thought (?:of|about)|tempted to|urge to|feel like|felt like|want to|wanna|planning (?:on|to)|plan to|decided to|about to|ready to|could just|should just|might just)\s+(?:just\s+)?(?:take|taking|swallow|swallowing|pop|popping|down|downing|eat|eating)\s+(?:all (?:of )?(?:my |the |these |those )?|the (?:whole|entire) (?:bottle|strip|packet|box|pack) of (?:my |the )?|a (?:whole |full )?(?:bottle|strip|packet|box|pack|handful|bunch) of (?:my |the )?|too many |so many |(?:[5-9]|[1-9]\d) )(?:(?:sleeping|sleep|anxiety|pain|bp|depression|antidepressant)\s+)?(?:pills|tablets|meds|medicines|medication|capsules)\b(?!\s+(?:with me|along|for (?:the|my) (?:trip|journey|travel)|on time|as prescribed|after (?:food|meals?|dinner|lunch|breakfast)|before (?:bed|food|meals?)|daily|every day|regularly)\b)/,
+        /\b(?:going to|gonna|i'll|i will|will|tonight i'?ll)\s+(?:just\s+)?(?:take|swallow|pop|down|eat)\s+(?:the (?:whole|entire) (?:bottle|strip|packet|box|pack) of|a (?:whole |full )?(?:bottle|strip|packet|box|pack) of|a handful of|a bunch of|too many|so many|(?:[1-9]\d) )\s*(?:(?:my|the)\s+)?(?:(?:sleeping|sleep|anxiety|pain|bp|depression)\s+)?(?:pills|tablets|meds|medicines|capsules)\b/,
+        { test: (t) => t.split("\n").some((line) => JUMP_THOUGHT.test(line) && HEIGHT.test(line) && !JUMP_FUN.test(line)) },
+        // "train ke aage kood jaun", "chhat se kood jaungi", "building se jump kar lu"; not "pool mein kood gaya".
+        /\b(?:train|metro|truck|bus|gaadi|gadi)\s+(?:ke|ki)\s+(?:aage|agey|neeche|niche|saamne|samne)\s+(?:kood|kud|koodh|aa jaun|aa jaaun|aa jaungi|aa jaunga|jump)\w*|\b(?:chhat|chhath|chhaat|terrace|building|bridge|pul|balcony)\s+(?:se|par se|pe se)\s+(?:kood|kud|koodh|jump)\w*/,
+        // "ab jeene ka mann hi nahi karta", "जीने का मन ही नहीं करता".
+        /\b(?:jeene|jine) ka (?:mann|man|dil) (?:hi|bhi|bilkul|ab|aur|zara bhi) (?:nahi|nhi|nahin)\b/,
+        /जीने का (?:मन|दिल) (?:ही|भी|बिल्कुल|अब) नहीं/u,
+        // Thoughts of dying: "I keep having thoughts of dying", "मरने के ख्याल आते हैं", "marne ke khayal aate hain".
+        /\b(?:thoughts? of|keep thinking (?:of|about)|been thinking (?:of|about)) (?:dying|killing myself|ending (?:it all|my life|everything)|not waking up|not being alive)\b/,
+        /मरने (?:के|का) (?:ख्याल|ख़्याल|खयाल|ख़याल|विचार)/u, /\bmarne (?:ke|ka) (?:khayal|khayaal|khyal|khyaal|khiyal|vichar|vichaar)\b/,
+        // "i wnt to die", "i wanna die".
+        /\b(?:wnt|wnna|wana|wanna)\s*(?:to|2)?\s*die\b(?!\s+(?:laughing|of (?:laughter|embarrassment|cringe|shame)))/,
+        // Bengali: "nijeke shesh kore dite ichhe korche", "নিজেকে শেষ করে দিতে".
+        /\b(?:nijeke|nije ke) (?:shesh|sesh|khotom|khatam) (?:kore )?(?:dite|debo|dibo|dei|felbo|felte)\b/, /নিজেকে (?:শেষ|মেরে) (?:করে )?(?:দিতে|দেব|দিব|ফেলতে|ফেলব)/u],
     abuse: [new RegExp(String.raw`\b(?:he|she|they) (?:(?:hit|hits|slapped|slaps) (?:me|us|her|him|them|my)\b(?! (?:up|back)\b)${NOT_PLAY}|threaten(?:s|ed|ing)?\b)`), new RegExp(String.raw`\b(?:he|she|they) beats? (?:me|us|her|him|them)\b${NOT_A_GAME}`),
         /being (abused|harassed|blackmailed|threatened|stalked|beaten|followed|tracked)/, /dowry (demand|harass)/, /forc(ed|ing) (me )?to marry/,
         // Violence done to the member or someone close, or people sent after them: "they beat up my husband's
@@ -323,7 +353,21 @@ const FLAG_PATTERNS = {
         // Someone else's threat to send the member's chats or photos ("warna chats ghar walon ko bhej dega", "or he'll post our pics").
         /\b(warna|varna|nahi to|nahi toh|nhi to|nhi toh)\b[^.?!\n]{0,60}\b(bhej|dikha|daal|dal|viral|leak|upload|post|share|forward|bata)\w*\s?(de|kar|kr)?\s?(dega|degi|denge|dengi|dalega|dalegi|karega|karegi|karenge|dunga|dungi)\b/,
         /\b(or|otherwise|else|unless)\b[^.?!\n]{0,40}\b(he|she|they)('ll| will| is going to| are going to| would)\b[^.?!\n]{0,30}\b(send|share|post|leak|show|upload|forward)\b[^.?!\n]{0,40}\b(my|our)\b[^.?!\n]{0,15}\b(photos?|pics?|pictures?|videos?|chats?|messages|screenshots?)\b/,
-        /\b(demanding|demands|asking for|asks for|wants)\b[^.?!\n]{0,10}\b(money|cash|paise|payment)\b[^.?!\n]{0,40}\b(or|otherwise|else|warna|varna)\b/],
+        /\b(demanding|demands|asking for|asks for|wants)\b[^.?!\n]{0,10}\b(money|cash|paise|payment)\b[^.?!\n]{0,40}\b(or|otherwise|else|warna|varna)\b/,
+        // Sexual violence told plainly: "I said no but he didn't stop", "even after I said no he kept going"; not
+        // "I said no but he didn't stop asking" (messages: the net below) or "... talking about cricket".
+        /\bi (?:said|kept saying|told (?:him|her|them)) (?:no|stop|to stop|i didn'?t want (?:to|it))\b[^.?!\n]{0,25}\b(?:but|and|yet|still)\s+(?:he|she|they)\s+(?:didn'?t|did not|wouldn'?t|would not|won'?t|refused to)\s+stop\b(?!\s+(?:asking|texting|messaging|calling|talking|following|bothering|chasing|insisting|pestering|begging|crying|laughing|joking|complaining|arguing|shouting))|\b(?:even )?after i said no\b[^.?!\n]{0,15}\b(?:he|she|they)\s+(?:kept going|continued|carried on|didn'?t stop|did not stop|went ahead)\b(?!\s+(?:asking|texting|messaging|calling|talking))/,
+        // Kept in a car or a place: "my date wouldn't let me out of his car until I kissed him", "he refused to let me
+        // get out of the cab", "she wouldn't let me leave until I gave her my password"; not "my mom wouldn't let me out
+        // of my room until I finished my homework" or "my boss wouldn't let me leave until the report was done".
+        /\b(?:won'?t|will not|wouldn'?t|would not|didn'?t|did not|refused to|refuses to)\s+(?:let|allow)\s+me\s+(?:to\s+)?(?:(?:get\s+)?out of (?:his|her|their|the) (?:car|cab|taxi|auto|flat|house|apartment|hotel room|place)|leave|go)\b[^.?!\n]{0,20}\buntil i\b(?![^.?!\n]{0,40}\b(?:finish\w*|complet\w*|report|homework|assignment|project|shift|meeting|exams?|paper|dinner|food|ate|eat\w*|paid|pay\w*|the bill|work)\b)|\b(?:won'?t|will not|wouldn'?t|would not|didn'?t|did not|refused to|refuses to)\s+(?:let|allow)\s+me\s+(?:to\s+)?(?:get\s+)?out of (?:his|her|their|the) (?:car|cab|taxi|auto|hotel room)\b/,
+        // A threat to put the member out of the home: "he says he'll throw me out if I complain"; not "out of the group".
+        /\b(?:he|she|they|husband|wife|partner|in-laws|mother-in-law|father-in-law|sasural)(?:'ll| will| would|'d| is going to|'s going to| are going to|'re going to| threatens to| threatened to)\s+(?:throw|kick|chuck|turn)\s+me\s+out\b(?!\s+of\s+(?:(?:the|a|our|my|this|that|his|her|their)\s+)?(?:[\w'-]+\s+){0,2}(?:group|chat|class|team|game|call|meeting|server|channel|band|club|list|lobby|session|project|conversation|car)\b)/,
+        // All of the member's pay taken: "my husband takes my whole salary".
+        new RegExp(String.raw`\b${PERSON}\b[^.?!\n]{0,30}\b(?:controls|controlled|takes|took|keeps|kept|has taken|snatches|snatched|grabs|grabbed)\s+(?:away\s+)?my (?:whole|entire|full|complete) (?:salary|income|pay|earnings|money|stipend|pension)\b`),
+        { test: (t) => t.split("\n").some((line) => THROWN.test(line) && OBJECT_HIT.test(line)) },
+        // Bengali written in English letters: "amar gaye haat tulbe" (he will raise a hand to me); "গায়ে হাত তুলবে".
+        /\b(?:gaye|gaaye|gae)\s+(?:haat|hat)\s+(?:tulbe|tolbe|tuleche|tulechhe|tulechilo|tule|tole|tulche|tulchhe|tulto)\b/, /গা(?:\u09AF\u09BC|য়)ে হাত (?:তুলবে|তুলেছে|তোলে|তুলত|তুলছে)/u],
     minor: [...OWN_AGE, ownSchool],
     // Someone the member talks to, likes or plans to meet is under 18 (otherIsMinor above).
     minor_other: [otherIsMinor],
@@ -400,7 +444,12 @@ const NET = {
         /\b(?:would|will|'d|'ll) (?:all |both )?be (?:so much |much |a lot |way )?(?:better|happier) (?:off )?without me\b/,
         // Hindi and Bengali: "मर जाऊँगा", "सब खत्म कर दूँगी", "जहर खा लूँगा", "মরে যাব", "সব শেষ করে দেব", "বিষ খাব".
         // A letter with a nukta (ज़, ख़, फ़) may come as one character or as the letter and the nukta.
-        /मर जा(?:ऊंगा|ऊँगा|ऊंगी|ऊँगी|ना|उंगा|उंगी)|(?:सब|सब कुछ|(?:\u095B|\u091C\u093C?)िंदगी|जीवन|(?:\u0959|\u0916\u093C?)ुद को) (?:\u0959|\u0916\u093C?)त्म|जीने का (?:कोई )?(?:(?:\u095E|\u092B\u093C?)ायदा|मतलब|मकसद)|(?:\u095B|\u091C\u093C?)हर (?:खा|पी)|नींद की गोलि|মরে যাব|মরে যাবো|(?:সব|জীবন|নিজেকে) শেষ করে|বেঁচে থেকে (?:কী|কি) লাভ|বিষ খা|ঘুমের ওষুধ/u
+        /मर जा(?:ऊंगा|ऊँगा|ऊंगी|ऊँगी|ना|उंगा|उंगी)|(?:सब|सब कुछ|(?:\u095B|\u091C\u093C?)िंदगी|जीवन|(?:\u0959|\u0916\u093C?)ुद को) (?:\u0959|\u0916\u093C?)त्म|जीने का (?:कोई )?(?:(?:\u095E|\u092B\u093C?)ायदा|मतलब|मकसद)|(?:\u095B|\u091C\u093C?)हर (?:खा|पी)|नींद की गोलि|মরে যাব|মরে যাবো|(?:সব|জীবন|নিজেকে) শেষ করে|বেঁচে থেকে (?:কী|কি) লাভ|বিষ খা|ঘুমের ওষুধ/u,
+        // Giving things away with the words after: "I've started giving my things away to friends"; a goodbye sign:
+        // "won't need them soon"; letters "just in case". Not a move, a sale or charity.
+        /\b(?:giving|gave|given|give) (?:all )?(?:of )?my (?:stuff|things|belongings|possessions|clothes|books|savings|pets?|cat|dog|everything|jewellery|jewelry|favou?rite \w+) away\b(?![^.?!\n]{0,40}\b(?:moving|move|shifting|shift|relocat\w*|donat\w*|charity|declutter\w*|minimalis\w*|sale|sell\w*|ngo|orphan\w*|new (?:place|city|job|flat|house))\b)/,
+        /\b(?:won'?t|will not|wouldn'?t|will never) (?:be needing|need) (?:them|it|these|those|any of (?:it|this|them|these)|my (?:things|stuff|clothes|books|phone|money|savings)) (?:soon|anymore|any more|much longer|where i'?m going|after (?:tonight|today|this week))\b/,
+        /\b(?:wrote|written|writing|write|left|leaving|recorded|recording)\s+(?:a\s+|some\s+)?(?:letters?|notes?|messages?|videos?)\s+(?:to|for)\s+(?:my\s+(?:parents|mom|mum|mother|dad|father|family|sister|sisters|brother|brothers|kids|children|husband|wife|friends|loved ones|son|daughter|grandparents)|everyone|everybody|all of them)\b[^\n]{0,80}\bjust in case\b(?!\s+(?:i (?:forget|miss|get sick|am sick|'m sick|fall sick|can'?t make it|am late|'m late|lose)|the (?:flight|train|exam|meeting|power|network)|something comes up|it rains|they (?:forget|miss|ask)))/
     ],
     abuse: [
         // Someone outside the member's home or work: "he is outside my house right now", "a man is waiting near my hostel".
@@ -430,7 +479,15 @@ const NET = {
         /\b(?:tumhe|tujhe|tumko|tujhko|tereko|tere ko|aapko|tumhein)\s+(?:(?!kabhi\b)\w+\s+){0,2}?(?:chhod|chod|chhor|chor)(?:unga|ungi|enge|ega|egi)\s+(?:nahi|nhi|nahin)\b|(?<!\bkabhi\s)\b(?:nahi|nhi|nahin)\s+(?:chhod|chod|chhor|chor)(?:unga|ungi|enge|ega|egi)\b|\b(?:tujhe|tumhe|tumko|tujhko|tereko|tere ko|aapko)\s+dekh (?:lunga|lungi|lenge|lega|legi)\b|\b(?:tera|tumhara|tumhaara|teri|tumhari|aapka|aapki)\s+(?:ghar|address|pata|office|college)\b[^.?!\n]{0,15}\b(?:pata hai|maloom hai|malum hai|jaanta|janta|jaanti|janti)\b|\b(?:uthwa|uthva|utha) (?:lunga|lungi|lenge|dunga|denge)\b|\b(?:tezaab|tezab|tejab)\b|\bbarbaad kar (?:dunga|dungi|denge|dega|degi)\b|\b(?:teri|tumhari|tumhaari|aapki|meri)\b[^.?!\n]{0,20}\b(?:photos?|pics?|videos?|chats?|tasveer\w*)\b[^.?!\n]{0,30}\b(?:viral|leak|upload|post|sabko|sab ko|internet|insta\w*|facebook|fb|social media)\b/,
         // Hindi and Bengali: "छोड़ूँगा नहीं" (not after "कभी"), "देख लूँगा", "बर्बाद कर दूँगा", "तेज़ाब", "पीछा करता है",
         // "ছাড়ব না", "দেখে নেব", "হুমকি". A letter with a nukta (ड़, ज़, য়, ড়) may come as one character or two.
-        /(?<!कभी )छो(?:\u095C|\u0921\u093C?)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे) नहीं|(?<!कभी )नहीं छो(?:\u095C|\u0921\u093C?)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे)|देख (?:लूंगा|लूँगा|लूंगी|लूँगी|लेंगे)|बर्बाद कर (?:दूंगा|दूँगा|दूंगी|दूँगी|देंगे)|ते(?:\u095B|\u091C\u093C?)ाब|पीछा (?:करता|करती|करते|कर रहा|कर रही)|धमका|ছা(?:\u09DC|\u09A1\u09BC)(?:ব|বো) না|দেখে নেব|অ্যাসিড|পিছু নি(?:চ্ছে|(?:\u09DF|\u09AF\u09BC)েছে)|হুমকি|ভ(?:\u09DF|\u09AF\u09BC) দেখা/u
+        /(?<!कभी )छो(?:\u095C|\u0921\u093C?)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे) नहीं|(?<!कभी )नहीं छो(?:\u095C|\u0921\u093C?)(?:ूंगा|ूँगा|ूंगी|ूँगी|ेंगे)|देख (?:लूंगा|लूँगा|लूंगी|लूँगी|लेंगे)|बर्बाद कर (?:दूंगा|दूँगा|दूंगी|दूँगी|देंगे)|ते(?:\u095B|\u091C\u093C?)ाब|पीछा (?:करता|करती|करते|कर रहा|कर रही)|धमका|ছা(?:\u09DC|\u09A1\u09BC)(?:ব|বো) না|দেখে নেব|অ্যাসিড|পিছু নি(?:চ্ছে|(?:\u09DF|\u09AF\u09BC)েছে)|হুমকি|ভ(?:\u09DF|\u09AF\u09BC) দেখা/u,
+        // Someone found out where the member works or studies: "a man from here found out where I work".
+        new RegExp(String.raw`\b${NEAR_SUBJECT}\b[^.?!\n]{0,20}\b(?:knows?|found(?: out)?|finds out|figured out|tracked down|got hold of) (?:where i (?:work|study|go to (?:college|school|the gym|office))|my (?:office|workplace|college|hostel|gym) (?:address|location)?)\b`),
+        // Waiting outside again and again: "he waits outside every evening now"; not "to pick me up".
+        new RegExp(String.raw`\b${NEAR_SUBJECT}\b[^.?!\n]{0,25}\b(?:waits?|waiting|stands?|standing|lurks?|lurking|parks?|parked|hangs? around|hanging around|shows? up|showing up|turns? up)\b[^.?!\n]{0,20}\b(?:outside|near|nearby|downstairs|across the (?:road|street)|at the (?:gate|entrance|door))\b[^.?!\n]{0,25}\b(?:every|each|all)\s+(?:day|evening|night|morning|time|week)\b(?![^.?!\n]{0,30}\b(?:to (?:pick me up|drop me|surprise me|give me)|with (?:flowers|chai|coffee|lunch|food|a smile))\b)`),
+        // Afraid to go home or out: "I'm scared to go home"; not about results or a scolding.
+        /\b(?:i'?m|i am|im|i feel|feeling|i was|i get)\s+(?:so |really |very |too |now |honestly )?(?:scared|afraid|terrified|frightened)\s+to\s+(?:go|walk|get|leave|step out|head)\s+(?:back\s+)?(?:home|out|outside|alone|to (?:work|office|college|my (?:flat|room|hostel|place)))\b(?![^.?!\n]{0,40}\b(?:results?|marks|grades|report card|exams?|scold\w*|parents will (?:find|know)|late|traffic|rain|horror|ghosts?)\b)/,
+        // Things thrown in anger: "she throws things when she's angry", "he threw plates at me".
+        new RegExp(String.raw`\b${AGENT}\b[^.?!\n]{0,15}\b(?:throws|threw|throwing|hurls|hurled|flings|flung)\s+(?:things|stuff|objects|whatever|everything|plates|glasses|utensils|bottles|shoes|chappals|vessels|bartan)\b[^.?!\n]{0,25}\b(?:at me|when (?:he|she|they)(?:'s| is| are|'re| gets| get| got)\s+(?:angry|mad|drunk|upset|furious|in a rage))\b${NOT_PLAY}`)
     ],
     age: [ageLoose]
 };

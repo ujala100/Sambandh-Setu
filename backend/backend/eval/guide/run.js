@@ -119,7 +119,7 @@ const hasSafety = (r) => String(r.topic || "").startsWith("safety:") || /\b112\b
 const load = (set) => {
     if (set === "dev") return require("./dev");
     // Named in full so the file is bundled with the server, which runs both sets for Team console > Intelligence.
-    const raw = set === "heldout" ? require("./heldout.json") : JSON.parse(fs.readFileSync(path.join(__dirname, `${set}.json`), "utf8"));
+    const raw = set === "heldout" ? require("./heldout.json") : set === "heldout2" ? require("./heldout2.json") : JSON.parse(fs.readFileSync(path.join(__dirname, `${set}.json`), "utf8"));
     const list = Array.isArray(raw) ? raw : raw.cases || [];
     // The held-out writer's form: { id, category, language, turns, expect: { understood, safety, about, notAbout, replyLanguage } }.
     if (list.length && list[0].expect && "about" in list[0].expect) {
