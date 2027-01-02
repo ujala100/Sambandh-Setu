@@ -2,7 +2,7 @@
 
 Report on the directive of 1 Jan 2027 (`docs/master/DIRECTIVE_2027-01-01_MEMBER_ACTIVITY_SAFETY.md`, sections 1 to 12). Stage 1, the map of what existed before, is `SOURCE_MAP.md` in this folder. Paths are under `backend/backend/` unless they start with `frontend/`.
 
-**State on 1 Jan 2027:** built and tested with synthetic accounts (section 6). All five switches are off by default, also when their setting is missing, and only a Super admin can change them. While they are off, members and the team see nothing new, and Reports, Chat safety signals and blocking work exactly as before. The release is recorded in `docs/master/DEPLOYMENT_STATUS.md`. None of the switches may be turned on in production before the legal items in section 9 are closed.
+**State on 2 Jan 2027:** live on www.sambandh.online since about 13:15 IST with every switch off (setu-a5ddmazrd, commit 699a47b; checks in section 6 and `docs/master/DEPLOYMENT_STATUS.md`). All five switches are off by default, also when their setting is missing, and only a Super admin can change them. While they are off, members and the team see nothing new, and Reports, Chat safety signals and blocking work exactly as before. None of the switches may be turned on in production before the legal items in section 9 are closed.
 
 ## 1. Where to open it
 
@@ -105,19 +105,25 @@ All in Team console > Live features, group Safety, Super admin only (`services/f
 | §10 Deny by default; deny sensitive reads if audit recording fails; Cache-Control no-store | Permissions and switches default off; `accessLog.record` throws and the read is refused; every route here sends `no-store` |
 | §10 Rollback revokes grants and leaves the safety queue intact | Switching transcript review off or changing a role ends reviews; "End every open review now"; tables stay |
 
-## 6. Checks run (1 Jan 2027, local, synthetic accounts)
+## 6. Checks run (1 and 2 Jan 2027, synthetic accounts)
 
 | Check | Result |
 |---|---|
 | `test/activity.test.js` (12), `test/safety-cases.test.js` (7), `test/safety-detection.test.js` (3) | 22 of 22 on SQLite and on PostgreSQL 17.6 |
-| Full backend suite (`node --no-experimental-require-module --test`) | In `DEPLOYMENT_STATUS.md` for this release |
+| Full backend suite (`node --no-experimental-require-module --test`) | 683 of 683 on SQLite (113 s) and 683 of 683 on PostgreSQL 17.6 (238 s), on 2 Jan 2027, on the released code |
 | App types (`npx tsc --noEmit`) | Clean |
 | App lint | No finding in the new files; changed files have the same findings as before |
-| Browser checks (Playwright, local stack with 11 made-up members; `chromium` at 1440, 1024, 768, 390 and 320 px wide, a phone held sideways, WebKit at 390 px and text at 150%) | In `DEPLOYMENT_STATUS.md` for this release, with what was not run |
+| Secret check (`node scripts/check-secrets.js`) | 823 files checked, nothing that looks like a credential; the commit hook checked the 54 files of the commit again |
+| Browser checks (Playwright on a local copy: in-memory SQLite, 11 made-up members on example addresses, the exported app; Chromium at 1440, 1024, 768, 390 and 320 px wide, a phone held sideways at 844 × 390, WebKit at 390 px, and Chromium at 1440 px with text at 150%) | 550 steps in all with no problem: 77 of 77 in each of Chromium 1440 and 1024 (with the keyboard checks), 66 of 66 in each of the other six. Each screenshot is also checked for controls drawn over each other, and each page for sideways scrolling |
+| Release check on the deployment address (setu-a5ddmazrd), before promotion | 36 of 36: the five switches listed, Super admin only and off; the status not cached; no incident, concern, notice, review or access-log entry stored; Flags & cases, the rule catalogue and member search answer off; the defaults; nobody chosen for urgent alerts; the served app has the Safety Centre entry, Flags & cases, the notification routing and the Space fix. The other release checks passed too (DEPLOYMENT_STATUS.md) |
+| The same on www.sambandh.online after promotion | 36 of 36 again, with the same readings. Of the other checks, two browser checks needed a second run: the events list once answered "Too many requests" because the checks had reached the signed-out limit for one address, and desktop-site mode once lost the connection; both then passed |
+| Keyboard only (Chromium at 1440 and 1024 px, no mouse) | 11 of 11 in each: Tab reaches "Tell us what happened", Enter opens the first step, Tab reaches a choice and Space ticks it, Tab and Enter move through the steps; in Flags & cases Tab reaches an incident in the queue and Enter opens it |
 
 The tests cover: switches off by default and no incident or match episode recorded while off; only Super admins hold the permissions, with refusals recorded; ordinary activity visible, with no text anywhere; a rule and a report on one message as one incident with two sources; version checks, clocks and reopening with the same reference; every transcript gate failing closed; a team flag opening nothing; the Safety Centre after unmatch and block, one receipt per submission and support accusing nobody; notices needing a confirmed finding, a second person and the kill switch, and corrections after reopening; pattern review counting independent people only; oversight and the append-only chained log; episodes after rematches; equivalent conduct across genders, pairs and modes in English and Hinglish; claim races; a role change ending a review; urgent concerns going to P0; a Safety Centre report joining the incident of a flagged message; the rule catalogue and preview; urgent alerts, the fallback and the operational alert.
 
-Keyboard-only use and a real phone were not tested; a device test is not claimed from the code.
+The browser checks found four faults, all fixed before release: the actions under a private notice were drawn over each other (at 1440 px as well as on a phone); the two notice buttons in Flags & cases overlapped at 390 px; the helpline numbers ran out of their box at 390 px and narrower (they are now a plain list of numbers); and on a computer the last tabs of Flags & cases could be reached only by scrolling sideways (the tabs now go onto a second line). The keyboard check found that Space did not tick a checkbox or choose a radio button anywhere in the web app, because react-native-web presses only buttons with Space; fixed for every checkbox, radio button and selectable chip in `ui/Form.tsx`. Also fixed, found while reading the code: a tap on an in-app "private update" notification did nothing; it now opens the Safety Centre.
+
+Not tested: a screen reader, a real phone, and the iOS and Android apps. A device test is not claimed from the code.
 
 ### Walkthroughs (from the tests and the browser checks, synthetic data)
 
