@@ -2,6 +2,9 @@
 
 Newest first. Dates are IST. "Preview" means a protected Vercel preview; production is unchanged unless stated.
 
+## 2 Jan 2027
+- **Setu Guide, the independent v2 test** (8dd1f21 froze it; result in docs/phase-3/SETU_GUIDE_INTELLIGENCE.md section 6.4; production unchanged): 420 conversations written by an agent that saw neither the code nor v1, checked against v1 (22 cases repeat development wording and are reported apart), run once on the live code. On the 398 independent cases: understood 52.1% (42.4% before the rebuild of 28 Dec), about the right thing 35.1% (26.4%), the safety reply in 20 of 36 danger cases (18 of 36), and never where it was not needed.
+
 ## 1 Jan 2027
 - **Member activity, reporting and safety, directive of 1 Jan 2027** (live with every new switch off, 699a47b, setu-a5ddmazrd at about 13:15 IST on 2 Jan 2027; docs/phase-5/ACTIVITY.md, Stage 1 map in docs/phase-5/SOURCE_MAP.md):
   - Team console > Member activity (`/admin/activity`): every member, match and conversation in scope, flagged or not, with pagination, filters and the coverage period; each member's summary, timeline, matches, conversations (counts, times and states, never text), account activity, incidents and who looked at their records. Search text is never logged. Gaps are shown as gaps.
