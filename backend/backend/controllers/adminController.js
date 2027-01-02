@@ -375,6 +375,8 @@ const setRole = async (req, res) => {
     }
     if (user.role === "super_admin" && role !== "super_admin" && (await Rbac.superAdminCount()) <= 1) throw ApiError.badRequest("The last super admin cannot be demoted");
     await Users.updateUser(user.id, { role });
+    // A changed role ends any transcript review the person had open (services/activity/grants.js).
+    await require("../services/activity/grants").revokeForReviewer(user.id, "role_changed").catch(() => 0);
     await audit(req, "set_role", user.id, `${user.role || "member"} -> ${role}`);
     H.ok(res, { id: user.id, role });
 };
@@ -397,6 +399,7 @@ const createRole = async (req, res) => {
 
 const updateRole = async (req, res) => {
     const role = await Rbac.updateRole(String(req.params.key), req.body || {});
+    if (!role.permissions.includes("activity.transcripts")) await require("../services/activity/grants").revokeForRole(role.key, "role_changed").catch(() => 0);
     await audit(req, "update_role", role.key, role.permissions.join(","));
     H.ok(res, role);
 };
@@ -440,6 +443,10 @@ const updateFeature = async (req, res) => {
     if (key === "membership_checkout") { FreeAccess.invalidate(); await FreeAccess.clock(); }
     const flag = await Features.update(key, req.body || {}, req.staff.id);
     await audit(req, "update_feature", key, `${flag.enabled ? "on" : "off"} ${flag.rollout}%${flag.roles.length ? ` roles=${flag.roles.join("|")}` : ""}`);
+    // Rollback of member activity or transcript review: every open review ends at once (services/activity/grants.js).
+    if ((key === "transcript_review" || key === "member_activity") && !flag.enabled) {
+        await require("../services/activity/grants").revokeAll({ id: req.staff.id, via: req.staff.via }, `switch_off:${key}`).catch(() => {});
+    }
     // Payments on or off starts or stops the clock; starting it gives running free access and
     // memberships back the time it was stopped.
     if (key === "membership_checkout") await require("./freeAccessController").auditClock(req, await FreeAccess.sync());

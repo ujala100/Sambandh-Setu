@@ -20,6 +20,8 @@ const CATEGORY = {
     verification_update: "safety",
     report_received: "safety",
     report_reviewed: "safety",
+    safety_update: "safety",
+    safety_urgent: "safety",
     support_reply: "safety",
     moderation_action: "safety",
     appeal_decided: "safety",

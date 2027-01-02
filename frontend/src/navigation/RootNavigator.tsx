@@ -42,6 +42,7 @@ import { Settings } from '../screens/settings/SettingsHome';
 import { Info, Result, SettingOption } from '../screens/settings/Generic';
 import { Account, ChangeEmail, ChangePassword, ChangePhone, Deactivate, DeleteAccount, DownloadData, EditPersonal, EmailAddress, LocationSettings, Logout, ManageAccount, PasswordSecurity, PhoneNumber } from '../screens/settings/Account';
 import { BlockedUsers, PrivacyVisibility, ProfileSharing, ReportFlow, ReportSafety } from '../screens/settings/Privacy';
+import { SafetyCentre } from '../screens/settings/SafetyCentre';
 import { FamilyAccess, FamilyAdd, FamilyInviteForm, FamilyMember } from '../screens/settings/FamilyAccess';
 import { Verification, VerificationFlow, WorkEmail } from '../screens/settings/Verification';
 import { Appeals } from '../screens/settings/Appeals';
@@ -304,6 +305,7 @@ const linking: LinkingOptions<any> = {
       ProfileSharing: 'settings/privacy/sharing',
       BlockedUsers: 'settings/privacy/blocked',
       ReportSafety: 'settings/privacy/report',
+      SafetyCentre: 'settings/privacy/safety-centre',
       ReportFlow: 'report',
       Appeals: 'settings/privacy/reviews',
       FamilyAccess: 'settings/family',
@@ -568,6 +570,7 @@ export default function RootNavigator() {
           <Stack.Screen name="ProfileSharing" component={ProfileSharing} options={{ title: 'Profile Information Sharing' }} />
           <Stack.Screen name="BlockedUsers" component={BlockedUsers} options={{ title: 'Blocked Users' }} />
           <Stack.Screen name="ReportSafety" component={ReportSafety} options={{ title: 'Report & Safety' }} />
+          <Stack.Screen name="SafetyCentre" component={SafetyCentre} options={{ title: 'Safety Centre' }} />
           <Stack.Screen name="ReportFlow" component={ReportFlow} options={{ title: 'Report' }} />
           <Stack.Screen name="Appeals" component={Appeals} options={{ title: 'Requests for review' }} />
           <Stack.Screen name="FamilyAccess" component={FamilyAccessG} options={{ title: 'Family Access' }} />

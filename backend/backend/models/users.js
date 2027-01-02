@@ -132,6 +132,9 @@ const completeness = (user, profile, extra = {}) => {
  * Kept: reports other members made about this member (the reported member is cleared), and the team's
  * audit log, which holds ids only, with the reviews, versions and decisions of Knowledge & traditions (ids and the
  * team's own notes, so every approval stays auditable). A reviewer's appointment and public credit go with the account.
+ * Flags & cases (services/activity): the member's Safety Centre concerns and notices to them cascade; match episodes
+ * go with the connections. Incidents, their links and actions, review grants and the access log keep ids only and
+ * stay, so decisions remain auditable; what they pointed at shows as "Original unavailable".
  */
 const deleteUserCompletely = async (userId) => {
     const user = await findById(userId);

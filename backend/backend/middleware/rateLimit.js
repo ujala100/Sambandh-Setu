@@ -155,7 +155,7 @@ const applyTrustProxy = (app) => {
     }
 };
 
-const createUserRateLimiter = ({ windowMs = 60 * 1000, maxRequests = 20 } = {}) => {
+const createUserRateLimiter = ({ windowMs = 60 * 1000, maxRequests = 20, message = "Too many Guide requests. Please try again later." } = {}) => {
     const userRequests = new Map();
 
     return (req, res, next) => {
@@ -179,7 +179,7 @@ const createUserRateLimiter = ({ windowMs = 60 * 1000, maxRequests = 20 } = {}) 
             return next(new ApiError(
                 429,
                 "RATE_LIMIT_EXCEEDED",
-                "Too many Guide requests. Please try again later."
+                message
             ));
         }
 

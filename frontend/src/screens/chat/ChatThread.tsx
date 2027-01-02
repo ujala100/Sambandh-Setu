@@ -7,7 +7,7 @@ import { ApiError, Chats as Api, LIMIT_REACHED, MEMBERSHIP_REQUIRED, Message, er
 import { LimitComposerNote, MembershipComposerNote } from '../../components/MembershipNeeded';
 import { useLoad } from '../../hooks/useAsync';
 import { useLayout } from '../../hooks/useLayout';
-import { useLiveRefresh } from '../../context/LiveContext';
+import { useLive, useLiveRefresh } from '../../context/LiveContext';
 import { colors, fonts, radius, shadow, space } from '../../theme';
 import { Avatar, Button, Card, EmptyState, ErrorState, IconButton, InfoNote, ListRow, Loading, Screen, StatePill, Tag, Txt, useGoBack, useToast } from '../../ui';
 import { ActionMenu, useBlock, useCloseConnection } from '../../components/People';
@@ -141,6 +141,8 @@ const cardRef = useRef<any>(null);
     setIdeasOpen(false);
     setTimeout(() => input.current?.focus(), 50);
   };
+  const { on } = useLive();
+  const centre = on('safety_centre') && on('member_activity');
   const menu = p ? (
     <ActionMenu actions={[
       { label: 'View profile', icon: 'person-outline', onPress: () => navigation.navigate('PersonProfile', { userId: p.id }) },
@@ -149,6 +151,7 @@ const cardRef = useRef<any>(null);
         try { await Api.mute(chatId, !info?.muted); reloadInfo(); toast.show(info?.muted ? 'Notifications on' : 'Chat muted', 'info'); } catch (e) { toast.show(errorMessage(e), 'error'); }
       } },
       { label: 'Report', icon: 'flag-outline', onPress: () => navigation.navigate('ReportFlow', { userId: p.id, name: p.name, contentType: 'message' }) },
+      ...(centre ? [{ label: 'Get support or tell us what happened', icon: 'shield-outline' as const, onPress: () => navigation.navigate('SafetyCentre', { userId: p.id, name: p.name }) }] : []),
       ...(info?.connectionId ? [{ label: 'Close connection', icon: 'close-circle-outline' as const, onPress: () => close.ask(info.connectionId, p.name) }] : []),
       { label: 'Block', icon: 'ban-outline', danger: true, onPress: () => block.ask(p.id, p.name) },
     ]} />

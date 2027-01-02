@@ -123,6 +123,8 @@ const report = async (req, res) => {
         .run(id, req.user.id, reportedUserId, contentType, contentRef, reason, details, JSON.stringify(photoIds), category, Safety.severityOf(category), now, now);
     await Safety.afterReport({ reportId: id, reportedUserId, category });
     if (b.alsoBlock === true && reportedUserId) await applyBlock(req.user.id, reportedUserId, PEN_TYPES.includes(contentType) ? "pen" : "");
+    // Flags & cases (only while member activity is on): the report joins the incident of the same message or item.
+    await require("../services/activity/cases").ingestReport(id).catch(() => null);
     H.ok(res, { id, status: "open" }, 201);
 };
 

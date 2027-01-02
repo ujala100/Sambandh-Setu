@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BlockedItem, Connections, Family, Person, Requests, Safety, errorMessage } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useLive } from '../../context/LiveContext';
 import { useLoad } from '../../hooks/useAsync';
 import { colors, fonts, radius, space } from '../../theme';
 import { Avatar, Button, Card, CheckRow, ConfirmDialog, EmptyState, ErrorState, Group, InfoNote, ListRow, Loading, RadioRow, StepBar, TextField, ToggleRow, useToast } from '../../ui';
@@ -73,6 +74,8 @@ export function ProfileSharing({ navigation }: any) {
 
 export function BlockedUsers({ navigation }: any) {
   const { data, error, loading, reload } = useLoad(() => Safety.blocks());
+  const { on } = useLive();
+  const centre = on('safety_centre') && on('member_activity');
   const [target, setTarget] = useState<BlockedItem | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -98,6 +101,7 @@ export function BlockedUsers({ navigation }: any) {
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{b.name}</Text>
                 <Text style={styles.small}>{b.source === 'pen' ? `Blocked on Pen${b.handle ? ` as @${b.handle}` : ''}, ${formatDate(b.blockedAt)}` : `Blocked on ${formatDate(b.blockedAt)}`}</Text>
+                {centre && b.source !== 'pen' && b.userId ? <Text style={[styles.small, { color: colors.primaryText, marginTop: 2 }]} onPress={() => navigation.navigate('SafetyCentre', { userId: b.userId, name: b.name })} accessibilityRole="link">Tell us what happened</Text> : null}
               </View>
               <Button title="Unblock" variant="secondary" size="sm" full={false} onPress={() => setTarget(b)} />
             </Card>
@@ -113,8 +117,15 @@ export function BlockedUsers({ navigation }: any) {
 }
 
 export function ReportSafety({ navigation }: any) {
+  const { on } = useLive();
+  const centre = on('safety_centre') && on('member_activity');
   return (
     <SettingsPage active="privacy" title="Report & Safety" subtitle="Help keep Sambandh safe for everyone.">
+      {centre ? (
+        <Card padded={false} style={{ marginBottom: space.lg }}>
+          <ListRow icon="shield-outline" tint="green" title="Safety Centre" subtitle="Tell us what happened, even if you no longer talk. Ask for support, report, or both." onPress={() => navigation.navigate('SafetyCentre')} last />
+        </Card>
+      ) : null}
       <Card padded={false}>
         <ListRow icon="person-outline" tint="purple" title="Report a user" subtitle="Report someone for behaviour that concerns you." onPress={() => navigation.navigate('ReportFlow', { contentType: 'user' })} />
         <ListRow icon="flag-outline" tint="orange" title="Report content" subtitle="Report a message, photo, profile information, or other content." onPress={() => navigation.navigate('ReportFlow', { contentType: 'message' })} last />

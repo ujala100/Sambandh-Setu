@@ -143,6 +143,9 @@ const sendMessage = async (req, res) => {
     await db.prepare("INSERT INTO messages (id, chat_id, sender_id, text, safety_flags, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(id, chat.id, req.user.id, text, flags.join(","), now);
     await db.prepare("UPDATE chats SET last_message_at = ? WHERE id = ?").run(now, chat.id);
     if (flags.length) await Safety.recordChatSignal({ chatId: chat.id, senderId: req.user.id, rules: flags }).catch(() => {});
+    // Flags & cases (services/activity/cases.js, only while member activity is on): an incident pointing at this
+    // exact message, with its rule codes. A failure never stops the message; the next sync adds it.
+    if (flags.length) await require("../services/activity/cases").ingestMessage(id).catch(() => null);
     if (!H.parseJson(chat.muted_by, []).includes(partnerId)) {
         await notify(partnerId, { actorId: req.user.id, type: "message", refId: chat.id });
     }

@@ -616,6 +616,8 @@ const listSignals = async (req, res) => {
         ${where} ORDER BY ${Safety.riskSql("s")}, s.updated_at DESC LIMIT 200`).all();
     const signals = await Safety.memberSignals(rows.map((s) => s.subject_id));
     const risk = (s) => Safety.riskOf(H.parseJson(s.rules, []), Number(s.hits));
+    // Links to the incidents of the same chat and sender in Flags & cases, for those who may open them.
+    const caseRefs = await signalCases(req, rows);
     H.ok(res, {
         items: rows.map((s) => ({
             id: s.id, kind: s.kind, status: s.status, hits: Number(s.hits), createdAt: s.created_at, updatedAt: s.updated_at, risk: risk(s),
@@ -623,9 +625,25 @@ const listSignals = async (req, res) => {
             member: { id: s.subject_id, name: s.display_name, email: s.email, status: s.member_status },
             signals: signals[s.subject_id] || null,
             reviewedBy: s.reviewed_by ? s.reviewer_name || "Former team member" : s.status === "open" ? null : "Admin key",
-            reviewedAt: s.reviewed_at, reviewNote: s.review_note
+            reviewedAt: s.reviewed_at, reviewNote: s.review_note,
+            ...(caseRefs ? { cases: caseRefs[`${s.chat_id}|${s.subject_id}`] || [] } : {})
         }))
     });
+};
+
+/** { "chat|subject": [refs] } when member activity is on and the viewer holds cases.view; otherwise null (nothing added). */
+const signalCases = async (req, rows) => {
+    if (!rows.length || !(req.staff?.permissions || []).includes("cases.view")) return null;
+    if (!(await require("../services/features").isEnabled("member_activity").catch(() => false))) return null;
+    const chats = [...new Set(rows.map((s) => s.chat_id).filter(Boolean))];
+    if (!chats.length) return {};
+    const found = await getDb().prepare(`SELECT DISTINCT lc.object_id AS chat_id, ls.object_id AS subject_id, c.ref FROM safety_cases c
+        JOIN safety_case_links lc ON lc.case_id = c.id AND lc.object_type = 'chat'
+        JOIN safety_case_links ls ON ls.case_id = c.id AND ls.object_type = 'member' AND ls.role = 'subject'
+        WHERE c.protected = 0 AND lc.object_id IN (${chats.map(() => "?").join(",")})`).all(...chats);
+    const out = {};
+    for (const f of found) (out[`${f.chat_id}|${f.subject_id}`] = out[`${f.chat_id}|${f.subject_id}`] || []).push(f.ref);
+    return out;
 };
 
 /** POST /admin/signals/:id/review { outcome: dismissed|actioned, note? }. Actions themselves (warning, suspension) are separate. */

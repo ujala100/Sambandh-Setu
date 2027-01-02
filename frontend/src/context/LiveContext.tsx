@@ -33,6 +33,8 @@ const ALL_ON = {
   matchmaking: true,
   // Events & Competitions in Pen: on unless paused (the server refuses new registrations and entries then).
   utsav: true,
+  // The Safety Centre needs both, and both stay off until a Super admin turns them on after review.
+  member_activity: false, safety_centre: false,
 } as Record<FeatureKey, boolean>;
 
 const isFeatureKey = (key: string): key is FeatureKey => Object.prototype.hasOwnProperty.call(ALL_ON, key);

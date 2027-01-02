@@ -361,6 +361,10 @@ router.post("/admin/heritage/formats/:key/link", HV, a(hk.adminLink));
 router.post("/admin/heritage/formats/:key/unlink", HV, a(hk.adminUnlink));
 router.get("/admin/heritage/decisions", HV, a(hk.adminDecisions));
 
+// Member activity, Flags & cases and transcript review (routes/activity.js): their own permissions and switches.
+const activityRoutes = require("./activity");
+router.use("/admin", activityRoutes.staff);
+
 // ----- Careers, hiring console and scheduled jobs -----
 // Careers accounts and hiring staff do not use dating sessions, so these routers are mounted before
 // the dating sign-in. A dating team member with the "hiring.admin" permission reaches the hiring
@@ -390,6 +394,9 @@ const DATING_PATHS = ["/home", "/discover", "/bookmarks", "/skips", "/people", "
     // decisions, leaving and who sees you stay open to every account (controllers/matchmakingController.js).
     "/me/matchmaking/communities/:key/join", "/me/matchmaking/introductions"];
 router.use(DATING_PATHS, requireMember);
+// The Safety Centre (routes/activity.js): support and reports about current or past connections, for every
+// signed-in account, also after unmatching or blocking, never behind the membership. Its own switch.
+router.use("/safety-centre", activityRoutes.centre);
 
 router.post("/auth/verify-email", ...otp, a(auth.verifyEmail));
 router.post("/auth/verify-email/resend", ...otp, a(auth.resendEmailCode));

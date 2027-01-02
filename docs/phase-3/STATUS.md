@@ -6,7 +6,11 @@ Words used: **live** = on www.sambandh.online and checked there; **built** = in 
 
 ## Checkpoint: directive of 1 Jan 2027 (DIRECTIVE_2027-01-01_MEMBER_ACTIVITY_SAFETY.md)
 
-Member activity, reporting and safety (sections 1–12): saved verbatim on 1 Jan 2027. Work starts with its first step, the inventory and the source map, recorded in docs/phase-5/, and then follows its rollout stages, each behind a server switch that stays off until reviewed. Implementation sends no notice, applies no sanction, copies no live message and changes no production access.
+Member activity, reporting and safety (sections 1–12), saved verbatim on 1 Jan 2027. The report is docs/phase-5/ACTIVITY.md; the inventory of what existed before is docs/phase-5/SOURCE_MAP.md. Every new part is behind one of five server switches, all off and Super admin only, and seven permissions that only Super admins hold. Implementation sent no notice, applied no sanction, copied no live message and changed no production access.
+
+By stage (section 12): 1 inventory and source map, **built**; 2 read-only visibility (Member activity), **built**; 3 case integration (Flags & cases, transcript review), **built**; 4 member experience (the Safety Centre), **built**; 5 detection and notices in observation mode, **partial**: the rule catalogue with its made-up examples and preview, and a check of what delivering notices would do, are built; no new detector was added (Hindi in Devanagari and quoted demands are known gaps that need a language-qualified reviewer), and there is no on-call rota; 6 release controls, **built** (switches, permissions, urgent alerts, oversight); 7 rollback, **built** (switches off end reviews and stop notices; tables stay). Release: DEPLOYMENT_STATUS.md.
+
+Waiting for the owner before any switch is turned on: EXTERNAL_DEPENDENCIES X-29 (trained reviewers, who is told about urgent incidents, rule owners, language reviewers) and legal review items 59–62.
 
 ## Checkpoint: directives of 31 Dec (DIRECTIVE_2026-12-31_PEN_SETU_LIFE_JOURNEY.md)
 

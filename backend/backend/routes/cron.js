@@ -66,7 +66,14 @@ router.get("/member-retention", a(async (req, res) => {
     FreeAccess.resetDueTimer();
     const extensionsRun = await FreeAccess.runDue();
     const reminders = await require("../services/membership").sweepReminders().catch((error) => ({ failed: error.code || error.name || "error" }));
-    ok(res, { job: "member-retention", startedAt, finishedAt: new Date().toISOString(), result: { ...result, mailLogRemoved: mailLog?.changes ?? null, extensionsRun, reminders } });
+    // Flags & cases (services/activity): the daily sync of flagged messages, reports and Safety Centre concerns
+    // (nothing while member activity is off), expired reviews, and approved notices (nothing while sending is off).
+    const safety = {
+        sync: await require("../services/activity/cases").reconcile().catch((error) => ({ failed: error.code || error.name || "error" })),
+        reviewsExpired: await require("../services/activity/grants").expireDue().catch(() => null),
+        notices: await require("../services/activity/notices").deliverPending().catch((error) => ({ failed: error.code || error.name || "error" }))
+    };
+    ok(res, { job: "member-retention", startedAt, finishedAt: new Date().toISOString(), result: { ...result, mailLogRemoved: mailLog?.changes ?? null, extensionsRun, reminders, safety } });
 }));
 
 // Personalised matchmaking checks (services/matchmaking/checks.js): expiries, access that no longer

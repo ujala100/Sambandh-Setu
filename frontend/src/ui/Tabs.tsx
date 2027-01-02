@@ -19,17 +19,23 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
 }
 
 /** Underlined tabs (profile: Overview / About / Lifestyle / Family). */
-export function UnderlineTabs<T extends string>({ options, value, onChange, style }: { options: { key: T; label: string }[]; value: T; onChange: (k: T) => void; style?: any }) {
+/**
+ * Tabs with an underline. They scroll sideways by default (a swipe on a phone); with `wrap` they go onto a second
+ * line instead, for a computer, where a mouse wheel cannot reach tabs that scroll sideways.
+ */
+export function UnderlineTabs<T extends string>({ options, value, onChange, style, wrap = false }: { options: { key: T; label: string }[]; value: T; onChange: (k: T) => void; style?: any; wrap?: boolean }) {
+  const items = options.map((o) => {
+    const on = o.key === value;
+    return (
+      <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on} style={[styles.ulItem, on && styles.ulOn]}>
+        {({ hovered }: any) => <Text style={[styles.ulText, (on || hovered) && { color: colors.primary, fontFamily: fonts.semibold }]}>{o.label}</Text>}
+      </Pressable>
+    );
+  });
+  if (wrap) return <View style={[styles.ulWrap, { flexDirection: 'row', flexWrap: 'wrap', columnGap: 4 }, style]} accessibilityRole="tablist">{items}</View>;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.ulWrap, style]} contentContainerStyle={{ gap: 4 }} accessibilityRole="tablist">
-      {options.map((o) => {
-        const on = o.key === value;
-        return (
-          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on} style={[styles.ulItem, on && styles.ulOn]}>
-            {({ hovered }: any) => <Text style={[styles.ulText, (on || hovered) && { color: colors.primary, fontFamily: fonts.semibold }]}>{o.label}</Text>}
-          </Pressable>
-        );
-      })}
+      {items}
     </ScrollView>
   );
 }

@@ -209,11 +209,21 @@ export function SelectField({ label, value, options, onChange, placeholder = 'Se
 
 // ---------------- Choice controls ----------------
 
+/**
+ * On the web, Space ticks a checkbox or chooses a radio, as it does for the browser's own controls. react-native-web
+ * presses only buttons and menu items with Space (Enter works for every role), so these rows add it themselves.
+ */
+const spacePress = (onPress?: () => void) => (Platform.OS === 'web' && onPress ? {
+  onKeyDown: (e: any) => {
+    if ((e?.key === ' ' || e?.key === 'Spacebar') && !e.repeat) { e.preventDefault?.(); onPress(); }
+  },
+} as any : {});
+
 export function RadioRow({ label, description, selected, onPress, icon, tint, style, boxed = true, pink = false }: {
   label: string; description?: string; selected: boolean; onPress: () => void; icon?: IconName; tint?: string; style?: any; boxed?: boolean; pink?: boolean;
 }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="radio" aria-checked={selected} accessibilityLabel={description ? `${label}. ${description}` : label}
+    <Pressable onPress={onPress} {...spacePress(onPress)} accessibilityRole="radio" aria-checked={selected} accessibilityLabel={description ? `${label}. ${description}` : label}
       style={({ hovered }: any) => [styles.choice, boxed && styles.choiceBoxed, selected && boxed && styles.choiceOn, selected && boxed && pink && styles.pinkChoiceOn, hovered && !selected && boxed && { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }, style]}>
       {icon ? <View style={[styles.choiceIcon, { backgroundColor: selected ? '#fff' : pink ? colors.primarySoft : colors.bgTint }]}><Ionicons name={icon} size={18} color={tint || (pink ? colors.primaryText : colors.primary)} /></View> : null}
       <View style={{ flex: 1 }}>
@@ -227,7 +237,7 @@ export function RadioRow({ label, description, selected, onPress, icon, tint, st
 
 export function CheckRow({ label, description, checked, onPress, icon, boxed = true, style, disabled, pink = false }: { label: string; description?: string; checked: boolean; onPress: () => void; icon?: IconName; boxed?: boolean; style?: any; disabled?: boolean; pink?: boolean }) {
   return (
-    <Pressable onPress={disabled ? undefined : onPress} accessibilityRole="checkbox" aria-checked={checked} disabled={!!disabled}
+    <Pressable onPress={disabled ? undefined : onPress} {...spacePress(disabled ? undefined : onPress)} accessibilityRole="checkbox" aria-checked={checked} disabled={!!disabled}
       style={({ hovered }: any) => [styles.choice, boxed && styles.choiceBoxed, checked && boxed && styles.choiceOn, checked && boxed && pink && styles.pinkChoiceOn, hovered && !checked && boxed && { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }, disabled && { opacity: 0.5 }, style]}>
       <View style={[styles.check, checked && styles.checkOn, checked && pink && styles.pinkCheckOn]}>{checked ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}</View>
       {icon ? <Ionicons name={icon} size={18} color={pink ? colors.primaryText : colors.primary} style={{ marginRight: 2 }} /> : null}
@@ -242,7 +252,7 @@ export function CheckRow({ label, description, checked, onPress, icon, boxed = t
 /** Onboarding chip (radius/pill), selected = soft rose with a check. */
 export function Chip({ label, selected, onPress, icon, size = 'md', onRemove, pink = false }: { label: string; selected?: boolean; onPress?: () => void; icon?: IconName; size?: 'sm' | 'md'; onRemove?: () => void; pink?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress && !onRemove} accessibilityRole={onPress ? 'checkbox' : undefined} aria-checked={onPress ? !!selected : undefined}
+    <Pressable onPress={onPress} {...spacePress(onPress)} disabled={!onPress && !onRemove} accessibilityRole={onPress ? 'checkbox' : undefined} aria-checked={onPress ? !!selected : undefined}
       style={({ hovered }: any) => [styles.chip, size === 'sm' && styles.chipSm, selected && styles.chipOn, selected && pink && styles.pinkChipOn, hovered && onPress && !selected && { borderColor: colors.primaryLine, backgroundColor: colors.primarySoft }]}>
       {icon ? <Ionicons name={icon} size={size === 'sm' ? 13 : 15} color={selected ? (pink ? colors.primaryText : colors.primary) : colors.muted} style={{ marginRight: 6 }} /> : null}
       <Text style={[styles.chipText, size === 'sm' && { fontSize: 12 }, selected && { color: pink ? colors.primaryText : colors.primary, fontFamily: fonts.semibold }]}>{label}</Text>

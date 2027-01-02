@@ -55,10 +55,21 @@ const PERMISSIONS = [
     { key: "heritage.view", label: "See Knowledge & traditions: concepts, sources, records, reviews and the decision log" },
     { key: "heritage.edit", label: "Write concepts, sources and source records, send them for review and link them to event formats" },
     { key: "heritage.review", label: "Review concepts and records in the fields a Super admin appointed them for" },
-    { key: "heritage.approve", label: "Approve and withdraw concepts and records after an appointed reviewer approved them" }
+    { key: "heritage.approve", label: "Approve and withdraw concepts and records after an appointed reviewer approved them" },
+    // Member activity, flags and cases (services/activity, directive of 1 Jan 2027). Deny by default: no built-in role
+    // but Super admin has these; a Super admin can add them to a role. Each switch in Features must also be on.
+    { key: "activity.view", label: "Open Member activity: every member's matches, conversation counts, timeline and account activity (never message text)" },
+    { key: "activity.transcripts", label: "Ask to read one conversation for an open case, for a short time, after a fresh authenticator code" },
+    { key: "activity.audit", label: "Read who looked at members' records (access history), unusual access and staff oversight cases" },
+    { key: "cases.view", label: "See Flags & cases: incidents, their sources, owners, deadlines and history" },
+    { key: "cases.work", label: "Claim, acknowledge, assign, escalate, note, flag for review and decide incidents; assess private notices" },
+    { key: "cases.reporters", label: "See who reported or asked for support in an incident, and what they wrote" },
+    { key: "cases.approve", label: "Approve, as a second person, a wider transcript period or a private notice" }
 ];
 const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
 const ALL = "*";
+/** Kept from every built-in role but Super admin, on new and existing databases alike (no late grant). */
+const ACTIVITY_PERMISSIONS = ["activity.view", "activity.transcripts", "activity.audit", "cases.view", "cases.work", "cases.reporters", "cases.approve"];
 
 const BUILT_IN = [
     { key: "member", name: "Member", description: "Regular member. No console access.", permissions: [] },
@@ -67,7 +78,7 @@ const BUILT_IN = [
     { key: "moderator", name: "Moderator", description: "Keeps the community safe: reports, verification, suspensions.", permissions: ["overview.view", "reports.review", "verifications.review", "tickets.handle", "members.view", "members.suspend"] },
     { key: "analyst", name: "Analyst", description: "Reads analytics and recommendation metrics.", permissions: ["overview.view", "analytics.view", "discovery.view"] },
     // Members' own words (guide.samples.read) are read by Super admins, or by a role they add it to.
-    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, funding, approving or publishing events, and reviewing or approving traditional knowledge.", permissions: PERMISSION_KEYS.filter((p) => !["roles.manage", "hiring.admin", "guide.samples.read", "utsav.finance", "utsav.approve", "heritage.review", "heritage.approve"].includes(p)) },
+    { key: "admin", name: "Admin", description: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, funding, approving or publishing events, reviewing or approving traditional knowledge, and member activity and cases.", permissions: PERMISSION_KEYS.filter((p) => !["roles.manage", "hiring.admin", "guide.samples.read", "utsav.finance", "utsav.approve", "heritage.review", "heritage.approve", ...ACTIVITY_PERMISSIONS].includes(p)) },
     { key: "super_admin", name: "Super admin", description: "Owner. Every permission, including roles.", permissions: [ALL] }
 ];
 const LOCKED = new Set(["member", "super_admin"]);
@@ -90,7 +101,8 @@ const ensureRoles = async () => {
 const LATE_DESCRIPTIONS = [
     { role: "admin", from: "Runs the platform. Everything except editing roles and the Careers hiring console." },
     { role: "admin", from: "Runs the platform. Everything except editing roles, the Careers hiring console and reading questions members shared to improve Setu Guide." },
-    { role: "admin", from: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, and funding, approving or publishing events." }
+    { role: "admin", from: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, and funding, approving or publishing events." },
+    { role: "admin", from: "Runs the platform. Everything except editing roles, the Careers hiring console, reading questions members shared to improve Setu Guide, funding, approving or publishing events, and reviewing or approving traditional knowledge." }
 ];
 
 /**
@@ -216,5 +228,5 @@ const deleteRole = async (key) => {
 
 module.exports = {
     PERMISSIONS, PERMISSION_KEYS, BUILT_IN, allRoles, roleByKey, permissionsOf, isStaffRole, can, canGrant,
-    superAdminCount, createRole, updateRole, deleteRole, invalidate, ensureRoles
+    superAdminCount, createRole, updateRole, deleteRole, invalidate, ensureRoles, ACTIVITY_PERMISSIONS
 };

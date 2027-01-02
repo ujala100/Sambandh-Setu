@@ -57,6 +57,10 @@ const TEXT = {
     family_accepted: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} accepted your invitation`, body: "They can now view the information you selected.", target: "family" }),
     family_declined: (n, p) => ({ title: `Your ${String(p.relationship || "family member").toLowerCase()} declined the invitation`, body: "You can invite them again later.", target: "family" }),
     report_reviewed: (n, p) => reportReviewed(p),
+    // The Safety Centre (services/activity): never who, what or why, only that there is something to read there.
+    safety_update: () => ({ title: "You have a private update in the Safety Centre.", body: "Open the Safety Centre to read it.", target: "safety_centre" }),
+    // For the team members a Super admin chose (services/activity/cases.js): never which incident, who or why.
+    safety_urgent: () => ({ title: "An urgent incident is waiting in Flags & cases", body: "Open the Team console to acknowledge it.", target: "admin_cases" }),
     // Free access (services/membership.js), named by its length (freeWords): `days` when it starts,
     // `introDays` when it is about to end.
     membership_intro: (n, p) => (p.paymentsOpen === false ? { title: "Your complimentary access has started", body: `It lasts ${Number(p.days) || 30} days. Nothing is charged, and you can ask for more time in Membership.`, target: "membership" } : {
@@ -178,6 +182,8 @@ const PUSH_KIND = {
     verification_update: "safety",
     report_received: "safety",
     report_reviewed: "safety",
+    safety_update: "safety",
+    safety_urgent: "safety",
     support_reply: "safety",
     moderation_action: "safety",
     appeal_decided: "safety",
@@ -213,6 +219,8 @@ const PRIVATE_BODY = {
 const PUSH_OVERRIDE = {
     moderation_action: () => ({ title: "An update about your account", body: "Open Sambandh to read it." }),
     appeal_decided: () => ({ title: "We reviewed your request", body: "Open Sambandh to read the decision." }),
+    safety_update: () => ({ title: "You have a private update in the Safety Centre.", body: "Open Sambandh to read it." }),
+    safety_urgent: () => ({ title: "An urgent incident is waiting", body: "Open the Team console to acknowledge it." }),
     // Discreet on a lock screen: nothing about verification, communities or introductions.
     matchmaking_update: () => ({ title: "An update for you on Sambandh", body: "Open Sambandh to see it." }),
     support_reply: (p) => ({ title: `Support replied${p.reference ? ` about ${p.reference}` : ""}`, body: "Open Sambandh to read the reply." }),
@@ -234,6 +242,8 @@ const PATHS = {
     verification: () => "/settings/verification",
     appeal: ({ type, refId }) => (type === "moderation_action" && refId ? `/settings/privacy/reviews?actionId=${enc(refId)}` : "/settings/privacy/reviews"),
     safety: () => "/settings/privacy/report",
+    safety_centre: () => "/settings/privacy/safety-centre",
+    admin_cases: () => "/admin/cases",
     membership: () => "/settings/membership",
     matchmaking: () => "/settings/matchmaking",
     pen_author: ({ refId, payload }) => (payload.handle || refId ? `/pen/@${enc(payload.handle || refId)}` : "/pen"),

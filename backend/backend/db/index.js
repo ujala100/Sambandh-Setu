@@ -27,6 +27,7 @@ const discovery = require("./discoverySchema");
 const matchmaking = require("./matchmakingSchema");
 const utsav = require("./utsavSchema");
 const heritage = require("./heritageSchema");
+const safetyCases = require("./safetyCasesSchema");
 
 let dbInstance = null;
 let currentDbTarget = null;
@@ -137,6 +138,7 @@ function createSqliteAdapter(sqliteDb) {
 
 // Schema. Portable SQL: TEXT ids, ISO-8601 TEXT timestamps, INTEGER booleans, JSON stored as TEXT.
 const TABLES = [
+    ...safetyCases.SAFETY_CASES_TABLES,
     ...heritage.HERITAGE_TABLES,
     ...utsav.UTSAV_TABLES,
     ...matching.MATCHING_TABLES,
@@ -627,7 +629,8 @@ ${freeAccess.FREE_ACCESS_DDL}
 ${discovery.DISCOVERY_DDL}
 ${matchmaking.MATCHMAKING_DDL}
 ${utsav.UTSAV_DDL}
-${heritage.HERITAGE_DDL}`;
+${heritage.HERITAGE_DDL}
+${safetyCases.SAFETY_CASES_DDL}`;
 
 /** Columns added after the first release. Applied on start; each is a no-op when present. */
 const MIGRATIONS = [
@@ -722,7 +725,7 @@ END $$;`;
 
 /** Changes whenever the schema the code expects changes. Stored in app_config after a full set-up. */
 const SCHEMA_VERSION = crypto.createHash("sha256")
-    .update([SCHEMA_DDL, JSON.stringify(MIGRATIONS), POST_DDL, careers.AUDIT_GUARD_PG, RLS_SQL].join("\n"))
+    .update([SCHEMA_DDL, JSON.stringify(MIGRATIONS), POST_DDL, careers.AUDIT_GUARD_PG, safetyCases.GUARD_PG, RLS_SQL].join("\n"))
     .digest("hex").slice(0, 16);
 
 /**
@@ -770,6 +773,7 @@ const setUpPg = async (pool) => {
         ...MIGRATIONS.map((m) => `ALTER TABLE ${m.table} ADD COLUMN IF NOT EXISTS ${m.column} ${m.ddl};`),
         POST_DDL,
         careers.AUDIT_GUARD_PG,
+        safetyCases.GUARD_PG,
         RLS_SQL,
         `INSERT INTO app_config (key, value, updated_by, updated_at) VALUES ('schema.version', '${SCHEMA_VERSION}', 'system', '${new Date().toISOString()}')
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;`
@@ -870,6 +874,7 @@ const initDb = (target) => {
     migrateSqlite(sqlite);
     sqlite.exec(POST_DDL);
     sqlite.exec(careers.AUDIT_GUARD_SQLITE);
+    sqlite.exec(safetyCases.GUARD_SQLITE);
     dbInstance = createSqliteAdapter(sqlite);
     readyPromise = Promise.resolve(true);
     return dbInstance;
@@ -905,8 +910,10 @@ const resetDb = async () => {
     } else {
         db.exec("PRAGMA foreign_keys = OFF;");
         db.exec(careers.DROP_AUDIT_GUARD_SQLITE);
+        db.exec(safetyCases.DROP_GUARD_SQLITE);
         for (const table of TABLES) db.exec(`DELETE FROM ${table};`);
         db.exec(careers.AUDIT_GUARD_SQLITE);
+        db.exec(safetyCases.GUARD_SQLITE);
         db.exec("PRAGMA foreign_keys = ON;");
     }
 };

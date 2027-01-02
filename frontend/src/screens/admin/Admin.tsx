@@ -25,8 +25,10 @@ import { WorkAdmin } from './Work';
 import { MatchmakingAdmin } from './Matchmaking';
 import { UtsavAdmin } from './Utsav';
 import { HeritageAdmin } from './Heritage';
+import { ActivityAdmin } from './Activity';
+import { CasesAdmin } from './Cases';
 
-type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'support' | 'mail' | 'members' | 'membership' | 'freeaccess' | 'matchmaking' | 'utsav' | 'heritage' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'intelligence' | 'discovery' | 'work' | 'audit' | 'health';
+type Section = 'overview' | 'analytics' | 'verifications' | 'reports' | 'appeals' | 'photos' | 'signals' | 'cases' | 'support' | 'mail' | 'members' | 'activity' | 'membership' | 'freeaccess' | 'matchmaking' | 'utsav' | 'heritage' | 'handles' | 'roles' | 'features' | 'recommendations' | 'guide' | 'intelligence' | 'discovery' | 'work' | 'audit' | 'health';
 const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'grid-outline', perms: ['overview.view'] },
   { key: 'analytics', label: 'Analytics', icon: 'stats-chart-outline', perms: ['analytics.view'] },
@@ -35,9 +37,11 @@ const SECTIONS: { key: Section; label: string; icon: IconName; perms: string[] }
   { key: 'appeals', label: 'Requests for review', icon: 'scale-outline', perms: ['reports.review', 'members.suspend'] },
   { key: 'photos', label: 'Profile photos', icon: 'images-outline', perms: ['reports.review'] },
   { key: 'signals', label: 'Chat safety signals', icon: 'chatbubbles-outline', perms: ['reports.review'] },
+  { key: 'cases', label: 'Flags & cases', icon: 'shield-half-outline', perms: ['cases.view', 'activity.audit'] },
   { key: 'support', label: 'Support', icon: 'chatbubbles-outline', perms: ['tickets.handle'] },
   { key: 'mail', label: 'Mail', icon: 'mail-outline', perms: ['mail.use', 'mail.manage'] },
   { key: 'members', label: 'Members', icon: 'people-outline', perms: ['members.view'] },
+  { key: 'activity', label: 'Member activity', icon: 'time-outline', perms: ['activity.view'] },
   { key: 'membership', label: 'Membership', icon: 'card-outline', perms: ['membership.manage'] },
   { key: 'freeaccess', label: 'Free access', icon: 'gift-outline', perms: ['membership.manage'] },
   { key: 'matchmaking', label: 'Matchmaking & membership', icon: 'people-circle-outline', perms: ['matchmaking.review', 'matchmaking.manage', 'matchmaking.introduce'] },
@@ -136,9 +140,11 @@ export default function Admin({ route, navigation }: any) {
     appeals: <Appeals canSuspend={can('members.suspend')} canReview={can('reports.review')} />,
     photos: <Photos />,
     signals: <Signals />,
+    cases: <CasesAdmin key={route.params?.caseRef || 'queue'} perms={me!.permissions} isSuper={me!.role === 'super_admin'} initialRef={route.params?.caseRef} onOpenMember={can('activity.view') ? (id) => navigation.setParams({ section: 'activity', memberId: id, caseRef: undefined }) : undefined} />,
     support: <Support />,
     mail: <MailAdmin />,
-    members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} canReview={can('reports.review')} />,
+    members: <Members canSuspend={can('members.suspend')} canRoles={can('members.roles')} canReview={can('reports.review')} onActivity={can('activity.view') ? (id) => navigation.setParams({ section: 'activity', memberId: id }) : undefined} />,
+    activity: <ActivityAdmin key={route.params?.memberId || 'directory'} perms={me!.permissions} initialMember={route.params?.memberId} onOpenCase={can('cases.view') ? (ref) => navigation.setParams({ section: 'cases', caseRef: ref, memberId: undefined }) : undefined} />,
     membership: <MembershipAdmin canSearch={can('members.view')} />,
     freeaccess: <FreeAccessAdmin />,
     matchmaking: <MatchmakingAdmin canReview={can('matchmaking.review')} canManage={can('matchmaking.manage')} canIntroduce={can('matchmaking.introduce')} canSearch={can('members.view')} isSuper={me!.role === 'super_admin'} />,
@@ -518,7 +524,7 @@ function Support() {
 
 // ---------------- Members ----------------
 
-function Members({ canSuspend, canRoles, canReview }: { canSuspend: boolean; canRoles: boolean; canReview: boolean }) {
+function Members({ canSuspend, canRoles, canReview, onActivity }: { canSuspend: boolean; canRoles: boolean; canReview: boolean; onActivity?: (id: string) => void }) {
   const toast = useToast();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
@@ -542,7 +548,7 @@ function Members({ canSuspend, canRoles, canReview }: { canSuspend: boolean; can
         <>
           <Text style={styles.small}>{data.total} member{data.total === 1 ? '' : 's'}</Text>
           {data.items.map((m) => (
-            <MemberRow key={m.id} m={m} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)} canSuspend={canSuspend} canRoles={canRoles} canReview={canReview}
+            <MemberRow key={m.id} m={m} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)} canSuspend={canSuspend} canRoles={canRoles} canReview={canReview} onActivity={onActivity}
               roles={roles?.roles.filter((r) => r.grantable) || []} onChanged={() => { reload(); toast.show('Saved'); }} />
           ))}
           {data.totalPages > 1 ? (
@@ -557,8 +563,9 @@ function Members({ canSuspend, canRoles, canReview }: { canSuspend: boolean; can
   );
 }
 
-function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, onChanged }: { m: AdminMember; open: boolean; onToggle: () => void; canSuspend: boolean; canRoles: boolean; canReview: boolean; roles: AdminRole[]; onChanged: () => void }) {
+function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, onChanged, onActivity }: { m: AdminMember; open: boolean; onToggle: () => void; canSuspend: boolean; canRoles: boolean; canReview: boolean; roles: AdminRole[]; onChanged: () => void; onActivity?: (id: string) => void }) {
   const toast = useToast();
+  const { features: live } = useLive();
   const [detail, setDetail] = useState<any>(null);
   const [confirm, setConfirm] = useState(false);
   const [emailNote, setEmailNote] = useState<string | null>(null);
@@ -611,6 +618,11 @@ function MemberRow({ m, open, onToggle, canSuspend, canRoles, canReview, roles, 
                 </View>
               ) : null}
               <MemberSafety memberId={m.id} name={m.name} detail={detail} canReview={canReview} onChanged={() => { setDetail(null); onChanged(); }} />
+              {onActivity && live.member_activity ? (
+                <View style={styles.actions}>
+                  <Button title="View activity" variant="outline" size="sm" full={false} icon="time-outline" onPress={() => onActivity(m.id)} />
+                </View>
+              ) : null}
               {canRoles ? (
                 <View style={{ marginTop: space.md }}>
                   <Text style={styles.label}>Role</Text>

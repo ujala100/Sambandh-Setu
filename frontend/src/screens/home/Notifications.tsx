@@ -17,6 +17,7 @@ const ICON: Record<string, [any, keyof typeof colors.tint]> = {
   report_reviewed: ['flag-outline', 'green'], moderation_action: ['alert-circle-outline', 'amber'], appeal_decided: ['scale-outline', 'blue'],
   membership_intro: ['card-outline', 'pink'], membership_ending: ['card-outline', 'amber'], matchmaking_update: ['people-circle-outline', 'purple'],
   journey_invite: ['trail-sign-outline', 'purple'], journey_started: ['trail-sign-outline', 'green'],
+  safety_update: ['shield-outline', 'teal'], safety_urgent: ['shield-half-outline', 'amber'],
 };
 /** Friend requests (payload mode "friends") carry no heart. */
 const FRIENDS_ICON: Record<string, [any, keyof typeof colors.tint]> = {
@@ -37,6 +38,10 @@ export default function Notifications({ navigation }: any) {
     // A warning, a removal or a decision on a request for review: where the member can ask for a review.
     else if (n.target === 'appeal') navigation.navigate('Appeals', n.type === 'moderation_action' && n.refId ? { actionId: n.refId } : undefined);
     else if (n.target === 'safety') navigation.navigate('ReportSafety');
+    // A private update from the safety team: read in the Safety Centre, never in the notification itself.
+    else if (n.target === 'safety_centre') navigation.navigate('SafetyCentre');
+    // For the team: an urgent incident waiting in Flags & cases.
+    else if (n.target === 'admin_cases') navigation.navigate('Admin', { section: 'cases' });
     else if (n.target === 'membership') navigation.navigate('Membership');
     else if (n.target === 'matchmaking') navigation.navigate('Matchmaking');
     // Pen: by handle and publication, never by account.

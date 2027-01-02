@@ -205,6 +205,8 @@ const answer = async (viewer, introId, accept) => {
         opened = await openConnection(tx, intro.user_a, intro.user_b, "setu");
         await tx.prepare("UPDATE matchmaking_introductions SET connection_id = ? WHERE id = ?").run(opened.connectionId, intro.id);
     });
+    // Match episodes (services/activity/episodes.js, only while member activity is on).
+    await require("../activity/episodes").started({ connectionId: opened.connectionId, kind: "introduction", startedBy: viewer.id, at: now }).catch(() => {});
     for (const id of [intro.user_a, intro.user_b]) {
         await notify(id, { actorId: otherOf(intro, id), type: "matchmaking_update", refId: opened.connectionId, payload: { what: "introduction_connected" } });
         await Decisions.record({ userId: id, kind: "introduction", refId: intro.id, outcome: "connected", explanation: "You both accepted an introduction, so your connection and chat are open.", evidence: { community: intro.community_key }, decidedBy: id });

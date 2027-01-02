@@ -14,6 +14,7 @@ const Matching = require("../services/matching");
 const { notify } = require("../services/notify");
 const { personCard, friendsCard } = require("../services/views");
 const Rec = require("../services/recommender");
+const Episodes = require("../services/activity/episodes");
 const ApiError = require("../utils/ApiError");
 const H = require("../utils/helpers");
 
@@ -170,6 +171,7 @@ const acceptRequest = async (req, res) => {
     const updated = await db.prepare("UPDATE connection_requests SET status = 'accepted', updated_at = ? WHERE id = ? AND status = 'pending'").run(now, r.id);
     if (!updated || updated.changes !== 1) throw ApiError.conflict("This request was already answered");
     let conn = await db.prepare("SELECT * FROM connections WHERE pair_key = ?").get(r.pair_key);
+    const rematch = Boolean(conn);
     if (conn) {
         // A previously closed connection starts again from the beginning, with the kind of this request.
         await db.prepare(`UPDATE connections SET status = 'active', stage = 'connect', kind = ?, journey_invite_by = NULL, journey_invite_at = NULL, journey_invite_status = '',
@@ -189,6 +191,8 @@ const acceptRequest = async (req, res) => {
     }
     await notify(r.sender_id, { actorId: r.recipient_id, type: "request_accepted", refId: conn.id, payload: { mode } });
     await Rec.logEvent(r.recipient_id, r.sender_id, "accept", mode);
+    // Match episodes (services/activity/episodes.js, only while member activity is on): a rematch is a new episode.
+    await Episodes.started({ connectionId: conn.id, kind: rematch ? "rematch" : "new", startedBy: r.recipient_id, at: now }).catch(() => {});
     H.ok(res, { connectionId: conn.id, chatId: chat.id, kind });
 };
 
@@ -288,6 +292,7 @@ const closeConnection = async (req, res) => {
     const now = nowIso();
     await getDb().prepare("UPDATE connections SET status = 'closed', closed_at = ?, closed_by = ?, paused_by = NULL, paused_at = NULL, updated_at = ? WHERE id = ?")
         .run(now, req.user.id, now, conn.id);
+    await Episodes.ended({ connectionId: conn.id, endedBy: req.user.id, endKind: "unmatched", at: now }).catch(() => {});
     H.ok(res, { status: "closed" });
 };
 

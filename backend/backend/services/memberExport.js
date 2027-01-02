@@ -41,6 +41,8 @@ const SECTIONS = {
     guideNotesSent: "Notes you sent to the Setu Guide team on what would have helped, kept for 90 days, as the team sees them: emails, payment IDs, links, numbers and @handles removed.",
     guideQuestionsKept: "If you chose to help improve Setu Guide: the questions it did not understand that are still kept (90 days), as the team sees them: emails, payment IDs, links, numbers of 4 or more digits and @handles removed; anything else you typed, such as a name or an address, stays.",
     reportsFiled: "Reports you made. Reports about you are not included.",
+    safetyCentre: "What you sent from the Safety Centre (requests for support and reports about a connection): your choices, your own words, the details you added, requests to withdraw or look again, and the status you see. The team's notes and findings are not included.",
+    safetyNotices: "Private notices from the safety team delivered to you, with their wording as you saw it. Who or what they were about is not included.",
     blocks: "People you blocked.",
     savedProfiles: "Profiles you saved for later.",
     skippedProfiles: "Profiles you skipped.",
@@ -213,6 +215,8 @@ const buildExport = async (userId) => {
         reportsFiled: (await all("SELECT id, content_type, reason, details, photo_ids, status, created_at FROM reports WHERE reporter_id = ? ORDER BY created_at", uid)).map((r) => ({
             id: r.id, about: r.content_type, reason: r.reason, details: r.details, evidencePhotos: parseJson(r.photo_ids, []).length, status: r.status, createdAt: r.created_at
         })),
+        safetyCentre: await require("./activity/concerns").exportFor(uid),
+        safetyNotices: (await require("./activity/notices").forMember(uid)).map((n) => ({ title: n.title, text: n.text, deliveredAt: n.at, corrected: n.corrected })),
         blocks: blocksMade.map((b) => ({ ...person(b.blocked_id), blockedAt: b.created_at })),
         savedProfiles: bookmarks.map((b) => ({ ...person(b.target_id), savedAt: b.created_at, mode: b.mode || "date" })),
         skippedProfiles: skips.map((s) => ({ ...person(s.target_id), skippedAt: s.created_at })),
