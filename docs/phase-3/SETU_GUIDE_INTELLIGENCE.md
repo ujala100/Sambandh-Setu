@@ -232,6 +232,8 @@ Two of v2's danger conversations still end badly, although the measure counts th
 
 Team console > Intelligence now runs v2 beside the development set and v1, and its note no longer says the held-out set is never tuned on: v1 was tuned on after its run, and so were v2's danger cases.
 
+Released as setu-jl7ltwkq2 (commit 50e60cb), promoted to www at about 14:12 IST on 2 Jan 2027. On the deployment, Team console > Intelligence ran the three sets on the deployed engine with the same figures as on the build computer (DEPLOYMENT_STATUS.md).
+
 ## 7. Measured improvements, in plain words
 
 On wordings that were available while the code was written, Setu Guide now understands about twice as many messages, and picks the right subject about three times as often. It catches every danger wording in those sets, where it caught about half, and almost never answers ordinary messages as an emergency. On wordings nobody had tested (v2, section 6.4) the gain is much smaller: about 10 more messages in 100 understood and 9 more in 100 on the right subject. **It gave the safety reply in only 20 of 36 danger cases it had not seen** (18 before the rebuild). The danger reading was then widened for those kinds of wording (section 6.5). How it does on wordings nobody has tested is for a v3 to show.

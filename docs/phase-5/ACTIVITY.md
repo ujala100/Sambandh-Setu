@@ -2,7 +2,7 @@
 
 Report on the directive of 1 Jan 2027 (`docs/master/DIRECTIVE_2027-01-01_MEMBER_ACTIVITY_SAFETY.md`, sections 1 to 12). Stage 1, the map of what existed before, is `SOURCE_MAP.md` in this folder. Paths are under `backend/backend/` unless they start with `frontend/`.
 
-**State on 2 Jan 2027:** live on www.sambandh.online since about 13:15 IST with every switch off (setu-a5ddmazrd, commit 699a47b; checks in section 6 and `docs/master/DEPLOYMENT_STATUS.md`). All five switches are off by default, also when their setting is missing, and only a Super admin can change them. While they are off, members and the team see nothing new, and Reports, Chat safety signals and blocking work exactly as before. None of the switches may be turned on in production before the legal items in section 9 are closed.
+**State on 2 Jan 2027:** live on www.sambandh.online since about 13:15 IST with every switch off (setu-a5ddmazrd, commit 699a47b; checks in section 6 and `docs/master/DEPLOYMENT_STATUS.md`). The Setu Guide release of the same afternoon (setu-jl7ltwkq2, commit 50e60cb, promoted at about 14:12 IST) carries this code unchanged, with the same switches off. All five switches are off by default, also when their setting is missing, and only a Super admin can change them. While they are off, members and the team see nothing new, and Reports, Chat safety signals and blocking work exactly as before. None of the switches may be turned on in production before the legal items in section 9 are closed.
 
 ## 1. Where to open it
 
